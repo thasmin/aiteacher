@@ -1,40 +1,6 @@
 ---
+import LoList from "../components/loList";
 import "../styles/global.css";
-
-const loResponse = {
-	learningObjectives: [
-		{
-			name: "Understanding Basic Economic Concepts",
-			description:
-				"Students will be able to define and explain fundamental economic terms such as scarcity, choice, and opportunity cost.",
-		},
-		{
-			name: "Microeconomics vs. Macroeconomics",
-			description:
-				"Students will differentiate between microeconomics and macroeconomics and understand their relevance in economic analysis.",
-		},
-		{
-			name: "The Role of Economic Models",
-			description:
-				"Students will learn how economic models are constructed and used to analyze economic concepts and real-world scenarios.",
-		},
-		{
-			name: "The Importance of Marginal Analysis",
-			description:
-				"Students will grasp the significance of marginal analysis in decision-making processes within economics.",
-		},
-		{
-			name: "Understanding Economic Systems",
-			description:
-				"Students will explore different economic systems (market, command, and mixed economies) and their implications for resource allocation.",
-		},
-		{
-			name: "Evaluating Economic Questions",
-			description:
-				"Students will develop the ability to formulate and evaluate economic questions and theories critically.",
-		},
-	],
-};
 ---
 
 <html lang="en">
@@ -48,34 +14,6 @@ const loResponse = {
 	<body>
 		<h1>Economics by McConnell, Brue, and Flynn</h1>
 		<h2>Chapter 1 Learning Objectives</h2>
-		<button id="refresh-los-button" class="border rounded p-1">Refresh</button>
-		<dl id="learning-objectives">
-			{
-				loResponse.learningObjectives.map((lo) => (
-					<dt>{lo.name}</dt>
-					<dd>{lo.description}</dd>
-				))
-			}
-		</dl>
+		<LoList client:load />
 	</body>
-
-	<script>
-		document.getElementById("refresh-los-button")?.addEventListener("click", () => {
-			fetch("/openai-lo-list")
-				.then((response) => response.json())
-				.then((data: { learningObjectives: { name: string; description: string }[] }) => {
-					console.log(data);
-					const loList = document.getElementById("learning-objectives");
-					if (!loList) return;
-					loList.innerHTML = "";
-					data.learningObjectives.forEach((lo) => {
-						const { name, description } = lo;
-						loList.innerHTML += `
-							<dt>${name}</dt>
-							<dd>${description}</dd>
-						`;
-					});
-				});
-		});
-	</script>
 </html>
