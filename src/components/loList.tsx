@@ -37,7 +37,6 @@ export default function LoList() {
   const [los, setLOs] = React.useState(initialLOs);
 
   const refreshLOs = () => {
-    console.log("here");
     fetch("/openai-lo-list")
       .then((response) => response.json())
       .then((data: { learningObjectives: { name: string; description: string }[] }) => {
@@ -51,15 +50,35 @@ export default function LoList() {
       <button type="button" className="border rounded p-1" onClick={refreshLOs}>
         Refresh
       </button>
-      <dl id="learning-objectives">
-        {
-          los.map((lo) => (
-            <Fragment key={lo.name}>
-              <dt>{lo.name}</dt>
-              <dd>{lo.description}</dd>
-            </Fragment>
-          ))
-        }
-      </dl></div >
+      <table className="border [&_td]:p-1 [&_th]:p-1">
+        <thead>
+          <tr className="border-b">
+            <th />
+            <th>Learning Objective</th>
+            <th>Current Grade</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {
+            los.map((lo, index) => (
+              <tr key={lo.name} className={index % 2 === 0 ? "bg-blue-100" : ""}>
+                <td className="min-w-8 text-center">{index + 1}</td>
+                <td>
+                  <b>{lo.name}</b>
+                  <p>{lo.description}</p>
+                </td>
+                <td className="text-center">{index === 0 ? "A-" : ""}</td>
+                <td>
+                  <a type="button" className="border rounded p-1" href={"/ask-question"}>
+                    Learn
+                  </a>
+                </td>
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </div>
   )
 }
