@@ -1,5 +1,7 @@
 export const prerender = false;
 
+import type { APIRoute } from "astro";
+import { Database } from "bun:sqlite";
 import OpenAI from "openai";
 import { zodResponseFormat } from "openai/helpers/zod";
 import { z } from "zod";
@@ -16,7 +18,22 @@ const LOEvent = z.object({
 	),
 });
 
-export async function GET() {
+export const GET: APIRoute = async (context) => {
+	const url = new URL(context.request.url);
+	const chapter = z
+		.string()
+		.regex(/^\d+$/)
+		.transform(Number)
+		.safeParse(url.searchParams.get("chapterId"));
+	if (chapter.success === false) {
+		console.error(chapter.error);
+		return new Response(
+			JSON.stringify({ result: "error", error: "No chapterId provided" }),
+			{ status: 400, headers: { "content-type": "application/json" } },
+		);
+	}
+	const chapterId = chapter.data;
+
 	const openai = new OpenAI({
 		project: "proj_qW9zMOn6tfmYCRsAu2UJ18ja",
 		apiKey: API_KEY,
@@ -34,8 +51,30 @@ export async function GET() {
 		response_format: zodResponseFormat(LOEvent, "event"),
 	});
 	const message = completion.choices[0].message;
-	const parsed = JSON.parse(message.content ?? "[]");
-	return new Response(JSON.stringify(parsed, null, 2), {
+	const events = LOEvent.parse(JSON.parse(message.content ?? "[]"));
+
+	const db = new Database("data/aiteacher.db", { strict: true });
+	db.exec("PRAGMA journal_mode = WAL;");
+
+	const deleteQuery = db.prepare(
+		"DELETE FROM learningObjectives WHERE chapterId = :chapterId and userId = 1",
+	);
+	const insertQuery = db.prepare(
+		"INSERT INTO learningObjectives (userId, chapterId, name, description) VALUES (1, :chapterId, :name, :description)",
+	);
+	const updateLOs = db.transaction((los) => {
+		deleteQuery.run({ chapterId });
+		for (const lo of los) {
+			insertQuery.run({
+				chapterId,
+				name: lo.name,
+				description: lo.description,
+			});
+		}
+	});
+	updateLOs(events.learningObjectives);
+
+	return new Response(JSON.stringify({ result: "ok" }), {
 		headers: { "content-type": "application/json" },
 	});
-}
+};

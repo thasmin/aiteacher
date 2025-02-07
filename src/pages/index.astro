@@ -1,6 +1,19 @@
 ---
+import { Database } from "bun:sqlite";
 import LoList from "../components/loList";
 import "../styles/global.css";
+
+const db = new Database("data/aiteacher.db", { strict: true });
+db.exec("PRAGMA journal_mode = WAL;");
+const title = db.query("SELECT rowid, name, author FROM titles").get();
+const chapter = db
+	.query("SELECT rowid, num, name FROM chapters WHERE titleId = :titleId")
+	.get({ titleId: title.rowid });
+const los = db
+	.query(
+		"SELECT name, description FROM learningObjectives where userId = 1 and chapterId = :chapterId",
+	)
+	.all({ chapterId: chapter.rowid });
 ---
 
 <html lang="en">
@@ -12,8 +25,8 @@ import "../styles/global.css";
 		<title>AI Teacher</title>
 	</head>
 	<body>
-		<h1>Economics by McConnell, Brue, and Flynn</h1>
-		<h2>Chapter 1 Learning Objectives</h2>
-		<LoList client:load />
+		<h1>{title.name} by {title.author}</h1>
+		<h2>Learning Objectives for Chapter {chapter.num}: {chapter.name}</h2>
+		<LoList client:load chapterId={chapter.rowid} los={los} />
 	</body>
 </html>
