@@ -1,6 +1,7 @@
 export const prerender = false;
 
 import type { APIRoute } from "astro";
+import { string } from "astro:schema";
 import { Database } from "bun:sqlite";
 import OpenAI from "openai";
 import { zodResponseFormat } from "openai/helpers/zod";
@@ -20,19 +21,42 @@ const LOEvent = z.object({
 
 export const GET: APIRoute = async (context) => {
 	const url = new URL(context.request.url);
-	const chapter = z
+	const chapterParam = z
 		.string()
 		.regex(/^\d+$/)
 		.transform(Number)
 		.safeParse(url.searchParams.get("chapterId"));
-	if (chapter.success === false) {
-		console.error(chapter.error);
+	if (chapterParam.success === false) {
+		console.error(chapterParam.error);
 		return new Response(
 			JSON.stringify({ result: "error", error: "No chapterId provided" }),
 			{ status: 400, headers: { "content-type": "application/json" } },
 		);
 	}
-	const chapterId = chapter.data;
+	const chapterId = chapterParam.data;
+
+	const db = new Database("data/aiteacher.db", { strict: true });
+	db.exec("PRAGMA journal_mode = WAL;");
+	const chapter = db
+		.query<
+			{ titleId: number; title: string; author: string; num: number },
+			{ chapterId: number }
+		>(
+			"SELECT t.rowid titleId, t.name title, author, num FROM chapters c JOIN titles t on c.titleId = t.rowid WHERE c.rowid = :chapterId",
+		)
+		.get({ chapterId });
+	if (!chapter) {
+		console.error("No chapter found");
+		return new Response(
+			JSON.stringify({ result: "error", error: "No chapter found" }),
+			{ status: 400, headers: { "content-type": "application/json" } },
+		);
+	}
+
+	const contentFile = Bun.file(
+		`./src/titles/${chapter.titleId}/${chapter.num}.md`,
+	);
+	const content = (await contentFile.exists()) ? await contentFile.text() : "";
 
 	const openai = new OpenAI({
 		project: "proj_qW9zMOn6tfmYCRsAu2UJ18ja",
@@ -41,20 +65,20 @@ export const GET: APIRoute = async (context) => {
 	const completion = await openai.chat.completions.create({
 		model: "gpt-4o-mini",
 		messages: [
-			// { role: "system", content: "You are a professor who is teaching financial accounting." },
 			{
 				role: "user",
-				content:
-					"What are the learning objectives for chapter 1 of version 23e of Economics by Campbell McConnell, Stanley Brue and Sean Flynn?",
+				content: [
+					`What are the learning objectives for chapter ${chapter.num} of ${chapter.title}`,
+					`by ${chapter.author}?\n`,
+					"The content is:\n",
+					content,
+				].join(" "),
 			},
 		],
 		response_format: zodResponseFormat(LOEvent, "event"),
 	});
 	const message = completion.choices[0].message;
 	const events = LOEvent.parse(JSON.parse(message.content ?? "[]"));
-
-	const db = new Database("data/aiteacher.db", { strict: true });
-	db.exec("PRAGMA journal_mode = WAL;");
 
 	const deleteQuery = db.prepare(
 		"DELETE FROM learningObjectives WHERE chapterId = :chapterId and userId = 1",

@@ -5,7 +5,9 @@ import "../styles/global.css";
 
 const db = new Database("data/aiteacher.db", { strict: true });
 db.exec("PRAGMA journal_mode = WAL;");
-const title = db.query("SELECT rowid, name, author FROM titles").get();
+const title = db
+	.query("SELECT rowid, name, author FROM titles WHERE rowid = 2")
+	.get();
 const chapter = db
 	.query("SELECT rowid, num, name FROM chapters WHERE titleId = :titleId")
 	.get({ titleId: title.rowid });
