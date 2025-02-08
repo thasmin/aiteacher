@@ -1,6 +1,37 @@
 ---
-import "../styles/global.css";
+export const prerender = false;
+
+import { Database } from "bun:sqlite";
 import AskQuestion2 from "../components/AskQuestion";
+import "../styles/global.css";
+import type { Title, Chapter, LO, Question } from "../types";
+import getQuestion from "../lib/openai/getQuestion";
+
+const db = new Database("data/aiteacher.db", { strict: true });
+db.exec("PRAGMA journal_mode = WAL;");
+const loId = Astro.url.searchParams.get("loId");
+const lo = db
+  .query<LO>(
+    "SELECT rowid, name, description, chapterId FROM learningObjectives WHERE rowid = :loId",
+  )
+  .get({ loId });
+let question = db
+  .query<Question | null>(
+    "SELECT rowid, text FROM questions WHERE loId = :loId and userId = 1",
+  )
+  .get({ loId: lo.rowid });
+const chapter = db
+  .query<Chapter>(
+    "SELECT rowid, num, name, titleId FROM chapters WHERE rowid = :chapterId",
+  )
+  .get({ chapterId: lo.chapterId });
+const title = db
+  .query<Title>("SELECT rowid, name, author FROM titles WHERE rowid = :titleId")
+  .get({ titleId: chapter.titleId });
+
+if (!question) {
+  question = await getQuestion(lo.rowid);
+}
 ---
 
 <html lang="en">
@@ -12,8 +43,8 @@ import AskQuestion2 from "../components/AskQuestion";
     <title>AI Teacher</title>
   </head>
   <body>
-    <h1>Economics by McConnell, Brue, and Flynn</h1>
-    <h2>Chapter 1 Learning Objectives</h2>
-    <AskQuestion2 client:load />
+    <h1>{title.name} by {title.author}</h1>
+    <h2>Learning Objectives for Chapter {chapter.num}: {chapter.name}</h2>
+    <AskQuestion2 client:load lo={lo} question={question} />
   </body>
 </html>

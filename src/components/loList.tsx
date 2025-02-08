@@ -1,8 +1,9 @@
 import React from "react";
+import type { LO } from "../types";
 
 interface Props {
   chapterId: number;
-  los: { name: string, description: string }[];
+  los: LO[];
 }
 export default function LoList({ chapterId, los }: Props) {
   const refreshLOs = () => {
@@ -42,7 +43,7 @@ export default function LoList({ chapterId, los }: Props) {
                 </td>
                 <td className="text-center">{index === 0 ? "A-" : ""}</td>
                 <td>
-                  <a type="button" className="border rounded p-1" href={"/ask-question"}>
+                  <a type="button" className="border rounded p-1" href={`/ask-question?loId=${lo.rowid}`}>
                     Learn
                   </a>
                 </td>

@@ -2,18 +2,21 @@
 import { Database } from "bun:sqlite";
 import LoList from "../components/loList";
 import "../styles/global.css";
+import type { Chapter, LO, Title } from "../types";
 
 const db = new Database("data/aiteacher.db", { strict: true });
 db.exec("PRAGMA journal_mode = WAL;");
 const title = db
-	.query("SELECT rowid, name, author FROM titles WHERE rowid = 2")
+	.query<Title>("SELECT rowid, name, author FROM titles WHERE rowid = 2")
 	.get();
 const chapter = db
-	.query("SELECT rowid, num, name FROM chapters WHERE titleId = :titleId")
+	.query<Chapter>(
+		"SELECT rowid, num, name FROM chapters WHERE titleId = :titleId",
+	)
 	.get({ titleId: title.rowid });
 const los = db
-	.query(
-		"SELECT name, description FROM learningObjectives where userId = 1 and chapterId = :chapterId",
+	.query<LO>(
+		"SELECT rowid, name, description FROM learningObjectives where userId = 1 and chapterId = :chapterId",
 	)
 	.all({ chapterId: chapter.rowid });
 ---

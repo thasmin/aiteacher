@@ -40,7 +40,6 @@ export default function AnswerQuestion() {
     fetch("/openai-get-feedback")
       .then((response) => response.json())
       .then((data: { feedback: { score: number; feedback: string; nextSteps: string[] } }) => {
-        console.log(data);
         setFeedback(data.feedback);
       });
   }
@@ -49,7 +48,6 @@ export default function AnswerQuestion() {
     fetch(`/openai-learn-from-feedback?feedback=${encodeURIComponent(feedback.nextSteps[index])}`)
       .then((response) => response.json())
       .then((data: { lesson: string }) => {
-        console.log(data);
         setReviews((r) => {
           const ret = [...r];
           ret.splice(index, 1, data.lesson);
