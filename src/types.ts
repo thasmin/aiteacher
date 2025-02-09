@@ -16,6 +16,8 @@ export interface LO {
 	chapterId: number;
 	name: string;
 	description: string;
+	answerId: number | null;
+	score: number | null;
 }
 
 export interface Question {

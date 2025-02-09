@@ -2,6 +2,7 @@ import { Database } from "bun:sqlite";
 import openai from "./common";
 import { zodResponseFormat } from "openai/helpers/zod";
 import { z } from "zod";
+import { getChapterContent } from "../utils";
 
 interface GetAnswer {
 	answerId: number;
@@ -51,21 +52,29 @@ export default async function getAnswerFeedback(
 		console.error("No learning objective found");
 		return null;
 	}
-	console.log("data", data);
 
+	const chapterContent = await getChapterContent({
+		titleId: data.titleId,
+		num: data.chapterNum,
+	});
 	const completion = await openai.chat.completions.create({
 		model: "gpt-4o-mini",
 		messages: [
 			{
 				role: "user",
 				content: [
-					`You're teaching chapter ${data.chapterNum} of ${data.titleName} by ${data.author}.`,
+					`You're teaching chapter ${data.chapterNum} of ${data.titleName} by ${data.author}.\n`,
+					chapterContent
+						? `The content of the chapter is:\n${chapterContent}\n`
+						: "",
 					`Your student is trying to learn the learning objective "${data.loName}"`,
-					`which is defined as "${data.loDescription}".`,
-					`They were asked the question "${data.questionText}"`,
-					`They answered "${data.answerText}"`,
+					`which is defined as "${data.loDescription}".\n`,
+					`They were asked the question "${data.questionText}"\n`,
+					`They answered "${data.answerText}"\n`,
 					"Please grade their answer using a score between 1 and 100, give them feedback,",
 					"and give them some next steps to improve their understanding of the learning objective.",
+					"It is important that the next steps are distinct and actionable. Giving only one next step is acceptable.",
+					"Assume the student has read the chapter and knows the content.",
 				].join(" "),
 			},
 		],
@@ -77,6 +86,7 @@ export default async function getAnswerFeedback(
 		console.error(parsed.error);
 		return null;
 	}
+	// TODO: prevent score from changing if answer is the same?
 	db.exec(
 		"UPDATE answers SET score = ?, feedback = ?, nextSteps = ? WHERE rowid = ?",
 		[

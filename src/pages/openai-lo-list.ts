@@ -6,6 +6,7 @@ import { Database } from "bun:sqlite";
 import OpenAI from "openai";
 import { zodResponseFormat } from "openai/helpers/zod";
 import { z } from "zod";
+import { getChapterContent } from "../lib/utils";
 
 const API_KEY =
 	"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";
@@ -53,11 +54,7 @@ export const GET: APIRoute = async (context) => {
 		);
 	}
 
-	const contentFile = Bun.file(
-		`./src/titles/${chapter.titleId}/${chapter.num}.md`,
-	);
-	const content = (await contentFile.exists()) ? await contentFile.text() : "";
-
+	const chapterContent = await getChapterContent(chapter);
 	const openai = new OpenAI({
 		project: "proj_qW9zMOn6tfmYCRsAu2UJ18ja",
 		apiKey: API_KEY,
@@ -70,8 +67,7 @@ export const GET: APIRoute = async (context) => {
 				content: [
 					`What are the learning objectives for chapter ${chapter.num} of ${chapter.title}`,
 					`by ${chapter.author}?\n`,
-					"The content is:\n",
-					content,
+					chapterContent ? `The content is:\n${chapterContent}` : "",
 				].join(" "),
 			},
 		],

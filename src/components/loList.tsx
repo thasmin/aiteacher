@@ -1,5 +1,6 @@
 import React from "react";
 import type { LO } from "../types";
+import { scoreToGrade } from "../lib/utils";
 
 interface Props {
   chapterId: number;
@@ -41,9 +42,9 @@ export default function LoList({ chapterId, los }: Props) {
                   <b>{lo.name}</b>
                   <p>{lo.description}</p>
                 </td>
-                <td className="text-center">{index === 0 ? "A-" : ""}</td>
+                <td className="text-center">{scoreToGrade(lo.score)}</td>
                 <td>
-                  <a type="button" className="border rounded p-1" href={`/ask-question?loId=${lo.rowid}`}>
+                  <a type="button" className="border rounded p-1" href={lo.answerId ? `/feedback?answerId=${lo.answerId}` : `/ask-question?loId=${lo.rowid}`}>
                     Learn
                   </a>
                 </td>

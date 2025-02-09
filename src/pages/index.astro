@@ -4,31 +4,55 @@ import LoList from "../components/loList";
 import "../styles/global.css";
 import type { Chapter, LO, Title } from "../types";
 
+interface IndexData {
+	rowid: number;
+	titleName: string;
+	author: string;
+	chapterId: number;
+	chapterNum: number;
+	chapterName: string;
+	loId: number;
+	loName: string;
+	loDescription: string;
+	questionId: number | null;
+	answerId: number | null;
+	score: number | null;
+}
+
 const db = new Database("data/aiteacher.db", { strict: true });
 db.exec("PRAGMA journal_mode = WAL;");
-const title = db
-	.query<Title, null>("SELECT rowid, name, author FROM titles WHERE rowid = 1")
-	.get(null);
-if (!title) {
-	console.error("No title found");
-	return new Response("No title found", { status: 404 });
+const data = db
+	.query<IndexData, null>(
+		`SELECT t.rowid, t.name titleName, author, c.rowid chapterId, c.num chapterNum, c.name chapterName,
+		lo.rowid loId, lo.name loName, lo.description loDescription, q.rowid questionId, a.rowid answerId, a.score
+	FROM titles t
+	JOIN chapters c on c.titleId = t.rowid
+	LEFT JOIN learningObjectives lo on lo.chapterId = c.rowid
+	LEFT JOIN questions q on q.loId = lo.rowid
+	LEFT JOIN answers a on a.questionId = q.rowid
+	WHERE t.rowid = 1
+	ORDER BY c.num`,
+	)
+	.all(null);
+if (data.length === 0) {
+	console.error("No data found");
+	return new Response("No data found", { status: 404 });
 }
-const chapter = db
-	.query<
-		Chapter,
-		{ titleId: number }
-	>("SELECT rowid, num, name FROM chapters WHERE titleId = :titleId")
-	.get({ titleId: title.rowid });
-if (!chapter) {
-	console.error("No chapter found");
-	return new Response("No chapter found", { status: 404 });
-}
-const los = db
-	.query<
-		LO,
-		{ chapterId: number }
-	>("SELECT rowid, name, description FROM learningObjectives where userId = 1 and chapterId = :chapterId")
-	.all({ chapterId: chapter.rowid });
+const pageData = {
+	title: data[0].titleName,
+	author: data[0].author,
+	chapterId: data[0].chapterId,
+	chapterNum: data[0].chapterNum,
+	chapterName: data[0].chapterName,
+};
+const los = data.map((d) => ({
+	rowid: d.loId,
+	chapterId: d.chapterId,
+	name: d.loName,
+	description: d.loDescription,
+	answerId: d.answerId,
+	score: d.score,
+}));
 ---
 
 <html lang="en">
@@ -40,8 +64,12 @@ const los = db
 		<title>AI Teacher</title>
 	</head>
 	<body>
-		<h1>{title.name} by {title.author}</h1>
-		<h2>Learning Objectives for Chapter {chapter.num}: {chapter.name}</h2>
-		<LoList client:load chapterId={chapter.rowid} los={los} />
+		<h1>{pageData.title} by {pageData.author}</h1>
+		<h2>
+			Learning Objectives for Chapter {pageData.chapterNum}: {
+				pageData.chapterName
+			}
+		</h2>
+		<LoList client:load chapterId={pageData.chapterId} los={los} />
 	</body>
 </html>
