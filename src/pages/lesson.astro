@@ -1,0 +1,57 @@
+---
+export const prerender = false;
+
+import { marked } from "marked";
+import { getDBLesson } from "../lib/db/lesson";
+import getLesson from "../lib/openai/getLesson";
+import "../styles/global.css";
+
+const answerId = Astro.url.searchParams.get("answerId");
+const step = Astro.url.searchParams.get("step");
+if (!answerId || !answerId.match(/^\d+$/) || !step || !step.match(/^\d+$/)) {
+  console.error("Invalid answerId or step provided");
+  return new Response("Invalid answerId or step provided", { status: 400 });
+}
+const data = await getDBLesson(+answerId, +step);
+if (!data) {
+  console.error("Answer not found");
+  return new Response("Answer not found", { status: 404 });
+}
+const stepText = JSON.parse(data.nextSteps)[+step];
+if (!stepText) {
+  console.error("Step not found");
+  return new Response("Step not found", { status: 404 });
+}
+
+let lessonText = data.lessonText;
+if (!lessonText) {
+  lessonText = await getLesson(data.answerId, +step).then(
+    (data) => data?.text ?? "",
+  );
+}
+---
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width" />
+    <meta name="generator" content={Astro.generator} />
+    <title>AI Teacher</title>
+  </head>
+  <body>
+    <a href="/" class="text-blue-500 hover:text-blue-700">Home</a>
+    <h1>{data.titleName} by {data.author}</h1>
+    <h2>Chapter {data.chapterNum}: {data.chapterName}</h2>
+    <div>Learning Objective: {data.loName}</div>
+    <div>Question: {data.questionText}</div>
+    <div>Your Answer: {data.answerText}</div>
+    <div>Next Step: {stepText}</div>
+    <div class="prose" set:html={`Lesson: ${marked(lessonText ?? "")}`} />
+    <div class="mt-3">
+      <a href={`/ask-question?loId=${data.loId}&new`} class="border rounded p-1"
+        >I'm ready for another quiz</a
+      >
+    </div>
+  </body>
+</html>

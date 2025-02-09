@@ -5,6 +5,7 @@ import { zodResponseFormat } from "openai/helpers/zod";
 import { z } from "zod";
 import openai from "./common";
 import type { Question } from "../../types";
+import { getChapterContent } from "../utils";
 
 const QuestionEvent = z.object({
 	question: z.object({
@@ -54,13 +55,20 @@ export default async function getQuestion(
 		return { rowid: data.questionId, text: data.questionText };
 	}
 
+	const chapterContent = await getChapterContent({
+		titleId: data.titleId,
+		num: data.chapterNum,
+	});
 	const completion = await openai.chat.completions.create({
 		model: "gpt-4o-mini",
 		messages: [
 			{
 				role: "user",
 				content: [
-					`You're teaching chapter ${data.chapterNum} of ${data.titleName} by ${data.author}.`,
+					`You're teaching chapter ${data.chapterNum} of ${data.titleName} by ${data.author}.\n`,
+					chapterContent
+						? `The content of the chapter is:\n${chapterContent}\n`
+						: "",
 					`Your student is trying to learn the learning objective "${data.loName}"`,
 					`which is defined as "${data.loDescription}".`,
 					"You don't know how much the student knows about this learning objective.",

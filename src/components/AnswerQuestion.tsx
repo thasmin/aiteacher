@@ -1,10 +1,7 @@
-import DOMPurify from "dompurify";
-import { marked } from "marked";
 import type { Answer } from "../types";
 import { scoreToGrade } from "../lib/utils";
 
 export default function AnswerQuestion({ answer }: { answer: Answer }) {
-  const handleLearn = (index: number) => { };
   const handleRefresh = () => {
     fetch(`/openai-get-feedback?answerId=${encodeURIComponent(answer.rowid)}`)
       .then((response) => response.json())
@@ -42,7 +39,7 @@ export default function AnswerQuestion({ answer }: { answer: Answer }) {
           {answer.nextSteps.map((step, index) => (
             <tr key={index} className={index % 2 === 0 ? "bg-blue-100" : ""}>
               <td className="text-center p-2">
-                <button type="button" className="border rounded p-1" onClick={() => { }}>Learn</button>
+                <a href={`/lesson?answerId=${answer.rowid}&step=${index}`} className="border rounded p-1">Learn</a>
               </td>
               <td><div className="p-2 prose max-w-3xl">{step}</div></td>
             </tr>

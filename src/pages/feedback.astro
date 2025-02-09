@@ -31,11 +31,20 @@ if (!answerId || !answerId.match(/^\d+$/)) {
   console.error("No answerId provided");
   return new Response("No answerId provided", { status: 400 });
 }
+const sql = [
+  "SELECT a.rowid answerId, a.text answerText, a.score, a.feedback, a.nextSteps,",
+  "q.rowid questionId, q.text questionText,",
+  "lo.rowid loId, lo.name loName, lo.description loDescription, lo.chapterId,",
+  "c.num chapterNum, c.name chapterName, t.name titleName, t.author author",
+  "FROM answers a",
+  "JOIN questions q ON a.questionId = q.rowid",
+  "JOIN learningObjectives lo on q.loId = lo.rowid",
+  "JOIN chapters c ON lo.chapterId = c.rowid",
+  "JOIN titles t ON c.titleId = t.rowid",
+  "WHERE a.rowid = :answerId and a.userId = 1",
+].join(" ");
 const data = db
-  .query<
-    GetAnswer,
-    { answerId: number }
-  >(["SELECT a.rowid answerId, a.text answerText, a.score, a.feedback, a.nextSteps,", "q.rowid questionId, q.text questionText,", "lo.rowid loId, lo.name loName, lo.description loDescription, lo.chapterId,", "c.num chapterNum, c.name chapterName, t.name titleName, t.author author", "FROM answers a", "JOIN questions q ON a.questionId = q.rowid", "JOIN learningObjectives lo on q.loId = lo.rowid", "JOIN chapters c ON lo.chapterId = c.rowid", "JOIN titles t ON c.titleId = t.rowid", "WHERE a.rowid = :answerId and lo.userId = 1"].join(" "))
+  .query<GetAnswer, { answerId: number }>(sql)
   .get({ answerId: +answerId });
 if (!data) {
   console.error("Answer not found");
