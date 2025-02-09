@@ -5,7 +5,7 @@ export default function AskQuestion({ lo, question }: { lo: LO; question: Questi
   const [answer, setAnswer] = React.useState("");
 
   const refreshQuestion = () => {
-    fetch(`/openai-get-question?loId=${lo.rowid}`)
+    fetch(`/openai-get-question?loId=${lo.rowid}&questionId=${question.rowid}`)
       .then((response) => response.json())
       .then((data: { result: "ok" | "error" }) => {
         if (data.result === "ok")

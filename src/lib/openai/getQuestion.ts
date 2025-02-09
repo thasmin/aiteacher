@@ -19,6 +19,9 @@ interface GetQuestion {
 	loDescription: string;
 	questionId: number;
 	questionText: string;
+	answerId: number | null;
+	feedback: string | null;
+	score: number | null;
 	chapterId: number;
 	chapterNum: number;
 	chapterName: string;
@@ -36,13 +39,15 @@ export default async function getQuestion(
 		.query<GetQuestion, { loId: number }>(
 			[
 				"SELECT lo.rowid loId, lo.name loName, lo.description loDescription, lo.chapterId,",
-				"q.rowid questionId, q.text questionText,",
+				"q.rowid questionId, q.text questionText, a.rowid answerId, a.feedback, a.score,",
 				"c.num chapterNum, c.name chapterName, t.name titleName, t.author author",
 				"FROM learningObjectives lo",
 				"LEFT JOIN questions q ON lo.rowid = q.loId",
+				"LEFT JOIN answers a ON q.rowid = a.questionId",
 				"JOIN chapters c ON lo.chapterId = c.rowid",
 				"JOIN titles t ON c.titleId = t.rowid",
 				"WHERE lo.rowid = :loId and lo.userId = 1",
+				"ORDER BY q.rowid DESC, a.rowid DESC LIMIT 1",
 			].join(" "),
 		)
 		.get({ loId });
@@ -51,7 +56,8 @@ export default async function getQuestion(
 		return null;
 	}
 
-	if (data.questionId) {
+	// the student needs to answer the question before getting a new one
+	if (data.questionId && !data.score) {
 		return { rowid: data.questionId, text: data.questionText };
 	}
 
@@ -59,23 +65,21 @@ export default async function getQuestion(
 		titleId: data.titleId,
 		num: data.chapterNum,
 	});
+	const scoreMessage =
+		data.score && data.feedback
+			? `The student's last answer to a question for this learning objective received a score of ${data.score} and feedback of "${data.feedback}".`
+			: "You don't know how much the student knows about this learning objective.";
+	const content = [
+		`You're teaching chapter ${data.chapterNum} of ${data.titleName} by ${data.author}.\n`,
+		chapterContent ? `The content of the chapter is:\n${chapterContent}\n` : "",
+		`Your student is trying to learn the learning objective "${data.loName}"`,
+		`which is defined as "${data.loDescription}".`,
+		scoreMessage,
+		"What is a good question to ask them?",
+	].join(" ");
 	const completion = await openai.chat.completions.create({
 		model: "gpt-4o-mini",
-		messages: [
-			{
-				role: "user",
-				content: [
-					`You're teaching chapter ${data.chapterNum} of ${data.titleName} by ${data.author}.\n`,
-					chapterContent
-						? `The content of the chapter is:\n${chapterContent}\n`
-						: "",
-					`Your student is trying to learn the learning objective "${data.loName}"`,
-					`which is defined as "${data.loDescription}".`,
-					"You don't know how much the student knows about this learning objective.",
-					"What is a good question to ask them?",
-				].join(" "),
-			},
-		],
+		messages: [{ role: "user", content }],
 		response_format: zodResponseFormat(QuestionEvent, "event"),
 	});
 	const message = completion.choices[0].message;
