@@ -10,27 +10,53 @@ import getQuestion from "../lib/openai/getQuestion";
 const db = new Database("data/aiteacher.db", { strict: true });
 db.exec("PRAGMA journal_mode = WAL;");
 const loId = Astro.url.searchParams.get("loId");
+if (!loId || !loId.match(/^\d+$/)) {
+  console.error("No loId provided");
+  return new Response("No loId provided", { status: 400 });
+}
 const lo = db
-  .query<LO>(
-    "SELECT rowid, name, description, chapterId FROM learningObjectives WHERE rowid = :loId",
-  )
-  .get({ loId });
+  .query<
+    LO,
+    { loId: number }
+  >("SELECT rowid, name, description, chapterId FROM learningObjectives WHERE rowid = :loId")
+  .get({ loId: +loId });
+if (!lo) {
+  console.error("Learning objective not found");
+  return new Response("Learning objective not found", { status: 404 });
+}
 let question = db
-  .query<Question | null>(
-    "SELECT rowid, text FROM questions WHERE loId = :loId and userId = 1",
-  )
+  .query<
+    Question | null,
+    { loId: number }
+  >("SELECT rowid, text FROM questions WHERE loId = :loId and userId = 1")
   .get({ loId: lo.rowid });
 const chapter = db
-  .query<Chapter>(
-    "SELECT rowid, num, name, titleId FROM chapters WHERE rowid = :chapterId",
-  )
+  .query<
+    Chapter,
+    { chapterId: number }
+  >("SELECT rowid, num, name, titleId FROM chapters WHERE rowid = :chapterId")
   .get({ chapterId: lo.chapterId });
+if (!chapter) {
+  console.error("Chapter not found");
+  return new Response("Chapter not found", { status: 404 });
+}
 const title = db
-  .query<Title>("SELECT rowid, name, author FROM titles WHERE rowid = :titleId")
+  .query<
+    Title,
+    { titleId: number }
+  >("SELECT rowid, name, author FROM titles WHERE rowid = :titleId")
   .get({ titleId: chapter.titleId });
+if (!title) {
+  console.error("Title not found");
+  return new Response("Title not found", { status: 404 });
+}
 
 if (!question) {
   question = await getQuestion(lo.rowid);
+}
+if (!question) {
+  console.error("Question not found");
+  return new Response("Question not found", { status: 404 });
 }
 ---
 

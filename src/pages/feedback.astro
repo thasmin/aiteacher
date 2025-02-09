@@ -1,0 +1,68 @@
+---
+export const prerender = false;
+
+import { Database } from "bun:sqlite";
+import "../styles/global.css";
+import AnswerQuestion2 from "../components/AnswerQuestion";
+
+interface GetAnswer {
+  answerId: number;
+  answerText: string;
+  score: number;
+  feedback: string;
+  nextSteps: string;
+  questionId: number;
+  questionText: string;
+  loId: number;
+  loName: string;
+  loDescription: string;
+  chapterId: number;
+  chapterNum: number;
+  chapterName: string;
+  titleId: number;
+  titleName: string;
+  author: string;
+}
+
+const db = new Database("data/aiteacher.db", { strict: true });
+db.exec("PRAGMA journal_mode = WAL;");
+const answerId = Astro.url.searchParams.get("answerId");
+if (!answerId || !answerId.match(/^\d+$/)) {
+  console.error("No answerId provided");
+  return new Response("No answerId provided", { status: 400 });
+}
+const data = db
+  .query<
+    GetAnswer,
+    { answerId: number }
+  >(["SELECT a.rowid answerId, a.text answerText, a.score, a.feedback, a.nextSteps,", "q.rowid questionId, q.text questionText,", "lo.rowid loId, lo.name loName, lo.description loDescription, lo.chapterId,", "c.num chapterNum, c.name chapterName, t.name titleName, t.author author", "FROM answers a", "JOIN questions q ON a.questionId = q.rowid", "JOIN learningObjectives lo on q.loId = lo.rowid", "JOIN chapters c ON lo.chapterId = c.rowid", "JOIN titles t ON c.titleId = t.rowid", "WHERE a.rowid = :answerId and lo.userId = 1"].join(" "))
+  .get({ answerId: +answerId });
+if (!data) {
+  console.error("Answer not found");
+  return new Response("Answer not found", { status: 404 });
+}
+const answer = {
+  rowid: data.answerId,
+  text: data.answerText,
+  score: data.score,
+  feedback: data.feedback,
+  nextSteps: JSON.parse(data.nextSteps) as string[],
+};
+---
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width" />
+    <meta name="generator" content={Astro.generator} />
+    <title>AI Teacher</title>
+  </head>
+  <body>
+    <h1>{data.titleName} by {data.author}</h1>
+    <h2>Chapter {data.chapterNum}: {data.chapterName}</h2>
+    <div>Learning Objective: {data.loName}</div>
+    <div>Question: {data.questionText}</div>
+    <AnswerQuestion2 client:only answer={answer} />
+  </body>
+</html>

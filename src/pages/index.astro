@@ -7,17 +7,27 @@ import type { Chapter, LO, Title } from "../types";
 const db = new Database("data/aiteacher.db", { strict: true });
 db.exec("PRAGMA journal_mode = WAL;");
 const title = db
-	.query<Title>("SELECT rowid, name, author FROM titles WHERE rowid = 2")
-	.get();
+	.query<Title, null>("SELECT rowid, name, author FROM titles WHERE rowid = 1")
+	.get(null);
+if (!title) {
+	console.error("No title found");
+	return new Response("No title found", { status: 404 });
+}
 const chapter = db
-	.query<Chapter>(
-		"SELECT rowid, num, name FROM chapters WHERE titleId = :titleId",
-	)
+	.query<
+		Chapter,
+		{ titleId: number }
+	>("SELECT rowid, num, name FROM chapters WHERE titleId = :titleId")
 	.get({ titleId: title.rowid });
+if (!chapter) {
+	console.error("No chapter found");
+	return new Response("No chapter found", { status: 404 });
+}
 const los = db
-	.query<LO>(
-		"SELECT rowid, name, description FROM learningObjectives where userId = 1 and chapterId = :chapterId",
-	)
+	.query<
+		LO,
+		{ chapterId: number }
+	>("SELECT rowid, name, description FROM learningObjectives where userId = 1 and chapterId = :chapterId")
 	.all({ chapterId: chapter.rowid });
 ---
 

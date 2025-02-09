@@ -6,12 +6,14 @@ export interface Title {
 
 export interface Chapter {
 	rowid: number;
+	titleId: number;
 	num: number;
 	name: string;
 }
 
 export interface LO {
 	rowid: number;
+	chapterId: number;
 	name: string;
 	description: string;
 }
@@ -19,4 +21,12 @@ export interface LO {
 export interface Question {
 	rowid: number;
 	text: string;
+}
+
+export interface Answer {
+	rowid: number;
+	text: string;
+	score: number;
+	feedback: string;
+	nextSteps: string[];
 }
