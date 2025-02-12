@@ -1,5 +1,3 @@
-export const prerender = false;
-
 import type { APIRoute } from "astro";
 import { string } from "astro:schema";
 import { Database } from "bun:sqlite";

@@ -1,5 +1,3 @@
-export const prerender = false;
-
 import { Database } from "bun:sqlite";
 import { zodResponseFormat } from "openai/helpers/zod";
 import { z } from "zod";

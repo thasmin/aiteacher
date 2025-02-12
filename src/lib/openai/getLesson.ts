@@ -1,5 +1,3 @@
-export const prerender = false;
-
 import { zodResponseFormat } from "openai/helpers/zod";
 import { z } from "zod";
 import openai from "./common";

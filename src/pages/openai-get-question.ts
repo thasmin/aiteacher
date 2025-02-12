@@ -1,5 +1,3 @@
-export const prerender = false;
-
 import { Database } from "bun:sqlite";
 import type { APIRoute } from "astro";
 import getQuestion from "../lib/openai/getQuestion";
