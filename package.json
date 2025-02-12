@@ -19,6 +19,7 @@
     "astro": "^5.2.3",
     "dompurify": "^3.2.4",
     "marked": "^15.0.6",
+    "nodemailer": "^6.10.0",
     "openai": "^4.82.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
@@ -27,7 +28,8 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^1.9.4",
-    "@types/bun": "^1.2.2"
+    "@types/bun": "^1.2.2",
+    "@types/nodemailer": "^6.4.17"
   },
   "trustedDependencies": [
     "@biomejs/biome"

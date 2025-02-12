@@ -1,7 +1,7 @@
 import * as arctic from "arctic";
 import type { APIRoute } from "astro";
 import { Database } from "bun:sqlite";
-import { randomUUID } from "node:crypto";
+import { createSessionCookie } from "../../../lib/utils";
 
 interface FBUser {
 	id: string;
@@ -73,20 +73,7 @@ export const GET: APIRoute = async (context) => {
 				],
 			);
 		})(userId);
-
-		const sessionId = randomUUID();
-		const sessionExpires = new Date(Date.now() + 1000 * 60 * 60 * 24 * 7);
-		db.exec(
-			"INSERT INTO sessions(userId, sessionId, expires) VALUES(?, ?, ?)",
-			[userId, sessionId, sessionExpires.toISOString()],
-		);
-		context.cookies.set("aitSession", sessionId, {
-			path: "/",
-			httpOnly: true,
-			secure: process.env.NODE_ENV === "production",
-			sameSite: "lax",
-			expires: sessionExpires,
-		});
+		createSessionCookie(context, userId);
 	} catch (e) {
 		console.error(e);
 		if (e instanceof arctic.UnexpectedErrorResponseBodyError) {

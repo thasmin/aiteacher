@@ -5,10 +5,11 @@ CREATE TABLE questions(loId integer NOT NULL, userId integer NOT NULL, text text
 CREATE TABLE answers(questionId integer NOT NULL, userId integer NOT NULL, text text NOT NULL, score integer, feedback text, nextSteps text, foreign key(questionId) references questions(rowid));
 CREATE TABLE lessons(answerId integer NOT NULL, step integer NOT NULL, userId integer NOT NULL, text text NOT NULL, foreign key(answerId) references answers(rowid));
 CREATE UNIQUE INDEX lessons_answerId_step_userId_unique ON lessons(answerId, step, userId);
-CREATE TABLE users(rowid integer PRIMARY KEY, name text NOT NULL, email text NOT NULL);
+CREATE TABLE users(name text NOT NULL, email text NOT NULL);
 CREATE UNIQUE INDEX users_email_unique ON users(email);
-CREATE TABLE oauth(rowid integer PRIMARY KEY, userId integer NOT NULL, provider text NOT NULL, accessToken text NOT NULL, refreshToken text, expires number, picture text NOT NULL, foreign key(userId) references users(rowid));
-CREATE TABLE sessions(rowid integer PRIMARY KEY, userId integer NOT NULL, sessionId text NOT NULL, expires number NOT NULL, foreign key(userId) references users(rowid));
+CREATE TABLE oauth(userId integer NOT NULL, provider text NOT NULL, accessToken text NOT NULL, refreshToken text, expires number, picture text NOT NULL, foreign key(userId) references users(rowid));
+CREATE TABLE sessions(userId integer NOT NULL, sessionId text NOT NULL, expires number NOT NULL, foreign key(userId) references users(rowid));
+CREATE TABLE loginTokens(userId integer NOT NULL, token text NOT NULL, expires number NOT NULL, foreign key(userId) references users(rowid));
 
 INSERT INTO titles(name, author) VALUES('Harry Potter and the Sorcerer''s Stone', 'J.K. Rowling');
 INSERT INTO chapters(titleid, num, name) SELECT rowid, 1, 'The Boy Who Lived' FROM titles;

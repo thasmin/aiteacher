@@ -70,13 +70,14 @@ const scopes = ["public_profile", "email"];
 const facebookLoginUrl = facebook.createAuthorizationURL(state, scopes);
 
 const sessionId = Astro.cookies.get("aitSession");
+let user: { rowid: string; name: string } | null = null;
 if (sessionId) {
-	const userId = db
+	user = db
 		.query<
-			{ userId: string },
+			{ rowid: string; name: string },
 			{ sessionId: string }
-		>("SELECT userId FROM sessions WHERE sessionId = :sessionId")
-		.get({ sessionId: sessionId.value })?.userId;
+		>("SELECT u.rowid, u.name FROM sessions s JOIN users u WHERE sessionId = :sessionId")
+		.get({ sessionId: sessionId.value });
 }
 ---
 
@@ -98,9 +99,29 @@ if (sessionId) {
 		<LoList client:load chapterId={pageData.chapterId} los={los} />
 
 		<div class="mt-2">
+			{
+				user && (
+					<div>
+						Logged in as {user.name}{" "}
+						<a href="/api/auth/logout" class="rounded border p-1">
+							Logout
+						</a>
+					</div>
+				)
+			}
+			{!user && <div>Not logged in</div>}
+		</div>
+
+		<div class="mt-2">
 			<a href={facebookLoginUrl} class="border rounded p-1">
 				Login with Facebook
 			</a>
 		</div>
+
+		<form action="/api/auth/login" method="post" class="mt-2">
+			<label for="email">Email</label>
+			<input id="email" type="text" name="email" class="border rounded p-1" />
+			<button type="submit" class="border rounded p-1">Login with Email</button>
+		</form>
 	</body>
 </html>
