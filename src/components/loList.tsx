@@ -1,6 +1,5 @@
-import React from "react";
+import { scoreToGrade } from "../lib/clientUtils";
 import type { LO } from "../types";
-import { scoreToGrade } from "../lib/utils";
 
 interface Props {
   chapterId: number;
@@ -36,7 +35,7 @@ export default function LoList({ chapterId, los }: Props) {
         <tbody>
           {
             los.map((lo, index) => (
-              <tr key={lo.name} className={index % 2 === 0 ? "bg-blue-100" : ""}>
+              <tr key={lo.rowid} className={index % 2 === 0 ? "bg-blue-100" : ""}>
                 <td className="min-w-8 text-center">{index + 1}</td>
                 <td>
                   <b>{lo.name}</b>

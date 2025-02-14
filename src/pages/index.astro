@@ -3,14 +3,18 @@ import * as arctic from "arctic";
 import { Database } from "bun:sqlite";
 import LoList from "../components/loList";
 import "../styles/global.css";
+import { getUser } from "../lib/utils";
 
-interface IndexData {
-	rowid: number;
+interface TitleData {
+	titleId: number;
 	titleName: string;
 	author: string;
 	chapterId: number;
 	chapterNum: number;
 	chapterName: string;
+}
+
+interface IndexData {
 	loId: number;
 	loName: string;
 	loDescription: string;
@@ -19,35 +23,44 @@ interface IndexData {
 	score: number | null;
 }
 
+const user = getUser(Astro.cookies.get("aitSession")?.value ?? null);
+
 const db = new Database("data/aiteacher.db", { strict: true });
 db.exec("PRAGMA journal_mode = WAL;");
-const data = db
-	.query<IndexData, null>(
-		`SELECT t.rowid, t.name titleName, author, c.rowid chapterId, c.num chapterNum, c.name chapterName,
-		lo.rowid loId, lo.name loName, lo.description loDescription, q.rowid questionId, a.rowid answerId, a.score
+
+const titleId = 1;
+const chapterId = 1;
+const titleData = db
+	.query<
+		TitleData,
+		{ titleId: number; chapterId: number }
+	>("SELECT t.rowid, t.name titleName, author, c.rowid chapterId FROM titles t JOIN chapters c ON c.titleId = t.rowid WHERE t.rowid = :titleId AND c.rowid = :chapterId")
+	.get({ titleId, chapterId });
+if (!titleData) {
+	console.error("No title data found");
+	return new Response("No title data found", { status: 404 });
+}
+let data: IndexData[] = [];
+if (user) {
+	data = db
+		.query<IndexData, { titleId: number; chapterId: number; userId: number }>(
+			`WITH scores AS (
+  SELECT a.rowid answerId, questionId, loId, score FROM answers a JOIN questions q ON a.questionId = q.rowid
+	GROUP BY a.questionId ORDER BY a.rowid DESC
+)
+SELECT lo.rowid loId, lo.name loName, lo.description loDescription, scores.questionId, scores.answerId, scores.score
 	FROM titles t
 	JOIN chapters c on c.titleId = t.rowid
-	LEFT JOIN learningObjectives lo on lo.chapterId = c.rowid
-	LEFT JOIN questions q on q.loId = lo.rowid
-	LEFT JOIN answers a on a.questionId = q.rowid
-	WHERE t.rowid = 1
-	ORDER BY c.num`,
-	)
-	.all(null);
-if (data.length === 0) {
-	console.error("No data found");
-	return new Response("No data found", { status: 404 });
+	JOIN learningObjectives lo on lo.chapterId = c.rowid
+	LEFT JOIN scores ON scores.loId = lo.rowid
+	WHERE t.rowid = :titleId AND chapterId = :chapterId AND lo.userId = :userId
+	ORDER BY lo.rowid`,
+		)
+		.all({ titleId, chapterId, userId: user.rowid });
 }
-const pageData = {
-	title: data[0].titleName,
-	author: data[0].author,
-	chapterId: data[0].chapterId,
-	chapterNum: data[0].chapterNum,
-	chapterName: data[0].chapterName,
-};
 const los = data.map((d) => ({
 	rowid: d.loId,
-	chapterId: d.chapterId,
+	chapterId: chapterId,
 	name: d.loName,
 	description: d.loDescription,
 	answerId: d.answerId,
@@ -68,17 +81,6 @@ const facebook = new arctic.Facebook(
 const state = arctic.generateState();
 const scopes = ["public_profile", "email"];
 const facebookLoginUrl = facebook.createAuthorizationURL(state, scopes);
-
-const sessionId = Astro.cookies.get("aitSession");
-let user: { rowid: string; name: string } | null = null;
-if (sessionId) {
-	user = db
-		.query<
-			{ rowid: string; name: string },
-			{ sessionId: string }
-		>("SELECT u.rowid, u.name FROM sessions s JOIN users u WHERE sessionId = :sessionId")
-		.get({ sessionId: sessionId.value });
-}
 ---
 
 <html lang="en">
@@ -90,13 +92,13 @@ if (sessionId) {
 		<title>AI Teacher</title>
 	</head>
 	<body>
-		<h1>{pageData.title} by {pageData.author}</h1>
+		<h1>{titleData.titleName} by {titleData.author}</h1>
 		<h2>
-			Learning Objectives for Chapter {pageData.chapterNum}: {
-				pageData.chapterName
+			Learning Objectives for Chapter {titleData.chapterNum}: {
+				titleData.chapterName
 			}
 		</h2>
-		<LoList client:load chapterId={pageData.chapterId} los={los} />
+		<LoList client:load chapterId={titleData.chapterId} los={los} />
 
 		<div class="mt-2">
 			{

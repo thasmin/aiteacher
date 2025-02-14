@@ -2,15 +2,6 @@ import { randomUUID } from "node:crypto";
 import { Database } from "bun:sqlite";
 import type { AstroCookies } from "astro";
 
-export const scoreToGrade = (score: number | null) => {
-	if (score === null) return "";
-	if (score >= 90) return "A";
-	if (score >= 80) return "B";
-	if (score >= 70) return "C";
-	if (score >= 60) return "D";
-	return "F";
-};
-
 export const getChapterContent = async (chapter: {
 	titleId: number;
 	num: number;
@@ -42,4 +33,14 @@ export const createSessionCookie = (
 		expires: sessionExpires,
 	});
 	return sessionId;
+};
+
+export const getUser = (sessionId: string | null) => {
+	if (!sessionId || sessionId.length === 0) return null;
+	const db = new Database("data/aiteacher.db", { strict: true });
+	return db
+		.query<{ rowid: number; name: string }, { sessionId: string }>(
+			"SELECT u.rowid, u.name FROM sessions s JOIN users u WHERE sessionId = :sessionId",
+		)
+		.get({ sessionId });
 };

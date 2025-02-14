@@ -1,5 +1,5 @@
+import { scoreToGrade } from "../lib/clientUtils";
 import type { Answer } from "../types";
-import { scoreToGrade } from "../lib/utils";
 
 export default function AnswerQuestion({ answer }: { answer: Answer }) {
   const handleRefresh = () => {
