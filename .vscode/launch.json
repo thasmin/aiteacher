@@ -2,7 +2,7 @@
 	"version": "0.2.0",
 	"configurations": [
 		{
-			"command": "bun --bun run dev --port 7332",
+			"command": "bun --bun run dev",
 			"name": "Development server",
 			"request": "launch",
 			"type": "node-terminal"

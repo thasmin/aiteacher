@@ -1,5 +1,13 @@
 import { scoreToGrade } from "../lib/clientUtils";
-import type { LO } from "../types";
+
+interface LO {
+  rowid: number;
+  chapterId: number;
+  name: string;
+  description: string;
+  answerId: number | null;
+  score: number | null;
+}
 
 interface Props {
   chapterId: number;

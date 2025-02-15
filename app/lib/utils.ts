@@ -35,7 +35,7 @@ export const createSessionCookie = (
 	return sessionId;
 };
 
-export const getUser = (sessionId: string | null) => {
+export const getUser = (sessionId: string | null | undefined) => {
 	if (!sessionId || sessionId.length === 0) return null;
 	const db = new Database("data/aiteacher.db", { strict: true });
 	return db
