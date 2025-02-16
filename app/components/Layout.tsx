@@ -12,11 +12,16 @@ const Layout = ({ children, user }: Props) => {
 					<h1 className="text-3xl font-bold">AI Teacher</h1>
 				</Link>
 				<nav className="flex items-center gap-4">
-					<a href="/" className="border rounded p-1">
+					<Link to="/" className="border rounded p-1">
 						Home
-					</a>
+					</Link>
 					{user ? (
-						<div>Logged in as {user.name}</div>
+						<>
+							<div>Logged in as {user.name}</div>
+							<Link to="/logout" className="border rounded p-1">
+								Logout
+							</Link>
+						</>
 					) : (
 						<Link to="/login" className="border rounded p-1">
 							Login

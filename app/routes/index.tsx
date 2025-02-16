@@ -62,14 +62,6 @@ const loader = async () => {
 	return { user, title, los };
 };
 
-const filePath = "count.txt";
-
-async function readCount() {
-	return Number.parseInt(
-		(await Bun.file(filePath).exists()) ? await Bun.file(filePath).text() : "0",
-	);
-}
-
 export const Route = createFileRoute("/")({
 	component: Home,
 	loader,

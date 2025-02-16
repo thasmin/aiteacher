@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { Database } from "bun:sqlite";
-import type { AstroCookies } from "astro";
+import { setCookie } from "@tanstack/start/server";
 
 export const getChapterContent = async (chapter: {
 	titleId: number;
@@ -12,10 +12,7 @@ export const getChapterContent = async (chapter: {
 	return (await contentFile.exists()) ? await contentFile.text() : null;
 };
 
-export const createSessionCookie = (
-	context: { cookies: AstroCookies },
-	userId: number,
-) => {
+export const createSessionCookie = (userId: number) => {
 	const db = new Database("data/aiteacher.db", { strict: true });
 	db.exec("PRAGMA journal_mode = WAL;");
 	const sessionId = randomUUID();
@@ -25,14 +22,7 @@ export const createSessionCookie = (
 		sessionId,
 		sessionExpires.toISOString(),
 	]);
-	context.cookies.set("aitSession", sessionId, {
-		path: "/",
-		httpOnly: true,
-		secure: process.env.NODE_ENV === "production",
-		sameSite: "lax",
-		expires: sessionExpires,
-	});
-	return sessionId;
+	return { sessionId, sessionExpires };
 };
 
 export const getUser = (sessionId: string | null | undefined) => {

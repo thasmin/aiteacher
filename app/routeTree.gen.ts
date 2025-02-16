@@ -12,17 +12,25 @@
 
 import { Route as rootRoute } from './routes/__root'
 import { Route as NewQuestionImport } from './routes/new-question'
+import { Route as LogoutImport } from './routes/logout'
 import { Route as LoginImport } from './routes/login'
 import { Route as LessonImport } from './routes/lesson'
 import { Route as FeedbackImport } from './routes/feedback'
 import { Route as AskQuestionImport } from './routes/ask-question'
 import { Route as IndexImport } from './routes/index'
+import { Route as MagicCodeImport } from './routes/magic.$code'
 
 // Create/Update Routes
 
 const NewQuestionRoute = NewQuestionImport.update({
   id: '/new-question',
   path: '/new-question',
+  getParentRoute: () => rootRoute,
+} as any)
+
+const LogoutRoute = LogoutImport.update({
+  id: '/logout',
+  path: '/logout',
   getParentRoute: () => rootRoute,
 } as any)
 
@@ -53,6 +61,12 @@ const AskQuestionRoute = AskQuestionImport.update({
 const IndexRoute = IndexImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRoute,
+} as any)
+
+const MagicCodeRoute = MagicCodeImport.update({
+  id: '/magic/$code',
+  path: '/magic/$code',
   getParentRoute: () => rootRoute,
 } as any)
 
@@ -95,11 +109,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginImport
       parentRoute: typeof rootRoute
     }
+    '/logout': {
+      id: '/logout'
+      path: '/logout'
+      fullPath: '/logout'
+      preLoaderRoute: typeof LogoutImport
+      parentRoute: typeof rootRoute
+    }
     '/new-question': {
       id: '/new-question'
       path: '/new-question'
       fullPath: '/new-question'
       preLoaderRoute: typeof NewQuestionImport
+      parentRoute: typeof rootRoute
+    }
+    '/magic/$code': {
+      id: '/magic/$code'
+      path: '/magic/$code'
+      fullPath: '/magic/$code'
+      preLoaderRoute: typeof MagicCodeImport
       parentRoute: typeof rootRoute
     }
   }
@@ -113,7 +141,9 @@ export interface FileRoutesByFullPath {
   '/feedback': typeof FeedbackRoute
   '/lesson': typeof LessonRoute
   '/login': typeof LoginRoute
+  '/logout': typeof LogoutRoute
   '/new-question': typeof NewQuestionRoute
+  '/magic/$code': typeof MagicCodeRoute
 }
 
 export interface FileRoutesByTo {
@@ -122,7 +152,9 @@ export interface FileRoutesByTo {
   '/feedback': typeof FeedbackRoute
   '/lesson': typeof LessonRoute
   '/login': typeof LoginRoute
+  '/logout': typeof LogoutRoute
   '/new-question': typeof NewQuestionRoute
+  '/magic/$code': typeof MagicCodeRoute
 }
 
 export interface FileRoutesById {
@@ -132,7 +164,9 @@ export interface FileRoutesById {
   '/feedback': typeof FeedbackRoute
   '/lesson': typeof LessonRoute
   '/login': typeof LoginRoute
+  '/logout': typeof LogoutRoute
   '/new-question': typeof NewQuestionRoute
+  '/magic/$code': typeof MagicCodeRoute
 }
 
 export interface FileRouteTypes {
@@ -143,7 +177,9 @@ export interface FileRouteTypes {
     | '/feedback'
     | '/lesson'
     | '/login'
+    | '/logout'
     | '/new-question'
+    | '/magic/$code'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -151,7 +187,9 @@ export interface FileRouteTypes {
     | '/feedback'
     | '/lesson'
     | '/login'
+    | '/logout'
     | '/new-question'
+    | '/magic/$code'
   id:
     | '__root__'
     | '/'
@@ -159,7 +197,9 @@ export interface FileRouteTypes {
     | '/feedback'
     | '/lesson'
     | '/login'
+    | '/logout'
     | '/new-question'
+    | '/magic/$code'
   fileRoutesById: FileRoutesById
 }
 
@@ -169,7 +209,9 @@ export interface RootRouteChildren {
   FeedbackRoute: typeof FeedbackRoute
   LessonRoute: typeof LessonRoute
   LoginRoute: typeof LoginRoute
+  LogoutRoute: typeof LogoutRoute
   NewQuestionRoute: typeof NewQuestionRoute
+  MagicCodeRoute: typeof MagicCodeRoute
 }
 
 const rootRouteChildren: RootRouteChildren = {
@@ -178,7 +220,9 @@ const rootRouteChildren: RootRouteChildren = {
   FeedbackRoute: FeedbackRoute,
   LessonRoute: LessonRoute,
   LoginRoute: LoginRoute,
+  LogoutRoute: LogoutRoute,
   NewQuestionRoute: NewQuestionRoute,
+  MagicCodeRoute: MagicCodeRoute,
 }
 
 export const routeTree = rootRoute
@@ -196,7 +240,9 @@ export const routeTree = rootRoute
         "/feedback",
         "/lesson",
         "/login",
-        "/new-question"
+        "/logout",
+        "/new-question",
+        "/magic/$code"
       ]
     },
     "/": {
@@ -214,8 +260,14 @@ export const routeTree = rootRoute
     "/login": {
       "filePath": "login.tsx"
     },
+    "/logout": {
+      "filePath": "logout.tsx"
+    },
     "/new-question": {
       "filePath": "new-question.tsx"
+    },
+    "/magic/$code": {
+      "filePath": "magic.$code.tsx"
     }
   }
 }
