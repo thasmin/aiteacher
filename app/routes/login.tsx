@@ -1,17 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { createServerFn } from "@tanstack/start";
 import Layout from "../components/Layout";
-import { getFacebookLoginUrl } from "../lib/oauth";
 import { sendMagicLink } from "../lib/serverFns";
-
-const getFBLoginUrl = createServerFn({
-	method: "GET",
-}).handler(async () => (await getFacebookLoginUrl())?.toString());
+import { getFacebookLoginUrl } from "../lib/auth/facebook";
 
 export const Route = createFileRoute("/login")({
 	component: RouteComponent,
 	loader: async () => ({
-		fbLoginUrl: await getFBLoginUrl(),
+		fbLoginUrl: await getFacebookLoginUrl(),
 	}),
 });
 
