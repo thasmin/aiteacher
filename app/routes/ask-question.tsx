@@ -64,7 +64,10 @@ export const Route = createFileRoute("/ask-question")({
 			loadTitle({ data: chapterId }),
 			loadLO({ data: loId }),
 		]);
-		if (!title) throw redirect({ href: "/" });
+		if (!title || !question || !lo) {
+			console.error("Title, question, or lo not found");
+			throw redirect({ href: "/" });
+		}
 		return { user, title, question, lo };
 	},
 });
