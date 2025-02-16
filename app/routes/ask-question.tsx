@@ -18,12 +18,9 @@ interface GetQuestion {
 	numLessons: number;
 }
 
-const loadLOArgs = z.object({
-	loId: z.number(),
-});
 const loadLO = createServerFn({ method: "GET" })
-	.validator((data: unknown) => loadLOArgs.parse(data))
-	.handler(async (ctx) => {
+	.validator((data: number) => data)
+	.handler(async ({ data: loId }) => {
 		const db = new Database("data/aiteacher.db", { strict: true });
 		db.exec("PRAGMA journal_mode = WAL;");
 		const sql = [
@@ -35,9 +32,7 @@ const loadLO = createServerFn({ method: "GET" })
 			"LEFT JOIN answers a ON q.rowid = a.questionId",
 			"WHERE lo.rowid = :loId",
 		].join(" ");
-		const data = db
-			.query<GetQuestion, { loId: number }>(sql)
-			.get({ loId: ctx.data.loId });
+		const data = db.query<GetQuestion, { loId: number }>(sql).get({ loId });
 		if (!data) {
 			console.error("Learning objective not found");
 			return { question: null, lo: null };
@@ -67,7 +62,7 @@ export const Route = createFileRoute("/ask-question")({
 		if (!user) throw redirect({ href: "/login" });
 		const [title, { question, lo }] = await Promise.all([
 			loadTitle({ data: chapterId }),
-			loadLO({ data: { loId } }),
+			loadLO({ data: loId }),
 		]);
 		if (!title) throw redirect({ href: "/" });
 		return { user, title, question, lo };
