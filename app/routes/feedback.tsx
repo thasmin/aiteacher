@@ -42,7 +42,12 @@ const loadAnswer = createServerFn({ method: "GET" })
 			return null;
 		}
 		return {
-			...data,
+			answerId: data.answerId,
+			text: data.answerText,
+			loName: data.loName,
+			questionText: data.questionText,
+			score: data.score,
+			feedback: data.feedback,
 			nextSteps: JSON.parse(data.nextSteps) as string[],
 		};
 	});

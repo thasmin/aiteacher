@@ -1,10 +1,18 @@
 import { Link } from "@tanstack/react-router";
 import { scoreToGrade } from "../lib/clientUtils";
-import type { Answer } from "../types";
 
+interface Answer {
+	answerId: number;
+	text: string;
+	score: number;
+	feedback: string;
+	nextSteps: string[];
+}
 export default function AnswerQuestion({ answer }: { answer: Answer }) {
 	const handleRefresh = () => {
-		fetch(`/openai-get-feedback?answerId=${encodeURIComponent(answer.rowid)}`)
+		fetch(
+			`/openai-get-feedback?answerId=${encodeURIComponent(answer.answerId)}`,
+		)
 			.then((response) => response.json())
 			.then((data: { result: "ok" | "error" }) => {
 				if (data.result === "ok") location.reload();
