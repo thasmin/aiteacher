@@ -83,7 +83,7 @@ function RouteComponent() {
 			/>
 			<div className="mt-3">
 				<Link
-					to="/ask-question"
+					to="/new-question"
 					search={{ loId: state.lesson.loId }}
 					className="border rounded p-1"
 				>
