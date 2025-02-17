@@ -12,6 +12,11 @@ export interface GetLesson {
 	loName: string;
 	loDescription: string;
 	chapterId: number;
+	chapterNum: number;
+	chapterName: string;
+	titleId: number;
+	titleName: string;
+	author: string;
 	lessonId: number | null;
 	lessonText: string | null;
 }
@@ -23,10 +28,13 @@ export function getDBLesson(answerId: number, step: number) {
 		"SELECT a.rowid answerId, a.text answerText, a.score, a.feedback, a.nextSteps,",
 		"q.rowid questionId, q.text questionText,",
 		"lo.rowid loId, lo.name loName, lo.description loDescription, lo.chapterId,",
+		"c.num chapterNum, c.name chapterName, t.name titleName, t.author author,",
 		"l.rowid lessonId, l.text lessonText",
 		"FROM answers a",
 		"JOIN questions q ON a.questionId = q.rowid",
 		"JOIN learningObjectives lo on q.loId = lo.rowid",
+		"JOIN chapters c ON lo.chapterId = c.rowid",
+		"JOIN titles t ON c.titleId = t.rowid",
 		"LEFT JOIN lessons l ON a.rowid = l.answerId AND step = :step",
 		"WHERE a.rowid = :answerId and a.userId = 1",
 	].join(" ");

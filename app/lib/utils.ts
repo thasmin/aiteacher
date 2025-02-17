@@ -6,9 +6,7 @@ export const getChapterContent = async (chapter: {
 	titleId: number;
 	num: number;
 }) => {
-	const contentFile = Bun.file(
-		`./src/titles/${chapter.titleId}/${chapter.num}.md`,
-	);
+	const contentFile = Bun.file(`./titles/${chapter.titleId}/${chapter.num}.md`);
 	return (await contentFile.exists()) ? await contentFile.text() : null;
 };
 

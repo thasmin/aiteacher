@@ -2,8 +2,12 @@ import { Database } from "bun:sqlite";
 import { zodResponseFormat } from "openai/helpers/zod";
 import { z } from "zod";
 import openai from "./common";
-import type { Question } from "../../types";
 import { getChapterContent } from "../utils";
+
+interface Question {
+	rowid: number;
+	text: string;
+}
 
 const QuestionEvent = z.object({
 	question: z.object({
