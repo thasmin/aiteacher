@@ -1,5 +1,10 @@
 import { createServerFn } from "@tanstack/start";
-import * as arctic from "arctic";
+import {
+	ArcticFetchError,
+	Facebook,
+	generateState,
+	UnexpectedErrorResponseBodyError,
+} from "arctic";
 import { Database } from "bun:sqlite";
 import { z } from "zod";
 import { createSessionCookie } from "../utils";
@@ -19,12 +24,12 @@ export const getFacebookLoginUrl = createServerFn({ method: "GET" }).handler(
 		}
 		const { FACEBOOK_APP_ID, FACEBOOK_APP_SECRET, FACEBOOK_CALLBACK_URL } =
 			env.data;
-		const facebook = new arctic.Facebook(
+		const facebook = new Facebook(
 			FACEBOOK_APP_ID,
 			FACEBOOK_APP_SECRET,
 			FACEBOOK_CALLBACK_URL,
 		);
-		const state = arctic.generateState();
+		const state = generateState();
 		const scopes = ["public_profile", "email"];
 		return facebook.createAuthorizationURL(state, scopes).toString();
 	},
@@ -58,7 +63,7 @@ export const facebookCallback = createServerFn({ method: "GET" })
 		}
 		const { FACEBOOK_APP_ID, FACEBOOK_APP_SECRET, FACEBOOK_CALLBACK_URL } =
 			env.data;
-		const facebook = new arctic.Facebook(
+		const facebook = new Facebook(
 			FACEBOOK_APP_ID,
 			FACEBOOK_APP_SECRET,
 			FACEBOOK_CALLBACK_URL,
@@ -104,12 +109,12 @@ export const facebookCallback = createServerFn({ method: "GET" })
 			return createSessionCookie(userId);
 		} catch (e) {
 			console.error(e);
-			if (e instanceof arctic.UnexpectedErrorResponseBodyError) {
+			if (e instanceof UnexpectedErrorResponseBodyError) {
 				// Invalid authorization code, credentials, or redirect URI
 				const responseBody = e.data;
 				console.error(responseBody);
 			}
-			if (e instanceof arctic.ArcticFetchError) {
+			if (e instanceof ArcticFetchError) {
 				// Failed to call `fetch()`
 				const cause = e.cause;
 				console.error(cause);

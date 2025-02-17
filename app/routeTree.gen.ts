@@ -19,6 +19,7 @@ import { Route as FeedbackImport } from './routes/feedback'
 import { Route as AskQuestionImport } from './routes/ask-question'
 import { Route as IndexImport } from './routes/index'
 import { Route as MagicCodeImport } from './routes/magic.$code'
+import { Route as AuthGooglecallbackImport } from './routes/auth/googlecallback'
 import { Route as AuthFbcallbackImport } from './routes/auth/fbcallback'
 
 // Create/Update Routes
@@ -68,6 +69,12 @@ const IndexRoute = IndexImport.update({
 const MagicCodeRoute = MagicCodeImport.update({
   id: '/magic/$code',
   path: '/magic/$code',
+  getParentRoute: () => rootRoute,
+} as any)
+
+const AuthGooglecallbackRoute = AuthGooglecallbackImport.update({
+  id: '/auth/googlecallback',
+  path: '/auth/googlecallback',
   getParentRoute: () => rootRoute,
 } as any)
 
@@ -137,6 +144,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthFbcallbackImport
       parentRoute: typeof rootRoute
     }
+    '/auth/googlecallback': {
+      id: '/auth/googlecallback'
+      path: '/auth/googlecallback'
+      fullPath: '/auth/googlecallback'
+      preLoaderRoute: typeof AuthGooglecallbackImport
+      parentRoute: typeof rootRoute
+    }
     '/magic/$code': {
       id: '/magic/$code'
       path: '/magic/$code'
@@ -158,6 +172,7 @@ export interface FileRoutesByFullPath {
   '/logout': typeof LogoutRoute
   '/new-question': typeof NewQuestionRoute
   '/auth/fbcallback': typeof AuthFbcallbackRoute
+  '/auth/googlecallback': typeof AuthGooglecallbackRoute
   '/magic/$code': typeof MagicCodeRoute
 }
 
@@ -170,6 +185,7 @@ export interface FileRoutesByTo {
   '/logout': typeof LogoutRoute
   '/new-question': typeof NewQuestionRoute
   '/auth/fbcallback': typeof AuthFbcallbackRoute
+  '/auth/googlecallback': typeof AuthGooglecallbackRoute
   '/magic/$code': typeof MagicCodeRoute
 }
 
@@ -183,6 +199,7 @@ export interface FileRoutesById {
   '/logout': typeof LogoutRoute
   '/new-question': typeof NewQuestionRoute
   '/auth/fbcallback': typeof AuthFbcallbackRoute
+  '/auth/googlecallback': typeof AuthGooglecallbackRoute
   '/magic/$code': typeof MagicCodeRoute
 }
 
@@ -197,6 +214,7 @@ export interface FileRouteTypes {
     | '/logout'
     | '/new-question'
     | '/auth/fbcallback'
+    | '/auth/googlecallback'
     | '/magic/$code'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -208,6 +226,7 @@ export interface FileRouteTypes {
     | '/logout'
     | '/new-question'
     | '/auth/fbcallback'
+    | '/auth/googlecallback'
     | '/magic/$code'
   id:
     | '__root__'
@@ -219,6 +238,7 @@ export interface FileRouteTypes {
     | '/logout'
     | '/new-question'
     | '/auth/fbcallback'
+    | '/auth/googlecallback'
     | '/magic/$code'
   fileRoutesById: FileRoutesById
 }
@@ -232,6 +252,7 @@ export interface RootRouteChildren {
   LogoutRoute: typeof LogoutRoute
   NewQuestionRoute: typeof NewQuestionRoute
   AuthFbcallbackRoute: typeof AuthFbcallbackRoute
+  AuthGooglecallbackRoute: typeof AuthGooglecallbackRoute
   MagicCodeRoute: typeof MagicCodeRoute
 }
 
@@ -244,6 +265,7 @@ const rootRouteChildren: RootRouteChildren = {
   LogoutRoute: LogoutRoute,
   NewQuestionRoute: NewQuestionRoute,
   AuthFbcallbackRoute: AuthFbcallbackRoute,
+  AuthGooglecallbackRoute: AuthGooglecallbackRoute,
   MagicCodeRoute: MagicCodeRoute,
 }
 
@@ -265,6 +287,7 @@ export const routeTree = rootRoute
         "/logout",
         "/new-question",
         "/auth/fbcallback",
+        "/auth/googlecallback",
         "/magic/$code"
       ]
     },
@@ -291,6 +314,9 @@ export const routeTree = rootRoute
     },
     "/auth/fbcallback": {
       "filePath": "auth/fbcallback.tsx"
+    },
+    "/auth/googlecallback": {
+      "filePath": "auth/googlecallback.tsx"
     },
     "/magic/$code": {
       "filePath": "magic.$code.tsx"
