@@ -67,7 +67,6 @@ export const Route = createFileRoute("/")({
 
 function Home() {
 	const state = Route.useLoaderData();
-	console.log("x", state);
 
 	return (
 		<Layout user={state.user}>

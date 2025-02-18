@@ -1,26 +1,18 @@
 import { Link } from "@tanstack/react-router";
-import {
-	loadSubscriptionUrl,
-	loadUserSubscribed,
-} from "../lib/stripeServerFns";
-import { useQuery } from "@tanstack/react-query";
+import { loadSubscriptionUrl } from "../lib/stripeServerFns";
 
 interface Props {
 	children: React.ReactNode;
-	user: { name: string } | null;
+	user: { name: string; isSubscribed: boolean } | null;
 }
 const Layout = ({ children, user }: Props) => {
-	const isSubscribedQuery = useQuery({
-		queryKey: ["isSubscribed"],
-		queryFn: () => {
-			loadUserSubscribed().then((x) => console.log("x", x));
-			return loadUserSubscribed();
-		},
-	});
 	const handleSubscribe = async () => {
-		console.log("handleSubscribe");
 		const url = await loadSubscriptionUrl();
-		console.log(url);
+		if (!url) {
+			console.error("No subscription url");
+			return;
+		}
+		window.location.href = url;
 	};
 	return (
 		<div className="flex flex-col min-h-screen">
@@ -35,7 +27,7 @@ const Layout = ({ children, user }: Props) => {
 					{user ? (
 						<>
 							<div>Logged in as {user.name}</div>
-							{isSubscribedQuery.data ? (
+							{user.isSubscribed ? (
 								<div>You are subscribed</div>
 							) : (
 								<div>

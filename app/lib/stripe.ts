@@ -1,6 +1,7 @@
 import { Database } from "bun:sqlite";
 import Stripe from "stripe";
 
+// TODO: cache
 export const isUserSubscribed = async (userId: number) => {
 	if (!process.env.STRIPE_SECRET_KEY) {
 		console.error("Missing Stripe secret key");
@@ -21,10 +22,13 @@ export const isUserSubscribed = async (userId: number) => {
 	if (!user.stripeCustomerId) return false;
 
 	const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
-	const subscription = await stripe.subscriptions.search({
-		query: `email:"${user.stripeCustomerId}"`,
+	const customer = await stripe.customers.retrieve(user.stripeCustomerId, {
+		expand: ["subscriptions"],
 	});
-	return subscription.data.some((s) => s.status === "active");
+	const subscriptions =
+		// @ts-ignore
+		customer.subscriptions as Stripe.ApiList<Stripe.Subscription>;
+	return subscriptions.data.some((s) => s.status === "active");
 };
 
 export const getSubscriptionUrl = async (userId: number) => {
@@ -46,29 +50,21 @@ export const getSubscriptionUrl = async (userId: number) => {
 	}
 
 	const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
-	let price = await stripe.prices.retrieve("price_monthly");
-	if (!price) {
-		price = await stripe.prices.create({
-			unit_amount: 1000,
-			currency: "usd",
-			product_data: {
-				name: "AI Teacher Monthly Subscription",
-			},
-		});
-	}
+	const price = await stripe.prices.retrieve("price_0QtsCTNr8ntSM9GQ72jiTpCm");
 	let customerId = user.stripeCustomerId;
-	if (!customerId) {
-		customerId = await stripe.customers.retrieve(user.email).then((c) => c?.id);
-	}
+	if (!customerId)
+		customerId = await stripe.customers
+			.search({ query: `email:"${user.email}"` })
+			.then((data) => data.data[0]?.id);
 	if (!customerId) {
 		customerId = await stripe.customers
 			.create({ email: user.email })
 			.then((c) => c?.id);
-		db.exec("UPDATE users SET stripe_customer_id = ? WHERE rowid = ?", [
-			customerId,
-			userId,
-		]);
 	}
+	db.exec("UPDATE users SET stripeCustomerId = ? WHERE rowid = ?", [
+		customerId,
+		userId,
+	]);
 	const session = await stripe.checkout.sessions.create({
 		customer: customerId,
 		mode: "subscription",
@@ -77,7 +73,7 @@ export const getSubscriptionUrl = async (userId: number) => {
 		line_items: [
 			{
 				quantity: 1,
-				price: "price_monthly",
+				price: price.id,
 			},
 		],
 		success_url: "http://localhost:7332/payment/success",
