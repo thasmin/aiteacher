@@ -3,6 +3,9 @@ import { Meta, Scripts } from "@tanstack/start";
 import { lazy, Suspense, type ReactNode } from "react";
 
 import appCss from "../lib/global.css?url";
+import { getCookie } from "@tanstack/start/server";
+import { getUser } from "../lib/utils";
+import { loadUser } from "../lib/serverFns";
 
 const TanStackRouterDevtools =
 	process.env.NODE_ENV === "production"
@@ -23,6 +26,9 @@ export const Route = createRootRoute({
 		],
 		links: [{ rel: "stylesheet", href: appCss }],
 	}),
+	beforeLoad: async () => {
+		return { user: await loadUser() };
+	},
 	component: RootComponent,
 });
 

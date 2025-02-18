@@ -1,8 +1,7 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
-import { c } from "vinxi/dist/types/lib/logger";
 import { z } from "zod";
 import Layout from "../components/Layout";
-import { loadTitle, loadUser } from "../lib/serverFns";
+import { loadTitle } from "../lib/serverFns";
 import { marked } from "marked";
 import { createServerFn } from "@tanstack/start";
 import { getDBLesson } from "../lib/db/lesson";
@@ -45,9 +44,8 @@ export const Route = createFileRoute("/lesson")({
 	component: RouteComponent,
 	validateSearch: (qs) => qsSchema.parse(qs),
 	loaderDeps: (opts) => opts.search,
-	loader: async ({ deps: { answerId, step } }) => {
+	loader: async ({ context: { user }, deps: { answerId, step } }) => {
 		const chapterId = 1;
-		const user = await loadUser();
 		if (!user) throw redirect({ href: "/login" });
 		const [title, lesson] = await Promise.all([
 			loadTitle({ data: chapterId }),

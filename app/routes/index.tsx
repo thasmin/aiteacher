@@ -4,7 +4,7 @@ import { createServerFn } from "@tanstack/start";
 import { z } from "zod";
 import Layout from "../components/Layout";
 import LoList from "../components/loList";
-import { loadTitle, loadUser } from "../lib/serverFns";
+import { loadTitle } from "../lib/serverFns";
 
 interface IndexData {
 	loId: number;
@@ -51,20 +51,17 @@ const loadLOs = createServerFn({ method: "GET" })
 		}));
 	});
 
-const loader = async () => {
-	const chapterId = 1;
-	const user = await loadUser();
-	if (!user) throw redirect({ href: "/login" });
-	const [title, los] = await Promise.all([
-		loadTitle({ data: chapterId }),
-		loadLOs({ data: { chapterId, userId: user?.rowid } }),
-	]);
-	return { user, title, los };
-};
-
 export const Route = createFileRoute("/")({
 	component: Home,
-	loader,
+	loader: async ({ context: { user } }) => {
+		const chapterId = 1;
+		if (!user) throw redirect({ href: "/login" });
+		const [title, los] = await Promise.all([
+			loadTitle({ data: chapterId }),
+			loadLOs({ data: { chapterId, userId: user?.rowid } }),
+		]);
+		return { user, title, los };
+	},
 });
 
 function Home() {

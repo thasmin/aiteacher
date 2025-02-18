@@ -1,6 +1,6 @@
 import { Database } from "bun:sqlite";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
-import { loadTitle, loadUser } from "../lib/serverFns";
+import { loadTitle } from "../lib/serverFns";
 import Layout from "../components/Layout";
 import AnswerQuestion from "../components/AnswerQuestion";
 import { createServerFn } from "@tanstack/start";
@@ -57,9 +57,8 @@ export const Route = createFileRoute("/feedback")({
 	component: RouteComponent,
 	validateSearch: (qs) => qsSchema.parse(qs),
 	loaderDeps: (opts) => opts.search,
-	loader: async ({ deps: { answerId } }) => {
+	loader: async ({ context: { user }, deps: { answerId } }) => {
 		const chapterId = 1;
-		const user = await loadUser();
 		if (!user) throw redirect({ href: "/login" });
 		const [title, answer] = await Promise.all([
 			loadTitle({ data: chapterId }),

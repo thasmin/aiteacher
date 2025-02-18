@@ -1,8 +1,8 @@
 import { Database } from "bun:sqlite";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import Layout from "../components/Layout";
-import { loadTitle, loadUser } from "../lib/serverFns";
-import { boolean, z } from "zod";
+import { loadTitle } from "../lib/serverFns";
+import { z } from "zod";
 import { createServerFn } from "@tanstack/start";
 import getQuestion from "../lib/openai/getQuestion";
 import AskQuestion from "../components/AskQuestion";
@@ -56,9 +56,8 @@ export const Route = createFileRoute("/ask-question")({
 	component: RouteComponent,
 	validateSearch: (qs) => qsSchema.parse(qs),
 	loaderDeps: (opts) => opts.search,
-	loader: async ({ deps: { loId } }) => {
+	loader: async ({ context: { user }, deps: { loId } }) => {
 		const chapterId = 1;
-		const user = await loadUser();
 		if (!user) throw redirect({ href: "/login" });
 		const [title, { question, lo }] = await Promise.all([
 			loadTitle({ data: chapterId }),
