@@ -10,6 +10,7 @@ CREATE UNIQUE INDEX users_email_unique ON users(email);
 CREATE TABLE oauth(userId integer NOT NULL, provider text NOT NULL, accessToken text NOT NULL, refreshToken text, expires number, picture text NOT NULL, foreign key(userId) references users(rowid));
 CREATE TABLE sessions(userId integer NOT NULL, sessionId text NOT NULL, expires number NOT NULL, foreign key(userId) references users(rowid));
 CREATE TABLE loginTokens(userId integer NOT NULL, token text NOT NULL, expires number NOT NULL, foreign key(userId) references users(rowid));
+ALTER TABLE users ADD COLUMN stripeCustomerId text;
 
 INSERT INTO titles(name, author) VALUES('Harry Potter and the Sorcerer''s Stone', 'J.K. Rowling');
 INSERT INTO chapters(titleid, num, name) SELECT rowid, 1, 'The Boy Who Lived' FROM titles;

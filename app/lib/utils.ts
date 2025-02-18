@@ -26,6 +26,7 @@ export const createSessionCookie = (userId: number) => {
 export const getUser = (sessionId: string | null | undefined) => {
 	if (!sessionId || sessionId.length === 0) return null;
 	const db = new Database("data/aiteacher.db", { strict: true });
+	db.exec("PRAGMA journal_mode = WAL;");
 	return db
 		.query<{ rowid: number; name: string }, { sessionId: string }>(
 			"SELECT u.rowid, u.name FROM sessions s JOIN users u WHERE sessionId = :sessionId",

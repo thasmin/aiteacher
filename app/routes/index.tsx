@@ -60,12 +60,14 @@ export const Route = createFileRoute("/")({
 			loadTitle({ data: chapterId }),
 			loadLOs({ data: { chapterId, userId: user?.rowid } }),
 		]);
+		if (!title) throw redirect({ href: "/" });
 		return { user, title, los };
 	},
 });
 
 function Home() {
 	const state = Route.useLoaderData();
+	console.log("x", state);
 
 	return (
 		<Layout user={state.user}>
@@ -76,9 +78,7 @@ function Home() {
 				Learning Objectives for Chapter {state.title?.chapterNum}:{" "}
 				{state.title?.chapterName}
 			</h2>
-			{state.title?.chapterId && (
-				<LoList chapterId={state.title?.chapterId} los={state.los} />
-			)}
+			<LoList chapterId={state.title.chapterId} los={state.los} />
 		</Layout>
 	);
 }

@@ -6,6 +6,7 @@ import appCss from "../lib/global.css?url";
 import { getCookie } from "@tanstack/start/server";
 import { getUser } from "../lib/utils";
 import { loadUser } from "../lib/serverFns";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const TanStackRouterDevtools =
 	process.env.NODE_ENV === "production"
@@ -32,10 +33,13 @@ export const Route = createRootRoute({
 	component: RootComponent,
 });
 
+const queryClient = new QueryClient();
 function RootComponent() {
 	return (
 		<RootDocument>
-			<Outlet />
+			<QueryClientProvider client={queryClient}>
+				<Outlet />
+			</QueryClientProvider>
 		</RootDocument>
 	);
 }
