@@ -8,6 +8,7 @@ import {
 import { Database } from "bun:sqlite";
 import { z } from "zod";
 import { createSessionCookie } from "../utils";
+import { setCookie } from "@tanstack/start/server";
 
 const envSchema = z.object({
 	FACEBOOK_APP_ID: z.string(),
@@ -106,7 +107,15 @@ export const facebookCallback = createServerFn({ method: "GET" })
 					],
 				);
 			})(userId);
-			return createSessionCookie(userId);
+			const session = createSessionCookie(userId);
+			if (session)
+				setCookie("aitSession", session.sessionId, {
+					path: "/",
+					httpOnly: true,
+					secure: process.env.NODE_ENV === "production",
+					sameSite: "lax",
+					expires: session.sessionExpires,
+				});
 		} catch (e) {
 			console.error(e);
 			if (e instanceof UnexpectedErrorResponseBodyError) {

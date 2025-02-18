@@ -1,5 +1,8 @@
 import { Link } from "@tanstack/react-router";
-import { loadSubscriptionUrl, loadUserSubscribed } from "../lib/stripe";
+import {
+	loadSubscriptionUrl,
+	loadUserSubscribed,
+} from "../lib/stripeServerFns";
 import { useQuery } from "@tanstack/react-query";
 
 interface Props {
@@ -10,11 +13,10 @@ const Layout = ({ children, user }: Props) => {
 	const isSubscribedQuery = useQuery({
 		queryKey: ["isSubscribed"],
 		queryFn: () => {
-			console.log("x");
+			loadUserSubscribed().then((x) => console.log("x", x));
 			return loadUserSubscribed();
 		},
 	});
-	console.log("isSubscribedQuery", isSubscribedQuery);
 	const handleSubscribe = async () => {
 		console.log("handleSubscribe");
 		const url = await loadSubscriptionUrl();

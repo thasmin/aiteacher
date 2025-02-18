@@ -1,16 +1,5 @@
-import { createServerFn } from "@tanstack/start";
 import { Database } from "bun:sqlite";
 import Stripe from "stripe";
-import { getCookie } from "vinxi/http";
-import { getUser } from "./utils";
-
-export const loadUserSubscribed = createServerFn({ method: "GET" }).handler(
-	() => {
-		const user = getUser(getCookie("aitSession"));
-		if (!user) return false;
-		return isUserSubscribed(user.rowid);
-	},
-);
 
 export const isUserSubscribed = async (userId: number) => {
 	if (!process.env.STRIPE_SECRET_KEY) {
@@ -38,13 +27,6 @@ export const isUserSubscribed = async (userId: number) => {
 	return subscription.data.some((s) => s.status === "active");
 };
 
-export const loadSubscriptionUrl = createServerFn({ method: "GET" }).handler(
-	() => {
-		const user = getUser(getCookie("aitSession"));
-		if (!user) return null;
-		return getSubscriptionUrl(user.rowid);
-	},
-);
 export const getSubscriptionUrl = async (userId: number) => {
 	if (!process.env.STRIPE_SECRET_KEY) {
 		console.error("Missing Stripe secret key");

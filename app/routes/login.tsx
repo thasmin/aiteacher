@@ -3,50 +3,43 @@ import Layout from "../components/Layout";
 import { sendMagicLink } from "../lib/serverFns";
 import { getFacebookLoginUrl } from "../lib/auth/facebook";
 import { getGoogleLoginUrl } from "../lib/auth/google";
-import { setCookie } from "@tanstack/start/server";
 
 export const Route = createFileRoute("/login")({
 	component: RouteComponent,
-	loader: async () => {
-		const [fbLoginUrl, google] = await Promise.all([
-			getFacebookLoginUrl(),
-			getGoogleLoginUrl(),
-		]);
-		if (google)
-			setCookie("aitGoogleCodeVerifier", google.codeVerifier, {
-				path: "/",
-				httpOnly: true,
-				secure: process.env.NODE_ENV === "production",
-				sameSite: "lax",
-				expires: new Date(Date.now() + 1000 * 60 * 60 * 24 * 7),
-			});
-		return {
-			fbLoginUrl,
-			googleLoginUrl: google?.url,
-		};
-	},
 });
 
 function RouteComponent() {
-	const state = Route.useLoaderData();
+	const handleFacebookLogin = async () => {
+		const url = await getFacebookLoginUrl();
+		if (url) window.location.href = url;
+	};
+
+	const handleGoogleLogin = async () => {
+		const url = await getGoogleLoginUrl();
+		if (url) window.location.href = url;
+	};
 
 	return (
 		<Layout user={null}>
-			{state.fbLoginUrl && (
-				<div className="mt-2">
-					<a href={state.fbLoginUrl} className="border rounded p-1">
-						Login with Facebook
-					</a>
-				</div>
-			)}
+			<div className="mt-2">
+				<button
+					type="button"
+					className="border rounded p-1"
+					onClick={handleFacebookLogin}
+				>
+					Login with Facebook
+				</button>
+			</div>
 
-			{state.googleLoginUrl && (
-				<div className="mt-2">
-					<a href={state.googleLoginUrl} className="border rounded p-1">
-						Login with Google
-					</a>
-				</div>
-			)}
+			<div className="mt-2">
+				<button
+					type="button"
+					className="border rounded p-1"
+					onClick={handleGoogleLogin}
+				>
+					Login with Google
+				</button>
+			</div>
 
 			<form
 				action={sendMagicLink.url}

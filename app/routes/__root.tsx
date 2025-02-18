@@ -3,10 +3,10 @@ import { Meta, Scripts } from "@tanstack/start";
 import { lazy, Suspense, type ReactNode } from "react";
 
 import appCss from "../lib/global.css?url";
-import { getCookie } from "@tanstack/start/server";
-import { getUser } from "../lib/utils";
 import { loadUser } from "../lib/serverFns";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { DefaultCatchBoundary } from "../components/DefaultCatchBoundary";
+import { NotFound } from "../components/NotFound";
 
 const TanStackRouterDevtools =
 	process.env.NODE_ENV === "production"
@@ -30,6 +30,14 @@ export const Route = createRootRoute({
 	beforeLoad: async () => {
 		return { user: await loadUser() };
 	},
+	errorComponent: (props) => {
+		return (
+			<RootDocument>
+				<DefaultCatchBoundary {...props} />
+			</RootDocument>
+		);
+	},
+	notFoundComponent: () => <NotFound />,
 	component: RootComponent,
 });
 

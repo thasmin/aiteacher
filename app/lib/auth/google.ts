@@ -9,7 +9,7 @@ import {
 } from "arctic";
 import { createServerFn } from "@tanstack/start";
 import { z } from "zod";
-import { deleteCookie, getCookie } from "@tanstack/start/server";
+import { deleteCookie, getCookie, setCookie } from "@tanstack/start/server";
 import { createSessionCookie } from "../utils";
 
 const envSchema = z.object({
@@ -38,7 +38,14 @@ export const getGoogleLoginUrl = createServerFn({ method: "GET" }).handler(
 		const url = google
 			.createAuthorizationURL(state, codeVerifier, scopes)
 			.toString();
-		return { url, codeVerifier };
+		setCookie("aitGoogleCodeVerifier", codeVerifier, {
+			path: "/",
+			httpOnly: true,
+			secure: process.env.NODE_ENV === "production",
+			sameSite: "lax",
+			expires: new Date(Date.now() + 1000 * 60 * 60 * 24 * 7),
+		});
+		return url;
 	},
 );
 
@@ -122,7 +129,15 @@ export const googleCallback = createServerFn({ method: "GET" })
 					],
 				);
 			})(userId);
-			return createSessionCookie(userId);
+			const session = createSessionCookie(userId);
+			if (session)
+				setCookie("aitSession", session.sessionId, {
+					path: "/",
+					httpOnly: true,
+					secure: process.env.NODE_ENV === "production",
+					sameSite: "lax",
+					expires: session.sessionExpires,
+				});
 		} catch (e) {
 			console.error(e);
 			if (e instanceof UnexpectedErrorResponseBodyError) {
