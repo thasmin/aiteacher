@@ -10,8 +10,8 @@
   },
   "dependencies": {
     "@tanstack/react-query": "^5.66.5",
-    "@tanstack/react-router": "^1.104.1",
-    "@tanstack/start": "^1.104.2",
+    "@tanstack/react-router": "^1.105.0",
+    "@tanstack/start": "^1.105.4",
     "arctic": "^3.2.4",
     "dompurify": "^3.2.4",
     "marked": "^15.0.6",
