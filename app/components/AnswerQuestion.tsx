@@ -52,6 +52,18 @@ export default function AnswerQuestion({ answer }: { answer: Answer }) {
 							Next Steps
 						</th>
 					</tr>
+					<tr>
+						<td className="p-2 text-center">
+							<Link
+								to="/flashcards"
+								search={{ answerId: answer.answerId }}
+								className="border rounded p-1"
+							>
+								View
+							</Link>
+						</td>
+						<td className="p-2">Flashcards</td>
+					</tr>
 					{answer.nextSteps.map((step, index) => (
 						<tr key={index} className={index % 2 === 0 ? "bg-blue-100" : ""}>
 							<td className="text-center p-2">
