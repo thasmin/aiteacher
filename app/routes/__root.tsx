@@ -1,5 +1,9 @@
-import { Outlet, createRootRoute } from "@tanstack/react-router";
-import { Meta, Scripts } from "@tanstack/start";
+import {
+	createRootRoute,
+	HeadContent,
+	Scripts,
+	Outlet,
+} from "@tanstack/react-router";
 import { lazy, Suspense, type ReactNode } from "react";
 
 import appCss from "../lib/global.css?url";
@@ -56,7 +60,7 @@ function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
 	return (
 		<html lang="en">
 			<head>
-				<Meta />
+				<HeadContent />
 			</head>
 			<body>
 				{children}
