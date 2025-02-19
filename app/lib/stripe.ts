@@ -5,7 +5,7 @@ import Stripe from "stripe";
 export const isUserSubscribed = async (userId: number) => {
 	if (!process.env.STRIPE_SECRET_KEY) {
 		console.error("Missing Stripe secret key");
-		return false;
+		return { isSubscribed: false };
 	}
 
 	const db = new Database("data/aiteacher.db", { strict: true });
@@ -17,18 +17,23 @@ export const isUserSubscribed = async (userId: number) => {
 		.get({ userId });
 	if (!user) {
 		console.error("Invalid userId");
-		return false;
+		return { isSubscribed: false };
 	}
-	if (!user.stripeCustomerId) return false;
+	if (!user.stripeCustomerId) return { isSubscribed: false };
 
 	const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
-	const customer = await stripe.customers.retrieve(user.stripeCustomerId, {
-		expand: ["subscriptions"],
+	const subscriptions = await stripe.subscriptions.list({
+		customer: user.stripeCustomerId,
+		status: "active",
 	});
-	const subscriptions =
-		// @ts-ignore
-		customer.subscriptions as Stripe.ApiList<Stripe.Subscription>;
-	return subscriptions.data.some((s) => s.status === "active");
+	const session = await stripe.billingPortal.sessions.create({
+		customer: user.stripeCustomerId,
+		return_url: process.env.WEBSITE_URL,
+	});
+	return {
+		isSubscribed: subscriptions.data.length > 0,
+		billingPortalUrl: session.url,
+	};
 };
 
 export const getSubscriptionUrl = async (userId: number) => {
@@ -76,8 +81,8 @@ export const getSubscriptionUrl = async (userId: number) => {
 				price: price.id,
 			},
 		],
-		success_url: "http://localhost:7332/payment/success",
-		cancel_url: "https://localhost:7332/payment/cancel",
+		success_url: process.env.WEBSITE_URL,
+		cancel_url: process.env.WEBSITE_URL,
 	});
 	return session.url;
 };

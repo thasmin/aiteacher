@@ -12,7 +12,7 @@ export const loadUser = createServerFn({
 }).handler(async () => {
 	const user = getUser(getCookie("aitSession") ?? null);
 	if (!user) return null;
-	return { ...user, isSubscribed: await isUserSubscribed(user.rowid) };
+	return { ...user, ...(await isUserSubscribed(user.rowid)) };
 });
 
 interface TitleData {

@@ -6,7 +6,7 @@ import { createServerFn } from "@tanstack/start";
 export const loadUserSubscribed = createServerFn({ method: "GET" }).handler(
 	() => {
 		const user = getUser(getCookie("aitSession"));
-		if (!user) return false;
+		if (!user) return null;
 		return isUserSubscribed(user.rowid);
 	},
 );

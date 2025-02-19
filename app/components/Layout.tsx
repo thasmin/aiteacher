@@ -3,7 +3,11 @@ import { loadSubscriptionUrl } from "../lib/stripeServerFns";
 
 interface Props {
 	children: React.ReactNode;
-	user: { name: string; isSubscribed: boolean } | null;
+	user: {
+		name: string;
+		isSubscribed: boolean;
+		billingPortalUrl?: string;
+	} | null;
 }
 const Layout = ({ children, user }: Props) => {
 	const handleSubscribe = async () => {
@@ -28,7 +32,9 @@ const Layout = ({ children, user }: Props) => {
 						<>
 							<div>Logged in as {user.name}</div>
 							{user.isSubscribed ? (
-								<div>You are subscribed</div>
+								<a href={user.billingPortalUrl} className="border rounded p-1">
+									Manage subscription
+								</a>
 							) : (
 								<div>
 									<div>You are not subscribed</div>
