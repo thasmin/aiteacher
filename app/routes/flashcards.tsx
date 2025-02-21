@@ -15,11 +15,10 @@ export const Route = createFileRoute("/flashcards")({
 	component: RouteComponent,
 	validateSearch: (qs) => qsSchema.parse(qs),
 	loaderDeps: (opts) => opts.search,
-	loader: async ({ context: { user }, deps: { answerId } }) => {
-		const chapterId = 1;
-		if (!user) throw redirect({ href: "/login" });
+	loader: async ({ context: { session, user }, deps: { answerId } }) => {
+		if (!session) throw redirect({ href: "/login" });
 		const [title, flashcardResult] = await Promise.all([
-			loadTitle({ data: chapterId }),
+			loadTitle({ data: session.chapterId }),
 			loadFlashcards({ data: answerId }),
 		]);
 		if (!title || !flashcardResult) {

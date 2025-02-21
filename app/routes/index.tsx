@@ -53,12 +53,11 @@ const loadLOs = createServerFn({ method: "GET" })
 
 export const Route = createFileRoute("/")({
 	component: Home,
-	loader: async ({ context: { user } }) => {
-		const chapterId = 1;
-		if (!user) throw redirect({ href: "/login" });
+	loader: async ({ context: { user, session } }) => {
+		if (!session) throw redirect({ href: "/login" });
 		const [title, los] = await Promise.all([
-			loadTitle({ data: chapterId }),
-			loadLOs({ data: { chapterId, userId: user?.rowid } }),
+			loadTitle({ data: session.chapterId }),
+			loadLOs({ data: { chapterId: session.chapterId, userId: user?.rowid } }),
 		]);
 		if (!title) throw redirect({ href: "/" });
 		return { user, title, los };

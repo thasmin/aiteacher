@@ -33,7 +33,10 @@ export const loadTitle = createServerFn({ method: "GET" })
 		db.exec("PRAGMA journal_mode = WAL;");
 		const titleData = db
 			.query<TitleData, { chapterId: number }>(
-				"SELECT t.rowid, t.name titleName, author, c.rowid chapterId FROM titles t JOIN chapters c ON c.titleId = t.rowid WHERE c.rowid = :chapterId",
+				[
+					"SELECT t.rowid, t.name titleName, author, c.rowid chapterId, c.num chapterNum, c.name chapterName",
+					"FROM titles t JOIN chapters c ON c.titleId = t.rowid WHERE c.rowid = :chapterId",
+				].join(" "),
 			)
 			.get({ chapterId: ctx.data });
 		if (!titleData) console.error("No title data found");

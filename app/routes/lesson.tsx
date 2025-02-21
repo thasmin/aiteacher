@@ -44,11 +44,10 @@ export const Route = createFileRoute("/lesson")({
 	component: RouteComponent,
 	validateSearch: (qs) => qsSchema.parse(qs),
 	loaderDeps: (opts) => opts.search,
-	loader: async ({ context: { user }, deps: { answerId, step } }) => {
-		const chapterId = 1;
-		if (!user) throw redirect({ href: "/login" });
+	loader: async ({ context: { session, user }, deps: { answerId, step } }) => {
+		if (!session) throw redirect({ href: "/login" });
 		const [title, lesson] = await Promise.all([
-			loadTitle({ data: chapterId }),
+			loadTitle({ data: session.chapterId }),
 			loadLesson({ data: { answerId, step } }),
 		]);
 		if (!title || !lesson) {

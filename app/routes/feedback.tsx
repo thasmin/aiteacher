@@ -57,11 +57,10 @@ export const Route = createFileRoute("/feedback")({
 	component: RouteComponent,
 	validateSearch: (qs) => qsSchema.parse(qs),
 	loaderDeps: (opts) => opts.search,
-	loader: async ({ context: { user }, deps: { answerId } }) => {
-		const chapterId = 1;
-		if (!user) throw redirect({ href: "/login" });
+	loader: async ({ context: { user, session }, deps: { answerId } }) => {
+		if (!session) throw redirect({ href: "/login" });
 		const [title, answer] = await Promise.all([
-			loadTitle({ data: chapterId }),
+			loadTitle({ data: session.chapterId }),
 			loadAnswer({ data: answerId }),
 		]);
 		if (!title || !answer) {

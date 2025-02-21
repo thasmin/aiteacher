@@ -56,11 +56,10 @@ export const Route = createFileRoute("/ask-question")({
 	component: RouteComponent,
 	validateSearch: (qs) => qsSchema.parse(qs),
 	loaderDeps: (opts) => opts.search,
-	loader: async ({ context: { user }, deps: { loId } }) => {
-		const chapterId = 1;
-		if (!user) throw redirect({ href: "/login" });
+	loader: async ({ context: { session, user }, deps: { loId } }) => {
+		if (!session) throw redirect({ href: "/login" });
 		const [title, { question, lo }] = await Promise.all([
-			loadTitle({ data: chapterId }),
+			loadTitle({ data: session.chapterId }),
 			loadLO({ data: loId }),
 		]);
 		if (!title || !question || !lo) {
