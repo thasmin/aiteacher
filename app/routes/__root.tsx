@@ -32,7 +32,8 @@ export const Route = createRootRoute({
 		links: [{ rel: "stylesheet", href: appCss }],
 	}),
 	beforeLoad: async () => {
-		return { user: await loadUser() };
+		const user = await loadUser();
+		return { user: user.user, session: user.session };
 	},
 	errorComponent: (props) => {
 		return (

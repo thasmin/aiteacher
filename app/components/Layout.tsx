@@ -25,8 +25,8 @@ const Layout = ({ children, user }: Props) => {
 					<h1 className="text-3xl font-bold">AI Teacher</h1>
 				</Link>
 				<nav className="flex items-center gap-4">
-					<Link to="/" className="border rounded p-1">
-						Home
+					<Link to="/titles" className="border rounded p-1">
+						Titles
 					</Link>
 					{user ? (
 						<>

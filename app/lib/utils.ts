@@ -23,13 +23,27 @@ export const createSessionCookie = (userId: number) => {
 	return { sessionId, sessionExpires };
 };
 
+export const getSession = (sessionId: string | null | undefined) => {
+	if (!sessionId || sessionId.length === 0) return null;
+	const db = new Database("data/aiteacher.db", { strict: true });
+	db.exec("PRAGMA journal_mode = WAL;");
+	return db
+		.query<{ rowid: number; chapterId: number }, { sessionId: string }>(
+			"SELECT s.chapterId FROM sessions s WHERE sessionId = :sessionId",
+		)
+		.get({ sessionId });
+};
+
 export const getUser = (sessionId: string | null | undefined) => {
 	if (!sessionId || sessionId.length === 0) return null;
 	const db = new Database("data/aiteacher.db", { strict: true });
 	db.exec("PRAGMA journal_mode = WAL;");
 	return db
-		.query<{ rowid: number; name: string }, { sessionId: string }>(
-			"SELECT u.rowid, u.name FROM sessions s JOIN users u WHERE sessionId = :sessionId",
+		.query<
+			{ rowid: number; name: string; lastChapterId: number },
+			{ sessionId: string }
+		>(
+			"SELECT u.rowid, u.name, u.lastChapterId FROM sessions s JOIN users u WHERE sessionId = :sessionId",
 		)
 		.get({ sessionId });
 };

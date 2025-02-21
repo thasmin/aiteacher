@@ -21,3 +21,10 @@ INSERT INTO learningObjectives(chapterId, userId, name, description) VALUES (1, 
 INSERT INTO learningObjectives(chapterId, userId, name, description) VALUES (1, 1, 'Foreshadowing', 'Students will recognize foreshadowing elements that set the stage for Harry''s significance and the mysterious events happening around Privet Drive.');
 INSERT INTO learningObjectives(chapterId, userId, name, description) VALUES (1, 1, 'Setting the Tone', 'Students will evaluate how the author establishes the tone of the story and foreshadows the magical events to come through the descriptions of the Dursleys'' day.');
 INSERT INTO learningObjectives(chapterId, userId, name, description) VALUES (1, 1, 'Plot Development', 'Students will discuss how the introduction of magical elements incrementally builds intrigue and prepares the reader for the fantasy elements of the story.');
+
+INSERT INTO titles(name, author) VALUES('Principles of Economics 3e', 'OpenStax');
+INSERT INTO chapters(titleid, num, name) SELECT rowid, 1, 'Welcome to Economics!' FROM titles t WHERE t.name = 'Principles of Economics 3e';
+-- INSERT INTO chapters(titleid, num, name) SELECT rowid, 2, 'Choice in a World of Scarcity' FROM titles t WHERE t.name = 'Principles of Economics 3e';
+
+ALTER TABLE users ADD COLUMN lastChapterId integer REFERENCES chapters(rowid);
+ALTER TABLE sessions ADD COLUMN chapterId integer REFERENCES chapters(rowid);

@@ -4,15 +4,17 @@ import { createServerFn } from "@tanstack/start";
 import { getCookie } from "@tanstack/start/server";
 import nodemailer from "nodemailer";
 import type SMTPConnection from "nodemailer/lib/smtp-connection";
-import { getUser } from "./utils";
+import { getSession, getUser } from "./utils";
 import { isUserSubscribed } from "./stripe";
 
 export const loadUser = createServerFn({
 	method: "GET",
 }).handler(async () => {
-	const user = getUser(getCookie("aitSession") ?? null);
-	if (!user) return null;
-	return { ...user, ...(await isUserSubscribed(user.rowid)) };
+	const session = getSession(getCookie("aitSession"));
+	const user = getUser(getCookie("aitSession"));
+	if (!user || !session) return { session: null, user: null };
+	const isSubscribed = await isUserSubscribed(user.rowid);
+	return { session, user: { ...user, ...isSubscribed } };
 });
 
 interface TitleData {
