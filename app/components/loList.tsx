@@ -1,5 +1,10 @@
 import { Link } from "@tanstack/react-router";
 import { scoreToGrade } from "../lib/clientUtils";
+import { createServerFn, useServerFn } from "@tanstack/start";
+import { z } from "zod";
+import getLOs from "../lib/openai/getLOs";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { losQueryOptions } from "../routes";
 
 interface LO {
 	rowid: number;
@@ -10,26 +15,33 @@ interface LO {
 	score: number | null;
 }
 
+const loadNewLOs = createServerFn({ method: "POST" })
+	.validator(z.object({ chapterId: z.number() }))
+	.handler(async ({ data: { chapterId } }) => getLOs(chapterId));
+
 interface Props {
 	chapterId: number;
 	los: LO[];
 }
 export default function LoList({ chapterId, los }: Props) {
-	const refreshLOs = () => {
-		fetch(`/openai-lo-list?chapterId=${chapterId}`)
-			.then((response) => response.json())
-			.then((data: { result: "ok" | "error" }) => {
-				if (data.result === "error") {
-					console.error("Error refreshing learning objectives");
-					return;
-				}
-				location.reload();
+	const refreshLOsFn = useServerFn(loadNewLOs);
+	const queryClient = useQueryClient();
+	const refreshLOs = useMutation({
+		mutationFn: refreshLOsFn,
+		onSuccess: () => {
+			queryClient.invalidateQueries({
+				queryKey: losQueryOptions(chapterId).queryKey,
 			});
-	};
+		},
+	});
 
 	return (
 		<div>
-			<button type="button" className="border rounded p-1" onClick={refreshLOs}>
+			<button
+				type="button"
+				className="border rounded p-1"
+				onClick={() => refreshLOs.mutate({ data: { chapterId } })}
+			>
 				Refresh
 			</button>
 			<table className="border [&_td]:p-1 [&_th]:p-1">

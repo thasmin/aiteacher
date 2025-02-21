@@ -5,6 +5,10 @@ import { z } from "zod";
 import Layout from "../components/Layout";
 import LoList from "../components/loList";
 import { loadTitle } from "../lib/serverFns";
+import { Suspense } from "react";
+import { getCookie } from "@tanstack/start/server";
+import { getSession } from "../lib/utils";
+import { useSuspenseQuery } from "@tanstack/react-query";
 
 interface IndexData {
 	loId: number;
@@ -17,13 +21,13 @@ interface IndexData {
 
 const loadLOsArgs = z.object({
 	chapterId: z.number(),
-	userId: z.number().optional(),
 });
 
 const loadLOs = createServerFn({ method: "GET" })
 	.validator((data: unknown) => loadLOsArgs.parse(data))
 	.handler(async (ctx) => {
-		if (!ctx.data?.userId) return [];
+		const session = getSession(getCookie("aitSession"));
+		if (!session) return [];
 		const db = new Database("data/aiteacher.db", { strict: true });
 		db.exec("PRAGMA journal_mode = WAL;");
 		let data: IndexData[] = [];
@@ -40,7 +44,7 @@ const loadLOs = createServerFn({ method: "GET" })
     WHERE chapterId = :chapterId AND lo.userId = :userId
     ORDER BY lo.rowid`,
 			)
-			.all({ chapterId: ctx.data.chapterId, userId: ctx.data.userId });
+			.all({ chapterId: ctx.data.chapterId, userId: session.userId });
 		return data.map((d) => ({
 			rowid: d.loId,
 			chapterId: ctx.data.chapterId,
@@ -51,32 +55,43 @@ const loadLOs = createServerFn({ method: "GET" })
 		}));
 	});
 
+const titleQueryOptions = (chapterId: number) => ({
+	queryKey: ["title", chapterId],
+	queryFn: () => loadTitle({ data: chapterId }),
+});
+export const losQueryOptions = (chapterId: number) => ({
+	queryKey: ["los", chapterId],
+	queryFn: () => loadLOs({ data: { chapterId: chapterId } }),
+});
 export const Route = createFileRoute("/")({
 	component: Home,
-	loader: async ({ context: { user, session } }) => {
+	loader: async ({ context: { queryClient, session } }) => {
 		if (!session) throw redirect({ href: "/login" });
-		const [title, los] = await Promise.all([
-			loadTitle({ data: session.chapterId }),
-			loadLOs({ data: { chapterId: session.chapterId, userId: user?.rowid } }),
-		]);
-		if (!title) throw redirect({ href: "/" });
-		return { user, title, los };
+		queryClient.ensureQueryData(losQueryOptions(session.chapterId));
+		queryClient.ensureQueryData(titleQueryOptions(session.chapterId));
+		return { session };
 	},
 });
 
 function Home() {
 	const state = Route.useLoaderData();
+	const titleQuery = useSuspenseQuery(
+		titleQueryOptions(state.session.chapterId),
+	);
+	const losQuery = useSuspenseQuery(losQueryOptions(state.session.chapterId));
 
 	return (
-		<Layout user={state.user}>
-			<h1>
-				{state.title?.titleName} by {state.title?.author}
-			</h1>
-			<h2>
-				Learning Objectives for Chapter {state.title?.chapterNum}:{" "}
-				{state.title?.chapterName}
-			</h2>
-			<LoList chapterId={state.title.chapterId} los={state.los} />
+		<Layout>
+			<Suspense fallback={<div>Loading...</div>}>
+				<h1>
+					{titleQuery.data?.titleName} by {titleQuery.data?.author}
+				</h1>
+				<h2>
+					Learning Objectives for Chapter {titleQuery.data?.chapterNum}:{" "}
+					{titleQuery.data?.chapterName}
+				</h2>
+				<LoList chapterId={state.session.chapterId} los={losQuery.data} />
+			</Suspense>
 		</Layout>
 	);
 }

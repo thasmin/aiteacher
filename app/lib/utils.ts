@@ -6,7 +6,12 @@ export const getChapterContent = async (chapter: {
 	titleId: number;
 	num: number;
 }) => {
-	const contentFile = Bun.file(`./titles/${chapter.titleId}/${chapter.num}.md`);
+	const fileLoc = `./app/lib/titles/${chapter.titleId}/${chapter.num}.md`;
+	const contentFile = Bun.file(fileLoc);
+	if (!(await contentFile.exists()))
+		throw new Error(
+			`RAG for title id ${chapter.titleId} chapter ${chapter.num} does not exist at ${fileLoc}`,
+		);
 	return (await contentFile.exists()) ? await contentFile.text() : null;
 };
 
@@ -28,8 +33,11 @@ export const getSession = (sessionId: string | null | undefined) => {
 	const db = new Database("data/aiteacher.db", { strict: true });
 	db.exec("PRAGMA journal_mode = WAL;");
 	return db
-		.query<{ rowid: number; chapterId: number }, { sessionId: string }>(
-			"SELECT s.chapterId FROM sessions s WHERE sessionId = :sessionId",
+		.query<
+			{ rowid: number; userId: number; chapterId: number },
+			{ sessionId: string }
+		>(
+			"SELECT s.userId, s.chapterId FROM sessions s WHERE sessionId = :sessionId",
 		)
 		.get({ sessionId });
 };

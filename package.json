@@ -11,6 +11,7 @@
   "dependencies": {
     "@tanstack/react-query": "^5.66.7",
     "@tanstack/react-router": "^1.105.0",
+    "@tanstack/react-router-with-query": "^1.109.2",
     "@tanstack/start": "^1.105.4",
     "arctic": "^3.2.4",
     "clsx": "^2.1.1",

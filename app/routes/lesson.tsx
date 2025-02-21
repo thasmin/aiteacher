@@ -44,7 +44,7 @@ export const Route = createFileRoute("/lesson")({
 	component: RouteComponent,
 	validateSearch: (qs) => qsSchema.parse(qs),
 	loaderDeps: (opts) => opts.search,
-	loader: async ({ context: { session, user }, deps: { answerId, step } }) => {
+	loader: async ({ context: { session }, deps: { answerId, step } }) => {
 		if (!session) throw redirect({ href: "/login" });
 		const [title, lesson] = await Promise.all([
 			loadTitle({ data: session.chapterId }),
@@ -54,14 +54,14 @@ export const Route = createFileRoute("/lesson")({
 			console.error("Title or lesson not found");
 			throw redirect({ href: "/" });
 		}
-		return { user, title, lesson };
+		return { title, lesson };
 	},
 });
 
 function RouteComponent() {
 	const state = Route.useLoaderData();
 	return (
-		<Layout user={state.user}>
+		<Layout>
 			<h1>
 				{state.title.titleName} by {state.title.author}
 			</h1>

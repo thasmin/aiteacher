@@ -56,7 +56,7 @@ export const Route = createFileRoute("/ask-question")({
 	component: RouteComponent,
 	validateSearch: (qs) => qsSchema.parse(qs),
 	loaderDeps: (opts) => opts.search,
-	loader: async ({ context: { session, user }, deps: { loId } }) => {
+	loader: async ({ context: { session }, deps: { loId } }) => {
 		if (!session) throw redirect({ href: "/login" });
 		const [title, { question, lo }] = await Promise.all([
 			loadTitle({ data: session.chapterId }),
@@ -66,14 +66,14 @@ export const Route = createFileRoute("/ask-question")({
 			console.error("Title, question, or lo not found");
 			throw redirect({ href: "/" });
 		}
-		return { user, title, question, lo };
+		return { title, question, lo };
 	},
 });
 
 function RouteComponent() {
 	const state = Route.useLoaderData();
 	return (
-		<Layout user={state.user}>
+		<Layout>
 			<h1>
 				{state.title.titleName} by {state.title.author}
 			</h1>

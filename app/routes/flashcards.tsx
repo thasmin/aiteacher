@@ -15,7 +15,7 @@ export const Route = createFileRoute("/flashcards")({
 	component: RouteComponent,
 	validateSearch: (qs) => qsSchema.parse(qs),
 	loaderDeps: (opts) => opts.search,
-	loader: async ({ context: { session, user }, deps: { answerId } }) => {
+	loader: async ({ context: { session }, deps: { answerId } }) => {
 		if (!session) throw redirect({ href: "/login" });
 		const [title, flashcardResult] = await Promise.all([
 			loadTitle({ data: session.chapterId }),
@@ -26,7 +26,6 @@ export const Route = createFileRoute("/flashcards")({
 			throw redirect({ href: "/" });
 		}
 		return {
-			user,
 			title,
 			answer: flashcardResult.answer,
 			flashcards: flashcardResult.flashcards,
@@ -38,7 +37,7 @@ function RouteComponent() {
 	const state = Route.useLoaderData();
 
 	return (
-		<Layout user={state.user}>
+		<Layout>
 			<h1>
 				{state.title.titleName} by {state.title.author}
 			</h1>

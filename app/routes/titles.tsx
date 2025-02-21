@@ -6,7 +6,6 @@ import { getCookie } from "@tanstack/start/server";
 import clsx from "clsx";
 import { z } from "zod";
 import Layout from "../components/Layout";
-import { loadUser } from "../lib/serverFns";
 import { getUser } from "../lib/utils";
 
 interface Chapter {
@@ -56,9 +55,9 @@ const loadTitles = createServerFn({ method: "GET" }).handler(async () => {
 
 export const Route = createFileRoute("/titles")({
 	component: RouteComponent,
-	loader: async () => {
-		const [user, titles] = await Promise.all([loadUser(), loadTitles()]);
-		return { ...user, titles };
+	loader: async ({ context: { session } }) => {
+		const [titles] = await Promise.all([loadTitles()]);
+		return { session, titles };
 	},
 });
 
@@ -94,7 +93,7 @@ function RouteComponent() {
 		},
 	});
 	return (
-		<Layout user={data.user}>
+		<Layout>
 			<h1>Titles</h1>
 			<ol>
 				{data.titles.map((title) => (

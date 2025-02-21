@@ -20,7 +20,7 @@ function RouteComponent() {
 	};
 
 	return (
-		<Layout user={null}>
+		<Layout>
 			<div className="mt-2">
 				<button
 					type="button"

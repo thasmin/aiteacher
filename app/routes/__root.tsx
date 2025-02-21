@@ -1,58 +1,59 @@
+import type { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import {
-	createRootRoute,
 	HeadContent,
-	Scripts,
 	Outlet,
+	Scripts,
+	createRootRouteWithContext,
 } from "@tanstack/react-router";
-import { lazy, Suspense, type ReactNode } from "react";
-
-import appCss from "../lib/global.css?url";
-import { loadUser } from "../lib/serverFns";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { TanStackRouterDevtools } from "@tanstack/router-devtools";
+import type { ReactNode } from "react";
 import { DefaultCatchBoundary } from "../components/DefaultCatchBoundary";
 import { NotFound } from "../components/NotFound";
+import appCss from "../lib/global.css?url";
+import { loadUser } from "../lib/serverFns";
+import { getCookie } from "@tanstack/start/server";
 
-const TanStackRouterDevtools =
-	process.env.NODE_ENV === "production"
-		? () => null // Render nothing in production
-		: lazy(() =>
-				// Lazy load in development
-				import("@tanstack/router-devtools").then((res) => ({
-					default: res.TanStackRouterDevtools,
-				})),
-			);
-
-export const Route = createRootRoute({
-	head: () => ({
-		meta: [
-			{ charSet: "utf-8" },
-			{ name: "viewport", content: "width=device-width, initial-scale=1" },
-			{ title: "AI Teacher" },
-		],
-		links: [{ rel: "stylesheet", href: appCss }],
-	}),
-	beforeLoad: async () => {
-		const user = await loadUser();
-		return { user: user.user, session: user.session };
-	},
-	errorComponent: (props) => {
-		return (
-			<RootDocument>
-				<DefaultCatchBoundary {...props} />
-			</RootDocument>
-		);
-	},
-	notFoundComponent: () => <NotFound />,
-	component: RootComponent,
+export const userQueryOptions = (sessionId: string) => ({
+	queryKey: ["user", sessionId],
+	queryFn: () => loadUser(),
 });
+export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
+	{
+		head: () => ({
+			meta: [
+				{ charSet: "utf-8" },
+				{ name: "viewport", content: "width=device-width, initial-scale=1" },
+				{ title: "AI Teacher" },
+			],
+			links: [{ rel: "stylesheet", href: appCss }],
+		}),
+		beforeLoad: async ({ context: { queryClient } }) => {
+			const sessionId = getCookie("aitSession") ?? "";
+			queryClient.ensureQueryData({
+				queryKey: ["session"],
+				queryFn: () => sessionId,
+				staleTime: Number.POSITIVE_INFINITY,
+			});
+			queryClient.ensureQueryData(userQueryOptions(sessionId));
+			return loadUser();
+		},
+		errorComponent: (props) => {
+			return (
+				<RootDocument>
+					<DefaultCatchBoundary {...props} />
+				</RootDocument>
+			);
+		},
+		notFoundComponent: () => <NotFound />,
+		component: RootComponent,
+	},
+);
 
-const queryClient = new QueryClient();
 function RootComponent() {
 	return (
 		<RootDocument>
-			<QueryClientProvider client={queryClient}>
-				<Outlet />
-			</QueryClientProvider>
+			<Outlet />
 		</RootDocument>
 	);
 }
@@ -65,9 +66,8 @@ function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
 			</head>
 			<body>
 				{children}
-				<Suspense>
-					<TanStackRouterDevtools position="bottom-right" />
-				</Suspense>
+				<TanStackRouterDevtools position="bottom-right" />
+				<ReactQueryDevtools buttonPosition="bottom-right" />
 				<Scripts />
 			</body>
 		</html>

@@ -1,15 +1,19 @@
 import { Link } from "@tanstack/react-router";
 import { loadSubscriptionUrl } from "../lib/stripeServerFns";
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
+import { userQueryOptions } from "../routes/__root";
+import { Suspense, useSyncExternalStore } from "react";
+import { getCookie } from "vinxi/http";
 
-interface Props {
-	children: React.ReactNode;
+const UserSection = ({
+	user,
+}: {
 	user: {
 		name: string;
 		isSubscribed: boolean;
 		billingPortalUrl?: string;
 	} | null;
-}
-const Layout = ({ children, user }: Props) => {
+}) => {
 	const handleSubscribe = async () => {
 		const url = await loadSubscriptionUrl();
 		if (!url) {
@@ -18,6 +22,50 @@ const Layout = ({ children, user }: Props) => {
 		}
 		window.location.href = url;
 	};
+
+	if (user)
+		return (
+			<>
+				<div>Logged in as {user.name}</div>
+				{user.isSubscribed ? (
+					<a href={user.billingPortalUrl} className="border rounded p-1">
+						Manage subscription
+					</a>
+				) : (
+					<div>
+						<div>You are not subscribed</div>
+						<button
+							type="button"
+							className="border rounded p-1"
+							onClick={handleSubscribe}
+						>
+							Subscribe
+						</button>
+					</div>
+				)}
+
+				<Link to="/logout" className="border rounded p-1">
+					Logout
+				</Link>
+			</>
+		);
+	return (
+		<Link to="/login" className="border rounded p-1">
+			Login
+		</Link>
+	);
+};
+
+interface Props {
+	children: React.ReactNode;
+}
+const Layout = ({ children }: Props) => {
+	const sessionQuery = useQuery({
+		queryKey: ["session"],
+		queryFn: () => "",
+		staleTime: Number.POSITIVE_INFINITY,
+	});
+	const userQuery = useSuspenseQuery(userQueryOptions(sessionQuery.data ?? ""));
 	return (
 		<div className="flex flex-col min-h-screen">
 			<header className="flex items-center justify-between p-4">
@@ -28,35 +76,9 @@ const Layout = ({ children, user }: Props) => {
 					<Link to="/titles" className="border rounded p-1">
 						Titles
 					</Link>
-					{user ? (
-						<>
-							<div>Logged in as {user.name}</div>
-							{user.isSubscribed ? (
-								<a href={user.billingPortalUrl} className="border rounded p-1">
-									Manage subscription
-								</a>
-							) : (
-								<div>
-									<div>You are not subscribed</div>
-									<button
-										type="button"
-										className="border rounded p-1"
-										onClick={handleSubscribe}
-									>
-										Subscribe
-									</button>
-								</div>
-							)}
-
-							<Link to="/logout" className="border rounded p-1">
-								Logout
-							</Link>
-						</>
-					) : (
-						<Link to="/login" className="border rounded p-1">
-							Login
-						</Link>
-					)}
+					<Suspense fallback={<div>Loading...</div>}>
+						<UserSection user={userQuery.data.user} />
+					</Suspense>
 				</nav>
 			</header>
 			<main className="p-4">{children}</main>
