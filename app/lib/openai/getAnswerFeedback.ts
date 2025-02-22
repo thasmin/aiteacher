@@ -38,7 +38,7 @@ export default async function getAnswerFeedback(
 			[
 				"SELECT a.rowid answerId, a.text answerText, q.rowid questionId, q.text questionText,",
 				"lo.rowid loId, lo.name loName, lo.description loDescription, lo.chapterId,",
-				"c.num chapterNum, c.name chapterName, t.name titleName, t.author author",
+				"c.num chapterNum, c.name chapterName, t.rowid titleId, t.name titleName, t.author author",
 				"FROM answers a",
 				"JOIN questions q ON a.questionId = q.rowid",
 				"JOIN learningObjectives lo on q.loId = lo.rowid",

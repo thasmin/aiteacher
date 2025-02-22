@@ -8,6 +8,8 @@ import { getSession, getUser } from "./utils";
 import { isUserSubscribed } from "./stripe";
 import { z } from "zod";
 import getQuestion from "./openai/getQuestion";
+import { redirect } from "@tanstack/react-router";
+import getAnswerFeedback from "./openai/getAnswerFeedback";
 
 export const loadUser = createServerFn({
 	method: "GET",
@@ -174,4 +176,36 @@ export const loadLO = createServerFn({ method: "GET" })
 				? { rowid: data.questionId, text: data.questionText }
 				: await getQuestion(data.loId);
 		return { question, lo };
+	});
+
+const answerQuestionArgs = z.object({
+	questionId: z.string().regex(/^\d+$/).transform(Number),
+	answer: z.string().nonempty(),
+});
+export const answerQuestion = createServerFn({ method: "POST" })
+	.validator((data: unknown) => {
+		if (!(data instanceof FormData)) {
+			throw new Error("Invalid form data");
+		}
+		return answerQuestionArgs.parse(Object.fromEntries(data));
+	})
+	.handler(async ({ data: { questionId, answer } }) => {
+		const session = getSession(getCookie("aitSession"));
+		if (!session) {
+			console.error("No session found");
+			return null;
+		}
+		const db = new Database("data/aiteacher.db", { strict: true });
+		db.exec("PRAGMA journal_mode = WAL;");
+		const insertAnswer = db.transaction((questionId, answer) => {
+			db.exec("DELETE FROM answers WHERE questionId = ?", [questionId]);
+			const result = db.run(
+				"INSERT INTO answers(questionId, userId, text) VALUES(?, ?, ?)",
+				[questionId, session.userId, answer],
+			);
+			return result.lastInsertRowid;
+		});
+		const answerId = insertAnswer(questionId, answer);
+		await getAnswerFeedback(answerId);
+		throw redirect({ href: `/feedback?answerId=${answerId}` });
 	});

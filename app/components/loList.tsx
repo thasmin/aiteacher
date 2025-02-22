@@ -4,7 +4,7 @@ import { createServerFn, useServerFn } from "@tanstack/start";
 import { z } from "zod";
 import getLOs from "../lib/openai/getLOs";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { losQueryOptions } from "../routes";
+import { losQueryOptions } from "../lib/queries";
 
 interface LO {
 	rowid: number;

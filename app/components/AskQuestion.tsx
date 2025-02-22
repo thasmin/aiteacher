@@ -1,4 +1,6 @@
+import { useServerFn } from "@tanstack/start";
 import React from "react";
+import { answerQuestion } from "../lib/serverFns";
 
 interface LO {
 	rowid: number;
@@ -22,6 +24,8 @@ export default function AskQuestion({
 			});
 	};
 
+	const answerQuestionFn = useServerFn(answerQuestion);
+
 	return (
 		<div>
 			<button
@@ -32,8 +36,9 @@ export default function AskQuestion({
 				Refresh
 			</button>
 			<form
-				method="POST"
-				action="/answer-question"
+				action={(data) => {
+					answerQuestionFn({ data });
+				}}
 				className="flex flex-col items-start gap-2"
 			>
 				<input type="hidden" name="questionId" value={question.rowid} />
