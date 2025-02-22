@@ -38,6 +38,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 			queryClient.ensureQueryData(userQueryOptions(sessionId));
 			return loadUser();
 		},
+		loader: async ({ context: { session } }) => {
+			return { session };
+		},
 		errorComponent: (props) => {
 			return (
 				<RootDocument>

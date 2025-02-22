@@ -7,7 +7,7 @@ const delCookie = createServerFn({ method: "GET" }).handler(() => {
 });
 
 export const Route = createFileRoute("/logout")({
-	loader: async (ctx) => {
+	loader: async () => {
 		delCookie();
 		throw redirect({ href: "/" });
 	},

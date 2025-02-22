@@ -6,87 +6,64 @@ import { marked } from "marked";
 import { createServerFn } from "@tanstack/start";
 import { getDBLesson } from "../lib/db/lesson";
 import getLesson from "../lib/openai/getLesson";
+import { lessonQueryOptions, titleQueryOptions } from "../lib/queries";
+import { useSuspenseQuery } from "@tanstack/react-query";
+import { Suspense } from "react";
 
 const qsSchema = z.object({ answerId: z.number(), step: z.number() });
-
-const loadLesson = createServerFn({ method: "GET" })
-	.validator((data: unknown) => qsSchema.parse(data))
-	.handler(async ({ data: { answerId, step } }) => {
-		const data = getDBLesson(+answerId, step);
-		if (!data) {
-			console.error("Answer not found");
-			return null;
-		}
-		const stepText = JSON.parse(data.nextSteps)[step];
-		if (!stepText) {
-			console.error("Step not found");
-			return null;
-		}
-
-		let lessonText = data.lessonText;
-		if (!lessonText) {
-			lessonText = await getLesson(data.answerId, step).then(
-				(data) => data?.text ?? "",
-			);
-		}
-
-		return {
-			loId: data.loId,
-			loName: data.loName,
-			questionText: data.questionText,
-			answerText: data.answerText,
-			stepText,
-			lessonText,
-		};
-	});
 
 export const Route = createFileRoute("/lesson")({
 	component: RouteComponent,
 	validateSearch: (qs) => qsSchema.parse(qs),
 	loaderDeps: (opts) => opts.search,
-	loader: async ({ context: { session }, deps: { answerId, step } }) => {
+	loader: async ({
+		context: { queryClient, session },
+		deps: { answerId, step },
+	}) => {
 		if (!session) throw redirect({ href: "/login" });
-		const [title, lesson] = await Promise.all([
-			loadTitle({ data: session.chapterId }),
-			loadLesson({ data: { answerId, step } }),
-		]);
-		if (!title || !lesson) {
-			console.error("Title or lesson not found");
-			throw redirect({ href: "/" });
-		}
-		return { title, lesson };
+		queryClient.ensureQueryData(titleQueryOptions(session.chapterId));
+		queryClient.ensureQueryData(lessonQueryOptions(answerId, step));
 	},
 });
 
 function RouteComponent() {
-	const state = Route.useLoaderData();
+	const { session } = Route.parentRoute.useLoaderData();
+	const titleQuery = useSuspenseQuery(titleQueryOptions(session?.chapterId));
+	const { answerId, step } = Route.useSearch();
+	const lessonQuery = useSuspenseQuery(lessonQueryOptions(answerId, step));
+	const lesson = lessonQuery.data;
+	if (!session || !lesson) return null;
 	return (
 		<Layout>
-			<h1>
-				{state.title.titleName} by {state.title.author}
-			</h1>
-			<h2>
-				Chapter {state.title.chapterNum}: {state.title.chapterName}
-			</h2>
-			<div>Learning Objective: {state.lesson.loName}</div>
-			<div>Question: {state.lesson.questionText}</div>
-			<div>Your Answer: {state.lesson.answerText}</div>
-			<div>Next Step: {state.lesson.stepText}</div>
-			<div
-				className="prose"
-				dangerouslySetInnerHTML={{
-					__html: `Lesson: ${marked(state.lesson.lessonText ?? "")}`,
-				}}
-			/>
-			<div className="mt-3">
-				<Link
-					to="/new-question"
-					search={{ loId: state.lesson.loId }}
-					className="border rounded p-1"
-				>
-					I'm ready for another quiz
-				</Link>
-			</div>
+			<Suspense fallback={<div>Loading...</div>}>
+				<h1>
+					{titleQuery.data?.titleName} by {titleQuery.data?.author}
+				</h1>
+				<h2>
+					Chapter {titleQuery.data?.chapterNum}: {titleQuery.data?.chapterName}
+				</h2>
+			</Suspense>
+			<Suspense fallback={<div>Loading...</div>}>
+				<div>Learning Objective: {lesson.loName}</div>
+				<div>Question: {lesson.questionText}</div>
+				<div>Your Answer: {lesson.answerText}</div>
+				<div>Next Step: {lesson.stepText}</div>
+				<div
+					className="prose"
+					dangerouslySetInnerHTML={{
+						__html: `Lesson: ${marked(lesson.lessonText ?? "")}`,
+					}}
+				/>
+				<div className="mt-3">
+					<Link
+						to="/new-question"
+						search={{ loId: lesson.loId }}
+						className="border rounded p-1"
+					>
+						I'm ready for another quiz
+					</Link>
+				</div>
+			</Suspense>
 		</Layout>
 	);
 }

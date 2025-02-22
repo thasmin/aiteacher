@@ -11,6 +11,8 @@ import getQuestion from "./openai/getQuestion";
 import { redirect } from "@tanstack/react-router";
 import getAnswerFeedback from "./openai/getAnswerFeedback";
 import getFlashcards from "./openai/getFlashcards";
+import { getDBLesson } from "./db/lesson";
+import getLesson from "./openai/getLesson";
 
 export const loadUser = createServerFn({
 	method: "GET",
@@ -214,3 +216,78 @@ export const answerQuestion = createServerFn({ method: "POST" })
 export const loadFlashcards = createServerFn({ method: "GET" })
 	.validator((data: unknown) => z.object({ answerId: z.number() }).parse(data))
 	.handler(async ({ data: { answerId } }) => getFlashcards(answerId));
+
+interface GetAnswer {
+	answerId: number;
+	answerText: string;
+	score: number;
+	feedback: string;
+	nextSteps: string;
+	questionId: number;
+	questionText: string;
+	loId: number;
+	loName: string;
+	loDescription: string;
+	chapterId: number;
+}
+export const loadAnswer = createServerFn({ method: "GET" })
+	.validator((data: number) => data)
+	.handler(async ({ data: answerId }) => {
+		const db = new Database("data/aiteacher.db", { strict: true });
+		db.exec("PRAGMA journal_mode = WAL;");
+		const sql = [
+			"SELECT a.rowid answerId, a.text answerText, a.score, a.feedback, a.nextSteps,",
+			"q.rowid questionId, q.text questionText,",
+			"lo.rowid loId, lo.name loName, lo.description loDescription, lo.chapterId",
+			"FROM answers a",
+			"JOIN questions q ON a.questionId = q.rowid",
+			"JOIN learningObjectives lo on q.loId = lo.rowid",
+			"WHERE a.rowid = :answerId and a.userId = 1",
+		].join(" ");
+		const data = db
+			.query<GetAnswer, { answerId: number }>(sql)
+			.get({ answerId });
+		if (!data) {
+			console.error("Answer not found");
+			return null;
+		}
+		return {
+			answerId: data.answerId,
+			text: data.answerText,
+			loName: data.loName,
+			questionText: data.questionText,
+			score: data.score,
+			feedback: data.feedback,
+			nextSteps: JSON.parse(data.nextSteps) as string[],
+		};
+	});
+
+const loadLessonArgs = z.object({ answerId: z.number(), step: z.number() });
+export const loadLesson = createServerFn({ method: "GET" })
+	.validator((data: unknown) => loadLessonArgs.parse(data))
+	.handler(async ({ data: { answerId, step } }) => {
+		const data = getDBLesson(+answerId, step);
+		if (!data) {
+			console.error("Answer not found");
+			return null;
+		}
+		const stepText = JSON.parse(data.nextSteps)[step];
+		if (!stepText) {
+			console.error("Step not found");
+			return null;
+		}
+		let lessonText = data.lessonText;
+		if (!lessonText) {
+			lessonText = await getLesson(data.answerId, step).then(
+				(data) => data?.text ?? "",
+			);
+		}
+		return {
+			loId: data.loId,
+			loName: data.loName,
+			questionText: data.questionText,
+			answerText: data.answerText,
+			stepText,
+			lessonText,
+		};
+	});

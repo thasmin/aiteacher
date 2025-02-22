@@ -16,12 +16,10 @@ export const Route = createFileRoute("/")({
 });
 
 function Home() {
-	const state = Route.useLoaderData();
-	const titleQuery = useSuspenseQuery(
-		titleQueryOptions(state.session.chapterId),
-	);
-	const losQuery = useSuspenseQuery(losQueryOptions(state.session.chapterId));
-
+	const { session } = Route.parentRoute.useLoaderData();
+	const titleQuery = useSuspenseQuery(titleQueryOptions(session?.chapterId));
+	const losQuery = useSuspenseQuery(losQueryOptions(session?.chapterId));
+	if (!session) return null;
 	return (
 		<Layout>
 			<Suspense fallback={<div>Loading...</div>}>
@@ -34,7 +32,7 @@ function Home() {
 				</h2>
 			</Suspense>
 			<Suspense fallback={<div>Loading...</div>}>
-				<LoList chapterId={state.session.chapterId} los={losQuery.data} />
+				<LoList chapterId={session.chapterId} los={losQuery.data} />
 			</Suspense>
 		</Layout>
 	);

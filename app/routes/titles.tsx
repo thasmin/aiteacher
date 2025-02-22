@@ -1,5 +1,5 @@
 import { Database } from "bun:sqlite";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { createServerFn, useServerFn } from "@tanstack/start";
 import { getCookie } from "@tanstack/start/server";
@@ -53,11 +53,15 @@ const loadTitles = createServerFn({ method: "GET" }).handler(async () => {
 	}, [] as Title[]);
 });
 
+const titleQueryOptions = () => ({
+	queryKey: ["titles"],
+	queryFn: () => loadTitles(),
+});
+
 export const Route = createFileRoute("/titles")({
 	component: RouteComponent,
-	loader: async ({ context: { session } }) => {
-		const [titles] = await Promise.all([loadTitles()]);
-		return { session, titles };
+	loader: async ({ context: { queryClient } }) => {
+		queryClient.ensureQueryData(titleQueryOptions());
 	},
 });
 
@@ -83,7 +87,8 @@ const changeChapterFn = createServerFn({ method: "POST" })
 
 function RouteComponent() {
 	const router = useRouter();
-	const data = Route.useLoaderData();
+	const { session } = Route.parentRoute.useLoaderData();
+	const titlesQuery = useSuspenseQuery(titleQueryOptions());
 	const changeChapterServerFn = useServerFn(changeChapterFn);
 	const { mutate: changeChapter } = useMutation({
 		mutationKey: ["changeChapter"],
@@ -96,7 +101,7 @@ function RouteComponent() {
 		<Layout>
 			<h1>Titles</h1>
 			<ol>
-				{data.titles.map((title) => (
+				{titlesQuery.data.map((title) => (
 					<li key={title.id}>
 						<h2>{title.name}</h2>
 						<ol className="ml-5">
@@ -107,7 +112,7 @@ function RouteComponent() {
 										type="button"
 										className={clsx(
 											"rounded border p-1",
-											data.session?.chapterId === chapter.id && "bg-blue-300",
+											session?.chapterId === chapter.id && "bg-blue-300",
 										)}
 										onClick={() => changeChapter(chapter.id)}
 									>

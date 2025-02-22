@@ -1,9 +1,4 @@
-import {
-	createFileRoute,
-	Link,
-	redirect,
-	useSearch,
-} from "@tanstack/react-router";
+import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { z } from "zod";
 import Layout from "../components/Layout";
 import { flashcardsQueryOptions, titleQueryOptions } from "../lib/queries";
@@ -20,19 +15,14 @@ export const Route = createFileRoute("/flashcards")({
 		if (!session) throw redirect({ href: "/login" });
 		queryClient.ensureQueryData(titleQueryOptions(session.chapterId));
 		queryClient.ensureQueryData(flashcardsQueryOptions(answerId));
-		return { session };
 	},
 });
 
 function RouteComponent() {
-	const state = Route.useLoaderData();
-	const titleQuery = useSuspenseQuery(
-		titleQueryOptions(state.session.chapterId),
-	);
-	const search = useSearch({ from: "/flashcards" });
-	const flashcardsQuery = useSuspenseQuery(
-		flashcardsQueryOptions(search.answerId),
-	);
+	const { session } = Route.parentRoute.useLoaderData();
+	const titleQuery = useSuspenseQuery(titleQueryOptions(session?.chapterId));
+	const { answerId } = Route.useSearch();
+	const flashcardsQuery = useSuspenseQuery(flashcardsQueryOptions(answerId));
 
 	return (
 		<Layout>

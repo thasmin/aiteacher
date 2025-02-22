@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 import Layout from "../components/Layout";
 import { sendMagicLink } from "../lib/serverFns";
 import { getFacebookLoginUrl } from "../lib/auth/facebook";
@@ -6,6 +6,9 @@ import { getGoogleLoginUrl } from "../lib/auth/google";
 
 export const Route = createFileRoute("/login")({
 	component: RouteComponent,
+	loader: async ({ context: { session } }) => {
+		if (session) throw redirect({ href: "/" });
+	},
 });
 
 function RouteComponent() {
