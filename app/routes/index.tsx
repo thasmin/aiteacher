@@ -32,6 +32,8 @@ function Home() {
 					Learning Objectives for Chapter {titleQuery.data?.chapterNum}:{" "}
 					{titleQuery.data?.chapterName}
 				</h2>
+			</Suspense>
+			<Suspense fallback={<div>Loading...</div>}>
 				<LoList chapterId={state.session.chapterId} los={losQuery.data} />
 			</Suspense>
 		</Layout>

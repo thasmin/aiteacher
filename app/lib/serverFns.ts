@@ -10,6 +10,7 @@ import { z } from "zod";
 import getQuestion from "./openai/getQuestion";
 import { redirect } from "@tanstack/react-router";
 import getAnswerFeedback from "./openai/getAnswerFeedback";
+import getFlashcards from "./openai/getFlashcards";
 
 export const loadUser = createServerFn({
 	method: "GET",
@@ -209,3 +210,7 @@ export const answerQuestion = createServerFn({ method: "POST" })
 		await getAnswerFeedback(answerId);
 		throw redirect({ href: `/feedback?answerId=${answerId}` });
 	});
+
+export const loadFlashcards = createServerFn({ method: "GET" })
+	.validator((data: unknown) => z.object({ answerId: z.number() }).parse(data))
+	.handler(async ({ data: { answerId } }) => getFlashcards(answerId));
