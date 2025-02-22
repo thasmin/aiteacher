@@ -28,7 +28,7 @@ export function getDBLesson(answerId: number, step: number) {
 		"SELECT a.rowid answerId, a.text answerText, a.score, a.feedback, a.nextSteps,",
 		"q.rowid questionId, q.text questionText,",
 		"lo.rowid loId, lo.name loName, lo.description loDescription, lo.chapterId,",
-		"c.num chapterNum, c.name chapterName, t.name titleName, t.author author,",
+		"c.num chapterNum, c.name chapterName, t.rowid titleId, t.name titleName, t.author author,",
 		"l.rowid lessonId, l.text lessonText",
 		"FROM answers a",
 		"JOIN questions q ON a.questionId = q.rowid",
