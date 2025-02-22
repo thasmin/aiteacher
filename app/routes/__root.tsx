@@ -29,7 +29,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 			links: [{ rel: "stylesheet", href: appCss }],
 		}),
 		beforeLoad: async ({ context: { queryClient } }) => {
-			const sessionId = getCookie("aitSession") ?? "";
+			const sessionId =
+				(typeof window === "undefined"
+					? getCookie("aitSession")
+					: document.cookie
+							.split(";")
+							.find((c) => c.trim().startsWith("aitSession="))
+							?.split("=")[1]) ?? "";
 			queryClient.ensureQueryData({
 				queryKey: ["session"],
 				queryFn: () => sessionId,
