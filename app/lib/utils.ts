@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
 import { Database } from "bun:sqlite";
-import { setCookie } from "@tanstack/start/server";
 
 export const getChapterContent = async (chapter: {
 	titleId: number;

@@ -6,6 +6,8 @@ import nodemailer from "nodemailer";
 import type SMTPConnection from "nodemailer/lib/smtp-connection";
 import { getSession, getUser } from "./utils";
 import { isUserSubscribed } from "./stripe";
+import { z } from "zod";
+import getQuestion from "./openai/getQuestion";
 
 export const loadUser = createServerFn({
 	method: "GET",
@@ -86,4 +88,90 @@ export const sendMagicLink = createServerFn({
 			text: `Click here to sign in: ${magicLink}`,
 			html: `<a href="${magicLink}">Click here to sign in</a>`,
 		});
+	});
+
+interface IndexData {
+	loId: number;
+	loName: string;
+	loDescription: string;
+	questionId: number | null;
+	answerId: number | null;
+	score: number | null;
+}
+const loadLOsArgs = z.object({
+	chapterId: z.number(),
+});
+export const loadLOs = createServerFn({ method: "GET" })
+	.validator((data: unknown) => loadLOsArgs.parse(data))
+	.handler(async (ctx) => {
+		const session = getSession(getCookie("aitSession"));
+		if (!session) return [];
+		const db = new Database("data/aiteacher.db", { strict: true });
+		db.exec("PRAGMA journal_mode = WAL;");
+		let data: IndexData[] = [];
+		data = db
+			.query<IndexData, { chapterId: number; userId: number }>(
+				`WITH scores AS (
+    SELECT a.rowid answerId, questionId, loId, score FROM answers a JOIN questions q ON a.questionId = q.rowid
+    GROUP BY a.questionId ORDER BY a.rowid DESC
+  )
+  SELECT lo.rowid loId, lo.name loName, lo.description loDescription, scores.questionId, scores.answerId, scores.score
+    FROM chapters c
+    JOIN learningObjectives lo on lo.chapterId = c.rowid
+    LEFT JOIN scores ON scores.loId = lo.rowid
+    WHERE chapterId = :chapterId AND lo.userId = :userId
+    ORDER BY lo.rowid`,
+			)
+			.all({ chapterId: ctx.data.chapterId, userId: session.userId });
+		return data.map((d) => ({
+			rowid: d.loId,
+			chapterId: ctx.data.chapterId,
+			name: d.loName,
+			description: d.loDescription,
+			answerId: d.answerId,
+			score: d.score,
+		}));
+	});
+
+interface GetLO {
+	loId: number;
+	loName: string;
+	loDescription: string;
+	questionId: number | null;
+	questionText: string | null;
+	answerId: number | null;
+	score: number | null;
+	numLessons: number;
+}
+export const loadLO = createServerFn({ method: "GET" })
+	.validator((data: { loId: number }) => data.loId)
+	.handler(async ({ data: loId }) => {
+		const db = new Database("data/aiteacher.db", { strict: true });
+		db.exec("PRAGMA journal_mode = WAL;");
+		const sql = [
+			"SELECT lo.rowid loId, lo.name loName, lo.description loDescription,",
+			"q.rowid questionId, q.text questionText, a.rowid answerId, a.score, ",
+			"(SELECT COUNT(l.rowid) FROM lessons l WHERE l.answerId = a.rowid) numLessons",
+			"FROM learningObjectives lo",
+			"LEFT JOIN questions q ON lo.rowid = q.loId",
+			"LEFT JOIN answers a ON q.rowid = a.questionId",
+			"WHERE lo.rowid = :loId",
+		].join(" ");
+		const data = db.query<GetLO, { loId: number }>(sql).get({ loId });
+		if (!data) {
+			console.error("Learning objective not found");
+			return { question: null, lo: null };
+		}
+		const lo = {
+			rowid: data.loId,
+			name: data.loName,
+			description: data.loDescription,
+			answerId: data.answerId,
+			score: data.score,
+		};
+		const question =
+			data.questionId && data.questionText
+				? { rowid: data.questionId, text: data.questionText }
+				: await getQuestion(data.loId);
+		return { question, lo };
 	});

@@ -1,87 +1,48 @@
-import { Database } from "bun:sqlite";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import Layout from "../components/Layout";
-import { loadTitle } from "../lib/serverFns";
+import { loadLO } from "../lib/serverFns";
 import { z } from "zod";
-import { createServerFn } from "@tanstack/start";
-import getQuestion from "../lib/openai/getQuestion";
 import AskQuestion from "../components/AskQuestion";
-
-interface GetQuestion {
-	loId: number;
-	loName: string;
-	loDescription: string;
-	questionId: number | null;
-	questionText: string | null;
-	answerId: number | null;
-	score: number | null;
-	numLessons: number;
-}
-
-const loadLO = createServerFn({ method: "GET" })
-	.validator((data: number) => data)
-	.handler(async ({ data: loId }) => {
-		const db = new Database("data/aiteacher.db", { strict: true });
-		db.exec("PRAGMA journal_mode = WAL;");
-		const sql = [
-			"SELECT lo.rowid loId, lo.name loName, lo.description loDescription,",
-			"q.rowid questionId, q.text questionText, a.rowid answerId, a.score, ",
-			"(SELECT COUNT(l.rowid) FROM lessons l WHERE l.answerId = a.rowid) numLessons",
-			"FROM learningObjectives lo",
-			"LEFT JOIN questions q ON lo.rowid = q.loId",
-			"LEFT JOIN answers a ON q.rowid = a.questionId",
-			"WHERE lo.rowid = :loId",
-		].join(" ");
-		const data = db.query<GetQuestion, { loId: number }>(sql).get({ loId });
-		if (!data) {
-			console.error("Learning objective not found");
-			return { question: null, lo: null };
-		}
-		const lo = {
-			rowid: data.loId,
-			name: data.loName,
-			description: data.loDescription,
-			answerId: data.answerId,
-			score: data.score,
-		};
-		const question =
-			data.questionId && data.questionText
-				? { rowid: data.questionId, text: data.questionText }
-				: await getQuestion(data.loId);
-		return { question, lo };
-	});
+import { useSuspenseQuery } from "@tanstack/react-query";
+import { loQueryOptions, titleQueryOptions } from "../lib/queries";
+import { Suspense } from "react";
 
 const qsSchema = z.object({ loId: z.number() });
 export const Route = createFileRoute("/ask-question")({
 	component: RouteComponent,
 	validateSearch: (qs) => qsSchema.parse(qs),
 	loaderDeps: (opts) => opts.search,
-	loader: async ({ context: { session }, deps: { loId } }) => {
+	loader: async ({ context: { queryClient, session }, deps: { loId } }) => {
 		if (!session) throw redirect({ href: "/login" });
-		const [title, { question, lo }] = await Promise.all([
-			loadTitle({ data: session.chapterId }),
-			loadLO({ data: loId }),
-		]);
-		if (!title || !question || !lo) {
-			console.error("Title, question, or lo not found");
-			throw redirect({ href: "/" });
-		}
-		return { title, question, lo };
+		queryClient.ensureQueryData(titleQueryOptions(session.chapterId));
+		queryClient.ensureQueryData(loQueryOptions(loId));
+		return { session, loId };
 	},
 });
 
 function RouteComponent() {
 	const state = Route.useLoaderData();
+	const titleQuery = useSuspenseQuery(
+		titleQueryOptions(state.session.chapterId),
+	);
+	const loQuery = useSuspenseQuery(loQueryOptions(state.loId));
+
 	return (
 		<Layout>
-			<h1>
-				{state.title.titleName} by {state.title.author}
-			</h1>
-			<h2>
-				Learning Objectives for Chapter {state.title.chapterNum}:{" "}
-				{state.title.chapterName}
-			</h2>
-			<AskQuestion lo={state.lo} question={state.question} />
+			<Suspense fallback={<div>Loading...</div>}>
+				<h1>
+					{titleQuery.data?.titleName} by {titleQuery.data?.author}
+				</h1>
+				<h2>
+					Learning Objectives for Chapter {titleQuery.data?.chapterNum}:{" "}
+					{titleQuery.data?.chapterName}
+				</h2>
+			</Suspense>
+			<Suspense fallback={<div>Loading...</div>}>
+				{loQuery.data.lo && loQuery.data.question && (
+					<AskQuestion lo={loQuery.data.lo} question={loQuery.data.question} />
+				)}
+			</Suspense>
 		</Layout>
 	);
 }
