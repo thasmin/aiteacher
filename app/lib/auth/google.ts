@@ -1,4 +1,3 @@
-import { Database } from "bun:sqlite";
 import {
 	ArcticFetchError,
 	Google,
@@ -11,6 +10,7 @@ import { createServerFn } from "@tanstack/start";
 import { z } from "zod";
 import { deleteCookie, getCookie, setCookie } from "@tanstack/start/server";
 import { createSessionCookie } from "../utils";
+import { sql } from "bun";
 
 const envSchema = z.object({
 	GOOGLE_CLIENT_ID: z.string(),
@@ -94,7 +94,7 @@ export const googleCallback = createServerFn({ method: "GET" })
 					? tokens.data.refresh_token_expires_in
 					: null;
 			const idToken = tokens.idToken();
-			const user = decodeIdToken(idToken) as GoogleUser;
+			const gUser = decodeIdToken(idToken) as GoogleUser;
 
 			/*
 			const response = await fetch(
@@ -105,31 +105,27 @@ export const googleCallback = createServerFn({ method: "GET" })
 			console.log("user", user);
       */
 
-			const db = new Database("data/aiteacher.db", { strict: true });
-			db.exec("PRAGMA journal_mode = WAL;");
-			let userId = db
-				.query<{ rowid: number }, { email: string }>(
-					"SELECT rowid FROM users WHERE email = :email",
+			const users =
+				await sql`SELECT id, lastChapterId FROM users WHERE email = ${gUser.email}`;
+			const lastChapterId = users[0]?.lastChapterId ?? 1;
+			let userId = users[0]?.id;
+			if (!userId) {
+				userId =
+					await sql`INSERT INTO users(name, email, lastChapterId) VALUES(:name, :email, :lastChapterId) RETURNING id`.then(
+						(result) => result[0].id,
+					);
+			}
+			await sql`
+				INSERT INTO oauth(userId, provider, accessToken, expires, picture)
+				VALUES(
+					:userId,
+					'facebook',
+					:accessToken,
+					${accessTokenExpiresAt.toISOString()},
+					${gUser.picture}
 				)
-				.get({ email: user.email })?.rowid;
-			if (!userId)
-				userId = db
-					.prepare("INSERT INTO users(name, email) VALUES(:name, :email)")
-					.run({ name: user.name, email: user.email })
-					.lastInsertRowid as number;
-			db.transaction((userId) => {
-				db.exec(
-					"INSERT INTO oauth(userId, provider, accessToken, expires, picture) VALUES(?, ?, ?, ?, ?)",
-					[
-						userId,
-						"google",
-						accessToken,
-						accessTokenExpiresAt.toISOString(),
-						user.picture,
-					],
-				);
-			})(userId);
-			const session = createSessionCookie(userId);
+			`;
+			const session = await createSessionCookie(userId, lastChapterId);
 			if (session)
 				setCookie("aitSession", session.sessionId, {
 					path: "/",

@@ -1,0 +1,20 @@
+services:
+  db:
+    image: postgres
+    ports:
+      - 7330:5432
+    environment:
+      POSTGRES_PASSWORD: aiteacher
+    volumes:
+      - pgdata:/var/lib/postgresql/data 
+ 
+  adminer:
+    image: adminer
+    ports:
+      - 7331:8080
+    depends_on:
+      - postgresdb
+
+ 
+volumes:
+  pgdata:

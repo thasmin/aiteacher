@@ -4,17 +4,17 @@ import { getSubscriptionUrl, isUserSubscribed } from "./stripe";
 import { createServerFn } from "@tanstack/start";
 
 export const loadUserSubscribed = createServerFn({ method: "GET" }).handler(
-	() => {
-		const user = getUser(getCookie("aitSession"));
+	async () => {
+		const user = await getUser(getCookie("aitSession"));
 		if (!user) return null;
-		return isUserSubscribed(user.rowid);
+		return isUserSubscribed(user.id);
 	},
 );
 
 export const loadSubscriptionUrl = createServerFn({ method: "GET" }).handler(
-	() => {
-		const user = getUser(getCookie("aitSession"));
+	async () => {
+		const user = await getUser(getCookie("aitSession"));
 		if (!user) return null;
-		return getSubscriptionUrl(user.rowid);
+		return getSubscriptionUrl(user.id);
 	},
 );

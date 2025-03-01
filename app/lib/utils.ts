@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { Database } from "bun:sqlite";
+import { sql } from "bun";
 
 export const getChapterContent = async (chapter: {
 	titleId: number;
@@ -14,43 +14,37 @@ export const getChapterContent = async (chapter: {
 	return (await contentFile.exists()) ? await contentFile.text() : null;
 };
 
-export const createSessionCookie = (userId: number) => {
-	const db = new Database("data/aiteacher.db", { strict: true });
-	db.exec("PRAGMA journal_mode = WAL;");
+export const createSessionCookie = async (
+	userId: number,
+	chapterId: number,
+) => {
 	const sessionId = randomUUID();
 	const sessionExpires = new Date(Date.now() + 1000 * 60 * 60 * 24 * 7);
-	db.exec("INSERT INTO sessions(userId, sessionId, expires) VALUES(?, ?, ?)", [
-		userId,
-		sessionId,
-		sessionExpires.toISOString(),
-	]);
+	await sql`
+		INSERT INTO sessions(userId, sessionId, expires, chapterId)
+		VALUES(
+			${userId},
+			${sessionId},
+			${sessionExpires.toISOString()},
+			${chapterId}
+		)`;
 	return { sessionId, sessionExpires };
 };
 
-export const getSession = (sessionId: string | null | undefined) => {
+export const getSession = async (sessionId: string | null | undefined) => {
 	if (!sessionId || sessionId.length === 0) return null;
-	const db = new Database("data/aiteacher.db", { strict: true });
-	db.exec("PRAGMA journal_mode = WAL;");
-	return db
-		.query<
-			{ rowid: number; userId: number; chapterId: number },
-			{ sessionId: string }
-		>(
-			"SELECT s.userId, s.chapterId FROM sessions s WHERE sessionId = :sessionId",
-		)
-		.get({ sessionId });
+	const result: { id: number; userId: number; chapterId: number }[] =
+		await sql`SELECT s.userId, s.chapterId FROM sessions s WHERE sessionId = ${sessionId}`;
+	return result[0];
 };
 
-export const getUser = (sessionId: string | null | undefined) => {
+export const getUser = async (sessionId: string | null | undefined) => {
 	if (!sessionId || sessionId.length === 0) return null;
-	const db = new Database("data/aiteacher.db", { strict: true });
-	db.exec("PRAGMA journal_mode = WAL;");
-	return db
-		.query<
-			{ rowid: number; name: string; lastChapterId: number },
-			{ sessionId: string }
-		>(
-			"SELECT u.rowid, u.name, u.lastChapterId FROM sessions s JOIN users u WHERE sessionId = :sessionId",
-		)
-		.get({ sessionId });
+	const result: {
+		id: number;
+		name: string;
+		lastchapterid: number;
+	}[] =
+		await sql`SELECT u.id, u.name, u.lastChapterId FROM sessions s JOIN users u ON s.userId = u.id WHERE s.sessionId = ${sessionId}`;
+	return result[0];
 };

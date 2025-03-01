@@ -1,9 +1,6 @@
-import { Database } from "bun:sqlite";
-import { createFileRoute, Link, redirect } from "@tanstack/react-router";
-import { loadTitle } from "../lib/serverFns";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 import Layout from "../components/Layout";
 import AnswerQuestion from "../components/AnswerQuestion";
-import { createServerFn } from "@tanstack/start";
 import { z } from "zod";
 import { answerQueryOptions, titleQueryOptions } from "../lib/queries";
 import { useSuspenseQuery } from "@tanstack/react-query";

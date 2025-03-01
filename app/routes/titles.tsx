@@ -1,5 +1,4 @@
-import { Database } from "bun:sqlite";
-import { useMutation, useQuery, useSuspenseQuery } from "@tanstack/react-query";
+import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { createServerFn, useServerFn } from "@tanstack/start";
 import { getCookie } from "@tanstack/start/server";
@@ -7,14 +6,15 @@ import clsx from "clsx";
 import { z } from "zod";
 import Layout from "../components/Layout";
 import { getUser } from "../lib/utils";
+import { sql } from "bun";
 
 interface Chapter {
 	id: number;
 	name: string;
 	author: string;
-	chapterId: number;
-	chapterName: string;
-	chapterNum: number;
+	chapterid: number;
+	chaptername: string;
+	chapternum: number;
 }
 interface Title {
 	id: number;
@@ -24,24 +24,17 @@ interface Title {
 }
 
 const loadTitles = createServerFn({ method: "GET" }).handler(async () => {
-	const db = new Database("data/aiteacher.db", { strict: true });
-	db.exec("PRAGMA journal_mode = WAL;");
-	const chapters = db
-		// biome-ignore lint/complexity/noBannedTypes: no params
-		.query<Chapter, {}>(
-			[
-				"SELECT t.rowid id, t.name name, author, c.rowid chapterId, c.name chapterName, c.num chapterNum",
-				"FROM titles t JOIN chapters c ON t.rowid = c.titleId",
-				"ORDER BY t.name, c.num",
-			].join(" "),
-		)
-		.all({});
+	const chapters = (await sql`
+		SELECT t.id id, t.name name, author, c.id chapterId, c.name chapterName, c.num chapterNum
+		FROM titles t JOIN chapters c ON t.id = c.titleId
+		ORDER BY t.name, c.num
+	`) as Chapter[];
 	return chapters.reduce((acc, c) => {
-		const chapter = { id: c.id, name: c.chapterName, num: c.chapterNum };
-		const title = acc.find((title) => title.id === c.chapterId);
+		const chapter = { id: c.id, name: c.chaptername, num: c.chapternum };
+		const title = acc.find((title) => title.id === c.chapterid);
 		if (!title) {
 			acc.push({
-				id: c.chapterId,
+				id: c.chapterid,
 				name: c.name,
 				author: c.author,
 				chapters: [chapter],
@@ -68,19 +61,13 @@ export const Route = createFileRoute("/titles")({
 const changeChapterFn = createServerFn({ method: "POST" })
 	.validator(z.object({ chapterId: z.number() }))
 	.handler(async ({ data: { chapterId } }) => {
-		const db = new Database("data/aiteacher.db", { strict: true });
-		db.exec("PRAGMA journal_mode = WAL;");
 		const sessionId = getCookie("aitSession");
 		if (!sessionId) return { result: "error", error: "No sessionId cookie" };
-		const user = getUser(sessionId);
+		const user = await getUser(sessionId);
 		if (!user) return { result: "error", error: "Not logged in" };
-		db.exec("UPDATE sessions SET chapterId = ? WHERE sessionId = ?", [
-			chapterId,
-			sessionId,
-		]);
-		db.exec("UPDATE users SET lastChapterId = ? WHERE rowid = ?", [
-			chapterId,
-			user.rowid,
+		await Promise.all([
+			sql`UPDATE sessions SET chapterId = ${chapterId} WHERE sessionId = ${sessionId}`,
+			sql`UPDATE users SET lastChapterId = ${chapterId} WHERE id = ${user.id}`,
 		]);
 		return { result: "ok" };
 	});

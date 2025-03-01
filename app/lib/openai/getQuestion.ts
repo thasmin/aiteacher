@@ -1,12 +1,12 @@
-import { Database } from "bun:sqlite";
 import { zodResponseFormat } from "openai/helpers/zod";
 import { z } from "zod";
 import openai from "./common";
 import { getChapterContent, getSession } from "../utils";
 import { getCookie } from "@tanstack/start/server";
+import { sql } from "bun";
 
 interface Question {
-	rowid: number;
+	id: number;
 	text: string;
 }
 
@@ -36,29 +36,24 @@ interface GetQuestion {
 export default async function getQuestion(
 	loId: number,
 ): Promise<Question | null> {
-	const session = getSession(getCookie("aitSession"));
+	const session = await getSession(getCookie("aitSession"));
 	if (!session) {
 		console.error("No session found");
 		return null;
 	}
-	const db = new Database("data/aiteacher.db", { strict: true });
-	db.exec("PRAGMA journal_mode = WAL;");
-	const data = db
-		.query<GetQuestion, { loId: number; userId: number }>(
-			[
-				"SELECT lo.rowid loId, lo.name loName, lo.description loDescription, lo.chapterId,",
-				"q.rowid questionId, q.text questionText, a.rowid answerId, a.feedback, a.score,",
-				"c.num chapterNum, c.name chapterName, t.rowid titleId, t.name titleName, t.author author",
-				"FROM learningObjectives lo",
-				"LEFT JOIN questions q ON lo.rowid = q.loId",
-				"LEFT JOIN answers a ON q.rowid = a.questionId",
-				"JOIN chapters c ON lo.chapterId = c.rowid",
-				"JOIN titles t ON c.titleId = t.rowid",
-				"WHERE lo.rowid = :loId and lo.userId = :userId",
-				"ORDER BY q.rowid DESC, a.rowid DESC LIMIT 1",
-			].join(" "),
-		)
-		.get({ loId, userId: session.userId });
+	const questions: GetQuestion[] = await sql`
+		SELECT lo.id loId, lo.name loName, lo.description loDescription, lo.chapterId,
+		q.id questionId, q.text questionText, a.id answerId, a.feedback, a.score,
+		c.num chapterNum, c.name chapterName, t.id titleId, t.name titleName, t.author author
+		FROM learningObjectives lo
+		LEFT JOIN questions q ON lo.id = q.loId
+		LEFT JOIN answers a ON q.id = a.questionId
+		JOIN chapters c ON lo.chapterId = c.id
+		JOIN titles t ON c.titleId = t.id
+		WHERE lo.id = ${loId} and lo.userId = ${session.userId}
+		ORDER BY q.id DESC, a.id DESC LIMIT 1
+	`;
+	const data = questions[0];
 	if (!data) {
 		console.error("No learning objective found");
 		return null;
@@ -66,7 +61,7 @@ export default async function getQuestion(
 
 	// the student needs to answer the question before getting a new one
 	if (data.questionId && !data.score) {
-		return { rowid: data.questionId, text: data.questionText };
+		return { id: data.questionId, text: data.questionText };
 	}
 
 	const chapterContent = await getChapterContent({
@@ -96,14 +91,10 @@ export default async function getQuestion(
 		console.error(parsed.error);
 		return null;
 	}
-	const insert = db
-		.query("INSERT INTO questions(loId, userId, text) VALUES(:loId, 1, :text)")
-		.run({
-			loId: data.loId,
-			text: parsed.data.question.text,
-		});
+	const insert: { id: number }[] =
+		await sql`INSERT INTO questions(loId, userId, text) VALUES(${data.loId}, 1, ${parsed.data.question.text}) RETURNING id`;
 	return {
-		rowid: insert.lastInsertRowid as number,
+		id: insert[0].id,
 		text: parsed.data.question.text,
 	};
 }

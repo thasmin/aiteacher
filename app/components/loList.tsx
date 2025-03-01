@@ -7,7 +7,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { losQueryOptions } from "../lib/queries";
 
 interface LO {
-	rowid: number;
+	id: number;
 	chapterId: number;
 	name: string;
 	description: string;
@@ -55,7 +55,7 @@ export default function LoList({ chapterId, los }: Props) {
 				</thead>
 				<tbody>
 					{los.map((lo, index) => (
-						<tr key={lo.rowid} className={index % 2 === 0 ? "bg-blue-100" : ""}>
+						<tr key={lo.id} className={index % 2 === 0 ? "bg-blue-100" : ""}>
 							<td className="min-w-8 text-center">{index + 1}</td>
 							<td>
 								<b>{lo.name}</b>
@@ -75,7 +75,7 @@ export default function LoList({ chapterId, los }: Props) {
 									<Link
 										className="border rounded p-1"
 										to="/ask-question"
-										search={{ loId: lo.rowid }}
+										search={{ loId: lo.id }}
 									>
 										Learn
 									</Link>

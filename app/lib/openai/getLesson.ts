@@ -8,8 +8,12 @@ const LessonResponse = z.object({
 	text: z.string(),
 });
 
-export default async function getLesson(answerId: number, step: number) {
-	const data = getDBLesson(answerId, step);
+export default async function getLesson(
+	userId,
+	answerId: number,
+	step: number,
+) {
+	const data = await getDBLesson(userId, answerId, step);
 	if (!data) {
 		console.error("No answer found");
 		return null;
@@ -21,7 +25,7 @@ export default async function getLesson(answerId: number, step: number) {
 	}
 	if (data.lessonText && data.lessonText.length > 0)
 		return {
-			rowid: data.lessonId,
+			id: data.lessonId,
 			text: data.lessonText,
 		};
 
@@ -57,9 +61,14 @@ export default async function getLesson(answerId: number, step: number) {
 		console.error(parsed.error);
 		return null;
 	}
-	const insert = updateDBLesson(answerId, step, parsed.data.text);
+	const lessonId = await updateDBLesson(
+		userId,
+		answerId,
+		step,
+		parsed.data.text,
+	);
 	return {
-		rowid: insert.lastInsertRowid as number,
+		id: lessonId,
 		text: parsed.data.text,
 	};
 }

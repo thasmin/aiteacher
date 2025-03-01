@@ -35,9 +35,9 @@ function RouteComponent() {
 				</h2>
 			</Suspense>
 			<Suspense fallback={<div>Loading...</div>}>
-				<div>Learning Objective: {flashcardsQuery.data?.answer.loName}</div>
-				<div>Question: {flashcardsQuery.data?.answer.questionText}</div>
-				<div>Your Answer: {flashcardsQuery.data?.answer.answerText}</div>
+				<div>Learning Objective: {flashcardsQuery.data?.answer?.loName}</div>
+				<div>Question: {flashcardsQuery.data?.answer?.questionText}</div>
+				<div>Your Answer: {flashcardsQuery.data?.answer?.answerText}</div>
 				<div className="flex flex-wrap gap-4">
 					{flashcardsQuery.data?.flashcards.map((f) => (
 						<div
@@ -55,7 +55,7 @@ function RouteComponent() {
 						</div>
 					))}
 				</div>
-				{flashcardsQuery.data?.answer.loId && (
+				{flashcardsQuery.data?.answer?.loId && (
 					<div className="mt-3">
 						<Link
 							to="/new-question"

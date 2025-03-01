@@ -1,8 +1,8 @@
-import { Database } from "bun:sqlite";
 import openai from "./common";
 import { zodResponseFormat } from "openai/helpers/zod";
 import { z } from "zod";
 import { getChapterContent } from "../utils";
+import { sql } from "bun";
 
 interface GetAnswer {
 	answerId: number;
@@ -29,25 +29,21 @@ const FeedbackEvent = z.object({
 });
 
 export default async function getAnswerFeedback(
+	userId: number,
 	answerId: number,
-): Promise<unknown | null> {
-	const db = new Database("data/aiteacher.db", { strict: true });
-	db.exec("PRAGMA journal_mode = WAL;");
-	const data = db
-		.query<GetAnswer, { answerId: number }>(
-			[
-				"SELECT a.rowid answerId, a.text answerText, q.rowid questionId, q.text questionText,",
-				"lo.rowid loId, lo.name loName, lo.description loDescription, lo.chapterId,",
-				"c.num chapterNum, c.name chapterName, t.rowid titleId, t.name titleName, t.author author",
-				"FROM answers a",
-				"JOIN questions q ON a.questionId = q.rowid",
-				"JOIN learningObjectives lo on q.loId = lo.rowid",
-				"JOIN chapters c ON lo.chapterId = c.rowid",
-				"JOIN titles t ON c.titleId = t.rowid",
-				"WHERE a.rowid = :answerId and lo.userId = 1",
-			].join(" "),
-		)
-		.get({ answerId });
+) {
+	const result: GetAnswer[] = await sql`
+		SELECT a.id answerId, a.text answerText, q.id questionId, q.text questionText,
+		lo.id loId, lo.name loName, lo.description loDescription, lo.chapterId,
+		c.num chapterNum, c.name chapterName, t.id titleId, t.name titleName, t.author author
+		FROM answers a
+		JOIN questions q ON a.questionId = q.id
+		JOIN learningObjectives lo on q.loId = lo.id
+		JOIN chapters c ON lo.chapterId = c.id
+		JOIN titles t ON c.titleId = t.id
+		WHERE a.id = ${answerId} and lo.userId = ${userId}
+	`;
+	const data = result[0];
 	if (!data) {
 		console.error("No learning objective found");
 		return null;
@@ -87,15 +83,11 @@ export default async function getAnswerFeedback(
 		return null;
 	}
 	// TODO: prevent score from changing if answer is the same?
-	db.exec(
-		"UPDATE answers SET score = ?, feedback = ?, nextSteps = ? WHERE rowid = ?",
-		[
-			parsed.data.feedback.score,
-			parsed.data.feedback.feedback,
-			JSON.stringify(parsed.data.feedback.nextSteps),
-			answerId,
-		],
-	);
-
+	await sql`
+		UPDATE answers SET
+			score = ${parsed.data.feedback.score},
+			feedback = ${parsed.data.feedback.feedback},
+			nextSteps = ${parsed.data.feedback.nextSteps}
+		WHERE id = ${answerId}`;
 	return { answerId: answerId, text: data.answerText, ...parsed.data.feedback };
 }

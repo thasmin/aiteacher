@@ -1,4 +1,4 @@
-import { Database } from "bun:sqlite";
+import { sql } from "bun";
 
 export interface GetLesson {
 	answerId: number;
@@ -21,35 +21,42 @@ export interface GetLesson {
 	lessonText: string | null;
 }
 
-export function getDBLesson(answerId: number, step: number) {
-	const db = new Database("data/aiteacher.db", { strict: true });
-	db.exec("PRAGMA journal_mode = WAL;");
-	const sql = [
-		"SELECT a.rowid answerId, a.text answerText, a.score, a.feedback, a.nextSteps,",
-		"q.rowid questionId, q.text questionText,",
-		"lo.rowid loId, lo.name loName, lo.description loDescription, lo.chapterId,",
-		"c.num chapterNum, c.name chapterName, t.rowid titleId, t.name titleName, t.author author,",
-		"l.rowid lessonId, l.text lessonText",
-		"FROM answers a",
-		"JOIN questions q ON a.questionId = q.rowid",
-		"JOIN learningObjectives lo on q.loId = lo.rowid",
-		"JOIN chapters c ON lo.chapterId = c.rowid",
-		"JOIN titles t ON c.titleId = t.rowid",
-		"LEFT JOIN lessons l ON a.rowid = l.answerId AND step = :step",
-		"WHERE a.rowid = :answerId and a.userId = 1",
-	].join(" ");
-	return db
-		.query<GetLesson, { answerId: number; step: number }>(sql)
-		.get({ answerId: +answerId, step: +step });
+export async function getDBLesson(
+	userId: number,
+	answerId: number,
+	step: number,
+) {
+	const result: GetLesson[] = await sql`
+		SELECT a.id answerId, a.text answerText, a.score, a.feedback, a.nextSteps,
+		q.id questionId, q.text questionText,
+		lo.id loId, lo.name loName, lo.description loDescription, lo.chapterId,
+		c.num chapterNum, c.name chapterName, t.id titleId, t.name titleName, t.author author,
+		l.id lessonId, l.text lessonText
+		FROM answers a
+		JOIN questions q ON a.questionId = q.id
+		JOIN learningObjectives lo on q.loId = lo.id
+		JOIN chapters c ON lo.chapterId = c.id
+		JOIN titles t ON c.titleId = t.id
+		LEFT JOIN lessons l ON a.id = l.answerId AND step = ${step}
+		WHERE a.id = ${answerId} and a.userId = ${userId}`;
+	return result[0];
 }
 
-export function updateDBLesson(answerId: number, step: number, text: string) {
-	const db = new Database("data/aiteacher.db", { strict: true });
-	db.exec("PRAGMA journal_mode = WAL;");
-	return db
-		.prepare(
-			"INSERT INTO lessons(answerId, step, userId, text) VALUES(:answerId, :step, 1, :text)" +
-				" ON CONFLICT(answerId, step, userId) DO UPDATE SET text = :text",
-		)
-		.run({ answerId, step, text });
+export async function updateDBLesson(
+	userId: number,
+	answerId: number,
+	step: number,
+	text: string,
+) {
+	const lookup: { id: number }[] =
+		await sql`SELECT id FROM lessons WHERE answerId = ${answerId} AND step = ${step} AND userId = ${userId}`;
+	if (lookup.length > 0) {
+		await sql`UPDATE lessons SET text = ${text} WHERE id = ${lookup[0]}`;
+		return lookup[0].id;
+	}
+	const insert: { id: number }[] = await sql`
+		INSERT INTO lessons(answerId, step, userId, text) VALUES(${answerId}, ${step}, ${userId}, ${text})
+		RETURNING id
+	`;
+	return insert[0].id;
 }

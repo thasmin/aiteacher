@@ -3,11 +3,11 @@ import React from "react";
 import { answerQuestion } from "../lib/serverFns";
 
 interface LO {
-	rowid: number;
+	id: number;
 	name: string;
 }
 interface Question {
-	rowid: number;
+	id: number;
 	text: string;
 }
 export default function AskQuestion({
@@ -17,7 +17,7 @@ export default function AskQuestion({
 	const [answer, setAnswer] = React.useState("");
 
 	const refreshQuestion = () => {
-		fetch(`/openai-get-question?loId=${lo.rowid}&questionId=${question.rowid}`)
+		fetch(`/openai-get-question?loId=${lo.id}&questionId=${question.id}`)
 			.then((response) => response.json())
 			.then((data: { result: "ok" | "error" }) => {
 				if (data.result === "ok") location.reload();
@@ -41,7 +41,7 @@ export default function AskQuestion({
 				}}
 				className="flex flex-col items-start gap-2"
 			>
-				<input type="hidden" name="questionId" value={question.rowid} />
+				<input type="hidden" name="questionId" value={question.id} />
 				<p>Here's your question to learn about {lo.name}:</p>
 				<label htmlFor="answer">{question.text}</label>
 				<textarea

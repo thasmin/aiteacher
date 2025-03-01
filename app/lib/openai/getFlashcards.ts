@@ -14,13 +14,13 @@ const FlashcardResponse = z.object({
 	),
 });
 
-export default async function getFlashcards(answerId: number) {
+export default async function getFlashcards(userId: number, answerId: number) {
 	const answer = await getAnswer(answerId);
 	if (!answer) {
-		console.error("No title found");
-		return null;
+		console.error("cannot get flashcards: No title found");
+		return { answer: null, flashcards: [] };
 	}
-	const dbFlashcards = getDBFlashcards(answerId);
+	const dbFlashcards = await getDBFlashcards(answerId);
 	if (dbFlashcards.length > 0) return { answer, flashcards: dbFlashcards };
 
 	const chapterContent = await getChapterContent({
@@ -55,8 +55,8 @@ export default async function getFlashcards(answerId: number) {
 	);
 	if (!parsed.success) {
 		console.error(parsed.error);
-		return null;
+		return { answer, flashcards: [] };
 	}
-	updateDBFlashcards(answerId, parsed.data.flashcards);
+	await updateDBFlashcards(userId, answerId, parsed.data.flashcards);
 	return { answer, flashcards: parsed.data.flashcards };
 }

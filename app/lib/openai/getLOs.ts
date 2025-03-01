@@ -1,9 +1,9 @@
-import { Database } from "bun:sqlite";
 import { z } from "zod";
 import { zodResponseFormat } from "openai/helpers/zod";
 import openai from "./common";
 import { getChapterContent, getUser } from "../utils";
 import { getCookie } from "@tanstack/start/server";
+import { sql } from "bun";
 
 const LOEvent = z.object({
 	learningObjectives: z.array(
@@ -27,24 +27,18 @@ interface ChapterData {
 type LO = Pick<ChapterData, "loId" | "loName" | "loDescription">;
 
 export default async function getLOs(chapterId: number): Promise<LO[] | null> {
-	const db = new Database("data/aiteacher.db", { strict: true });
-	db.exec("PRAGMA journal_mode = WAL;");
-	const user = getUser(getCookie("aitSession"));
+	const user = await getUser(getCookie("aitSession"));
 	if (!user) {
 		console.error("No user found");
 		return null;
 	}
-	const chapter = db
-		.query<ChapterData, { chapterId: number; userId: number }>(
-			[
-				"SELECT t.rowid titleId, t.name title, author, num, lo.rowid loId, lo.name loName, lo.description loDescription",
-				"FROM chapters c JOIN titles t on c.titleId = t.rowid",
-				"LEFT JOIN learningObjectives lo on lo.chapterId = c.rowid AND lo.userId = :userId",
-				"WHERE c.rowid = :chapterId",
-			].join(" "),
-		)
-		.all({ chapterId, userId: user.rowid });
-	if (chapter.length === 0) {
+	const chapters: ChapterData[] = await sql`
+		SELECT t.id titleId, t.name title, author, num, lo.id loId, lo.name loName, lo.description loDescription
+		FROM chapters c JOIN titles t on c.titleId = t.id
+		LEFT JOIN learningObjectives lo on lo.chapterId = c.id AND lo.userId = ${user.id}
+		WHERE c.id = ${chapterId}
+	`;
+	if (chapters.length === 0) {
 		console.error("No chapter found");
 		return null;
 	}
@@ -60,7 +54,7 @@ export default async function getLOs(chapterId: number): Promise<LO[] | null> {
 	}
   */
 
-	const { titleId, titleName, author, num } = chapter[0];
+	const { titleId, titleName, author, num } = chapters[0];
 	const chapterContent = await getChapterContent({ titleId, num });
 	const content = [
 		`You're teaching chapter ${num} of ${titleName} by ${author}.\n`,
@@ -79,27 +73,18 @@ export default async function getLOs(chapterId: number): Promise<LO[] | null> {
 		return null;
 	}
 
-	const insertQuery = db.prepare(
-		"INSERT INTO learningObjectives (userId, chapterId, name, description) VALUES (:userId, :chapterId, :name, :description)",
-	);
-	const updateLOs = db.transaction(
-		(los: typeof parsed.data.learningObjectives) => {
-			db.exec(
-				"DELETE FROM learningObjectives WHERE chapterId = ? and userId = ?",
-				[chapterId, user.rowid],
-			);
-			return los.map((lo) =>
-				insertQuery.run({
-					userId: user.rowid,
-					chapterId,
-					name: lo.name,
-					description: lo.description,
-				}),
-			);
-		},
-	);
-	const ret = updateLOs(parsed.data.learningObjectives);
-	console.log("ret", ret);
+	const ret = sql.begin(async (tx) => {
+		await tx`DELETE FROM learningObjectives WHERE chapterId = ${chapterId} and userId = ${user.id}`;
+		return Promise.all([
+			parsed.data.learningObjectives.map(
+				(lo) =>
+					tx`
+						INSERT INTO learningObjectives(userId, chapterId, name, description)
+						VALUES(${user.id}, ${chapterId}, ${lo.name}, ${lo.description})
+					`,
+			),
+		]);
+	});
 	return parsed.data.learningObjectives.map((lo, index) => ({
 		loId: ret[index] ?? "",
 		loName: lo.name,
