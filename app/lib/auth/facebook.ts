@@ -84,22 +84,22 @@ export const facebookCallback = createServerFn({ method: "GET" })
 			const fbUser = (await response.json()) as FBUser;
 
 			const users =
-				await sql`SELECT id, lastChapterId FROM users WHERE email = ${fbUser.email}`;
-			const lastChapterId = users[0]?.lastChapterId ?? 1;
+				await sql`SELECT id, last_chapter_id FROM users WHERE email = ${fbUser.email}`;
+			const lastChapterId = users[0]?.last_chapter_id ?? 1;
 			let userId = users[0]?.id;
 			if (!userId) {
-				userId =
-					await sql`INSERT INTO users(name, email, lastChapterId) VALUES(:name, :email, :lastChapterId) RETURNING id`.then(
-						(result) => result[0].id,
-					);
+				userId = await sql`
+						INSERT INTO users(name, email, last_chapter_id)
+						VALUES(${fbUser.name}, ${fbUser.email}, ${lastChapterId}) RETURNING id
+					`.then((result) => result[0].id);
 			}
 			await sql`
-				INSERT INTO oauth(userId, provider, accessToken, expires, picture)
+				INSERT INTO oauth(user_id, provider, access_token, expires, picture)
 				VALUES(
-					:userId,
+					${userId},
 					'facebook',
-					:accessToken,
-					${accessTokenExpiresAt.toISOString()},
+					${accessToken},
+					${accessTokenExpiresAt.toISOString()}::timestamptz,
 					${fbUser.picture.data.url}
 				)
 			`;

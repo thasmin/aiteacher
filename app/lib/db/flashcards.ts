@@ -9,9 +9,9 @@ export interface GetFlashcards {
 
 export async function getDBFlashcards(answerId: number) {
 	const result: GetFlashcards[] = await sql`
-		SELECT a.id answerId, f.id flashcardId, f.answerId, f.front, f.back
+		SELECT a.id answer_id, f.id flashcard_id, f.answer_id, f.front, f.back
 		FROM answers a
-		JOIN flashcards f ON a.id = f.answerId
+		JOIN flashcards f ON a.id = f.answer_id
 		WHERE a.id = ${answerId}
 	`;
 	return result;
@@ -24,10 +24,10 @@ export async function updateDBFlashcards(
 ) {
 	await sql.begin(async (tx) => {
 		await Promise.all([
-			sql`DELETE FROM flashcards WHERE answerId = ${answerId}`,
+			sql`DELETE FROM flashcards WHERE answer_id = ${answerId}`,
 			flashcards.map(
 				(flashcard) => sql`
-				INSERT INTO flashcards(answerId, userId, front, back)
+				INSERT INTO flashcards(answer_id, user_id, front, back)
 				VALUES(${answerId}, ${userId}, ${flashcard.front}, ${flashcard.back})`,
 			),
 		]);

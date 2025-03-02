@@ -10,7 +10,7 @@ import { createServerFn } from "@tanstack/start";
 import { z } from "zod";
 import { deleteCookie, getCookie, setCookie } from "@tanstack/start/server";
 import { createSessionCookie } from "../utils";
-import { sql } from "bun";
+import { gunzipSync, sql } from "bun";
 
 const envSchema = z.object({
 	GOOGLE_CLIENT_ID: z.string(),
@@ -106,22 +106,30 @@ export const googleCallback = createServerFn({ method: "GET" })
       */
 
 			const users =
-				await sql`SELECT id, lastChapterId FROM users WHERE email = ${gUser.email}`;
-			const lastChapterId = users[0]?.lastChapterId ?? 1;
+				await sql`SELECT id, last_chapter_id FROM users WHERE email = ${gUser.email}`;
+			const lastChapterId = users[0]?.last_chapter_id ?? 1;
 			let userId = users[0]?.id;
 			if (!userId) {
-				userId =
-					await sql`INSERT INTO users(name, email, lastChapterId) VALUES(:name, :email, :lastChapterId) RETURNING id`.then(
-						(result) => result[0].id,
-					);
+				userId = await sql`
+					INSERT INTO users(name, email, last_chapter_id)
+					VALUES(${gUser.name}, ${gUser.email}, ${lastChapterId}) RETURNING id
+					`.then((result) => result[0].id);
 			}
+
+			console.log(
+				userId,
+				"facebook",
+				accessToken,
+				accessTokenExpiresAt.toISOString(),
+				gUser.picture,
+			);
 			await sql`
-				INSERT INTO oauth(userId, provider, accessToken, expires, picture)
+				INSERT INTO oauth(user_id, provider, access_token, expires, picture)
 				VALUES(
-					:userId,
-					'facebook',
-					:accessToken,
-					${accessTokenExpiresAt.toISOString()},
+					${userId},
+					'google',
+					${accessToken},
+					${accessTokenExpiresAt.toISOString()}::timestamptz,
 					${gUser.picture}
 				)
 			`;

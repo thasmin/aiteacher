@@ -9,7 +9,7 @@ export const isUserSubscribed = async (userId: number) => {
 	}
 
 	const users =
-		await sql`SELECT stripeCustomerId FROM users WHERE id = ${userId}`;
+		await sql`SELECT stripe_customer_id FROM users WHERE id = ${userId}`;
 	if (!users[0]) {
 		console.error("Invalid userId");
 		return { isSubscribed: false };
@@ -38,7 +38,7 @@ export const getSubscriptionUrl = async (userId: number) => {
 	}
 
 	const users =
-		await sql`SELECT u.email, u.stripeCustomerId FROM users u WHERE id = ${userId}`;
+		await sql`SELECT u.email, u.stripe_customer_id FROM users u WHERE id = ${userId}`;
 	if (!users[0]) {
 		console.error("Invalid userId");
 		return null;
@@ -56,7 +56,7 @@ export const getSubscriptionUrl = async (userId: number) => {
 			.create({ email: users[0].email })
 			.then((c) => c?.id);
 	}
-	await sql`UPDATE users SET stripeCustomerId = ${customerId} WHERE id = ${userId}`;
+	await sql`UPDATE users SET stripe_customer_id = ${customerId} WHERE id = ${userId}`;
 	const session = await stripe.checkout.sessions.create({
 		customer: customerId,
 		mode: "subscription",

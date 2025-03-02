@@ -25,23 +25,33 @@ export const loadUser = createServerFn({
 });
 
 interface TitleData {
-	titleId: number;
-	titleName: string;
+	title_id: number;
+	title_name: string;
 	author: string;
-	chapterId: number;
-	chapterNum: number;
-	chapterName: string;
+	chapter_id: number;
+	chapter_num: number;
+	chapter_name: string;
 }
 
 export const loadTitle = createServerFn({ method: "GET" })
 	.validator((chapterId: number) => chapterId)
 	.handler(async (ctx) => {
-		const titleData = await sql`
-		SELECT t.id id, t.name titleName, author, c.id chapterId, c.num chapterNum, c.name chapterName
-		FROM titles t JOIN chapters c ON c.titleId = t.id WHERE c.id = ${ctx.data}
+		const titleData: TitleData[] = await sql`
+		SELECT t.id id, t.name title_name, author, c.id chapter_id, c.num chapter_num, c.name chapter_name
+		FROM titles t JOIN chapters c ON c.title_id = t.id WHERE c.id = ${ctx.data}
 		`;
-		if (titleData.length === 0) console.error("No title data found");
-		return titleData[0] as TitleData;
+		if (!titleData[0]) {
+			console.error("error loading title: No title data found");
+			return null;
+		}
+		return {
+			titleId: titleData[0].title_id,
+			titleName: titleData[0].title_name,
+			author: titleData[0].author,
+			chapterId: titleData[0].chapter_id,
+			chapterNum: titleData[0].chapter_num,
+			chapterName: titleData[0].chapter_name,
+		};
 	});
 
 export const sendMagicLink = createServerFn({
@@ -69,7 +79,7 @@ export const sendMagicLink = createServerFn({
 			return new Response("Invalid email", { status: 400 });
 		}
 		await sql`
-		INSERT INTO loginTokens (userId, token, expires)
+		INSERT INTO login_tokens (user_id, token, expires)
 		VALUES(${users[0].id}, ${token}, ${Date.now() + 1000 * 60 * 60 * 24 * 7})
 		`;
 
@@ -84,11 +94,11 @@ export const sendMagicLink = createServerFn({
 	});
 
 interface IndexData {
-	loId: number;
-	loName: string;
-	loDescription: string;
-	questionId: number | null;
-	answerId: number | null;
+	lo_id: number;
+	lo_name: string;
+	lo_description: string;
+	question_id: number | null;
+	answer_id: number | null;
 	score: number | null;
 }
 const loadLOsArgs = z.object({
@@ -101,62 +111,65 @@ export const loadLOs = createServerFn({ method: "GET" })
 		if (!session) return [];
 		const data: IndexData[] = await sql`
 	WITH scores AS (
-    SELECT a.id answerId, questionId, loId, score FROM answers a JOIN questions q ON a.questionId = q.id
-    GROUP BY a.questionId ORDER BY a.id DESC
+    SELECT a.id answer_id, question_id, lo_id, score
+		FROM answers a JOIN questions q ON a.question_id = q.id
+    ORDER BY a.id DESC
+		LIMIT 1
   )
-  SELECT lo.id loId, lo.name loName, lo.description loDescription, scores.questionId, scores.answerId, scores.score
+  SELECT lo.id lo_id, lo.name lo_name, lo.description lo_description, scores.question_id, scores.answer_id, scores.score
     FROM chapters c
-    JOIN learningObjectives lo on lo.chapterId = c.id
-    LEFT JOIN scores ON scores.loId = lo.id
-    WHERE chapterId = ${ctx.data.chapterId} AND lo.userId = ${session.userId}
+    JOIN learning_objectives lo on lo.chapter_id = c.id
+    LEFT JOIN scores ON scores.lo_id = lo.id
+    WHERE chapter_id = ${ctx.data.chapterId} AND lo.user_id = ${session.userId}
     ORDER BY lo.id
 		`;
 		return data.map((d) => ({
-			id: d.loId,
+			id: d.lo_id,
 			chapterId: ctx.data.chapterId,
-			name: d.loName,
-			description: d.loDescription,
-			answerId: d.answerId,
+			name: d.lo_name,
+			description: d.lo_description,
+			answerId: d.answer_id,
 			score: d.score,
 		}));
 	});
 
 interface GetLO {
-	loId: number;
-	loName: string;
-	loDescription: string;
-	questionId: number | null;
-	questionText: string | null;
-	answerId: number | null;
+	lo_id: number;
+	lo_name: string;
+	lo_description: string;
+	question_id: number | null;
+	question_text: string | null;
+	answer_id: number | null;
 	score: number | null;
-	numLessons: number;
+	num_lessons: number;
 }
 export const loadLO = createServerFn({ method: "GET" })
 	.validator((data: { loId: number }) => data.loId)
 	.handler(async ({ data: loId }) => {
 		const data: GetLO[] = await sql`
-			SELECT lo.id loId, lo.name loName, lo.description loDescription,
-			q.id questionId, q.text questionText, a.id answerId, a.score, 
-			(SELECT COUNT(l.id) FROM lessons l WHERE l.answerId = a.id) numLessons
-			FROM learningObjectives lo
-			LEFT JOIN questions q ON lo.id = q.loId
-			LEFT JOIN answers a ON q.id = a.questionId
-			WHERE lo.id = ${loId}`;
+			SELECT lo.id lo_id, lo.name lo_name, lo.description lo_description,
+			q.id question_id, q.text question_text, a.id answer_id, a.score, 
+			(SELECT COUNT(l.id) FROM lessons l WHERE l.answer_id = a.id) num_lessons
+			FROM learning_objectives lo
+			LEFT JOIN questions q ON lo.id = q.lo_id
+			LEFT JOIN answers a ON q.id = a.question_id
+			WHERE lo.id = ${loId}
+			ORDER BY q.id DESC`;
 		if (!data[0]) {
 			console.error("Learning objective not found");
 			return { question: null, lo: null };
 		}
 		const lo = {
-			id: data[0].loId,
-			name: data[0].loName,
-			description: data[0].loDescription,
-			answerId: data[0].answerId,
+			id: data[0].lo_id,
+			name: data[0].lo_name,
+			description: data[0].lo_description,
+			answerId: data[0].answer_id,
 			score: data[0].score,
 		};
 		const question =
-			data[0].questionId && data[0].questionText
-				? { id: data[0].questionId, text: data[0].questionText }
-				: await getQuestion(data[0].loId);
+			data[0].question_id && data[0].question_text
+				? { id: data[0].question_id, text: data[0].question_text }
+				: await getQuestion(data[0].lo_id);
 		return { question, lo };
 	});
 
@@ -178,9 +191,9 @@ export const answerQuestion = createServerFn({ method: "POST" })
 			return null;
 		}
 		const answerId: number = await sql.begin(async (tx) => {
-			await tx`DELETE FROM answers WHERE questionId = ${questionId}`;
+			await tx`DELETE FROM answers WHERE question_id = ${questionId}`;
 			const result = await tx`
-				INSERT INTO answers(questionId, userId, text)
+				INSERT INTO answers(question_id, user_id, text)
 				VALUES(${questionId}, ${session.userId}, ${answer})
 				RETURNING id
 			`;
@@ -202,43 +215,43 @@ export const loadFlashcards = createServerFn({ method: "GET" })
 	});
 
 interface GetAnswer {
-	answerId: number;
-	answerText: string;
+	answer_id: number;
+	answer_text: string;
 	score: number;
 	feedback: string;
-	nextSteps: string[];
-	questionId: number;
-	questionText: string;
-	loId: number;
-	loName: string;
-	loDescription: string;
-	chapterId: number;
+	next_steps: string[];
+	question_id: number;
+	question_text: string;
+	lo_id: number;
+	lo_name: string;
+	lo_description: string;
+	chapter_id: number;
 }
 export const loadAnswer = createServerFn({ method: "GET" })
 	.validator((data: number) => data)
 	.handler(async ({ data: answerId }) => {
 		const session = await getSession(getCookie("aitSession"));
 		const data: GetAnswer[] = await sql`
-			SELECT a.id answerId, a.text answerText, a.score, a.feedback, a.nextSteps,
-			q.id questionId, q.text questionText,
-			lo.id loId, lo.name loName, lo.description loDescription, lo.chapterId
+			SELECT a.id answer_id, a.text answer_text, a.score, a.feedback, a.next_steps,
+			q.id question_id, q.text question_text,
+			lo.id lo_id, lo.name lo_name, lo.description lo_description, lo.chapter_id
 			FROM answers a
-			JOIN questions q ON a.questionId = q.id
-			JOIN learningObjectives lo on q.loId = lo.id
-			WHERE a.id = ${answerId} and a.userId = ${session?.userId ?? -1}
+			JOIN questions q ON a.question_id = q.id
+			JOIN learning_objectives lo on q.lo_id = lo.id
+			WHERE a.id = ${answerId} and a.user_id = ${session?.userId ?? -1}
 		`;
 		if (!data[0]) {
 			console.error("Answer not found");
 			return null;
 		}
 		return {
-			answerId: data[0].answerId,
-			text: data[0].answerText,
-			loName: data[0].loName,
-			questionText: data[0].questionText,
+			answerId: data[0].answer_id,
+			text: data[0].answer_text,
+			loName: data[0].lo_name,
+			questionText: data[0].question_text,
 			score: data[0].score,
 			feedback: data[0].feedback,
-			nextSteps: data[0].nextSteps,
+			nextSteps: data[0].next_steps,
 		};
 	});
 
@@ -256,22 +269,22 @@ export const loadLesson = createServerFn({ method: "GET" })
 			console.error("Cannot load lesson: Answer not found");
 			return null;
 		}
-		const stepText = data.nextSteps[step];
+		const stepText = data.next_steps[step];
 		if (!stepText) {
 			console.error("Cannot load lesson: Step not found");
 			return null;
 		}
-		let lessonText = data.lessonText;
+		let lessonText = data.lesson_text;
 		if (!lessonText) {
-			lessonText = await getLesson(session.userId, data.answerId, step).then(
+			lessonText = await getLesson(session.userId, data.answer_id, step).then(
 				(data) => data?.text ?? "",
 			);
 		}
 		return {
-			loId: data.loId,
-			loName: data.loName,
-			questionText: data.questionText,
-			answerText: data.answerText,
+			loId: data.lo_id,
+			loName: data.lo_name,
+			questionText: data.question_text,
+			answerText: data.answer_text,
 			stepText,
 			lessonText,
 		};

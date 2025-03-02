@@ -5,18 +5,18 @@ import { getChapterContent } from "../utils";
 import { sql } from "bun";
 
 interface GetAnswer {
-	answerId: number;
-	answerText: string;
-	loId: number;
-	loName: string;
-	loDescription: string;
-	questionId: number;
-	questionText: string;
-	chapterId: number;
-	chapterNum: number;
-	chapterName: string;
-	titleId: number;
-	titleName: string;
+	answer_id: number;
+	answer_text: string;
+	lo_id: number;
+	lo_name: string;
+	lo_description: string;
+	question_id: number;
+	question_text: string;
+	chapter_id: number;
+	chapter_num: number;
+	chapter_name: string;
+	title_id: number;
+	title_name: string;
 	author: string;
 }
 
@@ -33,15 +33,15 @@ export default async function getAnswerFeedback(
 	answerId: number,
 ) {
 	const result: GetAnswer[] = await sql`
-		SELECT a.id answerId, a.text answerText, q.id questionId, q.text questionText,
-		lo.id loId, lo.name loName, lo.description loDescription, lo.chapterId,
-		c.num chapterNum, c.name chapterName, t.id titleId, t.name titleName, t.author author
+		SELECT a.id answer_id, a.text answer_text, q.id question_id, q.text question_text,
+		lo.id lo_id, lo.name lo_name, lo.description lo_description, lo.chapter_id,
+		c.num chapter_num, c.name chapter_name, t.id title_id, t.name title_name, t.author author
 		FROM answers a
-		JOIN questions q ON a.questionId = q.id
-		JOIN learningObjectives lo on q.loId = lo.id
-		JOIN chapters c ON lo.chapterId = c.id
-		JOIN titles t ON c.titleId = t.id
-		WHERE a.id = ${answerId} and lo.userId = ${userId}
+		JOIN questions q ON a.question_id = q.id
+		JOIN learning_objectives lo on q.lo_id = lo.id
+		JOIN chapters c ON lo.chapter_id = c.id
+		JOIN titles t ON c.title_id = t.id
+		WHERE a.id = ${answerId} and lo.user_id = ${userId}
 	`;
 	const data = result[0];
 	if (!data) {
@@ -50,8 +50,8 @@ export default async function getAnswerFeedback(
 	}
 
 	const chapterContent = await getChapterContent({
-		titleId: data.titleId,
-		num: data.chapterNum,
+		titleId: data.title_id,
+		num: data.chapter_num,
 	});
 	const completion = await openai.chat.completions.create({
 		model: "gpt-4o-mini",
@@ -59,14 +59,14 @@ export default async function getAnswerFeedback(
 			{
 				role: "user",
 				content: [
-					`You're teaching chapter ${data.chapterNum} of ${data.titleName} by ${data.author}.\n`,
+					`You're teaching chapter ${data.chapter_num} of ${data.title_name} by ${data.author}.\n`,
 					chapterContent
 						? `The content of the chapter is:\n${chapterContent}\n`
 						: "",
-					`Your student is trying to learn the learning objective "${data.loName}"`,
-					`which is defined as "${data.loDescription}".\n`,
-					`They were asked the question "${data.questionText}"\n`,
-					`They answered "${data.answerText}"\n`,
+					`Your student is trying to learn the learning objective "${data.lo_name}"`,
+					`which is defined as "${data.lo_description}".\n`,
+					`They were asked the question "${data.question_text}"\n`,
+					`They answered "${data.answer_text}"\n`,
 					"Please grade their answer using a score between 1 and 100, give them feedback,",
 					"and give them some next steps to improve their understanding of the learning objective.",
 					"It is important that the next steps are distinct and actionable. Giving only one next step is acceptable.",
@@ -87,7 +87,11 @@ export default async function getAnswerFeedback(
 		UPDATE answers SET
 			score = ${parsed.data.feedback.score},
 			feedback = ${parsed.data.feedback.feedback},
-			nextSteps = ${parsed.data.feedback.nextSteps}
+			next_steps = ${parsed.data.feedback.nextSteps}
 		WHERE id = ${answerId}`;
-	return { answerId: answerId, text: data.answerText, ...parsed.data.feedback };
+	return {
+		answerId: answerId,
+		text: data.answer_text,
+		...parsed.data.feedback,
+	};
 }

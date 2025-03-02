@@ -33,9 +33,9 @@ export default async function getLOs(chapterId: number): Promise<LO[] | null> {
 		return null;
 	}
 	const chapters: ChapterData[] = await sql`
-		SELECT t.id titleId, t.name title, author, num, lo.id loId, lo.name loName, lo.description loDescription
-		FROM chapters c JOIN titles t on c.titleId = t.id
-		LEFT JOIN learningObjectives lo on lo.chapterId = c.id AND lo.userId = ${user.id}
+		SELECT t.id title_id, t.name title, author, num, lo.id lo_id, lo.name lo_name, lo.description lo_description
+		FROM chapters c JOIN titles t on c.title_id = t.id
+		LEFT JOIN learning_objectives lo on lo.chapter_id = c.id AND lo.user_id = ${user.id}
 		WHERE c.id = ${chapterId}
 	`;
 	if (chapters.length === 0) {
@@ -74,12 +74,12 @@ export default async function getLOs(chapterId: number): Promise<LO[] | null> {
 	}
 
 	const ret = sql.begin(async (tx) => {
-		await tx`DELETE FROM learningObjectives WHERE chapterId = ${chapterId} and userId = ${user.id}`;
+		await tx`DELETE FROM learning_objectives WHERE chapter_id = ${chapterId} and user_id = ${user.id}`;
 		return Promise.all([
 			parsed.data.learningObjectives.map(
 				(lo) =>
 					tx`
-						INSERT INTO learningObjectives(userId, chapterId, name, description)
+						INSERT INTO learning_objectives(user_id, chapter_id, name, description)
 						VALUES(${user.id}, ${chapterId}, ${lo.name}, ${lo.description})
 					`,
 			),

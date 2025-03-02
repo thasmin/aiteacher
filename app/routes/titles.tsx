@@ -12,9 +12,9 @@ interface Chapter {
 	id: number;
 	name: string;
 	author: string;
-	chapterid: number;
-	chaptername: string;
-	chapternum: number;
+	chapter_id: number;
+	chapter_name: string;
+	chapter_num: number;
 }
 interface Title {
 	id: number;
@@ -25,16 +25,16 @@ interface Title {
 
 const loadTitles = createServerFn({ method: "GET" }).handler(async () => {
 	const chapters = (await sql`
-		SELECT t.id id, t.name name, author, c.id chapterId, c.name chapterName, c.num chapterNum
-		FROM titles t JOIN chapters c ON t.id = c.titleId
+		SELECT t.id id, t.name name, author, c.id chapter_id, c.name chapter_name, c.num chapter_num
+		FROM titles t JOIN chapters c ON t.id = c.title_id
 		ORDER BY t.name, c.num
 	`) as Chapter[];
 	return chapters.reduce((acc, c) => {
-		const chapter = { id: c.id, name: c.chaptername, num: c.chapternum };
-		const title = acc.find((title) => title.id === c.chapterid);
+		const chapter = { id: c.id, name: c.chapter_name, num: c.chapter_num };
+		const title = acc.find((title) => title.id === c.chapter_id);
 		if (!title) {
 			acc.push({
-				id: c.chapterid,
+				id: c.chapter_id,
 				name: c.name,
 				author: c.author,
 				chapters: [chapter],
@@ -66,8 +66,8 @@ const changeChapterFn = createServerFn({ method: "POST" })
 		const user = await getUser(sessionId);
 		if (!user) return { result: "error", error: "Not logged in" };
 		await Promise.all([
-			sql`UPDATE sessions SET chapterId = ${chapterId} WHERE sessionId = ${sessionId}`,
-			sql`UPDATE users SET lastChapterId = ${chapterId} WHERE id = ${user.id}`,
+			sql`UPDATE sessions SET chapter_id = ${chapterId} WHERE session_id = ${sessionId}`,
+			sql`UPDATE users SET last_chapter_id = ${chapterId} WHERE id = ${user.id}`,
 		]);
 		return { result: "ok" };
 	});

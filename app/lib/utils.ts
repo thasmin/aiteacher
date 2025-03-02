@@ -21,11 +21,11 @@ export const createSessionCookie = async (
 	const sessionId = randomUUID();
 	const sessionExpires = new Date(Date.now() + 1000 * 60 * 60 * 24 * 7);
 	await sql`
-		INSERT INTO sessions(userId, sessionId, expires, chapterId)
+		INSERT INTO sessions(user_id, session_id, expires, chapter_id)
 		VALUES(
 			${userId},
 			${sessionId},
-			${sessionExpires.toISOString()},
+			${sessionExpires.toISOString()}::timestamptz,
 			${chapterId}
 		)`;
 	return { sessionId, sessionExpires };
@@ -33,9 +33,13 @@ export const createSessionCookie = async (
 
 export const getSession = async (sessionId: string | null | undefined) => {
 	if (!sessionId || sessionId.length === 0) return null;
-	const result: { id: number; userId: number; chapterId: number }[] =
-		await sql`SELECT s.userId, s.chapterId FROM sessions s WHERE sessionId = ${sessionId}`;
-	return result[0];
+	const result: { user_id: number; chapter_id: number }[] =
+		await sql`SELECT s.user_id, s.chapter_id FROM sessions s WHERE session_id = ${sessionId}`;
+	if (!result[0]) return null;
+	return {
+		userId: result[0].user_id,
+		chapterId: result[0].chapter_id,
+	};
 };
 
 export const getUser = async (sessionId: string | null | undefined) => {
@@ -43,8 +47,10 @@ export const getUser = async (sessionId: string | null | undefined) => {
 	const result: {
 		id: number;
 		name: string;
-		lastchapterid: number;
-	}[] =
-		await sql`SELECT u.id, u.name, u.lastChapterId FROM sessions s JOIN users u ON s.userId = u.id WHERE s.sessionId = ${sessionId}`;
+		last_chapter_id: number;
+	}[] = await sql`
+		SELECT u.id, u.name, u.last_chapter_id
+		FROM sessions s JOIN users u ON s.user_id = u.id
+		WHERE s.session_id = ${sessionId}`;
 	return result[0];
 };

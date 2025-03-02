@@ -9,88 +9,88 @@ ALTER SCHEMA public OWNER TO aiteacher;
 -- create schema
 DROP SCHEMA IF EXISTS public CASCADE;
 CREATE SCHEMA public;
-CREATE TABLE titles(id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, name text, author text);
+CREATE TABLE titles(id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY, name text, author text);
 CREATE TABLE chapters(
-  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  titleId bigint NOT NULL,
+  id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  title_id integer NOT NULL,
   num integer NOT NULL,
   name text NOT NULL,
-  FOREIGN KEY(titleId) REFERENCES titles(id)
+  FOREIGN KEY(title_id) REFERENCES titles(id)
 );
-CREATE TABLE learningObjectives(
-  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  chapterId bigint NOT NULL,
-  userId bigint NOT NULL,
+CREATE TABLE learning_objectives(
+  id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  chapter_id integer NOT NULL,
+  user_id integer NOT NULL,
   name text NOT NULL,
   description text NOT NULL,
-  FOREIGN KEY(chapterId) REFERENCES chapters(id));
+  FOREIGN KEY(chapter_id) REFERENCES chapters(id));
 CREATE TABLE questions(
-  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  loId bigint NOT NULL,
-  userId bigint NOT NULL,
+  id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  lo_id integer NOT NULL,
+  user_id integer NOT NULL,
   text text NOT NULL,
   num INTEGER,
-  FOREIGN KEY(loId) REFERENCES learningObjectives(id));
+  FOREIGN KEY(lo_id) REFERENCES learning_objectives(id));
 CREATE TABLE answers(
-  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  questionId bigint NOT NULL,
-  userId bigint NOT NULL,
+  id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  question_id integer NOT NULL,
+  user_id integer NOT NULL,
   text text NOT NULL,
   score integer,
   feedback text,
-  nextSteps text[],
-  FOREIGN KEY(questionId) REFERENCES questions(id));
+  next_steps jsonb,
+  FOREIGN KEY(question_id) REFERENCES questions(id));
 CREATE TABLE lessons(
-  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  answerId bigint NOT NULL,
+  id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  answer_id integer NOT NULL,
   step integer NOT NULL,
-  userId bigint NOT NULL,
+  user_id integer NOT NULL,
   text text NOT NULL,
-  FOREIGN KEY(answerId) REFERENCES answers(id));
-CREATE UNIQUE INDEX lessons_answerId_step_userId_unique ON lessons(answerId, step, userId);
-CREATE TABLE users(id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, name text NOT NULL, email text NOT NULL);
+  FOREIGN KEY(answer_id) REFERENCES answers(id));
+CREATE UNIQUE INDEX lessons_answer_id_step_user_id_unique ON lessons(answer_id, step, user_id);
+CREATE TABLE users(id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY, name text NOT NULL, email text NOT NULL);
 CREATE UNIQUE INDEX users_email_unique ON users(email);
 CREATE TABLE oauth(
-  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  userId bigint NOT NULL,
+  id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  user_id integer NOT NULL,
   provider text NOT NULL,
-  accessToken text NOT NULL,
-  refreshToken text,
-  expires INTEGER,
+  access_token text NOT NULL,
+  refresh_token text,
+  expires timestamptz,
   picture text NOT NULL,
-  FOREIGN KEY(userId) REFERENCES users(id));
+  FOREIGN KEY(user_id) REFERENCES users(id));
 CREATE TABLE sessions(
-  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  userId bigint NOT NULL,
-  sessionId text NOT NULL,
+  id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  user_id integer NOT NULL,
+  session_id text NOT NULL,
   expires timestamptz NOT NULL,
-  FOREIGN KEY(userId) REFERENCES users(id));
-CREATE TABLE loginTokens(
-  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  userId bigint NOT NULL,
+  FOREIGN KEY(user_id) REFERENCES users(id));
+CREATE TABLE login_tokens(
+  id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  user_id integer NOT NULL,
   token text NOT NULL,
   expires timestamptz NOT NULL,
-  FOREIGN KEY(userId) REFERENCES users(id));
-ALTER TABLE users ADD COLUMN stripeCustomerId text;
+  FOREIGN KEY(user_id) REFERENCES users(id));
+ALTER TABLE users ADD COLUMN stripe_customer_id text;
 CREATE TABLE flashcards(
-  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  answerId bigint NOT NULL,
-  userId bigint NOT NULL,
+  id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  answer_id integer NOT NULL,
+  user_id integer NOT NULL,
   front text NOT NULL,
   back text NOT NULL,
-  FOREIGN KEY(answerId) REFERENCES answers(id));
+  FOREIGN KEY(answer_id) REFERENCES answers(id));
 
 INSERT INTO titles(name, author) VALUES('Harry Potter and the Sorcerer''s Stone', 'J.K. Rowling');
-INSERT INTO chapters(titleid, num, name) SELECT id, 1, 'The Boy Who Lived' FROM titles; INSERT INTO learningObjectives( chapterId, userId, name, description) VALUES (1, 1, 'Understanding the Ordinary World', 'Students will analyze the normal life of the Dursleys and how it contrasts with the magical world.');
-INSERT INTO learningObjectives(chapterId, userId, name, description) VALUES (1, 1, 'Character Introduction', 'Students will identify and describe the main characters introduced in this chapter, including Mr. and Mrs. Dursley, and their views on magic.');
-INSERT INTO learningObjectives(chapterId, userId, name, description) VALUES (1, 1, 'Theme of Normalcy vs. Magic', 'Students will explore the theme of normalcy and the Dursleys'' fear of anything abnormal or magical.');
-INSERT INTO learningObjectives(chapterId, userId, name, description) VALUES (1, 1, 'Foreshadowing', 'Students will recognize foreshadowing elements that set the stage for Harry''s significance and the mysterious events happening around Privet Drive.');
-INSERT INTO learningObjectives(chapterId, userId, name, description) VALUES (1, 1, 'Setting the Tone', 'Students will evaluate how the author establishes the tone of the story and foreshadows the magical events to come through the descriptions of the Dursleys'' day.');
-INSERT INTO learningObjectives(chapterId, userId, name, description) VALUES (1, 1, 'Plot Development', 'Students will discuss how the introduction of magical elements incrementally builds intrigue and prepares the reader for the fantasy elements of the story.');
+INSERT INTO chapters(title_id, num, name) SELECT id, 1, 'The Boy Who Lived' FROM titles; INSERT INTO learning_objectives( chapter_id, user_id, name, description) VALUES (1, 1, 'Understanding the Ordinary World', 'Students will analyze the normal life of the Dursleys and how it contrasts with the magical world.');
+INSERT INTO learning_objectives(chapter_id, user_id, name, description) VALUES (1, 1, 'Character Introduction', 'Students will identify and describe the main characters introduced in this chapter, including Mr. and Mrs. Dursley, and their views on magic.');
+INSERT INTO learning_objectives(chapter_id, user_id, name, description) VALUES (1, 1, 'Theme of Normalcy vs. Magic', 'Students will explore the theme of normalcy and the Dursleys'' fear of anything abnormal or magical.');
+INSERT INTO learning_objectives(chapter_id, user_id, name, description) VALUES (1, 1, 'Foreshadowing', 'Students will recognize foreshadowing elements that set the stage for Harry''s significance and the mysterious events happening around Privet Drive.');
+INSERT INTO learning_objectives(chapter_id, user_id, name, description) VALUES (1, 1, 'Setting the Tone', 'Students will evaluate how the author establishes the tone of the story and foreshadows the magical events to come through the descriptions of the Dursleys'' day.');
+INSERT INTO learning_objectives(chapter_id, user_id, name, description) VALUES (1, 1, 'Plot Development', 'Students will discuss how the introduction of magical elements incrementally builds intrigue and prepares the reader for the fantasy elements of the story.');
 
-INSERT INTO titles( name, author) VALUES('Principles of Economics 3e', 'OpenStax');
-INSERT INTO chapters(titleid, num, name) SELECT id, 1, 'Welcome to Economics!' FROM titles t WHERE t.name = 'Principles of Economics 3e';
-INSERT INTO chapters(titleid, num, name) SELECT id, 2, 'Choice in a World of Scarcity' FROM titles t WHERE t.name = 'Principles of Economics 3e';
+INSERT INTO titles( name, author) VALUES('Principles of Economics 3e', 'Open_stax');
+INSERT INTO chapters(title_id, num, name) SELECT id, 1, 'Welcome to Economics!' FROM titles t WHERE t.name = 'Principles of Economics 3e';
+INSERT INTO chapters(title_id, num, name) SELECT id, 2, 'Choice in a World of Scarcity' FROM titles t WHERE t.name = 'Principles of Economics 3e';
 
-ALTER TABLE users ADD COLUMN lastChapterId bigint REFERENCES chapters(id);
-ALTER TABLE sessions ADD COLUMN chapterId bigint REFERENCES chapters(id);
+ALTER TABLE users ADD COLUMN last_chapter_id integer REFERENCES chapters(id);
+ALTER TABLE sessions ADD COLUMN chapter_id integer REFERENCES chapters(id);

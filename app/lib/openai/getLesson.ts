@@ -18,20 +18,21 @@ export default async function getLesson(
 		console.error("No answer found");
 		return null;
 	}
-	const stepText = JSON.parse(data.nextSteps)[step];
+	console.log("next steps", typeof data.next_steps);
+	const stepText = data.next_steps[step];
 	if (!stepText) {
 		console.error("Step not found");
 		return null;
 	}
-	if (data.lessonText && data.lessonText.length > 0)
+	if (data.lesson_text && data.lesson_text.length > 0)
 		return {
-			id: data.lessonId,
-			text: data.lessonText,
+			id: data.lesson_id,
+			text: data.lesson_text,
 		};
 
 	const chapterContent = await getChapterContent({
-		titleId: data.titleId,
-		num: data.chapterNum,
+		titleId: data.title_id,
+		num: data.chapter_num,
 	});
 	const completion = await openai.chat.completions.create({
 		model: "gpt-4o-mini",
@@ -39,14 +40,14 @@ export default async function getLesson(
 			{
 				role: "user",
 				content: [
-					`You're teaching chapter ${data.chapterNum} of ${data.titleName} by ${data.author}.\n`,
+					`You're teaching chapter ${data.chapter_num} of ${data.title_name} by ${data.author}.\n`,
 					chapterContent
 						? `The content of the chapter is:\n${chapterContent}\n`
 						: "",
-					`Your student is trying to learn the learning objective "${data.loName}"`,
-					`which is defined as "${data.loDescription}".\n`,
-					`They were asked the question "${data.questionText}"\n`,
-					`They answered "${data.answerText}"\n`,
+					`Your student is trying to learn the learning objective "${data.lo_name}"`,
+					`which is defined as "${data.lo_description}".\n`,
+					`They were asked the question "${data.question_text}"\n`,
+					`They answered "${data.answer_text}"\n`,
 					`To improve their knowledge, they were given the next step: "${stepText}"\n`,
 					"Please give them information to accomplish this next step that will improve their understanding of the learning objective.",
 					"The student can only read markdown-formatted text.",

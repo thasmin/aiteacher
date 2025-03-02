@@ -9,11 +9,16 @@ const login = createServerFn({
 })
 	.validator((d: string) => d)
 	.handler(async ({ data: token }) => {
-		const users =
-			await sql`SELECT userId, lastChapterId FROM loginTokens lt JOIN users u ON lt.userId = u.id WHERE token = ${token} AND expires > ${Date.now()}`;
+		const users = await sql`
+			SELECT user_id, last_chapter_id
+			FROM login_tokens lt JOIN users u ON lt.user_id = u.id
+			WHERE token = ${token} AND expires > ${Date.now()}`;
 		if (users[0]) {
-			await sql`DELETE FROM loginTokens WHERE token = ${token}`;
-			return await createSessionCookie(users[0].userId, users[0].lastChapterId);
+			await sql`DELETE FROM login_tokens WHERE token = ${token}`;
+			return await createSessionCookie(
+				users[0].user_id,
+				users[0].last_chapter_id,
+			);
 		}
 		deleteCookie("aitSession");
 		return null;
