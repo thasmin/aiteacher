@@ -199,7 +199,7 @@ export const answerQuestion = createServerFn({ method: "POST" })
 			`;
 			return result[0].id;
 		});
-		await getAnswerFeedback(session.userId, answerId);
+		await getAnswerFeedback(answerId);
 		throw redirect({ href: `/feedback?answerId=${answerId}` });
 	});
 
@@ -211,7 +211,7 @@ export const loadFlashcards = createServerFn({ method: "GET" })
 			console.error("No session found");
 			return { answer: null, flashcards: [] };
 		}
-		return getFlashcards(session.userId, answerId);
+		return getFlashcards(answerId);
 	});
 
 interface GetAnswer {
@@ -264,27 +264,27 @@ export const loadLesson = createServerFn({ method: "GET" })
 			console.error("Cannot load lesson: No session found");
 			return null;
 		}
-		const data = await getDBLesson(session.userId, +answerId, step);
+		const data = await getDBLesson(answerId, step);
 		if (!data) {
 			console.error("Cannot load lesson: Answer not found");
 			return null;
 		}
-		const stepText = data.next_steps[step];
+		const stepText = data.nextSteps[step];
 		if (!stepText) {
 			console.error("Cannot load lesson: Step not found");
 			return null;
 		}
-		let lessonText = data.lesson_text;
+		let lessonText = data.lessonText;
 		if (!lessonText) {
-			lessonText = await getLesson(session.userId, data.answer_id, step).then(
+			lessonText = await getLesson(data.answerId, step).then(
 				(data) => data?.text ?? "",
 			);
 		}
 		return {
-			loId: data.lo_id,
-			loName: data.lo_name,
-			questionText: data.question_text,
-			answerText: data.answer_text,
+			loId: data.loId,
+			loName: data.loName,
+			questionText: data.questionText,
+			answerText: data.answerText,
 			stepText,
 			lessonText,
 		};

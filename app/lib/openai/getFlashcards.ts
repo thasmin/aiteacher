@@ -2,8 +2,9 @@ import { zodResponseFormat } from "openai/helpers/zod";
 import { z } from "zod";
 import openai from "./common";
 import { getDBFlashcards, updateDBFlashcards } from "../db/flashcards";
-import { getChapterContent } from "../utils";
+import { getChapterContent, getSession } from "../utils";
 import { getAnswer } from "../db/answer";
+import { getCookie } from "vinxi/http";
 
 const FlashcardResponse = z.object({
 	flashcards: z.array(
@@ -14,7 +15,7 @@ const FlashcardResponse = z.object({
 	),
 });
 
-export default async function getFlashcards(userId: number, answerId: number) {
+export default async function getFlashcards(answerId: number) {
 	const answer = await getAnswer(answerId);
 	if (!answer) {
 		console.error("cannot get flashcards: No title found");
@@ -57,6 +58,6 @@ export default async function getFlashcards(userId: number, answerId: number) {
 		console.error(parsed.error);
 		return { answer, flashcards: [] };
 	}
-	await updateDBFlashcards(userId, answerId, parsed.data.flashcards);
+	await updateDBFlashcards(answerId, parsed.data.flashcards);
 	return { answer, flashcards: parsed.data.flashcards };
 }

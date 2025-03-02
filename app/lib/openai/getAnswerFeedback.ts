@@ -1,8 +1,9 @@
 import openai from "./common";
 import { zodResponseFormat } from "openai/helpers/zod";
 import { z } from "zod";
-import { getChapterContent } from "../utils";
+import { getChapterContent, getSession } from "../utils";
 import { sql } from "bun";
+import { getCookie } from "@tanstack/start/server";
 
 interface GetAnswer {
 	answer_id: number;
@@ -28,10 +29,12 @@ const FeedbackEvent = z.object({
 	}),
 });
 
-export default async function getAnswerFeedback(
-	userId: number,
-	answerId: number,
-) {
+export default async function getAnswerFeedback(answerId: number) {
+	const session = await getSession(getCookie("aitSession"));
+	if (!session) {
+		console.error("cannot get answer feedback: No session found");
+		return { answer: null, feedback: null };
+	}
 	const result: GetAnswer[] = await sql`
 		SELECT a.id answer_id, a.text answer_text, q.id question_id, q.text question_text,
 		lo.id lo_id, lo.name lo_name, lo.description lo_description, lo.chapter_id,
@@ -41,7 +44,7 @@ export default async function getAnswerFeedback(
 		JOIN learning_objectives lo on q.lo_id = lo.id
 		JOIN chapters c ON lo.chapter_id = c.id
 		JOIN titles t ON c.title_id = t.id
-		WHERE a.id = ${answerId} and lo.user_id = ${userId}
+		WHERE a.id = ${answerId} and lo.user_id = ${session.userId}
 	`;
 	const data = result[0];
 	if (!data) {

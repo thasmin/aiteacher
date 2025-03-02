@@ -8,31 +8,27 @@ const LessonResponse = z.object({
 	text: z.string(),
 });
 
-export default async function getLesson(
-	userId,
-	answerId: number,
-	step: number,
-) {
-	const data = await getDBLesson(userId, answerId, step);
+export default async function getLesson(answerId: number, step: number) {
+	const data = await getDBLesson(answerId, step);
 	if (!data) {
 		console.error("No answer found");
 		return null;
 	}
-	console.log("next steps", typeof data.next_steps);
-	const stepText = data.next_steps[step];
+	console.log("next steps", typeof data.nextSteps);
+	const stepText = data.nextSteps[step];
 	if (!stepText) {
 		console.error("Step not found");
 		return null;
 	}
-	if (data.lesson_text && data.lesson_text.length > 0)
+	if (data.lessonText && data.lessonText.length > 0)
 		return {
-			id: data.lesson_id,
-			text: data.lesson_text,
+			id: data.lessonId,
+			text: data.lessonText,
 		};
 
 	const chapterContent = await getChapterContent({
-		titleId: data.title_id,
-		num: data.chapter_num,
+		titleId: data.titleId,
+		num: data.chapterNum,
 	});
 	const completion = await openai.chat.completions.create({
 		model: "gpt-4o-mini",
@@ -40,14 +36,14 @@ export default async function getLesson(
 			{
 				role: "user",
 				content: [
-					`You're teaching chapter ${data.chapter_num} of ${data.title_name} by ${data.author}.\n`,
+					`You're teaching chapter ${data.chapterNum} of ${data.titleName} by ${data.author}.\n`,
 					chapterContent
 						? `The content of the chapter is:\n${chapterContent}\n`
 						: "",
-					`Your student is trying to learn the learning objective "${data.lo_name}"`,
-					`which is defined as "${data.lo_description}".\n`,
-					`They were asked the question "${data.question_text}"\n`,
-					`They answered "${data.answer_text}"\n`,
+					`Your student is trying to learn the learning objective "${data.loName}"`,
+					`which is defined as "${data.loDescription}".\n`,
+					`They were asked the question "${data.questionText}"\n`,
+					`They answered "${data.answerText}"\n`,
 					`To improve their knowledge, they were given the next step: "${stepText}"\n`,
 					"Please give them information to accomplish this next step that will improve their understanding of the learning objective.",
 					"The student can only read markdown-formatted text.",
@@ -62,12 +58,7 @@ export default async function getLesson(
 		console.error(parsed.error);
 		return null;
 	}
-	const lessonId = await updateDBLesson(
-		userId,
-		answerId,
-		step,
-		parsed.data.text,
-	);
+	const lessonId = await updateDBLesson(answerId, step, parsed.data.text);
 	return {
 		id: lessonId,
 		text: parsed.data.text,

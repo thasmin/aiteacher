@@ -46,10 +46,10 @@ function RouteComponent() {
 						>
 							<div className="border rounded h-full w-full transition-transform duration-500 ease-in-out transform-3d group-hover:rotate-y-180">
 								<div className="absolute w-full h-full backface-hidden bg-amber-200 flex items-center justify-center p-2">
-									Front: {f.front}
+									{f.front}
 								</div>
 								<div className="absolute w-full h-full backface-hidden rotate-y-180 bg-blue-200 flex items-center justify-center p-2">
-									Back: {f.back}
+									{f.back}
 								</div>
 							</div>
 						</div>
