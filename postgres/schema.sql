@@ -1,14 +1,5 @@
--- create database with psql
-CREATE DATABASE aiteacher;
-CREATE USER aiteacher WITH ENCRYPTED PASSWORD 'aiteacher';
-GRANT ALL PRIVILEGES ON DATABASE aiteacher TO aiteacher;
-\c aiteacher
-GRANT USAGE, CREATE ON SCHEMA public TO aiteacher;
-ALTER SCHEMA public OWNER TO aiteacher;
+CREATE EXTENSION IF NOT EXISTS vector;
 
--- create schema
-DROP SCHEMA IF EXISTS public CASCADE;
-CREATE SCHEMA public;
 CREATE TABLE titles(id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY, name text, author text);
 CREATE TABLE chapters(
   id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -88,9 +79,30 @@ INSERT INTO learning_objectives(chapter_id, user_id, name, description) VALUES (
 INSERT INTO learning_objectives(chapter_id, user_id, name, description) VALUES (1, 1, 'Setting the Tone', 'Students will evaluate how the author establishes the tone of the story and foreshadows the magical events to come through the descriptions of the Dursleys'' day.');
 INSERT INTO learning_objectives(chapter_id, user_id, name, description) VALUES (1, 1, 'Plot Development', 'Students will discuss how the introduction of magical elements incrementally builds intrigue and prepares the reader for the fantasy elements of the story.');
 
-INSERT INTO titles( name, author) VALUES('Principles of Economics 3e', 'Open_stax');
+INSERT INTO titles( name, author) VALUES('Principles of Economics 3e', 'OpenStax');
 INSERT INTO chapters(title_id, num, name) SELECT id, 1, 'Welcome to Economics!' FROM titles t WHERE t.name = 'Principles of Economics 3e';
 INSERT INTO chapters(title_id, num, name) SELECT id, 2, 'Choice in a World of Scarcity' FROM titles t WHERE t.name = 'Principles of Economics 3e';
+
+INSERT INTO titles(name, author) VALUES('AWS Certified Cloud Practitioner', 'Amazon Web Services');
+INSERT INTO chapters(title_id, num, name) SELECT id, 1, 'Task Statement 1.1: Define the benefits of the AWS Cloud' FROM titles t WHERE t.name = 'AWS Certified Cloud Practitioner';
+INSERT INTO chapters(title_id, num, name) SELECT id, 1, 'Task Statement 1.2: Identify design principles of the AWS Cloud' FROM titles t WHERE t.name = 'AWS Certified Cloud Practitioner';
+INSERT INTO chapters(title_id, num, name) SELECT id, 1, 'Task Statement 1.3: Understand the benefits of and strategies for migration to the AWS Cloud' FROM titles t WHERE t.name = 'AWS Certified Cloud Practitioner';
+INSERT INTO chapters(title_id, num, name) SELECT id, 1, 'Task Statement 1.4: Understand concepts of cloud economics' FROM titles t WHERE t.name = 'AWS Certified Cloud Practitioner';
+INSERT INTO chapters(title_id, num, name) SELECT id, 1, 'Task Statement 2.1: Understand the AWS shared responsibility model' FROM titles t WHERE t.name = 'AWS Certified Cloud Practitioner';
+INSERT INTO chapters(title_id, num, name) SELECT id, 1, 'Task Statement 2.2: Understand AWS Cloud security, governance, and compliance concepts' FROM titles t WHERE t.name = 'AWS Certified Cloud Practitioner';
+INSERT INTO chapters(title_id, num, name) SELECT id, 1, 'Task Statement 2.3: Identify AWS access management capabilities' FROM titles t WHERE t.name = 'AWS Certified Cloud Practitioner';
+INSERT INTO chapters(title_id, num, name) SELECT id, 1, 'Task Statement 2.4: Identify components and resources for security' FROM titles t WHERE t.name = 'AWS Certified Cloud Practitioner';
+INSERT INTO chapters(title_id, num, name) SELECT id, 1, 'Task Statement 3.1: Define methods of deploying and operating in the AWS Cloud' FROM titles t WHERE t.name = 'AWS Certified Cloud Practitioner';
+INSERT INTO chapters(title_id, num, name) SELECT id, 1, 'Task Statement 3.2: Define the AWS global infrastructure' FROM titles t WHERE t.name = 'AWS Certified Cloud Practitioner';
+INSERT INTO chapters(title_id, num, name) SELECT id, 1, 'Task Statement 3.3: Identify AWS compute services' FROM titles t WHERE t.name = 'AWS Certified Cloud Practitioner';
+INSERT INTO chapters(title_id, num, name) SELECT id, 1, 'Task Statement 3.4: Identify AWS database services' FROM titles t WHERE t.name = 'AWS Certified Cloud Practitioner';
+INSERT INTO chapters(title_id, num, name) SELECT id, 1, 'Task Statement 3.5: Identify AWS network services' FROM titles t WHERE t.name = 'AWS Certified Cloud Practitioner';
+INSERT INTO chapters(title_id, num, name) SELECT id, 1, 'Task Statement 3.6: Identify AWS storage services' FROM titles t WHERE t.name = 'AWS Certified Cloud Practitioner';
+INSERT INTO chapters(title_id, num, name) SELECT id, 1, 'Task Statement 3.7: Identify AWS artificial intelligence and machine learning (AI/ML) services and analytics services' FROM titles t WHERE t.name = 'AWS Certified Cloud Practitioner';
+INSERT INTO chapters(title_id, num, name) SELECT id, 1, 'Task Statement 3.8: Identify services from other in-scope AWS service categories' FROM titles t WHERE t.name = 'AWS Certified Cloud Practitioner';
+INSERT INTO chapters(title_id, num, name) SELECT id, 1, 'Task Statement 4.1: Compare AWS pricing models' FROM titles t WHERE t.name = 'AWS Certified Cloud Practitioner';
+INSERT INTO chapters(title_id, num, name) SELECT id, 1, 'Task Statement 4.2: Understand resources for billing, budget, and cost management' FROM titles t WHERE t.name = 'AWS Certified Cloud Practitioner';
+INSERT INTO chapters(title_id, num, name) SELECT id, 1, 'Task Statement 4.3: Identify AWS technical resources and AWS Support options' FROM titles t WHERE t.name = 'AWS Certified Cloud Practitioner';
 
 ALTER TABLE users ADD COLUMN last_chapter_id integer REFERENCES chapters(id);
 ALTER TABLE sessions ADD COLUMN chapter_id integer REFERENCES chapters(id);
