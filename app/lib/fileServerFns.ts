@@ -3,6 +3,8 @@ import { getCookie } from "@tanstack/start/server";
 import { getSession } from "./utils";
 import { sql } from "bun";
 import { uploadFileToS3, type UploadedFile } from "./s3";
+import { generateEmbedding } from "./pdf";
+import { z } from "zod";
 
 export interface UploadFileResult {
 	success: boolean;
@@ -16,36 +18,59 @@ export const uploadFile = createServerFn({
 		if (!(data instanceof FormData)) throw new Error("Invalid form data");
 		const file = data.get("file");
 		if (!file || !(file instanceof File)) throw new Error("No file provided");
-		if (file.type !== 'application/pdf') throw new Error("Only PDF files are allowed");
+		if (file.type !== "application/pdf")
+			throw new Error("Only PDF files are allowed");
 		return { file };
 	})
 	.handler(async ({ data: { file } }): Promise<UploadFileResult> => {
 		const session = await getSession(getCookie("aitSession"));
-		if (!session) {
-			throw new Error("Unauthorized: No session found");
-		}
-
+		if (!session) throw new Error("Unauthorized: No session found");
 		try {
 			const uploadedFile = await uploadFileToS3(file);
+			const contentText: string | null = null;
+			const contentEmbedding: number[] | null = null;
+			/*
+			if (file.type === "application/pdf") {
+				try {
+					console.log(`Processing PDF ${uploadedFile.fileName}`);
+					contentEmbedding = await generateEmbedding(contentText);
+					await sql`
+						UPDATE files
+						SET content_text = ${contentText}, content_embedding = ${contentEmbedding}
+						WHERE filename = ${uploadedFile.fileName}
+					`;
+					console.log(`Successfully processed PDF ${uploadedFile.fileName}`);
+				} catch (processingError) {
+					console.error("Error processing PDF:", processingError);
+				}
+			}
+			*/
+
+			// Insert file record
 			const result = await sql`
-        INSERT INTO files (
-          user_id, 
-          filename, 
-          original_name, 
-          content_type, 
-          size, 
-          url
-        ) 
-        VALUES (
-          ${session.userId}, 
-          ${uploadedFile.fileName}, 
-          ${uploadedFile.originalName}, 
-          ${uploadedFile.contentType}, 
-          ${uploadedFile.size}, 
-          ${uploadedFile.url}
-        )
-        RETURNING id
-      `;
+				INSERT INTO files (
+					user_id, 
+					filename, 
+					original_name, 
+					content_type, 
+					size, 
+					url,
+					content_text,
+					content_embedding
+				) 
+				VALUES (
+					${session.userId}, 
+					${uploadedFile.fileName}, 
+					${uploadedFile.originalName}, 
+					${uploadedFile.contentType}, 
+					${uploadedFile.size}, 
+					${uploadedFile.url},
+					${contentText},
+					${contentEmbedding}
+				)
+				RETURNING id
+			`;
+
 			return {
 				success: true,
 				fileId: result[0].id,
@@ -77,7 +102,6 @@ export const getUserFiles = createServerFn({ method: "GET" }).handler(
       WHERE user_id = ${session.userId}
       ORDER BY created_at DESC
     `;
-
 		return {
 			files: files.map((f) => ({
 				id: f.id,
@@ -90,3 +114,50 @@ export const getUserFiles = createServerFn({ method: "GET" }).handler(
 		};
 	},
 );
+
+export interface SearchPDFResult {
+	id: number;
+	originalName: string;
+	url: string;
+	contentText: string;
+	similarity: number;
+}
+
+export const searchPDFs = createServerFn({ method: "POST" })
+	.validator(z.object({ query: z.string().min(1) }))
+	.handler(
+		async ({ data: { query } }): Promise<{ results: SearchPDFResult[] }> => {
+			const session = await getSession(getCookie("aitSession"));
+			if (!session) {
+				throw new Error("Unauthorized: No session found");
+			}
+
+			try {
+				const queryEmbedding = await generateEmbedding(query);
+				const results = await sql`
+				SELECT 
+					id, original_name, url, content_text,
+					1 - (content_embedding <=> ${queryEmbedding}) as similarity
+				FROM files
+				WHERE user_id = ${session.userId} AND content_embedding IS NOT NULL
+				ORDER BY similarity DESC
+				LIMIT 10
+			`;
+
+				return {
+					results: results.map((r) => ({
+						id: r.id,
+						originalName: r.original_name,
+						url: r.url,
+						contentText: r.content_text || "",
+						similarity: r.similarity,
+					})),
+				};
+			} catch (error) {
+				console.error("Error searching PDFs:", error);
+				throw new Error(
+					`Error searching PDFs: ${error instanceof Error ? error.message : "Unknown error"}`,
+				);
+			}
+		},
+	);

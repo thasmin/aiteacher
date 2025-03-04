@@ -11,13 +11,5 @@ services:
       - pgdata:/var/lib/postgresql/data 
       - ./postgres/schema.sql:/docker-entrypoint-initdb.d/schema.sql
  
-  adminer:
-    image: adminer
-    ports:
-      - 7331:8080
-    depends_on:
-      - postgresdb
-
- 
 volumes:
   pgdata:

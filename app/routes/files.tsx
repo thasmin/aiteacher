@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { loadUser } from "../lib/serverFns";
 import { FileUploader } from "../components/FileUploader";
 import { FileList } from "../components/FileList";
+import { PDFSearch } from "../components/PDFSearch";
 import { createFileRoute } from "@tanstack/react-router";
 import Layout from "../components/Layout";
 import type { UploadFileResult } from "../lib/fileServerFns";
@@ -128,7 +129,13 @@ function FilesPage() {
 					/>
 				</div>
 
+				<div className="bg-white rounded-lg shadow-sm p-6 mb-8">
+					<h2 className="text-lg font-medium mb-4">Search PDF Content</h2>
+					<PDFSearch />
+				</div>
+
 				<div className="bg-white rounded-lg shadow-sm p-6">
+					<h2 className="text-lg font-medium mb-4">Your Files</h2>
 					<FileList />
 				</div>
 			</div>

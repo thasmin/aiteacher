@@ -82,9 +82,12 @@ CREATE TABLE IF NOT EXISTS files (
   content_type varchar(100),
   size integer,
   url text NOT NULL,
+  content_text text,
+  content_embedding vector(1536),
   created_at timestamptz DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS idx_files_user_id ON files(user_id);
+CREATE INDEX IF NOT EXISTS idx_files_content_embedding ON files USING ivfflat (content_embedding vector_cosine_ops) WITH (lists = 100);
 
 INSERT INTO titles(name, author) VALUES('Harry Potter and the Sorcerer''s Stone', 'J.K. Rowling');
 INSERT INTO chapters(title_id, num, name) SELECT id, 1, 'The Boy Who Lived' FROM titles; INSERT INTO learning_objectives( chapter_id, user_id, name, description) VALUES (1, 1, 'Understanding the Ordinary World', 'Students will analyze the normal life of the Dursleys and how it contrasts with the magical world.');
