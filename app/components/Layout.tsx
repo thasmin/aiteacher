@@ -76,6 +76,9 @@ const Layout = ({ children }: Props) => {
 					<Link to="/titles" className="border rounded p-1">
 						Titles
 					</Link>
+					<Link to="/files" className="border rounded p-1">
+						Files
+					</Link>
 					<Suspense fallback={<div>Loading...</div>}>
 						<UserSection user={userQuery.data.user} />
 					</Suspense>

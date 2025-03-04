@@ -71,6 +71,21 @@ CREATE TABLE flashcards(
   back text NOT NULL,
   FOREIGN KEY(answer_id) REFERENCES answers(id));
 
+ALTER TABLE users ADD COLUMN last_chapter_id integer REFERENCES chapters(id);
+ALTER TABLE sessions ADD COLUMN chapter_id integer REFERENCES chapters(id);
+
+CREATE TABLE IF NOT EXISTS files (
+  id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  user_id integer NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  filename varchar(255) NOT NULL,
+  original_name varchar(255) NOT NULL,
+  content_type varchar(100),
+  size integer,
+  url text NOT NULL,
+  created_at timestamptz DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_files_user_id ON files(user_id);
+
 INSERT INTO titles(name, author) VALUES('Harry Potter and the Sorcerer''s Stone', 'J.K. Rowling');
 INSERT INTO chapters(title_id, num, name) SELECT id, 1, 'The Boy Who Lived' FROM titles; INSERT INTO learning_objectives( chapter_id, user_id, name, description) VALUES (1, 1, 'Understanding the Ordinary World', 'Students will analyze the normal life of the Dursleys and how it contrasts with the magical world.');
 INSERT INTO learning_objectives(chapter_id, user_id, name, description) VALUES (1, 1, 'Character Introduction', 'Students will identify and describe the main characters introduced in this chapter, including Mr. and Mrs. Dursley, and their views on magic.');
@@ -103,6 +118,3 @@ INSERT INTO chapters(title_id, num, name) SELECT id, 1, 'Task Statement 3.8: Ide
 INSERT INTO chapters(title_id, num, name) SELECT id, 1, 'Task Statement 4.1: Compare AWS pricing models' FROM titles t WHERE t.name = 'AWS Certified Cloud Practitioner';
 INSERT INTO chapters(title_id, num, name) SELECT id, 1, 'Task Statement 4.2: Understand resources for billing, budget, and cost management' FROM titles t WHERE t.name = 'AWS Certified Cloud Practitioner';
 INSERT INTO chapters(title_id, num, name) SELECT id, 1, 'Task Statement 4.3: Identify AWS technical resources and AWS Support options' FROM titles t WHERE t.name = 'AWS Certified Cloud Practitioner';
-
-ALTER TABLE users ADD COLUMN last_chapter_id integer REFERENCES chapters(id);
-ALTER TABLE sessions ADD COLUMN chapter_id integer REFERENCES chapters(id);
