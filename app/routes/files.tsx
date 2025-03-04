@@ -123,7 +123,7 @@ function FilesPage() {
 					<FileUploader
 						onSuccess={handleUploadSuccess}
 						onError={handleUploadError}
-						accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv"
+						accept="application/pdf"
 						maxSizeMB={25}
 					/>
 				</div>

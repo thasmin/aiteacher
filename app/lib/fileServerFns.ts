@@ -16,6 +16,7 @@ export const uploadFile = createServerFn({
 		if (!(data instanceof FormData)) throw new Error("Invalid form data");
 		const file = data.get("file");
 		if (!file || !(file instanceof File)) throw new Error("No file provided");
+		if (file.type !== 'application/pdf') throw new Error("Only PDF files are allowed");
 		return { file };
 	})
 	.handler(async ({ data: { file } }): Promise<UploadFileResult> => {

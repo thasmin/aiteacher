@@ -17,7 +17,7 @@ export function FileUploader({
 	onError,
 	className,
 	multiple = false,
-	accept = "image/*,application/pdf",
+	accept = "application/pdf",
 	maxSizeMB = 10,
 }: FileUploaderProps) {
 	const [isDragging, setIsDragging] = useState(false);
@@ -51,6 +51,10 @@ export function FileUploader({
 	const handleFileSelection = (file: File) => {
 		if (file.size > maxSizeBytes) {
 			alert(`File size exceeds the maximum limit of ${maxSizeMB}MB`);
+			return;
+		}
+		if (file.type !== 'application/pdf') {
+			alert('Only PDF files are allowed');
 			return;
 		}
 		setSelectedFile(file);
@@ -217,8 +221,7 @@ export function FileUploader({
 			)}
 
 			<div className="mt-2 text-xs text-gray-500">
-				Supported file types: Images, PDFs, Office documents, CSV, and text
-				files
+				Supported file types: PDF files only
 			</div>
 		</div>
 	);
