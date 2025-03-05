@@ -6,6 +6,7 @@ import clsx from "clsx";
 interface MarkdownEditorProps {
 	fileId: number;
 	fileName: string;
+	initialMarkdown?: string;
 	onSuccess?: () => void;
 	onCancel?: () => void;
 }
@@ -13,11 +14,13 @@ interface MarkdownEditorProps {
 export function MarkdownEditor({
 	fileId,
 	fileName,
+	initialMarkdown = "",
 	onSuccess,
 	onCancel,
 }: MarkdownEditorProps) {
-	const [markdown, setMarkdown] = useState("");
+	const [markdown, setMarkdown] = useState(initialMarkdown);
 	const queryClient = useQueryClient();
+	const isEditing = initialMarkdown !== "";
 
 	const saveMarkdownMutation = useMutation({
 		mutationFn: async () => {
@@ -39,11 +42,13 @@ export function MarkdownEditor({
 	return (
 		<div className="bg-white rounded-lg shadow-md p-6">
 			<h2 className="text-lg font-medium mb-2">
-				Add Markdown for "{fileName}"
+				{isEditing
+					? `Edit Markdown for "${fileName}"`
+					: `Add Markdown for "${fileName}"`}
 			</h2>
 			<p className="text-gray-500 mb-4 text-sm">
-				Please add markdown content that describes this PDF. This will be used
-				for searching and context.
+				Please {isEditing ? "edit" : "add"} markdown content that describes this
+				PDF. This will be used for searching and context.
 			</p>
 
 			<form onSubmit={handleSubmit}>

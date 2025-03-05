@@ -39,7 +39,7 @@ export function FileList({ className, onFileSelect }: FileListProps) {
 	const [selectedFileForMarkdown, setSelectedFileForMarkdown] =
 		useState<File | null>(null);
 
-	const { data, isLoading, isError, error } = useQuery({
+	const { data, isLoading, isError, error, refetch } = useQuery({
 		queryKey: ["userFiles"],
 		queryFn: () => getUserFiles(),
 	});
@@ -99,7 +99,11 @@ export function FileList({ className, onFileSelect }: FileListProps) {
 				<MarkdownEditor
 					fileId={selectedFileForMarkdown.id}
 					fileName={selectedFileForMarkdown.originalName}
-					onSuccess={() => setSelectedFileForMarkdown(null)}
+					initialMarkdown={selectedFileForMarkdown.markdownContent || ""}
+					onSuccess={() => {
+						setSelectedFileForMarkdown(null);
+						refetch();
+					}}
 					onCancel={() => setSelectedFileForMarkdown(null)}
 				/>
 			</div>
@@ -136,9 +140,13 @@ export function FileList({ className, onFileSelect }: FileListProps) {
 									</button>
 								)}
 								{file.hasMarkdown && (
-									<span className="px-2 py-1 text-xs bg-green-100 text-green-800 rounded-md">
-										✓ Markdown Added
-									</span>
+									<button
+										type="button"
+										onClick={() => setSelectedFileForMarkdown(file)}
+										className="px-2 py-1 text-xs bg-green-100 text-green-800 rounded-md hover:bg-green-200"
+									>
+										Edit Markdown
+									</button>
 								)}
 								{onFileSelect && (
 									<button

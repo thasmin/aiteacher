@@ -5,7 +5,10 @@ import clsx from "clsx";
 
 export function PDFSearch() {
 	const [query, setQuery] = useState("");
-	const [searchResults, setSearchResults] = useState<SearchPDFResult[]>([]);
+	const [searchResults, setSearchResults] = useState<SearchPDFResult>({
+		sections: [],
+		files: [],
+	});
 
 	const searchMutation = useMutation({
 		mutationFn: async (searchQuery: string) => {
@@ -108,37 +111,85 @@ export function PDFSearch() {
 				</div>
 			)}
 
-			{searchResults.length > 0 ? (
+			{searchResults.sections.length > 0 || searchResults.files.length > 0 ? (
 				<div className="space-y-4">
 					<h2 className="text-lg font-medium">Search Results</h2>
-					<div className="divide-y divide-gray-200">
-						{searchResults.map((result) => (
-							<div key={result.id} className="py-4">
-								<div className="flex justify-between items-start">
-									<h3 className="text-md font-medium">{result.originalName}</h3>
-									<span className="text-sm text-gray-500">
-										Relevance: {Math.round(result.similarity * 100)}%
-									</span>
-								</div>
-								<div className="mt-1 text-sm text-gray-600">
-									{highlightText(
-										truncateText(result.markdownContent ?? "", 200),
-										query,
-									)}
-								</div>
-								<div className="mt-2">
-									<a
-										href={result.url}
-										target="_blank"
-										rel="noopener noreferrer"
-										className="text-blue-600 hover:underline text-sm"
-									>
-										View PDF
-									</a>
-								</div>
+
+					{searchResults.sections.length > 0 && (
+						<div>
+							<h3 className="text-md font-medium mb-2">Section Results</h3>
+							<div className="divide-y divide-gray-200">
+								{searchResults.sections.map((section) => (
+									<div key={`section-${section.sectionId}`} className="py-4">
+										<div className="flex justify-between items-start">
+											<div>
+												<h3 className="text-md font-medium">
+													{section.originalName}
+												</h3>
+												<div className="text-sm text-blue-600 mt-1">
+													Section: {section.title}
+												</div>
+											</div>
+											<span className="text-sm text-gray-500">
+												Relevance: {Math.round(section.similarity * 100)}%
+											</span>
+										</div>
+										<div className="mt-2 text-sm text-gray-600 border-l-2 border-gray-200 pl-3">
+											{highlightText(truncateText(section.content), query)}
+										</div>
+										<div className="mt-2">
+											<a
+												href={section.url}
+												target="_blank"
+												rel="noopener noreferrer"
+												className="text-blue-600 hover:underline text-sm"
+											>
+												View PDF
+											</a>
+										</div>
+									</div>
+								))}
 							</div>
-						))}
-					</div>
+						</div>
+					)}
+
+					{searchResults.files.length > 0 && (
+						<div>
+							<h3 className="text-md font-medium mb-2">Document Results</h3>
+							<div className="divide-y divide-gray-200">
+								{searchResults.files.map((file) => (
+									<div key={`file-${file.id}`} className="py-4">
+										<div className="flex justify-between items-start">
+											<div>
+												<h3 className="text-md font-medium">
+													{file.originalName}
+												</h3>
+											</div>
+											<span className="text-sm text-gray-500">
+												Relevance: {Math.round(file.similarity * 100)}%
+											</span>
+										</div>
+										<div className="mt-2 text-sm text-gray-600 border-l-2 border-gray-200 pl-3">
+											{highlightText(
+												truncateText(file.markdownContent || ""),
+												query,
+											)}
+										</div>
+										<div className="mt-2">
+											<a
+												href={file.url}
+												target="_blank"
+												rel="noopener noreferrer"
+												className="text-blue-600 hover:underline text-sm"
+											>
+												View PDF
+											</a>
+										</div>
+									</div>
+								))}
+							</div>
+						</div>
+					)}
 				</div>
 			) : (
 				searchMutation.isSuccess && (

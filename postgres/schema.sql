@@ -89,6 +89,18 @@ CREATE TABLE IF NOT EXISTS files (
 CREATE INDEX IF NOT EXISTS idx_files_user_id ON files(user_id);
 CREATE INDEX IF NOT EXISTS idx_files_content_embedding ON files USING ivfflat (content_embedding vector_cosine_ops) WITH (lists = 100);
 
+CREATE TABLE IF NOT EXISTS file_sections (
+  id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  file_id integer NOT NULL REFERENCES files(id) ON DELETE CASCADE,
+  title text NOT NULL,
+  content text NOT NULL,
+  section_order integer NOT NULL,
+  section_embedding vector(1536),
+  created_at timestamptz DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_file_sections_file_id ON file_sections(file_id);
+CREATE INDEX IF NOT EXISTS idx_file_sections_embedding ON file_sections USING ivfflat (section_embedding vector_cosine_ops) WITH (lists = 100);
+
 INSERT INTO titles(name, author) VALUES('Harry Potter and the Sorcerer''s Stone', 'J.K. Rowling');
 INSERT INTO chapters(title_id, num, name) SELECT id, 1, 'The Boy Who Lived' FROM titles; INSERT INTO learning_objectives( chapter_id, user_id, name, description) VALUES (1, 1, 'Understanding the Ordinary World', 'Students will analyze the normal life of the Dursleys and how it contrasts with the magical world.');
 INSERT INTO learning_objectives(chapter_id, user_id, name, description) VALUES (1, 1, 'Character Introduction', 'Students will identify and describe the main characters introduced in this chapter, including Mr. and Mrs. Dursley, and their views on magic.');
