@@ -1,4 +1,4 @@
-import { createServerFn } from "@tanstack/start";
+import { createServerFn } from "@tanstack/react-start";
 import {
 	ArcticFetchError,
 	Facebook,
@@ -7,7 +7,7 @@ import {
 } from "arctic";
 import { z } from "zod";
 import { createSessionCookie } from "../utils";
-import { setCookie } from "@tanstack/start/server";
+import { setCookie } from "@tanstack/react-start/server";
 import { sql } from "bun";
 
 const envSchema = z.object({

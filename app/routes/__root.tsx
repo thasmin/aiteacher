@@ -12,7 +12,7 @@ import { DefaultCatchBoundary } from "../components/DefaultCatchBoundary";
 import { NotFound } from "../components/NotFound";
 import appCss from "../lib/global.css?url";
 import { loadUser } from "../lib/serverFns";
-import { getCookie } from "@tanstack/start/server";
+import { getCookie } from "@tanstack/react-start/server";
 
 export const userQueryOptions = (sessionId: string) => ({
 	queryKey: ["user", sessionId],

@@ -1,11 +1,7 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { z } from "zod";
 import Layout from "../components/Layout";
-import { loadTitle } from "../lib/serverFns";
 import { marked } from "marked";
-import { createServerFn } from "@tanstack/start";
-import { getDBLesson } from "../lib/db/lesson";
-import getLesson from "../lib/openai/getLesson";
 import { lessonQueryOptions, titleQueryOptions } from "../lib/queries";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { Suspense } from "react";

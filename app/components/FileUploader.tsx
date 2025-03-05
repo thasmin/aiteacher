@@ -53,8 +53,8 @@ export function FileUploader({
 			alert(`File size exceeds the maximum limit of ${maxSizeMB}MB`);
 			return;
 		}
-		if (file.type !== 'application/pdf') {
-			alert('Only PDF files are allowed');
+		if (file.type !== "application/pdf") {
+			alert("Only PDF files are allowed");
 			return;
 		}
 		setSelectedFile(file);

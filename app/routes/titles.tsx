@@ -1,7 +1,7 @@
 import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
-import { createServerFn, useServerFn } from "@tanstack/start";
-import { getCookie } from "@tanstack/start/server";
+import { createServerFn, useServerFn } from "@tanstack/react-start";
+import { getCookie } from "@tanstack/react-start/server";
 import clsx from "clsx";
 import { z } from "zod";
 import Layout from "../components/Layout";

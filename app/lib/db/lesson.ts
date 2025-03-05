@@ -1,4 +1,4 @@
-import { getCookie } from "@tanstack/start/server";
+import { getCookie } from "@tanstack/react-start/server";
 import { sql } from "bun";
 import { getSession } from "../utils";
 

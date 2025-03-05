@@ -1,5 +1,7 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getUserFiles } from "../lib/fileServerFns";
+import { MarkdownEditor } from "./MarkdownEditor";
 import clsx from "clsx";
 
 const formatFileSize = (bytes: number) => {
@@ -34,6 +36,9 @@ interface FileListProps {
 }
 
 export function FileList({ className, onFileSelect }: FileListProps) {
+	const [selectedFileForMarkdown, setSelectedFileForMarkdown] =
+		useState<File | null>(null);
+
 	const { data, isLoading, isError, error } = useQuery({
 		queryKey: ["userFiles"],
 		queryFn: () => getUserFiles(),
@@ -88,20 +93,27 @@ export function FileList({ className, onFileSelect }: FileListProps) {
 		);
 	}
 
+	if (selectedFileForMarkdown) {
+		return (
+			<div className={className}>
+				<MarkdownEditor
+					fileId={selectedFileForMarkdown.id}
+					fileName={selectedFileForMarkdown.originalName}
+					onSuccess={() => setSelectedFileForMarkdown(null)}
+					onCancel={() => setSelectedFileForMarkdown(null)}
+				/>
+			</div>
+		);
+	}
+
 	return (
 		<div className={clsx("", className)}>
-			<h2 className="text-lg font-medium mb-4">Your Files</h2>
 			<div className="border rounded-lg overflow-hidden">
 				<div className="divide-y">
 					{data.files.map((file) => (
-						<button
-							type="button"
+						<div
 							key={file.id}
-							className={clsx(
-								"w-full flex items-center p-3 hover:bg-gray-100 transition-colors",
-								onFileSelect && "cursor-pointer",
-							)}
-							onClick={() => onFileSelect?.(file)}
+							className="flex items-center p-3 hover:bg-gray-50 transition-colors"
 						>
 							<div className="mr-3">
 								<FileIcon />
@@ -113,29 +125,59 @@ export function FileList({ className, onFileSelect }: FileListProps) {
 									{new Date(file.createdAt).toLocaleDateString()}
 								</div>
 							</div>
-							<a
-								href={file.url}
-								target="_blank"
-								rel="noopener noreferrer"
-								className="text-blue-600 hover:text-blue-800 ml-4"
-								onClick={(e) => e.stopPropagation()}
-							>
-								<svg
-									className="w-5 h-5"
-									fill="none"
-									stroke="currentColor"
-									viewBox="0 0 24 24"
+							<div className="flex items-center space-x-2">
+								{!file.hasMarkdown && (
+									<button
+										type="button"
+										onClick={() => setSelectedFileForMarkdown(file)}
+										className="px-2 py-1 text-xs bg-yellow-100 text-yellow-800 rounded-md hover:bg-yellow-200"
+									>
+										Add Markdown
+									</button>
+								)}
+								{file.hasMarkdown && (
+									<span className="px-2 py-1 text-xs bg-green-100 text-green-800 rounded-md">
+										✓ Markdown Added
+									</span>
+								)}
+								{onFileSelect && (
+									<button
+										type="button"
+										onClick={() => onFileSelect(file)}
+										className="px-2 py-1 text-xs bg-blue-100 text-blue-800 rounded-md hover:bg-blue-200"
+									>
+										Select
+									</button>
+								)}
+								<a
+									href={file.url}
+									target="_blank"
+									rel="noopener noreferrer"
+									className="text-blue-600 hover:text-blue-800"
 								>
-									<title>download</title>
-									<path
-										strokeLinecap="round"
-										strokeLinejoin="round"
-										strokeWidth="2"
-										d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"
-									/>
-								</svg>
-							</a>
-						</button>
+									<svg
+										className="w-5 h-5"
+										fill="none"
+										stroke="currentColor"
+										viewBox="0 0 24 24"
+									>
+										<title>view</title>
+										<path
+											strokeLinecap="round"
+											strokeLinejoin="round"
+											strokeWidth="2"
+											d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+										/>
+										<path
+											strokeLinecap="round"
+											strokeLinejoin="round"
+											strokeWidth="2"
+											d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
+										/>
+									</svg>
+								</a>
+							</div>
+						</div>
 					))}
 				</div>
 			</div>

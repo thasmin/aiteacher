@@ -2,7 +2,7 @@ import { z } from "zod";
 import { zodResponseFormat } from "openai/helpers/zod";
 import openai from "./common";
 import { getChapterContent, getSession } from "../utils";
-import { getCookie } from "@tanstack/start/server";
+import { getCookie } from "@tanstack/react-start/server";
 import { sql } from "bun";
 
 const LOEvent = z.object({

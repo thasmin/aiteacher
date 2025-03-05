@@ -4,6 +4,7 @@ import { loadUser } from "../lib/serverFns";
 import { FileUploader } from "../components/FileUploader";
 import { FileList } from "../components/FileList";
 import { PDFSearch } from "../components/PDFSearch";
+import { MarkdownEditor } from "../components/MarkdownEditor";
 import { createFileRoute } from "@tanstack/react-router";
 import Layout from "../components/Layout";
 import type { UploadFileResult } from "../lib/fileServerFns";
@@ -17,6 +18,8 @@ function FilesPage() {
 	const [lastUploadedFile, setLastUploadedFile] = useState<
 		UploadFileResult["file"] | null
 	>(null);
+	const [markdownNeeded, setMarkdownNeeded] = useState<boolean>(false);
+	const [uploadedFileId, setUploadedFileId] = useState<number | null>(null);
 
 	const { data: userData, isLoading: userLoading } = useQuery({
 		queryKey: ["user"],
@@ -26,6 +29,11 @@ function FilesPage() {
 	const handleUploadSuccess = (response: UploadFileResult) => {
 		setUploadSuccess(true);
 		setLastUploadedFile(response.file);
+		
+		if (response.markdownNeeded) {
+			setMarkdownNeeded(true);
+			setUploadedFileId(response.fileId);
+		}
 
 		// Reset success message after 5 seconds
 		setTimeout(() => {
@@ -116,6 +124,11 @@ function FilesPage() {
 									<p className="text-sm font-medium text-green-800">
 										Successfully uploaded {lastUploadedFile?.originalName}
 									</p>
+									{markdownNeeded && (
+										<p className="text-sm text-green-700 mt-1">
+											Please add markdown content for this file to enable search functionality.
+										</p>
+									)}
 								</div>
 							</div>
 						</div>
@@ -128,6 +141,23 @@ function FilesPage() {
 						maxSizeMB={25}
 					/>
 				</div>
+
+				{markdownNeeded && uploadedFileId && lastUploadedFile && (
+					<div className="bg-white rounded-lg shadow-sm p-6 mb-8">
+						<h2 className="text-lg font-medium mb-4">Add Markdown for {lastUploadedFile.originalName}</h2>
+						<p className="text-gray-500 mb-4 text-sm">
+							PDF files require markdown content to be searchable. Please add descriptive markdown content below.
+						</p>
+						<MarkdownEditor
+							fileId={uploadedFileId}
+							fileName={lastUploadedFile.originalName}
+							onSuccess={() => {
+								setMarkdownNeeded(false);
+								setUploadedFileId(null);
+							}}
+						/>
+					</div>
+				)}
 
 				<div className="bg-white rounded-lg shadow-sm p-6 mb-8">
 					<h2 className="text-lg font-medium mb-4">Search PDF Content</h2>

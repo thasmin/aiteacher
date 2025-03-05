@@ -3,7 +3,7 @@ import { zodResponseFormat } from "openai/helpers/zod";
 import { z } from "zod";
 import { getChapterContent, getSession } from "../utils";
 import { sql } from "bun";
-import { getCookie } from "@tanstack/start/server";
+import { getCookie } from "@tanstack/react-start/server";
 
 interface GetAnswer {
 	answer_id: number;

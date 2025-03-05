@@ -1,5 +1,5 @@
-import { createServerFn } from "@tanstack/start";
-import { getCookie } from "@tanstack/start/server";
+import { createServerFn } from "@tanstack/react-start";
+import { getCookie } from "@tanstack/react-start/server";
 import { getSession } from "./utils";
 import { sql } from "bun";
 import { uploadFileToS3, type UploadedFile } from "./s3";
@@ -10,6 +10,7 @@ export interface UploadFileResult {
 	success: boolean;
 	fileId: number;
 	file: UploadedFile;
+	markdownNeeded?: boolean;
 }
 export const uploadFile = createServerFn({
 	method: "POST",
@@ -27,24 +28,7 @@ export const uploadFile = createServerFn({
 		if (!session) throw new Error("Unauthorized: No session found");
 		try {
 			const uploadedFile = await uploadFileToS3(file);
-			const contentText: string | null = null;
 			const contentEmbedding: number[] | null = null;
-			/*
-			if (file.type === "application/pdf") {
-				try {
-					console.log(`Processing PDF ${uploadedFile.fileName}`);
-					contentEmbedding = await generateEmbedding(contentText);
-					await sql`
-						UPDATE files
-						SET content_text = ${contentText}, content_embedding = ${contentEmbedding}
-						WHERE filename = ${uploadedFile.fileName}
-					`;
-					console.log(`Successfully processed PDF ${uploadedFile.fileName}`);
-				} catch (processingError) {
-					console.error("Error processing PDF:", processingError);
-				}
-			}
-			*/
 
 			// Insert file record
 			const result = await sql`
@@ -55,7 +39,7 @@ export const uploadFile = createServerFn({
 					content_type, 
 					size, 
 					url,
-					content_text,
+					markdown_content,
 					content_embedding
 				) 
 				VALUES (
@@ -65,7 +49,7 @@ export const uploadFile = createServerFn({
 					${uploadedFile.contentType}, 
 					${uploadedFile.size}, 
 					${uploadedFile.url},
-					${contentText},
+					null,
 					${contentEmbedding}
 				)
 				RETURNING id
@@ -75,6 +59,7 @@ export const uploadFile = createServerFn({
 				success: true,
 				fileId: result[0].id,
 				file: uploadedFile,
+				markdownNeeded: true,
 			};
 		} catch (error) {
 			console.error("Error uploading file:", error);
@@ -91,13 +76,15 @@ interface GetUserFilesResult {
 	size: number;
 	url: string;
 	created_at: string;
+	markdown_content: string | null;
 }
+
 export const getUserFiles = createServerFn({ method: "GET" }).handler(
 	async () => {
 		const session = await getSession(getCookie("aitSession"));
 		if (!session) return { files: [] };
 		const files: GetUserFilesResult[] = await sql`
-      SELECT id, original_name, content_type, size, url, created_at
+      SELECT id, original_name, content_type, size, url, created_at, markdown_content
       FROM files 
       WHERE user_id = ${session.userId}
       ORDER BY created_at DESC
@@ -110,6 +97,7 @@ export const getUserFiles = createServerFn({ method: "GET" }).handler(
 				size: f.size,
 				url: f.url,
 				createdAt: f.created_at,
+				hasMarkdown: f.markdown_content !== null,
 			})),
 		};
 	},
@@ -119,12 +107,21 @@ export interface SearchPDFResult {
 	id: number;
 	originalName: string;
 	url: string;
-	contentText: string;
+	markdownContent: string;
 	similarity: number;
 }
 
 export const searchPDFs = createServerFn({ method: "POST" })
-	.validator(z.object({ query: z.string().min(1) }))
+	.validator((data: unknown) => {
+		if (typeof data !== "object" || !data || !("query" in data)) {
+			throw new Error("Query is required");
+		}
+		const { query } = data as { query: string };
+		if (typeof query !== "string" || query.trim().length === 0) {
+			throw new Error("Query must be a non-empty string");
+		}
+		return { query };
+	})
 	.handler(
 		async ({ data: { query } }): Promise<{ results: SearchPDFResult[] }> => {
 			const session = await getSession(getCookie("aitSession"));
@@ -136,10 +133,16 @@ export const searchPDFs = createServerFn({ method: "POST" })
 				const queryEmbedding = await generateEmbedding(query);
 				const results = await sql`
 				SELECT 
-					id, original_name, url, content_text,
-					1 - (content_embedding <=> ${queryEmbedding}) as similarity
+					id, 
+					original_name, 
+					url, 
+					markdown_content,
+					1 - (content_embedding <=> ${sql.unsafe(`'[${queryEmbedding}]'`)}) as similarity
 				FROM files
-				WHERE user_id = ${session.userId} AND content_embedding IS NOT NULL
+				WHERE 
+					user_id = ${session.userId}
+					AND content_embedding IS NOT NULL
+					AND markdown_content IS NOT NULL
 				ORDER BY similarity DESC
 				LIMIT 10
 			`;
@@ -149,7 +152,7 @@ export const searchPDFs = createServerFn({ method: "POST" })
 						id: r.id,
 						originalName: r.original_name,
 						url: r.url,
-						contentText: r.content_text || "",
+						markdownContent: r.markdown_content,
 						similarity: r.similarity,
 					})),
 				};
@@ -157,6 +160,62 @@ export const searchPDFs = createServerFn({ method: "POST" })
 				console.error("Error searching PDFs:", error);
 				throw new Error(
 					`Error searching PDFs: ${error instanceof Error ? error.message : "Unknown error"}`,
+				);
+			}
+		},
+	);
+
+export const addMarkdownToPdf = createServerFn({ method: "POST" })
+	.validator((data: unknown) => {
+		if (typeof data !== "object" || !data) {
+			throw new Error("Invalid data");
+		}
+
+		const { fileId, markdown } = data as { fileId: number; markdown: string };
+
+		if (typeof fileId !== "number" || !fileId) {
+			throw new Error("File ID is required");
+		}
+
+		if (typeof markdown !== "string" || !markdown.trim()) {
+			throw new Error("Markdown content is required");
+		}
+
+		return { fileId, markdown };
+	})
+	.handler(
+		async ({ data: { fileId, markdown } }): Promise<{ success: boolean }> => {
+			const session = await getSession(getCookie("aitSession"));
+			if (!session) {
+				throw new Error("Unauthorized: No session found");
+			}
+
+			try {
+				// Check if file exists and belongs to the user
+				const fileCheck = await sql`
+				SELECT id, content_type FROM files
+				WHERE id = ${fileId} AND user_id = ${session.userId}
+			`;
+
+				if (fileCheck.length === 0) {
+					throw new Error("File not found or access denied");
+				}
+
+				if (fileCheck[0].content_type !== "application/pdf") {
+					throw new Error("Only PDF files can have markdown content");
+				}
+
+				const embedding = await generateEmbedding(markdown);
+				await sql`
+					UPDATE files
+					SET markdown_content = ${markdown}, content_embedding = ${sql.unsafe(`'[${embedding}]'`)}
+					WHERE id = ${fileId} AND user_id = ${session.userId}
+				`;
+				return { success: true };
+			} catch (error) {
+				console.error("Error adding markdown:", error);
+				throw new Error(
+					`Error adding markdown: ${error instanceof Error ? error.message : "Unknown error"}`,
 				);
 			}
 		},

@@ -82,7 +82,7 @@ CREATE TABLE IF NOT EXISTS files (
   content_type varchar(100),
   size integer,
   url text NOT NULL,
-  content_text text,
+  markdown_content text,
   content_embedding vector(1536),
   created_at timestamptz DEFAULT CURRENT_TIMESTAMP
 );

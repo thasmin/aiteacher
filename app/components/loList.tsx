@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { scoreToGrade } from "../lib/clientUtils";
-import { createServerFn, useServerFn } from "@tanstack/start";
+import { createServerFn, useServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import getLOs from "../lib/openai/getLOs";
 import { useMutation, useQueryClient } from "@tanstack/react-query";

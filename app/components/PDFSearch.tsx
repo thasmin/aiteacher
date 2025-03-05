@@ -26,13 +26,11 @@ export function PDFSearch() {
 		}
 	};
 
-	// Truncate text to show a preview
 	const truncateText = (text: string, maxLength = 200) => {
 		if (text.length <= maxLength) return text;
 		return `${text.substring(0, maxLength)}...`;
 	};
 
-	// Highlight search terms in results
 	const highlightText = (text: string, searchTerm: string) => {
 		if (!searchTerm || !text) return text;
 
@@ -123,7 +121,10 @@ export function PDFSearch() {
 									</span>
 								</div>
 								<div className="mt-1 text-sm text-gray-600">
-									{highlightText(truncateText(result.contentText), query)}
+									{highlightText(
+										truncateText(result.markdownContent ?? "", 200),
+										query,
+									)}
 								</div>
 								<div className="mt-2">
 									<a
