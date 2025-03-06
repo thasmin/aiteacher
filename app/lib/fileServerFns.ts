@@ -33,7 +33,6 @@ export const uploadFile = createServerFn({
 
 			const result = await sql`
 				INSERT INTO files (
-					user_id, 
 					filename, 
 					original_name, 
 					content_type, 
@@ -43,7 +42,6 @@ export const uploadFile = createServerFn({
 					content_embedding
 				) 
 				VALUES (
-					${session.userId}, 
 					${uploadedFile.fileName}, 
 					${uploadedFile.originalName}, 
 					${uploadedFile.contentType}, 
@@ -86,7 +84,6 @@ export const getUserFiles = createServerFn({ method: "GET" }).handler(
 		const files: GetUserFilesResult[] = await sql`
       SELECT id, original_name, content_type, size, url, created_at, markdown_content
       FROM files 
-      WHERE user_id = ${session.userId}
       ORDER BY created_at DESC
     `;
 		return {
@@ -164,7 +161,7 @@ export const searchPDFs = createServerFn({ method: "POST" })
 						1 - (s.section_embedding <=> ${sql.unsafe(`'[${queryEmbedding}]'`)}) as similarity
 					FROM file_sections s
 					JOIN files f ON s.file_id = f.id
-					WHERE f.user_id = ${session.userId} AND s.section_embedding IS NOT NULL
+					WHERE s.section_embedding IS NOT NULL
 					ORDER BY similarity DESC
 					LIMIT 7
 				`;
@@ -187,8 +184,7 @@ export const searchPDFs = createServerFn({ method: "POST" })
 						1 - (content_embedding <=> ${sql.unsafe(`'[${queryEmbedding}]'`)}) as similarity
 					FROM files
 					WHERE 
-						user_id = ${session.userId}
-						AND content_embedding IS NOT NULL
+						content_embedding IS NOT NULL
 						AND markdown_content IS NOT NULL
 					ORDER BY similarity DESC
 					LIMIT 3
@@ -239,11 +235,11 @@ export const addMarkdownToPdf = createServerFn({ method: "POST" })
 			try {
 				const fileCheck = await sql`
 					SELECT id, content_type FROM files
-					WHERE id = ${fileId} AND user_id = ${session.userId}
+					WHERE id = ${fileId}
 				`;
 
 				if (fileCheck.length === 0) {
-					throw new Error("File not found or access denied");
+					throw new Error("File not found");
 				}
 
 				if (fileCheck[0].content_type !== "application/pdf") {
@@ -254,7 +250,7 @@ export const addMarkdownToPdf = createServerFn({ method: "POST" })
 					await tx`
 						UPDATE files
 						SET markdown_content = ${markdown}
-						WHERE id = ${fileId} AND user_id = ${session.userId}
+						WHERE id = ${fileId}
 					`;
 
 					const sections = splitMarkdownBySecondHeading(markdown);
@@ -264,7 +260,7 @@ export const addMarkdownToPdf = createServerFn({ method: "POST" })
 					await tx`
 						UPDATE files
 						SET content_embedding = ${sql.unsafe(`'[${fullEmbedding}]'`)}
-						WHERE id = ${fileId} AND user_id = ${session.userId}
+						WHERE id = ${fileId}
 					`;
 
 					await tx`

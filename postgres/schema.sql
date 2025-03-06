@@ -76,7 +76,6 @@ ALTER TABLE sessions ADD COLUMN chapter_id integer REFERENCES chapters(id);
 
 CREATE TABLE IF NOT EXISTS files (
   id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  user_id integer NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   filename varchar(255) NOT NULL,
   original_name varchar(255) NOT NULL,
   content_type varchar(100),
@@ -86,7 +85,6 @@ CREATE TABLE IF NOT EXISTS files (
   content_embedding vector(1536),
   created_at timestamptz DEFAULT CURRENT_TIMESTAMP
 );
-CREATE INDEX IF NOT EXISTS idx_files_user_id ON files(user_id);
 CREATE INDEX IF NOT EXISTS idx_files_content_embedding ON files USING ivfflat (content_embedding vector_cosine_ops) WITH (lists = 100);
 
 CREATE TABLE IF NOT EXISTS file_sections (
