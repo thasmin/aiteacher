@@ -57,7 +57,7 @@ export const loadTitle = createServerFn({ method: "GET" })
 export const sendMagicLink = createServerFn({
 	method: "POST",
 })
-	.validator((data) => {
+	.validator((data: unknown) => {
 		if (!(data instanceof FormData)) throw new Error("Invalid form data");
 		const email = data.get("email");
 		if (!email) throw new Error("Email is required");
@@ -288,4 +288,33 @@ export const loadLesson = createServerFn({ method: "GET" })
 			stepText,
 			lessonText,
 		};
+	});
+
+export const loadAllUsers = createServerFn({ method: "GET" }).handler(
+	async () => {
+		const user = await getUser(getCookie("aitSession"));
+		if (!user || user.role !== "admin")
+			return new Response("Unauthorized", { status: 403 });
+		const users =
+			await sql`SELECT id, name, email, role FROM users ORDER BY name`;
+		return users;
+	},
+);
+
+export const updateUserRole = createServerFn({ method: "POST" })
+	.validator((data: unknown) => {
+		if (!(data instanceof FormData)) throw new Error("Invalid form data");
+		const userId = data.get("userId");
+		const role = data.get("role");
+		if (!userId || !role) throw new Error("Missing required fields");
+		return { userId: Number(userId), role: role.toString() };
+	})
+	.handler(async ({ data: { userId, role } }) => {
+		const currentUser = await getUser(getCookie("aitSession"));
+		if (!currentUser || currentUser.role !== "admin")
+			return new Response("Unauthorized", { status: 403 });
+		if (!["user", "admin"].includes(role))
+			return new Response("Invalid role", { status: 400 });
+		await sql`UPDATE users SET role = ${role} WHERE id = ${userId}`;
+		return { success: true };
 	});

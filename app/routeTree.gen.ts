@@ -21,9 +21,11 @@ import { Route as FilesImport } from './routes/files'
 import { Route as FeedbackImport } from './routes/feedback'
 import { Route as AskQuestionImport } from './routes/ask-question'
 import { Route as IndexImport } from './routes/index'
+import { Route as AdminIndexImport } from './routes/admin/index'
 import { Route as MagicCodeImport } from './routes/magic.$code'
 import { Route as AuthGooglecallbackImport } from './routes/auth/googlecallback'
 import { Route as AuthFbcallbackImport } from './routes/auth/fbcallback'
+import { Route as AdminUsersImport } from './routes/admin/users'
 
 // Create/Update Routes
 
@@ -87,6 +89,12 @@ const IndexRoute = IndexImport.update({
   getParentRoute: () => rootRoute,
 } as any)
 
+const AdminIndexRoute = AdminIndexImport.update({
+  id: '/admin/',
+  path: '/admin/',
+  getParentRoute: () => rootRoute,
+} as any)
+
 const MagicCodeRoute = MagicCodeImport.update({
   id: '/magic/$code',
   path: '/magic/$code',
@@ -102,6 +110,12 @@ const AuthGooglecallbackRoute = AuthGooglecallbackImport.update({
 const AuthFbcallbackRoute = AuthFbcallbackImport.update({
   id: '/auth/fbcallback',
   path: '/auth/fbcallback',
+  getParentRoute: () => rootRoute,
+} as any)
+
+const AdminUsersRoute = AdminUsersImport.update({
+  id: '/admin/users',
+  path: '/admin/users',
   getParentRoute: () => rootRoute,
 } as any)
 
@@ -179,6 +193,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TitlesImport
       parentRoute: typeof rootRoute
     }
+    '/admin/users': {
+      id: '/admin/users'
+      path: '/admin/users'
+      fullPath: '/admin/users'
+      preLoaderRoute: typeof AdminUsersImport
+      parentRoute: typeof rootRoute
+    }
     '/auth/fbcallback': {
       id: '/auth/fbcallback'
       path: '/auth/fbcallback'
@@ -200,6 +221,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MagicCodeImport
       parentRoute: typeof rootRoute
     }
+    '/admin/': {
+      id: '/admin/'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AdminIndexImport
+      parentRoute: typeof rootRoute
+    }
   }
 }
 
@@ -216,9 +244,11 @@ export interface FileRoutesByFullPath {
   '/logout': typeof LogoutRoute
   '/new-question': typeof NewQuestionRoute
   '/titles': typeof TitlesRoute
+  '/admin/users': typeof AdminUsersRoute
   '/auth/fbcallback': typeof AuthFbcallbackRoute
   '/auth/googlecallback': typeof AuthGooglecallbackRoute
   '/magic/$code': typeof MagicCodeRoute
+  '/admin': typeof AdminIndexRoute
 }
 
 export interface FileRoutesByTo {
@@ -232,9 +262,11 @@ export interface FileRoutesByTo {
   '/logout': typeof LogoutRoute
   '/new-question': typeof NewQuestionRoute
   '/titles': typeof TitlesRoute
+  '/admin/users': typeof AdminUsersRoute
   '/auth/fbcallback': typeof AuthFbcallbackRoute
   '/auth/googlecallback': typeof AuthGooglecallbackRoute
   '/magic/$code': typeof MagicCodeRoute
+  '/admin': typeof AdminIndexRoute
 }
 
 export interface FileRoutesById {
@@ -249,9 +281,11 @@ export interface FileRoutesById {
   '/logout': typeof LogoutRoute
   '/new-question': typeof NewQuestionRoute
   '/titles': typeof TitlesRoute
+  '/admin/users': typeof AdminUsersRoute
   '/auth/fbcallback': typeof AuthFbcallbackRoute
   '/auth/googlecallback': typeof AuthGooglecallbackRoute
   '/magic/$code': typeof MagicCodeRoute
+  '/admin/': typeof AdminIndexRoute
 }
 
 export interface FileRouteTypes {
@@ -267,9 +301,11 @@ export interface FileRouteTypes {
     | '/logout'
     | '/new-question'
     | '/titles'
+    | '/admin/users'
     | '/auth/fbcallback'
     | '/auth/googlecallback'
     | '/magic/$code'
+    | '/admin'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -282,9 +318,11 @@ export interface FileRouteTypes {
     | '/logout'
     | '/new-question'
     | '/titles'
+    | '/admin/users'
     | '/auth/fbcallback'
     | '/auth/googlecallback'
     | '/magic/$code'
+    | '/admin'
   id:
     | '__root__'
     | '/'
@@ -297,9 +335,11 @@ export interface FileRouteTypes {
     | '/logout'
     | '/new-question'
     | '/titles'
+    | '/admin/users'
     | '/auth/fbcallback'
     | '/auth/googlecallback'
     | '/magic/$code'
+    | '/admin/'
   fileRoutesById: FileRoutesById
 }
 
@@ -314,9 +354,11 @@ export interface RootRouteChildren {
   LogoutRoute: typeof LogoutRoute
   NewQuestionRoute: typeof NewQuestionRoute
   TitlesRoute: typeof TitlesRoute
+  AdminUsersRoute: typeof AdminUsersRoute
   AuthFbcallbackRoute: typeof AuthFbcallbackRoute
   AuthGooglecallbackRoute: typeof AuthGooglecallbackRoute
   MagicCodeRoute: typeof MagicCodeRoute
+  AdminIndexRoute: typeof AdminIndexRoute
 }
 
 const rootRouteChildren: RootRouteChildren = {
@@ -330,9 +372,11 @@ const rootRouteChildren: RootRouteChildren = {
   LogoutRoute: LogoutRoute,
   NewQuestionRoute: NewQuestionRoute,
   TitlesRoute: TitlesRoute,
+  AdminUsersRoute: AdminUsersRoute,
   AuthFbcallbackRoute: AuthFbcallbackRoute,
   AuthGooglecallbackRoute: AuthGooglecallbackRoute,
   MagicCodeRoute: MagicCodeRoute,
+  AdminIndexRoute: AdminIndexRoute,
 }
 
 export const routeTree = rootRoute
@@ -355,9 +399,11 @@ export const routeTree = rootRoute
         "/logout",
         "/new-question",
         "/titles",
+        "/admin/users",
         "/auth/fbcallback",
         "/auth/googlecallback",
-        "/magic/$code"
+        "/magic/$code",
+        "/admin/"
       ]
     },
     "/": {
@@ -390,6 +436,9 @@ export const routeTree = rootRoute
     "/titles": {
       "filePath": "titles.tsx"
     },
+    "/admin/users": {
+      "filePath": "admin/users.tsx"
+    },
     "/auth/fbcallback": {
       "filePath": "auth/fbcallback.tsx"
     },
@@ -398,6 +447,9 @@ export const routeTree = rootRoute
     },
     "/magic/$code": {
       "filePath": "magic.$code.tsx"
+    },
+    "/admin/": {
+      "filePath": "admin/index.tsx"
     }
   }
 }

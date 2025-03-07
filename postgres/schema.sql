@@ -39,7 +39,7 @@ CREATE TABLE lessons(
   text text NOT NULL,
   FOREIGN KEY(answer_id) REFERENCES answers(id));
 CREATE UNIQUE INDEX lessons_answer_id_step_user_id_unique ON lessons(answer_id, step, user_id);
-CREATE TABLE users(id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY, name text NOT NULL, email text NOT NULL);
+CREATE TABLE users(id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY, name text NOT NULL, email text NOT NULL, role text DEFAULT 'user');
 CREATE UNIQUE INDEX users_email_unique ON users(email);
 CREATE TABLE oauth(
   id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -98,6 +98,9 @@ CREATE TABLE IF NOT EXISTS file_sections (
 );
 CREATE INDEX IF NOT EXISTS idx_file_sections_file_id ON file_sections(file_id);
 CREATE INDEX IF NOT EXISTS idx_file_sections_embedding ON file_sections USING ivfflat (section_embedding vector_cosine_ops) WITH (lists = 100);
+
+-- Set the first user as admin for testing
+UPDATE users SET role = 'admin' WHERE id = 1;
 
 INSERT INTO titles(name, author) VALUES('Harry Potter and the Sorcerer''s Stone', 'J.K. Rowling');
 INSERT INTO chapters(title_id, num, name) SELECT id, 1, 'The Boy Who Lived' FROM titles; INSERT INTO learning_objectives( chapter_id, user_id, name, description) VALUES (1, 1, 'Understanding the Ordinary World', 'Students will analyze the normal life of the Dursleys and how it contrasts with the magical world.');

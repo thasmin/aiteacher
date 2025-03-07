@@ -48,8 +48,9 @@ export const getUser = async (sessionId: string | null | undefined) => {
 		id: number;
 		name: string;
 		last_chapter_id: number;
+		role: string;
 	}[] = await sql`
-		SELECT u.id, u.name, u.last_chapter_id
+		SELECT u.id, u.name, u.last_chapter_id, u.role
 		FROM sessions s JOIN users u ON s.user_id = u.id
 		WHERE s.session_id = ${sessionId}`;
 	return result[0];

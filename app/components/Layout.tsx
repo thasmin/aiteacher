@@ -12,6 +12,7 @@ const UserSection = ({
 		name: string;
 		isSubscribed: boolean;
 		billingPortalUrl?: string;
+		role?: string;
 	} | null;
 }) => {
 	const handleSubscribe = async () => {
@@ -44,6 +45,11 @@ const UserSection = ({
 					</div>
 				)}
 
+				{user.role === 'admin' && (
+					<Link to="/admin" className="border rounded p-1">
+						Admin
+					</Link>
+				)}
 				<Link to="/logout" className="border rounded p-1">
 					Logout
 				</Link>
