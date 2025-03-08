@@ -29,7 +29,7 @@ export default async function getFlashcards(answerId: number) {
 		num: answer.chapterNum,
 	});
 	const completion = await openai.chat.completions.create({
-		model: "gpt-4o-mini",
+		model: "o3-mini",
 		messages: [
 			{
 				role: "user",

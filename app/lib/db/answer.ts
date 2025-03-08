@@ -17,7 +17,7 @@ interface GetAnswer {
 
 export const getAnswer = async (answerId: number) => {
 	const result: GetAnswer[] = await sql`
-		SELECT a.id answer_id, a.text answer_text, q.id question_id, q.text question_text,
+		SELECT a.id answer_id, a.answer_text, q.id question_id, q.text question_text,
 		lo.id lo_id, lo.name lo_name, lo.description lo_description, 
 		c.id chapter_id, c.num chapter_num, t.id title_id, t.name title_name, author
 		FROM answers a

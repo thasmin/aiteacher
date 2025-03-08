@@ -62,7 +62,7 @@ export default async function getLOs(chapterId: number): Promise<LO[] | null> {
 		"What are the learning objectives that the student should learn for this chapter?\n",
 	].join(" ");
 	const completion = await openai.chat.completions.create({
-		model: "gpt-4o-mini",
+		model: "o3-mini",
 		messages: [{ role: "user", content }],
 		response_format: zodResponseFormat(LOEvent, "event"),
 	});

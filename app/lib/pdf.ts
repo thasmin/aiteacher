@@ -1,4 +1,3 @@
-import * as pdfParse from "pdf-parse";
 import OpenAI from "openai";
 
 const openai = new OpenAI({

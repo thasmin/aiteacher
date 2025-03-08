@@ -30,7 +30,7 @@ export async function getDBLesson(answerId: number, step: number) {
 		return null;
 	}
 	const result: GetLesson[] = await sql`
-		SELECT a.id answer_id, a.text answer_text, a.score, a.feedback, a.next_steps,
+		SELECT a.id answer_id, a.answer_text, a.score, a.feedback, a.next_steps,
 		q.id question_id, q.text question_text,
 		lo.id lo_id, lo.name lo_name, lo.description lo_description, lo.chapter_id,
 		c.num chapter_num, c.name chapter_name, t.id title_id, t.name title_name, t.author author,

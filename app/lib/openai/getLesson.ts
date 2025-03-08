@@ -31,7 +31,7 @@ export default async function getLesson(answerId: number, step: number) {
 		num: data.chapterNum,
 	});
 	const completion = await openai.chat.completions.create({
-		model: "gpt-4o-mini",
+		model: "o3-mini",
 		messages: [
 			{
 				role: "user",
