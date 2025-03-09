@@ -14,7 +14,6 @@ export default async function getLesson(answerId: number, step: number) {
 		console.error("No answer found");
 		return null;
 	}
-	console.log("next steps", typeof data.nextSteps);
 	const stepText = data.nextSteps[step];
 	if (!stepText) {
 		console.error("Step not found");
