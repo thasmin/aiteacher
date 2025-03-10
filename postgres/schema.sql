@@ -105,8 +105,6 @@ CREATE TABLE flashcards(
 CREATE TABLE IF NOT EXISTS resources (
   id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   user_id integer REFERENCES users(id),
-  title varchar(255) NOT NULL,
-  description text,
   resource_type varchar(100) NOT NULL,
   external_url text,
   markdown_content text,
@@ -118,8 +116,8 @@ CREATE TABLE IF NOT EXISTS resources (
   CONSTRAINT resource_association CHECK (
     title_id IS NOT NULL OR chapter_id IS NOT NULL
   ),
-  CONSTRAINT valid_chapter_title FOREIGN KEY (chapter_id, title_id) 
-    REFERENCES chapters(id, title_id) MATCH SIMPLE 
+  CONSTRAINT valid_chapter_title FOREIGN KEY (chapter_id) 
+    REFERENCES chapters(id) MATCH SIMPLE 
     ON UPDATE NO ACTION ON DELETE NO ACTION
 );
 CREATE INDEX IF NOT EXISTS idx_resources_content_embedding ON resources USING ivfflat (content_embedding vector_cosine_ops) WITH (lists = 100);

@@ -46,19 +46,11 @@ export const uploadFile = createServerFn({
 	.validator((data: unknown) => {
 		if (!(data instanceof FormData)) throw new Error("Invalid form data");
 		const file = data.get("file");
-		const resourceTitle = data.get("resourceTitle");
-		const description = data.get("description") || "";
 		const externalUrl = data.get("externalUrl") || "";
 		const titleId = data.get("titleId");
 		const chapterId = data.get("chapterId");
 
 		if (!file || !(file instanceof File)) throw new Error("No file provided");
-		if (
-			!resourceTitle ||
-			typeof resourceTitle !== "string" ||
-			!resourceTitle.trim()
-		)
-			throw new Error("Resource title is required");
 		if (
 			(!titleId || Number.isNaN(Number(titleId))) &&
 			(!chapterId || Number.isNaN(Number(chapterId)))
@@ -67,8 +59,6 @@ export const uploadFile = createServerFn({
 
 		return {
 			file,
-			resourceTitle,
-			description,
 			externalUrl: typeof externalUrl === "string" ? externalUrl : "",
 			titleId: titleId ? Number(titleId) : null,
 			chapterId: chapterId ? Number(chapterId) : null,
@@ -76,20 +66,12 @@ export const uploadFile = createServerFn({
 	})
 	.handler(
 		async ({
-			data: {
-				file,
-				resourceTitle,
-				description,
-				externalUrl,
-				titleId,
-				chapterId,
-			},
+			data: { file, externalUrl, titleId, chapterId },
 		}): Promise<UploadFileResult> => {
 			const session = await getSession(getCookie("aitSession"));
 			if (!session) throw new Error("Unauthorized: No session found");
 			try {
 				const uploadedFile = await uploadFileToS3(file);
-				const contentEmbedding: number[] | null = null;
 
 				const { resourceId, fileId } = await sql.begin(async (tx) => {
 					// If chapter is selected, validate that it belongs to the specified title
@@ -105,19 +87,9 @@ export const uploadFile = createServerFn({
 
 					// First create the resource
 					const resourceResult = await tx`
-					INSERT INTO resources (
-						user_id,
-						title,
-						description,
-						resource_type,
-						external_url,
-						title_id,
-						chapter_id
-					)
+					INSERT INTO resources(user_id, resource_type, external_url, title_id, chapter_id)
 					VALUES (
 						${session.userId},
-						${resourceTitle},
-						${description},
 						${getResourceType(file.type)},
 						${externalUrl || null},
 						${titleId},
@@ -129,29 +101,17 @@ export const uploadFile = createServerFn({
 
 					// Then create the file linked to the resource
 					const fileResult = await tx`
-					INSERT INTO files (
-						resource_id,
-						filename, 
-						original_name, 
-						content_type, 
-						size, 
-						url,
-						markdown_content,
-						content_embedding
-					) 
+					INSERT INTO files(resource_id, filename, original_name, content_type, size, url) 
 					VALUES (
 						${resourceId},
 						${uploadedFile.fileName}, 
 						${uploadedFile.originalName}, 
 						${uploadedFile.contentType}, 
 						${uploadedFile.size}, 
-						${uploadedFile.url},
-						null,
-						${contentEmbedding}
+						${uploadedFile.url}
 					)
 					RETURNING id
 				`;
-
 					const fileId = fileResult[0].id;
 					return { resourceId, fileId };
 				});
@@ -174,8 +134,6 @@ export const uploadFile = createServerFn({
 
 interface GetUserResourcesResult {
 	resource_id: number;
-	resource_title: string;
-	resource_description: string;
 	resource_type: string;
 	external_url: string | null;
 	markdown_content: string | null;
@@ -202,8 +160,6 @@ export const getUserFiles = createServerFn({ method: "GET" }).handler(
 		const resources: GetUserResourcesResult[] = await sql`
       SELECT 
         r.id as resource_id, 
-        r.title as resource_title, 
-        r.description as resource_description,
         r.resource_type,
         r.external_url,
         r.markdown_content,
@@ -231,8 +187,6 @@ export const getUserFiles = createServerFn({ method: "GET" }).handler(
 		return {
 			resources: resources.map((r) => ({
 				resourceId: r.resource_id,
-				resourceTitle: r.resource_title,
-				resourceDescription: r.resource_description || "",
 				resourceType: r.resource_type,
 				externalUrl: r.external_url,
 				markdownContent: r.markdown_content,
@@ -258,7 +212,6 @@ export const getUserFiles = createServerFn({ method: "GET" }).handler(
 interface SectionResult {
 	section_id: number;
 	resource_id: number;
-	resource_title: string;
 	section_title: string;
 	section_content: string;
 	original_name: string;
@@ -268,7 +221,6 @@ interface SectionResult {
 
 interface ResourceResult {
 	resource_id: number;
-	resource_title: string;
 	external_url: string | null;
 	markdown_content: string | null;
 	file_id: number | null;
@@ -281,7 +233,6 @@ export interface SearchPDFResult {
 	sections: {
 		sectionId: number;
 		resourceId: number;
-		resourceTitle: string;
 		title: string;
 		content: string;
 		originalName: string | null;
@@ -290,7 +241,6 @@ export interface SearchPDFResult {
 	}[];
 	resources: {
 		resourceId: number;
-		resourceTitle: string;
 		externalUrl: string | null;
 		markdownContent: string | null;
 		fileId: number | null;
@@ -316,7 +266,6 @@ export const searchPDFs = createServerFn({ method: "POST" })
 					SELECT 
 						s.id as section_id,
 						r.id as resource_id,
-						r.title as resource_title,
 						s.title as section_title,
 						s.content as section_content,
 						f.original_name,
@@ -333,7 +282,6 @@ export const searchPDFs = createServerFn({ method: "POST" })
 				const sections = sectionResults.map((s) => ({
 					sectionId: s.section_id,
 					resourceId: s.resource_id,
-					resourceTitle: s.resource_title,
 					title: s.section_title,
 					content: s.section_content,
 					originalName: s.original_name,
@@ -344,7 +292,6 @@ export const searchPDFs = createServerFn({ method: "POST" })
 				const resourceResults: ResourceResult[] = await sql`
 					SELECT 
 						r.id as resource_id,
-						r.title as resource_title,
 						r.external_url,
 						r.markdown_content,
 						f.id as file_id, 
@@ -362,7 +309,6 @@ export const searchPDFs = createServerFn({ method: "POST" })
 				`;
 				const resources = resourceResults.map((r) => ({
 					resourceId: r.resource_id,
-					resourceTitle: r.resource_title,
 					externalUrl: r.external_url,
 					markdownContent: r.markdown_content,
 					fileId: r.file_id,

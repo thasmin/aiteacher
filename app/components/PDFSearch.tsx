@@ -163,11 +163,6 @@ export function PDFSearch() {
 								{searchResults.resources.map((resource) => (
 									<div key={`resource-${resource.resourceId}`} className="py-4">
 										<div className="flex justify-between items-start">
-											<div>
-												<h3 className="text-md font-medium">
-													{resource.resourceTitle}
-												</h3>
-											</div>
 											<span className="text-sm text-gray-500">
 												Relevance: {Math.round(resource.similarity * 100)}%
 											</span>

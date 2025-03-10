@@ -9,7 +9,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import Layout from "../components/Layout";
 import type { UploadFileResult } from "../lib/fileServerFns";
 
-export const Route = createFileRoute("/files")({
+export const Route = createFileRoute("/resources")({
 	component: FilesPage,
 });
 
@@ -20,7 +20,6 @@ function FilesPage() {
 	>(null);
 	const [markdownNeeded, setMarkdownNeeded] = useState<boolean>(false);
 	const [uploadedFileId, setUploadedFileId] = useState<number | null>(null);
-	const [resourceTitle, setResourceTitle] = useState<string>("");
 
 	const { data: userData, isLoading: userLoading } = useQuery({
 		queryKey: ["user"],
@@ -36,13 +35,7 @@ function FilesPage() {
 			setUploadedFileId(response.resourceId);
 		}
 
-		// Get the resource title for display
-		setResourceTitle(response.file.originalName.replace(/\.\w+$/, ""));
-
-		// Reset success message after 5 seconds
-		setTimeout(() => {
-			setUploadSuccess(false);
-		}, 5000);
+		setTimeout(() => setUploadSuccess(false), 5000);
 	};
 
 	const handleUploadError = (error: Error) => {
@@ -125,10 +118,6 @@ function FilesPage() {
 									</svg>
 								</div>
 								<div className="ml-3">
-									<p className="text-sm font-medium text-green-800">
-										Successfully uploaded resource:{" "}
-										<span className="font-bold">{resourceTitle}</span>
-									</p>
 									<p className="text-sm text-green-700">
 										File: {lastUploadedFile?.originalName}
 									</p>
@@ -152,16 +141,13 @@ function FilesPage() {
 
 				{markdownNeeded && uploadedFileId && lastUploadedFile && (
 					<div className="bg-white rounded-lg shadow-sm p-6 mb-8">
-						<h2 className="text-lg font-medium mb-4">
-							Add Markdown for {resourceTitle}
-						</h2>
+						<h2 className="text-lg font-medium mb-4">Add Markdown</h2>
 						<p className="text-gray-500 mb-4 text-sm">
 							Add markdown content to make this resource searchable. This is
 							optional for non-PDF resources.
 						</p>
 						<MarkdownEditor
 							resourceId={uploadedFileId}
-							resourceTitle={resourceTitle}
 							onSuccess={() => {
 								setMarkdownNeeded(false);
 								setUploadedFileId(null);

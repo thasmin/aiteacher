@@ -191,7 +191,6 @@ export function FileList({ className, onResourceSelect }: FileListProps) {
 			<div className={className}>
 				<MarkdownEditor
 					resourceId={selectedResourceForMarkdown.resourceId}
-					resourceTitle={selectedResourceForMarkdown.resourceTitle}
 					initialMarkdown={selectedResourceForMarkdown.markdownContent || ""}
 					onSuccess={() => {
 						setSelectedResourceForMarkdown(null);
@@ -215,9 +214,6 @@ export function FileList({ className, onResourceSelect }: FileListProps) {
 							<div className="p-3 border-b border-gray-100">
 								<div className="flex items-center">
 									<div className="flex-1 min-w-0 text-left">
-										<div className="font-medium text-lg">
-											{resource.resourceTitle}
-										</div>
 										{resource.resourceDescription && (
 											<div className="text-sm text-gray-500 mb-2">
 												{resource.resourceDescription}

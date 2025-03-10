@@ -12,12 +12,12 @@
 
 import { Route as rootRoute } from './routes/__root'
 import { Route as TitlesImport } from './routes/titles'
+import { Route as ResourcesImport } from './routes/resources'
 import { Route as NewQuestionImport } from './routes/new-question'
 import { Route as LogoutImport } from './routes/logout'
 import { Route as LoginImport } from './routes/login'
 import { Route as LessonImport } from './routes/lesson'
 import { Route as FlashcardsImport } from './routes/flashcards'
-import { Route as FilesImport } from './routes/files'
 import { Route as FeedbackImport } from './routes/feedback'
 import { Route as AskQuestionImport } from './routes/ask-question'
 import { Route as IndexImport } from './routes/index'
@@ -32,6 +32,12 @@ import { Route as AdminUsersImport } from './routes/admin/users'
 const TitlesRoute = TitlesImport.update({
   id: '/titles',
   path: '/titles',
+  getParentRoute: () => rootRoute,
+} as any)
+
+const ResourcesRoute = ResourcesImport.update({
+  id: '/resources',
+  path: '/resources',
   getParentRoute: () => rootRoute,
 } as any)
 
@@ -62,12 +68,6 @@ const LessonRoute = LessonImport.update({
 const FlashcardsRoute = FlashcardsImport.update({
   id: '/flashcards',
   path: '/flashcards',
-  getParentRoute: () => rootRoute,
-} as any)
-
-const FilesRoute = FilesImport.update({
-  id: '/files',
-  path: '/files',
   getParentRoute: () => rootRoute,
 } as any)
 
@@ -144,13 +144,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FeedbackImport
       parentRoute: typeof rootRoute
     }
-    '/files': {
-      id: '/files'
-      path: '/files'
-      fullPath: '/files'
-      preLoaderRoute: typeof FilesImport
-      parentRoute: typeof rootRoute
-    }
     '/flashcards': {
       id: '/flashcards'
       path: '/flashcards'
@@ -184,6 +177,13 @@ declare module '@tanstack/react-router' {
       path: '/new-question'
       fullPath: '/new-question'
       preLoaderRoute: typeof NewQuestionImport
+      parentRoute: typeof rootRoute
+    }
+    '/resources': {
+      id: '/resources'
+      path: '/resources'
+      fullPath: '/resources'
+      preLoaderRoute: typeof ResourcesImport
       parentRoute: typeof rootRoute
     }
     '/titles': {
@@ -237,12 +237,12 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/ask-question': typeof AskQuestionRoute
   '/feedback': typeof FeedbackRoute
-  '/files': typeof FilesRoute
   '/flashcards': typeof FlashcardsRoute
   '/lesson': typeof LessonRoute
   '/login': typeof LoginRoute
   '/logout': typeof LogoutRoute
   '/new-question': typeof NewQuestionRoute
+  '/resources': typeof ResourcesRoute
   '/titles': typeof TitlesRoute
   '/admin/users': typeof AdminUsersRoute
   '/auth/fbcallback': typeof AuthFbcallbackRoute
@@ -255,12 +255,12 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/ask-question': typeof AskQuestionRoute
   '/feedback': typeof FeedbackRoute
-  '/files': typeof FilesRoute
   '/flashcards': typeof FlashcardsRoute
   '/lesson': typeof LessonRoute
   '/login': typeof LoginRoute
   '/logout': typeof LogoutRoute
   '/new-question': typeof NewQuestionRoute
+  '/resources': typeof ResourcesRoute
   '/titles': typeof TitlesRoute
   '/admin/users': typeof AdminUsersRoute
   '/auth/fbcallback': typeof AuthFbcallbackRoute
@@ -274,12 +274,12 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/ask-question': typeof AskQuestionRoute
   '/feedback': typeof FeedbackRoute
-  '/files': typeof FilesRoute
   '/flashcards': typeof FlashcardsRoute
   '/lesson': typeof LessonRoute
   '/login': typeof LoginRoute
   '/logout': typeof LogoutRoute
   '/new-question': typeof NewQuestionRoute
+  '/resources': typeof ResourcesRoute
   '/titles': typeof TitlesRoute
   '/admin/users': typeof AdminUsersRoute
   '/auth/fbcallback': typeof AuthFbcallbackRoute
@@ -294,12 +294,12 @@ export interface FileRouteTypes {
     | '/'
     | '/ask-question'
     | '/feedback'
-    | '/files'
     | '/flashcards'
     | '/lesson'
     | '/login'
     | '/logout'
     | '/new-question'
+    | '/resources'
     | '/titles'
     | '/admin/users'
     | '/auth/fbcallback'
@@ -311,12 +311,12 @@ export interface FileRouteTypes {
     | '/'
     | '/ask-question'
     | '/feedback'
-    | '/files'
     | '/flashcards'
     | '/lesson'
     | '/login'
     | '/logout'
     | '/new-question'
+    | '/resources'
     | '/titles'
     | '/admin/users'
     | '/auth/fbcallback'
@@ -328,12 +328,12 @@ export interface FileRouteTypes {
     | '/'
     | '/ask-question'
     | '/feedback'
-    | '/files'
     | '/flashcards'
     | '/lesson'
     | '/login'
     | '/logout'
     | '/new-question'
+    | '/resources'
     | '/titles'
     | '/admin/users'
     | '/auth/fbcallback'
@@ -347,12 +347,12 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AskQuestionRoute: typeof AskQuestionRoute
   FeedbackRoute: typeof FeedbackRoute
-  FilesRoute: typeof FilesRoute
   FlashcardsRoute: typeof FlashcardsRoute
   LessonRoute: typeof LessonRoute
   LoginRoute: typeof LoginRoute
   LogoutRoute: typeof LogoutRoute
   NewQuestionRoute: typeof NewQuestionRoute
+  ResourcesRoute: typeof ResourcesRoute
   TitlesRoute: typeof TitlesRoute
   AdminUsersRoute: typeof AdminUsersRoute
   AuthFbcallbackRoute: typeof AuthFbcallbackRoute
@@ -365,12 +365,12 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AskQuestionRoute: AskQuestionRoute,
   FeedbackRoute: FeedbackRoute,
-  FilesRoute: FilesRoute,
   FlashcardsRoute: FlashcardsRoute,
   LessonRoute: LessonRoute,
   LoginRoute: LoginRoute,
   LogoutRoute: LogoutRoute,
   NewQuestionRoute: NewQuestionRoute,
+  ResourcesRoute: ResourcesRoute,
   TitlesRoute: TitlesRoute,
   AdminUsersRoute: AdminUsersRoute,
   AuthFbcallbackRoute: AuthFbcallbackRoute,
@@ -392,12 +392,12 @@ export const routeTree = rootRoute
         "/",
         "/ask-question",
         "/feedback",
-        "/files",
         "/flashcards",
         "/lesson",
         "/login",
         "/logout",
         "/new-question",
+        "/resources",
         "/titles",
         "/admin/users",
         "/auth/fbcallback",
@@ -415,9 +415,6 @@ export const routeTree = rootRoute
     "/feedback": {
       "filePath": "feedback.tsx"
     },
-    "/files": {
-      "filePath": "files.tsx"
-    },
     "/flashcards": {
       "filePath": "flashcards.tsx"
     },
@@ -432,6 +429,9 @@ export const routeTree = rootRoute
     },
     "/new-question": {
       "filePath": "new-question.tsx"
+    },
+    "/resources": {
+      "filePath": "resources.tsx"
     },
     "/titles": {
       "filePath": "titles.tsx"

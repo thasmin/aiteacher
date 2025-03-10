@@ -5,7 +5,6 @@ import clsx from "clsx";
 
 interface MarkdownEditorProps {
 	resourceId: number;
-	resourceTitle: string;
 	initialMarkdown?: string;
 	onSuccess?: () => void;
 	onCancel?: () => void;
@@ -13,7 +12,6 @@ interface MarkdownEditorProps {
 
 export function MarkdownEditor({
 	resourceId,
-	resourceTitle,
 	initialMarkdown = "",
 	onSuccess,
 	onCancel,
@@ -42,9 +40,7 @@ export function MarkdownEditor({
 	return (
 		<div className="bg-white rounded-lg shadow-md p-6">
 			<h2 className="text-lg font-medium mb-2">
-				{isEditing
-					? `Edit Markdown for "${resourceTitle}"`
-					: `Add Markdown for "${resourceTitle}"`}
+				{isEditing ? "Edit Markdown" : "Add Markdown"}
 			</h2>
 			<p className="text-gray-500 mb-4 text-sm">
 				Please {isEditing ? "edit" : "add"} markdown content that describes this

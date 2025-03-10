@@ -23,8 +23,6 @@ export function FileUploader({
 }: FileUploaderProps) {
 	const [isDragging, setIsDragging] = useState(false);
 	const [selectedFile, setSelectedFile] = useState<File | null>(null);
-	const [resourceTitle, setResourceTitle] = useState<string>("");
-	const [description, setDescription] = useState<string>("");
 	const [externalUrl, setExternalUrl] = useState<string>("");
 	const [selectedTitleId, setSelectedTitleId] = useState<number | null>(null);
 	const [selectedChapterId, setSelectedChapterId] = useState<number | null>(
@@ -65,8 +63,6 @@ export function FileUploader({
 		mutationFn: async (file: File) => {
 			const formData = new FormData();
 			formData.append("file", file);
-			formData.append("resourceTitle", resourceTitle);
-			formData.append("description", description);
 			formData.append("externalUrl", externalUrl);
 
 			if (selectedTitleId) {
@@ -81,8 +77,6 @@ export function FileUploader({
 		},
 		onSuccess: (data) => {
 			setSelectedFile(null);
-			setResourceTitle("");
-			setDescription("");
 			setExternalUrl("");
 			setSelectedTitleId(null);
 			setSelectedChapterId(null);
@@ -128,11 +122,7 @@ export function FileUploader({
 	};
 
 	const handleUpload = () => {
-		if (
-			selectedFile &&
-			resourceTitle.trim() &&
-			(selectedTitleId || selectedChapterId)
-		) {
+		if (selectedFile && (selectedTitleId || selectedChapterId)) {
 			uploadMutation.mutate(selectedFile);
 		}
 	};
@@ -188,8 +178,8 @@ export function FileUploader({
 				</div>
 			</button>
 
-			{selectedFile && (
-				<div className="mb-4">
+			<div className="mb-4">
+				{selectedFile && (
 					<div className="flex items-center justify-between bg-gray-100 p-3 rounded mb-3">
 						<div className="flex items-center">
 							<div className="text-sm truncate max-w-xs">
@@ -223,162 +213,120 @@ export function FileUploader({
 							</svg>
 						</button>
 					</div>
+				)}
 
-					<div className="mb-3">
-						<label
-							htmlFor="title-select"
-							className="block text-sm font-medium text-gray-700 mb-1"
-						>
-							Select Title <span className="text-red-500">*</span>
-						</label>
-						<select
-							id="title-select"
-							value={selectedTitleId || ""}
-							onChange={(e) =>
-								setSelectedTitleId(
-									e.target.value ? Number(e.target.value) : null,
-								)
-							}
-							className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-							required
-						>
-							<option value="">-- Select a Title --</option>
-							{titlesData?.titles?.map((title) => (
-								<option key={title.id} value={title.id}>
-									{title.name} - {title.author}
-								</option>
-							))}
-						</select>
-					</div>
-
-					{selectedTitleId && chaptersData?.chapters?.length > 0 && (
-						<div className="mb-3">
-							<label
-								htmlFor="chapter-select"
-								className="block text-sm font-medium text-gray-700 mb-1"
-							>
-								Select Chapter (optional)
-							</label>
-							<select
-								id="chapter-select"
-								value={selectedChapterId || ""}
-								onChange={(e) =>
-									setSelectedChapterId(
-										e.target.value ? Number(e.target.value) : null,
-									)
-								}
-								className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-							>
-								<option value="">-- Select a Chapter --</option>
-								{chaptersData?.chapters.map((chapter) => (
-									<option key={chapter.id} value={chapter.id}>
-										{chapter.num}. {chapter.name}
-									</option>
-								))}
-							</select>
-						</div>
-					)}
-
-					<div className="mb-3">
-						<label
-							htmlFor="resource-title"
-							className="block text-sm font-medium text-gray-700 mb-1"
-						>
-							Resource Title <span className="text-red-500">*</span>
-						</label>
-						<input
-							type="text"
-							id="resource-title"
-							value={resourceTitle}
-							onChange={(e) => setResourceTitle(e.target.value)}
-							className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-							placeholder="Enter a title for this resource"
-							required
-						/>
-					</div>
-
-					<div className="mb-3">
-						<label
-							htmlFor="resource-description"
-							className="block text-sm font-medium text-gray-700 mb-1"
-						>
-							Description (optional)
-						</label>
-						<textarea
-							id="resource-description"
-							value={description}
-							onChange={(e) => setDescription(e.target.value)}
-							className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-							placeholder="Enter a description for this resource"
-							rows={3}
-						/>
-					</div>
-
-					<div className="mb-3">
-						<label
-							htmlFor="external-url"
-							className="block text-sm font-medium text-gray-700 mb-1"
-						>
-							External URL (optional)
-						</label>
-						<input
-							type="url"
-							id="external-url"
-							value={externalUrl}
-							onChange={(e) => setExternalUrl(e.target.value)}
-							className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-							placeholder="https://example.com/resource"
-						/>
-					</div>
+				<div className="mb-3">
+					<label
+						htmlFor="title-select"
+						className="block text-sm font-medium text-gray-700 mb-1"
+					>
+						Select Title <span className="text-red-500">*</span>
+					</label>
+					<select
+						id="title-select"
+						value={selectedTitleId || ""}
+						onChange={(e) =>
+							setSelectedTitleId(e.target.value ? Number(e.target.value) : null)
+						}
+						className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+						required
+					>
+						<option value="">-- Select a Title --</option>
+						{titlesData?.titles?.map((title) => (
+							<option key={title.id} value={title.id}>
+								{title.name} - {title.author}
+							</option>
+						))}
+					</select>
 				</div>
-			)}
 
-			<button
-				type="button"
-				onClick={handleUpload}
-				disabled={
-					!selectedFile ||
-					!resourceTitle.trim() ||
-					(!selectedTitleId && !selectedChapterId) ||
-					uploadMutation.isPending
-				}
-				className={clsx(
-					"w-full py-2 px-4 rounded-md font-medium transition-colors",
-					selectedFile &&
-						resourceTitle.trim() &&
-						(selectedTitleId || selectedChapterId)
-						? "bg-blue-600 hover:bg-blue-700 text-white"
-						: "bg-gray-300 text-gray-500 cursor-not-allowed",
-				)}
-			>
-				{uploadMutation.isPending ? (
-					<span className="flex items-center justify-center">
-						<svg
-							className="animate-spin -ml-1 mr-2 h-4 w-4 text-white"
-							fill="none"
-							viewBox="0 0 24 24"
-						>
-							<title>uploading</title>
-							<circle
-								className="opacity-25"
-								cx="12"
-								cy="12"
-								r="10"
-								stroke="currentColor"
-								strokeWidth="4"
-							/>
-							<path
-								className="opacity-75"
-								fill="currentColor"
-								d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-							/>
-						</svg>
-						Uploading...
-					</span>
-				) : (
-					"Upload"
-				)}
-			</button>
+				<div className="mb-3">
+					<label
+						htmlFor="chapter-select"
+						className="block text-sm font-medium text-gray-700 mb-1"
+					>
+						Select Chapter (optional)
+					</label>
+					<select
+						id="chapter-select"
+						value={selectedChapterId || ""}
+						onChange={(e) =>
+							setSelectedChapterId(
+								e.target.value ? Number(e.target.value) : null,
+							)
+						}
+						className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+					>
+						<option value="">-- Select a Chapter --</option>
+						{chaptersData?.chapters.map((chapter) => (
+							<option key={chapter.id} value={chapter.id}>
+								{chapter.num}. {chapter.name}
+							</option>
+						))}
+					</select>
+				</div>
+
+				<div className="mb-3">
+					<label
+						htmlFor="external-url"
+						className="block text-sm font-medium text-gray-700 mb-1"
+					>
+						External URL (optional)
+					</label>
+					<input
+						type="url"
+						id="external-url"
+						value={externalUrl}
+						onChange={(e) => setExternalUrl(e.target.value)}
+						className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+						placeholder="https://example.com/resource"
+					/>
+				</div>
+
+				<button
+					type="button"
+					onClick={handleUpload}
+					disabled={
+						!selectedFile ||
+						(!selectedTitleId && !selectedChapterId) ||
+						uploadMutation.isPending
+					}
+					className={clsx(
+						"w-full py-2 px-4 rounded-md font-medium transition-colors",
+						selectedFile && (selectedTitleId || selectedChapterId)
+							? "bg-blue-600 hover:bg-blue-700 text-white"
+							: "bg-gray-300 text-gray-500 cursor-not-allowed",
+					)}
+				>
+					{uploadMutation.isPending ? (
+						<span className="flex items-center justify-center">
+							<svg
+								className="animate-spin -ml-1 mr-2 h-4 w-4 text-white"
+								fill="none"
+								viewBox="0 0 24 24"
+							>
+								<title>uploading</title>
+								<circle
+									className="opacity-25"
+									cx="12"
+									cy="12"
+									r="10"
+									stroke="currentColor"
+									strokeWidth="4"
+								/>
+								<path
+									className="opacity-75"
+									fill="currentColor"
+									d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+								/>
+							</svg>
+							Uploading...
+						</span>
+					) : (
+						"Upload"
+					)}
+				</button>
+			</div>
 
 			{uploadMutation.isError && (
 				<div className="text-red-500 mt-2 text-sm">

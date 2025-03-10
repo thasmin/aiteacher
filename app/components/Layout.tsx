@@ -45,7 +45,7 @@ const UserSection = ({
 					</div>
 				)}
 
-				{user.role === 'admin' && (
+				{user.role === "admin" && (
 					<Link to="/admin" className="border rounded p-1">
 						Admin
 					</Link>
@@ -82,8 +82,8 @@ const Layout = ({ children }: Props) => {
 					<Link to="/titles" className="border rounded p-1">
 						Titles
 					</Link>
-					<Link to="/files" className="border rounded p-1">
-						Files
+					<Link to="/resources" className="border rounded p-1">
+						Resources
 					</Link>
 					<Suspense fallback={<div>Loading...</div>}>
 						<UserSection user={userQuery.data.user} />
