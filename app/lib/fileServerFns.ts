@@ -38,7 +38,6 @@ export interface UploadFileResult {
 	fileId: number;
 	resourceId: number;
 	file: UploadedFile;
-	markdownNeeded?: boolean;
 }
 export const uploadFile = createServerFn({
 	method: "POST",
@@ -121,7 +120,6 @@ export const uploadFile = createServerFn({
 					fileId: fileId,
 					resourceId: resourceId,
 					file: uploadedFile,
-					markdownNeeded: true,
 				};
 			} catch (error) {
 				console.error("Error uploading file:", error);

@@ -1,41 +1,23 @@
-import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { loadUser } from "../lib/serverFns";
 import { FileUploader } from "../components/FileUploader";
 import { FileList } from "../components/FileList";
 import { PDFSearch } from "../components/PDFSearch";
-import { MarkdownEditor } from "../components/MarkdownEditor";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import Layout from "../components/Layout";
-import type { UploadFileResult } from "../lib/fileServerFns";
 
 export const Route = createFileRoute("/resources")({
 	component: FilesPage,
 });
 
 function FilesPage() {
-	const [uploadSuccess, setUploadSuccess] = useState<boolean>(false);
-	const [lastUploadedFile, setLastUploadedFile] = useState<
-		UploadFileResult["file"] | null
-	>(null);
-	const [markdownNeeded, setMarkdownNeeded] = useState<boolean>(false);
-	const [uploadedFileId, setUploadedFileId] = useState<number | null>(null);
-
 	const { data: userData, isLoading: userLoading } = useQuery({
 		queryKey: ["user"],
 		queryFn: () => loadUser(),
 	});
 
-	const handleUploadSuccess = (response: UploadFileResult) => {
-		setUploadSuccess(true);
-		setLastUploadedFile(response.file);
-
-		if (response.markdownNeeded) {
-			setMarkdownNeeded(true);
-			setUploadedFileId(response.resourceId);
-		}
-
-		setTimeout(() => setUploadSuccess(false), 5000);
+	const handleUploadSuccess = () => {
+		console.log("success");
 	};
 
 	const handleUploadError = (error: Error) => {
@@ -50,7 +32,6 @@ function FilesPage() {
 		);
 	}
 
-	// If user is not logged in, show login message
 	if (!userData?.user) {
 		return (
 			<div className="max-w-4xl mx-auto mt-8">
@@ -77,9 +58,9 @@ function FilesPage() {
 							<div className="mt-2 text-sm text-yellow-700">
 								<p>
 									Please{" "}
-									<a href="/login" className="font-medium underline">
+									<Link to="/login" className="font-medium underline">
 										login
-									</a>{" "}
+									</Link>{" "}
 									to upload and manage files.
 								</p>
 							</div>
@@ -100,37 +81,6 @@ function FilesPage() {
 				<div className="bg-white rounded-lg shadow-sm p-6 mb-8">
 					<h2 className="text-lg font-medium mb-4">Upload New Resource</h2>
 
-					{uploadSuccess && (
-						<div className="mb-4 bg-green-50 p-4 rounded-md">
-							<div className="flex">
-								<div className="flex-shrink-0">
-									<svg
-										className="h-5 w-5 text-green-400"
-										viewBox="0 0 20 20"
-										fill="currentColor"
-									>
-										<title>check</title>
-										<path
-											fillRule="evenodd"
-											d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
-											clipRule="evenodd"
-										/>
-									</svg>
-								</div>
-								<div className="ml-3">
-									<p className="text-sm text-green-700">
-										File: {lastUploadedFile?.originalName}
-									</p>
-									{markdownNeeded && (
-										<p className="text-sm text-green-700 mt-1">
-											Add markdown content to make this resource searchable.
-										</p>
-									)}
-								</div>
-							</div>
-						</div>
-					)}
-
 					<FileUploader
 						onSuccess={handleUploadSuccess}
 						onError={handleUploadError}
@@ -138,23 +88,6 @@ function FilesPage() {
 						maxSizeMB={25}
 					/>
 				</div>
-
-				{markdownNeeded && uploadedFileId && lastUploadedFile && (
-					<div className="bg-white rounded-lg shadow-sm p-6 mb-8">
-						<h2 className="text-lg font-medium mb-4">Add Markdown</h2>
-						<p className="text-gray-500 mb-4 text-sm">
-							Add markdown content to make this resource searchable. This is
-							optional for non-PDF resources.
-						</p>
-						<MarkdownEditor
-							resourceId={uploadedFileId}
-							onSuccess={() => {
-								setMarkdownNeeded(false);
-								setUploadedFileId(null);
-							}}
-						/>
-					</div>
-				)}
 
 				<div className="bg-white rounded-lg shadow-sm p-6 mb-8">
 					<h2 className="text-lg font-medium mb-4">Search Resources</h2>
