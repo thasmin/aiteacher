@@ -7,7 +7,7 @@ export function PDFSearch() {
 	const [query, setQuery] = useState("");
 	const [searchResults, setSearchResults] = useState<SearchPDFResult>({
 		sections: [],
-		files: [],
+		resources: [],
 	});
 
 	const searchMutation = useMutation({
@@ -59,7 +59,7 @@ export function PDFSearch() {
 						type="text"
 						value={query}
 						onChange={(e) => setQuery(e.target.value)}
-						placeholder="Search your PDFs..."
+						placeholder="Search your resources..."
 						className="flex-1 border border-gray-300 rounded-md px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
 					/>
 					<button
@@ -111,7 +111,8 @@ export function PDFSearch() {
 				</div>
 			)}
 
-			{searchResults.sections.length > 0 || searchResults.files.length > 0 ? (
+			{searchResults.sections.length > 0 ||
+			searchResults.resources.length > 0 ? (
 				<div className="space-y-4">
 					<h2 className="text-lg font-medium">Search Results</h2>
 
@@ -138,14 +139,16 @@ export function PDFSearch() {
 											{highlightText(truncateText(section.content), query)}
 										</div>
 										<div className="mt-2">
-											<a
-												href={section.url}
-												target="_blank"
-												rel="noopener noreferrer"
-												className="text-blue-600 hover:underline text-sm"
-											>
-												View PDF
-											</a>
+											{section.url && (
+												<a
+													href={section.url}
+													target="_blank"
+													rel="noopener noreferrer"
+													className="text-blue-600 hover:underline text-sm"
+												>
+													View File
+												</a>
+											)}
 										</div>
 									</div>
 								))}
@@ -153,37 +156,49 @@ export function PDFSearch() {
 						</div>
 					)}
 
-					{searchResults.files.length > 0 && (
+					{searchResults.resources.length > 0 && (
 						<div>
-							<h3 className="text-md font-medium mb-2">Document Results</h3>
+							<h3 className="text-md font-medium mb-2">Resource Results</h3>
 							<div className="divide-y divide-gray-200">
-								{searchResults.files.map((file) => (
-									<div key={`file-${file.id}`} className="py-4">
+								{searchResults.resources.map((resource) => (
+									<div key={`resource-${resource.resourceId}`} className="py-4">
 										<div className="flex justify-between items-start">
 											<div>
 												<h3 className="text-md font-medium">
-													{file.originalName}
+													{resource.resourceTitle}
 												</h3>
 											</div>
 											<span className="text-sm text-gray-500">
-												Relevance: {Math.round(file.similarity * 100)}%
+												Relevance: {Math.round(resource.similarity * 100)}%
 											</span>
 										</div>
 										<div className="mt-2 text-sm text-gray-600 border-l-2 border-gray-200 pl-3">
 											{highlightText(
-												truncateText(file.markdownContent || ""),
+												truncateText(resource.markdownContent || ""),
 												query,
 											)}
 										</div>
 										<div className="mt-2">
-											<a
-												href={file.url}
-												target="_blank"
-												rel="noopener noreferrer"
-												className="text-blue-600 hover:underline text-sm"
-											>
-												View PDF
-											</a>
+											{resource.url && (
+												<a
+													href={resource.url}
+													target="_blank"
+													rel="noopener noreferrer"
+													className="text-blue-600 hover:underline text-sm mr-3"
+												>
+													View File
+												</a>
+											)}
+											{resource.externalUrl && (
+												<a
+													href={resource.externalUrl}
+													target="_blank"
+													rel="noopener noreferrer"
+													className="text-green-600 hover:underline text-sm"
+												>
+													External Link
+												</a>
+											)}
 										</div>
 									</div>
 								))}
@@ -191,13 +206,11 @@ export function PDFSearch() {
 						</div>
 					)}
 				</div>
-			) : (
-				searchMutation.isSuccess && (
-					<div className="text-center py-4 text-gray-500">
-						No matching results found.
-					</div>
-				)
-			)}
+			) : searchMutation.isSuccess ? (
+				<div className="text-center p-4 text-gray-500">
+					No results found for "{query}"
+				</div>
+			) : null}
 		</div>
 	);
 }

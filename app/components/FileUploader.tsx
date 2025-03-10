@@ -1,6 +1,7 @@
-import { useState, useRef } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useState, useRef, useEffect } from "react";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { uploadFile, type UploadFileResult } from "../lib/fileServerFns";
+import { getTitles, getChaptersByTitle } from "../lib/serverFns";
 import clsx from "clsx";
 
 interface FileUploaderProps {
@@ -22,18 +23,69 @@ export function FileUploader({
 }: FileUploaderProps) {
 	const [isDragging, setIsDragging] = useState(false);
 	const [selectedFile, setSelectedFile] = useState<File | null>(null);
+	const [resourceTitle, setResourceTitle] = useState<string>("");
+	const [description, setDescription] = useState<string>("");
+	const [externalUrl, setExternalUrl] = useState<string>("");
+	const [selectedTitleId, setSelectedTitleId] = useState<number | null>(null);
+	const [selectedChapterId, setSelectedChapterId] = useState<number | null>(
+		null,
+	);
+	const [availableChapters, setAvailableChapters] = useState<
+		{ id: number; name: string }[]
+	>([]);
 	const fileInputRef = useRef<HTMLInputElement>(null);
 
 	const maxSizeBytes = maxSizeMB * 1024 * 1024;
+
+	// Fetch titles
+	const { data: titlesData } = useQuery({
+		queryKey: ["titles"],
+		queryFn: () => getTitles(),
+	});
+
+	// Fetch chapters when a title is selected
+	const { data: chaptersData, refetch: refetchChapters } = useQuery({
+		queryKey: ["chapters", selectedTitleId],
+		queryFn: () =>
+			selectedTitleId
+				? getChaptersByTitle({ data: selectedTitleId })
+				: Promise.resolve({ chapters: [] }),
+		enabled: !!selectedTitleId,
+	});
+
+	// Reset chapters when title changes
+	useEffect(() => {
+		setSelectedChapterId(null);
+		if (selectedTitleId) {
+			refetchChapters();
+		}
+	}, [selectedTitleId, refetchChapters]);
 
 	const uploadMutation = useMutation({
 		mutationFn: async (file: File) => {
 			const formData = new FormData();
 			formData.append("file", file);
+			formData.append("resourceTitle", resourceTitle);
+			formData.append("description", description);
+			formData.append("externalUrl", externalUrl);
+
+			if (selectedTitleId) {
+				formData.append("titleId", selectedTitleId.toString());
+			}
+
+			if (selectedChapterId) {
+				formData.append("chapterId", selectedChapterId.toString());
+			}
+
 			return uploadFile({ data: formData });
 		},
 		onSuccess: (data) => {
 			setSelectedFile(null);
+			setResourceTitle("");
+			setDescription("");
+			setExternalUrl("");
+			setSelectedTitleId(null);
+			setSelectedChapterId(null);
 			if (onSuccess) onSuccess(data);
 		},
 		onError: (error: Error) => {
@@ -51,10 +103,6 @@ export function FileUploader({
 	const handleFileSelection = (file: File) => {
 		if (file.size > maxSizeBytes) {
 			alert(`File size exceeds the maximum limit of ${maxSizeMB}MB`);
-			return;
-		}
-		if (file.type !== "application/pdf") {
-			alert("Only PDF files are allowed");
 			return;
 		}
 		setSelectedFile(file);
@@ -80,7 +128,11 @@ export function FileUploader({
 	};
 
 	const handleUpload = () => {
-		if (selectedFile) {
+		if (
+			selectedFile &&
+			resourceTitle.trim() &&
+			(selectedTitleId || selectedChapterId)
+		) {
 			uploadMutation.mutate(selectedFile);
 		}
 	};
@@ -138,7 +190,7 @@ export function FileUploader({
 
 			{selectedFile && (
 				<div className="mb-4">
-					<div className="flex items-center justify-between bg-gray-100 p-3 rounded">
+					<div className="flex items-center justify-between bg-gray-100 p-3 rounded mb-3">
 						<div className="flex items-center">
 							<div className="text-sm truncate max-w-xs">
 								<div className="font-medium">{selectedFile.name}</div>
@@ -171,16 +223,130 @@ export function FileUploader({
 							</svg>
 						</button>
 					</div>
+
+					<div className="mb-3">
+						<label
+							htmlFor="title-select"
+							className="block text-sm font-medium text-gray-700 mb-1"
+						>
+							Select Title <span className="text-red-500">*</span>
+						</label>
+						<select
+							id="title-select"
+							value={selectedTitleId || ""}
+							onChange={(e) =>
+								setSelectedTitleId(
+									e.target.value ? Number(e.target.value) : null,
+								)
+							}
+							className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+							required
+						>
+							<option value="">-- Select a Title --</option>
+							{titlesData?.titles?.map((title) => (
+								<option key={title.id} value={title.id}>
+									{title.name} - {title.author}
+								</option>
+							))}
+						</select>
+					</div>
+
+					{selectedTitleId && chaptersData?.chapters?.length > 0 && (
+						<div className="mb-3">
+							<label
+								htmlFor="chapter-select"
+								className="block text-sm font-medium text-gray-700 mb-1"
+							>
+								Select Chapter (optional)
+							</label>
+							<select
+								id="chapter-select"
+								value={selectedChapterId || ""}
+								onChange={(e) =>
+									setSelectedChapterId(
+										e.target.value ? Number(e.target.value) : null,
+									)
+								}
+								className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+							>
+								<option value="">-- Select a Chapter --</option>
+								{chaptersData?.chapters.map((chapter) => (
+									<option key={chapter.id} value={chapter.id}>
+										{chapter.num}. {chapter.name}
+									</option>
+								))}
+							</select>
+						</div>
+					)}
+
+					<div className="mb-3">
+						<label
+							htmlFor="resource-title"
+							className="block text-sm font-medium text-gray-700 mb-1"
+						>
+							Resource Title <span className="text-red-500">*</span>
+						</label>
+						<input
+							type="text"
+							id="resource-title"
+							value={resourceTitle}
+							onChange={(e) => setResourceTitle(e.target.value)}
+							className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+							placeholder="Enter a title for this resource"
+							required
+						/>
+					</div>
+
+					<div className="mb-3">
+						<label
+							htmlFor="resource-description"
+							className="block text-sm font-medium text-gray-700 mb-1"
+						>
+							Description (optional)
+						</label>
+						<textarea
+							id="resource-description"
+							value={description}
+							onChange={(e) => setDescription(e.target.value)}
+							className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+							placeholder="Enter a description for this resource"
+							rows={3}
+						/>
+					</div>
+
+					<div className="mb-3">
+						<label
+							htmlFor="external-url"
+							className="block text-sm font-medium text-gray-700 mb-1"
+						>
+							External URL (optional)
+						</label>
+						<input
+							type="url"
+							id="external-url"
+							value={externalUrl}
+							onChange={(e) => setExternalUrl(e.target.value)}
+							className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+							placeholder="https://example.com/resource"
+						/>
+					</div>
 				</div>
 			)}
 
 			<button
 				type="button"
 				onClick={handleUpload}
-				disabled={!selectedFile || uploadMutation.isPending}
+				disabled={
+					!selectedFile ||
+					!resourceTitle.trim() ||
+					(!selectedTitleId && !selectedChapterId) ||
+					uploadMutation.isPending
+				}
 				className={clsx(
 					"w-full py-2 px-4 rounded-md font-medium transition-colors",
-					selectedFile
+					selectedFile &&
+						resourceTitle.trim() &&
+						(selectedTitleId || selectedChapterId)
 						? "bg-blue-600 hover:bg-blue-700 text-white"
 						: "bg-gray-300 text-gray-500 cursor-not-allowed",
 				)}
@@ -219,10 +385,6 @@ export function FileUploader({
 					{uploadMutation.error.message}
 				</div>
 			)}
-
-			<div className="mt-2 text-xs text-gray-500">
-				Supported file types: PDF files only
-			</div>
 		</div>
 	);
 }

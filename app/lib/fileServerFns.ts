@@ -7,9 +7,36 @@ import { generateEmbedding } from "./pdf";
 import { splitMarkdownBySecondHeading } from "./markdown";
 import { z } from "zod";
 
+function getResourceType(fileType: string) {
+	if (fileType.startsWith("image/")) return "image";
+	if (fileType === "application/pdf") return "pdf";
+	if (
+		fileType.includes("word") ||
+		fileType ===
+			"application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+	)
+		return "doc";
+	if (
+		fileType.includes("presentation") ||
+		fileType ===
+			"application/vnd.openxmlformats-officedocument.presentationml.presentation"
+	)
+		return "presentation";
+	if (
+		fileType.includes("spreadsheet") ||
+		fileType ===
+			"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+	)
+		return "spreadsheet";
+	if (fileType.includes("audio")) return "audio";
+	if (fileType.includes("video")) return "video";
+	return "other";
+}
+
 export interface UploadFileResult {
 	success: boolean;
 	fileId: number;
+	resourceId: number;
 	file: UploadedFile;
 	markdownNeeded?: boolean;
 }
@@ -19,83 +46,210 @@ export const uploadFile = createServerFn({
 	.validator((data: unknown) => {
 		if (!(data instanceof FormData)) throw new Error("Invalid form data");
 		const file = data.get("file");
+		const resourceTitle = data.get("resourceTitle");
+		const description = data.get("description") || "";
+		const externalUrl = data.get("externalUrl") || "";
+		const titleId = data.get("titleId");
+		const chapterId = data.get("chapterId");
+
 		if (!file || !(file instanceof File)) throw new Error("No file provided");
-		if (file.type !== "application/pdf")
-			throw new Error("Only PDF files are allowed");
-		return { file };
+		if (
+			!resourceTitle ||
+			typeof resourceTitle !== "string" ||
+			!resourceTitle.trim()
+		)
+			throw new Error("Resource title is required");
+		if (
+			(!titleId || Number.isNaN(Number(titleId))) &&
+			(!chapterId || Number.isNaN(Number(chapterId)))
+		)
+			throw new Error("Resource must be associated with a title or chapter");
+
+		return {
+			file,
+			resourceTitle,
+			description,
+			externalUrl: typeof externalUrl === "string" ? externalUrl : "",
+			titleId: titleId ? Number(titleId) : null,
+			chapterId: chapterId ? Number(chapterId) : null,
+		};
 	})
-	.handler(async ({ data: { file } }): Promise<UploadFileResult> => {
-		const session = await getSession(getCookie("aitSession"));
-		if (!session) throw new Error("Unauthorized: No session found");
-		try {
-			const uploadedFile = await uploadFileToS3(file);
-			const contentEmbedding: number[] | null = null;
+	.handler(
+		async ({
+			data: {
+				file,
+				resourceTitle,
+				description,
+				externalUrl,
+				titleId,
+				chapterId,
+			},
+		}): Promise<UploadFileResult> => {
+			const session = await getSession(getCookie("aitSession"));
+			if (!session) throw new Error("Unauthorized: No session found");
+			try {
+				const uploadedFile = await uploadFileToS3(file);
+				const contentEmbedding: number[] | null = null;
 
-			const result = await sql`
-				INSERT INTO files (
-					filename, 
-					original_name, 
-					content_type, 
-					size, 
-					url,
-					markdown_content,
-					content_embedding
-				) 
-				VALUES (
-					${uploadedFile.fileName}, 
-					${uploadedFile.originalName}, 
-					${uploadedFile.contentType}, 
-					${uploadedFile.size}, 
-					${uploadedFile.url},
-					null,
-					${contentEmbedding}
-				)
-				RETURNING id
-			`;
+				const { resourceId, fileId } = await sql.begin(async (tx) => {
+					// If chapter is selected, validate that it belongs to the specified title
+					if (chapterId && titleId) {
+						const chapterCheck = await tx`
+						SELECT id FROM chapters WHERE id = ${chapterId} AND title_id = ${titleId}
+					`;
 
-			return {
-				success: true,
-				fileId: result[0].id,
-				file: uploadedFile,
-				markdownNeeded: true,
-			};
-		} catch (error) {
-			console.error("Error uploading file:", error);
-			throw new Error(
-				`Error uploading file: ${error instanceof Error ? error.message : "Unknown error"}`,
-			);
-		}
-	});
+						if (chapterCheck.length === 0) {
+							throw new Error("Invalid chapter and title combination");
+						}
+					}
 
-interface GetUserFilesResult {
-	id: number;
+					// First create the resource
+					const resourceResult = await tx`
+					INSERT INTO resources (
+						user_id,
+						title,
+						description,
+						resource_type,
+						external_url,
+						title_id,
+						chapter_id
+					)
+					VALUES (
+						${session.userId},
+						${resourceTitle},
+						${description},
+						${getResourceType(file.type)},
+						${externalUrl || null},
+						${titleId},
+						${chapterId}
+					)
+					RETURNING id
+				`;
+					const resourceId = resourceResult[0].id;
+
+					// Then create the file linked to the resource
+					const fileResult = await tx`
+					INSERT INTO files (
+						resource_id,
+						filename, 
+						original_name, 
+						content_type, 
+						size, 
+						url,
+						markdown_content,
+						content_embedding
+					) 
+					VALUES (
+						${resourceId},
+						${uploadedFile.fileName}, 
+						${uploadedFile.originalName}, 
+						${uploadedFile.contentType}, 
+						${uploadedFile.size}, 
+						${uploadedFile.url},
+						null,
+						${contentEmbedding}
+					)
+					RETURNING id
+				`;
+
+					const fileId = fileResult[0].id;
+					return { resourceId, fileId };
+				});
+
+				return {
+					success: true,
+					fileId: fileId,
+					resourceId: resourceId,
+					file: uploadedFile,
+					markdownNeeded: true,
+				};
+			} catch (error) {
+				console.error("Error uploading file:", error);
+				throw new Error(
+					`Error uploading file: ${error instanceof Error ? error.message : "Unknown error"}`,
+				);
+			}
+		},
+	);
+
+interface GetUserResourcesResult {
+	resource_id: number;
+	resource_title: string;
+	resource_description: string;
+	resource_type: string;
+	external_url: string | null;
+	markdown_content: string | null;
+	resource_created_at: string;
+	title_id: number | null;
+	title_name: string | null;
+	title_author: string | null;
+	chapter_id: number | null;
+	chapter_name: string | null;
+	chapter_num: number | null;
+	file_id: number;
 	original_name: string;
 	content_type: string;
 	size: number;
 	url: string;
 	created_at: string;
-	markdown_content: string | null;
 }
 
 export const getUserFiles = createServerFn({ method: "GET" }).handler(
 	async () => {
 		const session = await getSession(getCookie("aitSession"));
-		if (!session) return { files: [] };
-		const files: GetUserFilesResult[] = await sql`
-      SELECT id, original_name, content_type, size, url, created_at, markdown_content
-      FROM files 
-      ORDER BY created_at DESC
+		if (!session) return { resources: [] };
+
+		const resources: GetUserResourcesResult[] = await sql`
+      SELECT 
+        r.id as resource_id, 
+        r.title as resource_title, 
+        r.description as resource_description,
+        r.resource_type,
+        r.external_url,
+        r.markdown_content,
+        r.created_at as resource_created_at,
+        r.title_id,
+        t.name as title_name,
+        t.author as title_author,
+        r.chapter_id,
+        c.name as chapter_name,
+        c.num as chapter_num,
+        f.id as file_id, 
+        f.original_name, 
+        f.content_type, 
+        f.size, 
+        f.url, 
+        f.created_at
+      FROM resources r
+      JOIN files f ON r.id = f.resource_id
+      LEFT JOIN titles t ON r.title_id = t.id
+      LEFT JOIN chapters c ON r.chapter_id = c.id
+      WHERE r.user_id = ${session.userId}
+      ORDER BY r.created_at DESC
     `;
+
 		return {
-			files: files.map((f) => ({
-				id: f.id,
-				originalName: f.original_name,
-				contentType: f.content_type,
-				size: f.size,
-				url: f.url,
-				createdAt: f.created_at,
-				markdownContent: f.markdown_content,
-				hasMarkdown: f.markdown_content !== null,
+			resources: resources.map((r) => ({
+				resourceId: r.resource_id,
+				resourceTitle: r.resource_title,
+				resourceDescription: r.resource_description || "",
+				resourceType: r.resource_type,
+				externalUrl: r.external_url,
+				markdownContent: r.markdown_content,
+				resourceCreatedAt: r.resource_created_at,
+				titleId: r.title_id,
+				titleName: r.title_name,
+				titleAuthor: r.title_author,
+				chapterId: r.chapter_id,
+				chapterName: r.chapter_name,
+				chapterNum: r.chapter_num,
+				fileId: r.file_id,
+				originalName: r.original_name,
+				contentType: r.content_type,
+				size: r.size,
+				url: r.url,
+				createdAt: r.created_at,
+				hasMarkdown: r.markdown_content !== null,
 			})),
 		};
 	},
@@ -103,7 +257,8 @@ export const getUserFiles = createServerFn({ method: "GET" }).handler(
 
 interface SectionResult {
 	section_id: number;
-	file_id: number;
+	resource_id: number;
+	resource_title: string;
 	section_title: string;
 	section_content: string;
 	original_name: string;
@@ -111,29 +266,36 @@ interface SectionResult {
 	similarity: number;
 }
 
-interface FileResult {
-	id: number;
-	original_name: string;
-	url: string;
+interface ResourceResult {
+	resource_id: number;
+	resource_title: string;
+	external_url: string | null;
 	markdown_content: string | null;
+	file_id: number | null;
+	original_name: string | null;
+	url: string | null;
 	similarity: number;
 }
 
 export interface SearchPDFResult {
 	sections: {
 		sectionId: number;
-		fileId: number;
+		resourceId: number;
+		resourceTitle: string;
 		title: string;
 		content: string;
-		originalName: string;
-		url: string;
+		originalName: string | null;
+		url: string | null;
 		similarity: number;
 	}[];
-	files: {
-		id: number;
-		originalName: string;
-		url: string;
+	resources: {
+		resourceId: number;
+		resourceTitle: string;
+		externalUrl: string | null;
 		markdownContent: string | null;
+		fileId: number | null;
+		originalName: string | null;
+		url: string | null;
 		similarity: number;
 	}[];
 }
@@ -153,21 +315,25 @@ export const searchPDFs = createServerFn({ method: "POST" })
 				const sectionResults: SectionResult[] = await sql`
 					SELECT 
 						s.id as section_id,
-						s.file_id,
+						r.id as resource_id,
+						r.title as resource_title,
 						s.title as section_title,
 						s.content as section_content,
 						f.original_name,
 						f.url,
 						1 - (s.section_embedding <=> ${sql.unsafe(`'[${queryEmbedding}]'`)}) as similarity
-					FROM file_sections s
-					JOIN files f ON s.file_id = f.id
+					FROM resource_sections s
+					JOIN resources r ON s.resource_id = r.id
+					LEFT JOIN files f ON f.resource_id = r.id
 					WHERE s.section_embedding IS NOT NULL
+					AND r.user_id = ${session.userId}
 					ORDER BY similarity DESC
 					LIMIT 7
 				`;
 				const sections = sectionResults.map((s) => ({
 					sectionId: s.section_id,
-					fileId: s.file_id,
+					resourceId: s.resource_id,
+					resourceTitle: s.resource_title,
 					title: s.section_title,
 					content: s.section_content,
 					originalName: s.original_name,
@@ -175,29 +341,37 @@ export const searchPDFs = createServerFn({ method: "POST" })
 					similarity: s.similarity,
 				}));
 
-				const fileResults: FileResult[] = await sql`
+				const resourceResults: ResourceResult[] = await sql`
 					SELECT 
-						id, 
-						original_name, 
-						url, 
-						markdown_content,
-						1 - (content_embedding <=> ${sql.unsafe(`'[${queryEmbedding}]'`)}) as similarity
-					FROM files
+						r.id as resource_id,
+						r.title as resource_title,
+						r.external_url,
+						r.markdown_content,
+						f.id as file_id, 
+						f.original_name, 
+						f.url, 
+						1 - (r.content_embedding <=> ${sql.unsafe(`'[${queryEmbedding}]'`)}) as similarity
+					FROM resources r
+					LEFT JOIN files f ON f.resource_id = r.id
 					WHERE 
-						content_embedding IS NOT NULL
-						AND markdown_content IS NOT NULL
+						r.content_embedding IS NOT NULL
+						AND r.markdown_content IS NOT NULL
+						AND r.user_id = ${session.userId}
 					ORDER BY similarity DESC
 					LIMIT 3
 				`;
-				const files = fileResults.map((f) => ({
-					id: f.id,
-					originalName: f.original_name,
-					url: f.url,
-					markdownContent: f.markdown_content,
-					similarity: f.similarity,
+				const resources = resourceResults.map((r) => ({
+					resourceId: r.resource_id,
+					resourceTitle: r.resource_title,
+					externalUrl: r.external_url,
+					markdownContent: r.markdown_content,
+					fileId: r.file_id,
+					originalName: r.original_name,
+					url: r.url,
+					similarity: r.similarity,
 				}));
 
-				return { results: { sections, files } };
+				return { results: { sections, resources } };
 			} catch (error) {
 				console.error("Error searching PDFs:", error);
 				throw new Error(
@@ -213,44 +387,52 @@ export const addMarkdownToPdf = createServerFn({ method: "POST" })
 			throw new Error("Invalid data");
 		}
 
-		const { fileId, markdown } = data as { fileId: number; markdown: string };
+		const { resourceId, markdown } = data as {
+			resourceId: number;
+			markdown: string;
+		};
 
-		if (typeof fileId !== "number" || !fileId) {
-			throw new Error("File ID is required");
+		if (typeof resourceId !== "number" || !resourceId) {
+			throw new Error("Resource ID is required");
 		}
 
 		if (typeof markdown !== "string" || !markdown.trim()) {
 			throw new Error("Markdown content is required");
 		}
 
-		return { fileId, markdown };
+		return { resourceId, markdown };
 	})
 	.handler(
-		async ({ data: { fileId, markdown } }): Promise<{ success: boolean }> => {
+		async ({
+			data: { resourceId, markdown },
+		}): Promise<{ success: boolean }> => {
 			const session = await getSession(getCookie("aitSession"));
 			if (!session) {
 				throw new Error("Unauthorized: No session found");
 			}
 
 			try {
-				const fileCheck = await sql`
-					SELECT id, content_type FROM files
-					WHERE id = ${fileId}
+				const resourceCheck = await sql`
+					SELECT r.id, r.user_id 
+					FROM resources r
+					WHERE r.id = ${resourceId}
 				`;
 
-				if (fileCheck.length === 0) {
-					throw new Error("File not found");
+				if (resourceCheck.length === 0) {
+					throw new Error("Resource not found");
 				}
 
-				if (fileCheck[0].content_type !== "application/pdf") {
-					throw new Error("Only PDF files can have markdown content");
+				if (resourceCheck[0].user_id !== session.userId) {
+					throw new Error(
+						"Unauthorized: You don't have permission to modify this resource",
+					);
 				}
 
 				await sql.begin(async (tx) => {
 					await tx`
-						UPDATE files
+						UPDATE resources
 						SET markdown_content = ${markdown}
-						WHERE id = ${fileId}
+						WHERE id = ${resourceId}
 					`;
 
 					const sections = splitMarkdownBySecondHeading(markdown);
@@ -258,14 +440,14 @@ export const addMarkdownToPdf = createServerFn({ method: "POST" })
 					const fullEmbedding = await generateEmbedding(markdown);
 
 					await tx`
-						UPDATE files
+						UPDATE resources
 						SET content_embedding = ${sql.unsafe(`'[${fullEmbedding}]'`)}
-						WHERE id = ${fileId}
+						WHERE id = ${resourceId}
 					`;
 
 					await tx`
-						DELETE FROM file_sections
-						WHERE file_id = ${fileId}
+						DELETE FROM resource_sections
+						WHERE resource_id = ${resourceId}
 					`;
 
 					for (let i = 0; i < sections.length; i++) {
@@ -276,15 +458,15 @@ export const addMarkdownToPdf = createServerFn({ method: "POST" })
 						);
 
 						await tx`
-							INSERT INTO file_sections (
-								file_id,
+							INSERT INTO resource_sections (
+								resource_id,
 								title,
 								content,
 								section_order,
 								section_embedding
 							)
 							VALUES (
-								${fileId},
+								${resourceId},
 								${section.title},
 								${section.content},
 								${i},

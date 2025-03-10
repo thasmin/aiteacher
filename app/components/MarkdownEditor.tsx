@@ -4,16 +4,16 @@ import { addMarkdownToPdf } from "../lib/fileServerFns";
 import clsx from "clsx";
 
 interface MarkdownEditorProps {
-	fileId: number;
-	fileName: string;
+	resourceId: number;
+	resourceTitle: string;
 	initialMarkdown?: string;
 	onSuccess?: () => void;
 	onCancel?: () => void;
 }
 
 export function MarkdownEditor({
-	fileId,
-	fileName,
+	resourceId,
+	resourceTitle,
 	initialMarkdown = "",
 	onSuccess,
 	onCancel,
@@ -24,10 +24,10 @@ export function MarkdownEditor({
 
 	const saveMarkdownMutation = useMutation({
 		mutationFn: async () => {
-			return addMarkdownToPdf({ data: { fileId, markdown } });
+			return addMarkdownToPdf({ data: { resourceId, markdown } });
 		},
 		onSuccess: () => {
-			queryClient.invalidateQueries({ queryKey: ["userFiles"] });
+			queryClient.invalidateQueries({ queryKey: ["userResources"] });
 			if (onSuccess) onSuccess();
 		},
 	});
@@ -43,12 +43,12 @@ export function MarkdownEditor({
 		<div className="bg-white rounded-lg shadow-md p-6">
 			<h2 className="text-lg font-medium mb-2">
 				{isEditing
-					? `Edit Markdown for "${fileName}"`
-					: `Add Markdown for "${fileName}"`}
+					? `Edit Markdown for "${resourceTitle}"`
+					: `Add Markdown for "${resourceTitle}"`}
 			</h2>
 			<p className="text-gray-500 mb-4 text-sm">
 				Please {isEditing ? "edit" : "add"} markdown content that describes this
-				PDF. This will be used for searching and context.
+				resource. This will be used for searching and context.
 			</p>
 
 			<form onSubmit={handleSubmit}>

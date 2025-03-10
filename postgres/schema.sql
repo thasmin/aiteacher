@@ -102,30 +102,50 @@ CREATE TABLE flashcards(
   FOREIGN KEY(answer_id) REFERENCES answers(id)
 );
 
-CREATE TABLE IF NOT EXISTS files (
+CREATE TABLE IF NOT EXISTS resources (
   id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  filename varchar(255) NOT NULL,
-  original_name varchar(255) NOT NULL,
-  content_type varchar(100),
-  size integer,
-  url text NOT NULL,
+  user_id integer REFERENCES users(id),
+  title varchar(255) NOT NULL,
+  description text,
+  resource_type varchar(100) NOT NULL,
+  external_url text,
   markdown_content text,
   content_embedding vector(1536),
-  created_at timestamptz DEFAULT CURRENT_TIMESTAMP
+  title_id integer REFERENCES titles(id),
+  chapter_id integer REFERENCES chapters(id),
+  created_at timestamptz DEFAULT CURRENT_TIMESTAMP,
+  updated_at timestamptz DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT resource_association CHECK (
+    title_id IS NOT NULL OR chapter_id IS NOT NULL
+  ),
+  CONSTRAINT valid_chapter_title FOREIGN KEY (chapter_id, title_id) 
+    REFERENCES chapters(id, title_id) MATCH SIMPLE 
+    ON UPDATE NO ACTION ON DELETE NO ACTION
 );
-CREATE INDEX IF NOT EXISTS idx_files_content_embedding ON files USING ivfflat (content_embedding vector_cosine_ops) WITH (lists = 100);
+CREATE INDEX IF NOT EXISTS idx_resources_content_embedding ON resources USING ivfflat (content_embedding vector_cosine_ops) WITH (lists = 100);
 
-CREATE TABLE IF NOT EXISTS file_sections (
+CREATE TABLE IF NOT EXISTS resource_sections (
   id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  file_id integer NOT NULL REFERENCES files(id) ON DELETE CASCADE,
+  resource_id integer NOT NULL REFERENCES resources(id) ON DELETE CASCADE,
   title text NOT NULL,
   content text NOT NULL,
   section_order integer NOT NULL,
   section_embedding vector(1536),
   created_at timestamptz DEFAULT CURRENT_TIMESTAMP
 );
-CREATE INDEX IF NOT EXISTS idx_file_sections_file_id ON file_sections(file_id);
-CREATE INDEX IF NOT EXISTS idx_file_sections_embedding ON file_sections USING ivfflat (section_embedding vector_cosine_ops) WITH (lists = 100);
+CREATE INDEX IF NOT EXISTS idx_resource_sections_resource_id ON resource_sections(resource_id);
+CREATE INDEX IF NOT EXISTS idx_resource_sections_embedding ON resource_sections USING ivfflat (section_embedding vector_cosine_ops) WITH (lists = 100);
+
+CREATE TABLE IF NOT EXISTS files (
+  id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  resource_id integer REFERENCES resources(id) ON DELETE CASCADE,
+  filename varchar(255) NOT NULL,
+  original_name varchar(255) NOT NULL,
+  content_type varchar(100),
+  size integer,
+  url text NOT NULL,
+  created_at timestamptz DEFAULT CURRENT_TIMESTAMP
+);
 
 INSERT INTO titles(name, author) VALUES('Harry Potter and the Sorcerer''s Stone', 'J.K. Rowling');
 INSERT INTO chapters(title_id, num, name) SELECT id, 1, 'The Boy Who Lived' FROM titles; INSERT INTO learning_objectives( chapter_id, user_id, name, description) VALUES (1, 1, 'Understanding the Ordinary World', 'Students will analyze the normal life of the Dursleys and how it contrasts with the magical world.');

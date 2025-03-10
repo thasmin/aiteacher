@@ -13,6 +13,7 @@ import getFlashcards from "./openai/getFlashcards";
 import { getDBLesson } from "./db/lesson";
 import getLesson from "./openai/getLesson";
 import { sql } from "bun";
+import getLOs from "./openai/getLOs";
 
 export const loadUser = createServerFn({
 	method: "GET",
@@ -407,4 +408,49 @@ export const updateUserRole = createServerFn({ method: "POST" })
 			return new Response("Invalid role", { status: 400 });
 		await sql`UPDATE users SET role = ${role} WHERE id = ${userId}`;
 		return { success: true };
+	});
+
+// Get all available titles
+export const getTitles = createServerFn({ method: "GET" })
+	.handler(async () => {
+		const session = await getSession(getCookie("aitSession"));
+		if (!session) throw new Error("Unauthorized: No session found");
+		
+		const titles = await sql`
+			SELECT id, name, author
+			FROM titles
+			ORDER BY name
+		`;
+		
+		return {
+			titles: titles.map((t: any) => ({
+				id: t.id,
+				name: t.name,
+				author: t.author
+			}))
+		};
+	});
+
+// Get chapters for a specific title
+export const getChaptersByTitle = createServerFn({ method: "GET" })
+	.validator((titleId: number) => titleId)
+	.handler(async (ctx) => {
+		const session = await getSession(getCookie("aitSession"));
+		if (!session) throw new Error("Unauthorized: No session found");
+		
+		const chapters = await sql`
+			SELECT id, title_id, num, name
+			FROM chapters
+			WHERE title_id = ${ctx.data}
+			ORDER BY num
+		`;
+		
+		return {
+			chapters: chapters.map((c: any) => ({
+				id: c.id,
+				titleId: c.title_id,
+				num: c.num,
+				name: c.name
+			}))
+		};
 	});

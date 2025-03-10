@@ -20,6 +20,7 @@ function FilesPage() {
 	>(null);
 	const [markdownNeeded, setMarkdownNeeded] = useState<boolean>(false);
 	const [uploadedFileId, setUploadedFileId] = useState<number | null>(null);
+	const [resourceTitle, setResourceTitle] = useState<string>("");
 
 	const { data: userData, isLoading: userLoading } = useQuery({
 		queryKey: ["user"],
@@ -29,11 +30,14 @@ function FilesPage() {
 	const handleUploadSuccess = (response: UploadFileResult) => {
 		setUploadSuccess(true);
 		setLastUploadedFile(response.file);
-		
+
 		if (response.markdownNeeded) {
 			setMarkdownNeeded(true);
-			setUploadedFileId(response.fileId);
+			setUploadedFileId(response.resourceId);
 		}
+
+		// Get the resource title for display
+		setResourceTitle(response.file.originalName.replace(/\.\w+$/, ""));
 
 		// Reset success message after 5 seconds
 		setTimeout(() => {
@@ -97,11 +101,11 @@ function FilesPage() {
 		<Layout>
 			<div className="max-w-4xl mx-auto">
 				<div className="flex justify-between items-center mb-8">
-					<h1 className="text-2xl font-bold">File Management</h1>
+					<h1 className="text-2xl font-bold">Resources & File Management</h1>
 				</div>
 
 				<div className="bg-white rounded-lg shadow-sm p-6 mb-8">
-					<h2 className="text-lg font-medium mb-4">Upload New File</h2>
+					<h2 className="text-lg font-medium mb-4">Upload New Resource</h2>
 
 					{uploadSuccess && (
 						<div className="mb-4 bg-green-50 p-4 rounded-md">
@@ -122,11 +126,15 @@ function FilesPage() {
 								</div>
 								<div className="ml-3">
 									<p className="text-sm font-medium text-green-800">
-										Successfully uploaded {lastUploadedFile?.originalName}
+										Successfully uploaded resource:{" "}
+										<span className="font-bold">{resourceTitle}</span>
+									</p>
+									<p className="text-sm text-green-700">
+										File: {lastUploadedFile?.originalName}
 									</p>
 									{markdownNeeded && (
 										<p className="text-sm text-green-700 mt-1">
-											Please add markdown content for this file to enable search functionality.
+											Add markdown content to make this resource searchable.
 										</p>
 									)}
 								</div>
@@ -137,20 +145,23 @@ function FilesPage() {
 					<FileUploader
 						onSuccess={handleUploadSuccess}
 						onError={handleUploadError}
-						accept="application/pdf"
+						accept="*"
 						maxSizeMB={25}
 					/>
 				</div>
 
 				{markdownNeeded && uploadedFileId && lastUploadedFile && (
 					<div className="bg-white rounded-lg shadow-sm p-6 mb-8">
-						<h2 className="text-lg font-medium mb-4">Add Markdown for {lastUploadedFile.originalName}</h2>
+						<h2 className="text-lg font-medium mb-4">
+							Add Markdown for {resourceTitle}
+						</h2>
 						<p className="text-gray-500 mb-4 text-sm">
-							PDF files require markdown content to be searchable. Please add descriptive markdown content below.
+							Add markdown content to make this resource searchable. This is
+							optional for non-PDF resources.
 						</p>
 						<MarkdownEditor
-							fileId={uploadedFileId}
-							fileName={lastUploadedFile.originalName}
+							resourceId={uploadedFileId}
+							resourceTitle={resourceTitle}
 							onSuccess={() => {
 								setMarkdownNeeded(false);
 								setUploadedFileId(null);
@@ -160,12 +171,12 @@ function FilesPage() {
 				)}
 
 				<div className="bg-white rounded-lg shadow-sm p-6 mb-8">
-					<h2 className="text-lg font-medium mb-4">Search PDF Content</h2>
+					<h2 className="text-lg font-medium mb-4">Search Resources</h2>
 					<PDFSearch />
 				</div>
 
 				<div className="bg-white rounded-lg shadow-sm p-6">
-					<h2 className="text-lg font-medium mb-4">Your Files</h2>
+					<h2 className="text-lg font-medium mb-4">Your Resources</h2>
 					<FileList />
 				</div>
 			</div>
