@@ -12,7 +12,7 @@ import {
 	generateCodeVerifier,
 	generateState,
 } from "arctic";
-import { gunzipSync, sql } from "bun";
+import { sql } from "bun";
 import { z } from "zod";
 import { createSessionCookie } from "../utils";
 

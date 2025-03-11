@@ -9,7 +9,6 @@ import { z } from "zod";
 import { getDBLesson } from "./db/lesson";
 import getAnswerFeedback from "./openai/getAnswerFeedback";
 import getFlashcards from "./openai/getFlashcards";
-import getLOs from "./openai/getLOs";
 import getLesson from "./openai/getLesson";
 import getQuestions, { type Question } from "./openai/getQuestion";
 import { isUserSubscribed } from "./stripe";

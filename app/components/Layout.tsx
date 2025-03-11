@@ -1,7 +1,6 @@
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Suspense, useSyncExternalStore } from "react";
-import { getCookie } from "vinxi/http";
+import { Suspense } from "react";
 import { loadSubscriptionUrl } from "../lib/stripeServerFns";
 import { userQueryOptions } from "../routes/__root";
 
