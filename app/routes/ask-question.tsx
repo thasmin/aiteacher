@@ -1,13 +1,13 @@
+import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import Layout from "../components/Layout";
+import { createServerFn } from "@tanstack/react-start";
+import { sql } from "bun";
+import { Suspense } from "react";
 import { z } from "zod";
 import AskQuestion from "../components/AskQuestion";
-import { useSuspenseQuery } from "@tanstack/react-query";
-import { loQueryOptions, titleQueryOptions } from "../lib/queries";
-import { Suspense } from "react";
-import { createServerFn } from "@tanstack/react-start";
+import Layout from "../components/Layout";
 import getQuestions, { type Question } from "../lib/openai/getQuestion";
-import { sql } from "bun";
+import { loQueryOptions, titleQueryOptions } from "../lib/queries";
 
 const qsSchema = z.object({ loId: z.number() });
 export const Route = createFileRoute("/ask-question")({

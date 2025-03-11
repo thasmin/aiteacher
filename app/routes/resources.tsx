@@ -1,10 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
-import { loadUser } from "../lib/serverFns";
+import { Link, createFileRoute } from "@tanstack/react-router";
 import { FileUploader } from "../components/FileUploader";
-import { ResourceList } from "../components/ResourceList";
-import { PDFSearch } from "../components/PDFSearch";
-import { createFileRoute, Link } from "@tanstack/react-router";
 import Layout from "../components/Layout";
+import { PDFSearch } from "../components/PDFSearch";
+import { ResourceList } from "../components/ResourceList";
+import { loadUser } from "../lib/serverFns";
 
 export const Route = createFileRoute("/resources")({
 	component: FilesPage,

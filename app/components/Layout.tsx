@@ -1,9 +1,9 @@
-import { Link } from "@tanstack/react-router";
-import { loadSubscriptionUrl } from "../lib/stripeServerFns";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
-import { userQueryOptions } from "../routes/__root";
+import { Link } from "@tanstack/react-router";
 import { Suspense, useSyncExternalStore } from "react";
 import { getCookie } from "vinxi/http";
+import { loadSubscriptionUrl } from "../lib/stripeServerFns";
+import { userQueryOptions } from "../routes/__root";
 
 const UserSection = ({
 	user,

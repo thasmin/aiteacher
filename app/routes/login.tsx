@@ -1,8 +1,8 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import Layout from "../components/Layout";
-import { sendMagicLink } from "../lib/serverFns";
 import { getFacebookLoginUrl } from "../lib/auth/facebook";
 import { getGoogleLoginUrl } from "../lib/auth/google";
+import { sendMagicLink } from "../lib/serverFns";
 
 export const Route = createFileRoute("/login")({
 	component: RouteComponent,

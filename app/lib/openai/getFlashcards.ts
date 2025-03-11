@@ -1,10 +1,10 @@
 import { zodResponseFormat } from "openai/helpers/zod";
+import { getCookie } from "vinxi/http";
 import { z } from "zod";
-import openai from "./common";
+import { getAnswer } from "../db/answer";
 import { getDBFlashcards, updateDBFlashcards } from "../db/flashcards";
 import { getChapterContent, getSession } from "../utils";
-import { getAnswer } from "../db/answer";
-import { getCookie } from "vinxi/http";
+import openai from "./common";
 
 const FlashcardResponse = z.object({
 	flashcards: z.array(

@@ -1,9 +1,9 @@
-import openai from "./common";
+import { getCookie } from "@tanstack/react-start/server";
+import { sql } from "bun";
 import { zodResponseFormat } from "openai/helpers/zod";
 import { z } from "zod";
 import { getChapterContent, getSession } from "../utils";
-import { sql } from "bun";
-import { getCookie } from "@tanstack/react-start/server";
+import openai from "./common";
 
 const FeedbackEvent = z.object({
 	feedback: z.object({

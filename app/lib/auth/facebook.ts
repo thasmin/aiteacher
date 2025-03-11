@@ -1,14 +1,14 @@
 import { createServerFn } from "@tanstack/react-start";
+import { setCookie } from "@tanstack/react-start/server";
 import {
 	ArcticFetchError,
 	Facebook,
-	generateState,
 	UnexpectedErrorResponseBodyError,
+	generateState,
 } from "arctic";
+import { sql } from "bun";
 import { z } from "zod";
 import { createSessionCookie } from "../utils";
-import { setCookie } from "@tanstack/react-start/server";
-import { sql } from "bun";
 
 const envSchema = z.object({
 	FACEBOOK_APP_ID: z.string(),

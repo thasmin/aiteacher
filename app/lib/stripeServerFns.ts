@@ -1,7 +1,7 @@
-import { getCookie } from "vinxi/http";
-import { getUser } from "./utils";
-import { getSubscriptionUrl, isUserSubscribed } from "./stripe";
 import { createServerFn } from "@tanstack/react-start";
+import { getCookie } from "vinxi/http";
+import { getSubscriptionUrl, isUserSubscribed } from "./stripe";
+import { getUser } from "./utils";
 
 export const loadUserSubscribed = createServerFn({ method: "GET" }).handler(
 	async () => {

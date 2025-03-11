@@ -1,6 +1,6 @@
+import { zodResponseFormat } from "openai/helpers/zod";
 import { z } from "zod";
 import openai from "./common";
-import { zodResponseFormat } from "openai/helpers/zod";
 
 const responseSchema = z.object({
 	title: z.string().describe("The title of the webpage or document"),

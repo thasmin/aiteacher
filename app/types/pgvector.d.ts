@@ -3,8 +3,8 @@
  */
 
 declare global {
-  /**
-   * PostgreSQL vector type used for storing embeddings
-   */
-  type vector = number[];
+	/**
+	 * PostgreSQL vector type used for storing embeddings
+	 */
+	type vector = number[];
 }

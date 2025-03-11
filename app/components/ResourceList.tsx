@@ -1,11 +1,11 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import clsx from "clsx";
 import { useState } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
-	getUserFiles,
 	convertExternalUrlToMarkdown,
+	getUserFiles,
 } from "../lib/fileServerFns";
 import { MarkdownEditor } from "./MarkdownEditor";
-import clsx from "clsx";
 
 const formatFileSize = (bytes: number) => {
 	if (bytes < 1024) return `${bytes} B`;

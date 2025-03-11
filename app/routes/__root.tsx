@@ -6,13 +6,13 @@ import {
 	Scripts,
 	createRootRouteWithContext,
 } from "@tanstack/react-router";
+import { getCookie } from "@tanstack/react-start/server";
 import { TanStackRouterDevtools } from "@tanstack/router-devtools";
 import type { ReactNode } from "react";
 import { DefaultCatchBoundary } from "../components/DefaultCatchBoundary";
 import { NotFound } from "../components/NotFound";
 import appCss from "../lib/global.css?url";
 import { loadUser } from "../lib/serverFns";
-import { getCookie } from "@tanstack/react-start/server";
 
 export const userQueryOptions = (sessionId: string) => ({
 	queryKey: ["user", sessionId],

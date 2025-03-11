@@ -1,12 +1,12 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getCookie } from "@tanstack/react-start/server";
-import { getSession } from "./utils";
 import { sql } from "bun";
-import { uploadFileToS3, type UploadedFile } from "./s3";
-import { generateEmbedding } from "./pdf";
-import { splitMarkdownBySecondHeading } from "./markdown";
 import { z } from "zod";
+import { splitMarkdownBySecondHeading } from "./markdown";
 import { convertUrlToMarkdown } from "./openai/convertUrlToMarkdown";
+import { generateEmbedding } from "./pdf";
+import { type UploadedFile, uploadFileToS3 } from "./s3";
+import { getSession } from "./utils";
 
 function getResourceType(fileType: string) {
 	if (fileType.startsWith("image/")) return "image";

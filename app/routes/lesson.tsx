@@ -1,10 +1,10 @@
-import { createFileRoute, Link, redirect } from "@tanstack/react-router";
+import { useSuspenseQuery } from "@tanstack/react-query";
+import { Link, createFileRoute, redirect } from "@tanstack/react-router";
+import { marked } from "marked";
+import { Suspense } from "react";
 import { z } from "zod";
 import Layout from "../components/Layout";
-import { marked } from "marked";
 import { lessonQueryOptions, titleQueryOptions } from "../lib/queries";
-import { useSuspenseQuery } from "@tanstack/react-query";
-import { Suspense } from "react";
 
 const qsSchema = z.object({ answerId: z.number(), step: z.number() });
 

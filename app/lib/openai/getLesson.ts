@@ -1,8 +1,8 @@
 import { zodResponseFormat } from "openai/helpers/zod";
 import { z } from "zod";
-import openai from "./common";
 import { getDBLesson, updateDBLesson } from "../db/lesson";
 import { getChapterContent } from "../utils";
+import openai from "./common";
 
 const LessonResponse = z.object({
 	text: z.string(),

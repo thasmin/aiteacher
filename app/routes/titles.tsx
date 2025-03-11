@@ -2,11 +2,11 @@ import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { createServerFn, useServerFn } from "@tanstack/react-start";
 import { getCookie } from "@tanstack/react-start/server";
+import { sql } from "bun";
 import clsx from "clsx";
 import { z } from "zod";
 import Layout from "../components/Layout";
 import { getUser } from "../lib/utils";
-import { sql } from "bun";
 
 interface Chapter {
 	id: number;

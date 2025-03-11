@@ -1,8 +1,8 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { deleteCookie, setCookie } from "@tanstack/react-start/server";
-import { createSessionCookie } from "../lib/utils";
 import { sql } from "bun";
+import { createSessionCookie } from "../lib/utils";
 
 const login = createServerFn({
 	method: "GET",

@@ -1,8 +1,8 @@
+import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, redirect } from "@tanstack/react-router";
+import { Suspense } from "react";
 import Layout from "../components/Layout";
 import LoList from "../components/loList";
-import { Suspense } from "react";
-import { useSuspenseQuery } from "@tanstack/react-query";
 import { losQueryOptions, titleQueryOptions } from "../lib/queries";
 
 export const Route = createFileRoute("/")({

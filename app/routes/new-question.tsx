@@ -1,7 +1,7 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
+import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import getQuestion from "../lib/openai/getQuestion";
-import { createServerFn } from "@tanstack/react-start";
 
 const loadQuestion = createServerFn({ method: "GET" })
 	.validator((data: number) => data)

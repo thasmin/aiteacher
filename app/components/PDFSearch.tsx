@@ -1,7 +1,7 @@
-import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { searchPDFs, type SearchPDFResult } from "../lib/fileServerFns";
 import clsx from "clsx";
+import { useState } from "react";
+import { type SearchPDFResult, searchPDFs } from "../lib/fileServerFns";
 
 export function PDFSearch() {
 	const [query, setQuery] = useState("");

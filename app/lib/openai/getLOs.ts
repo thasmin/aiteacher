@@ -1,9 +1,9 @@
-import { z } from "zod";
-import { zodResponseFormat } from "openai/helpers/zod";
-import openai from "./common";
-import { getChapterContent, getSession } from "../utils";
 import { getCookie } from "@tanstack/react-start/server";
 import { sql } from "bun";
+import { zodResponseFormat } from "openai/helpers/zod";
+import { z } from "zod";
+import { getChapterContent, getSession } from "../utils";
+import openai from "./common";
 
 const LOEvent = z.object({
 	learningObjectives: z.array(
