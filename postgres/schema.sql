@@ -105,7 +105,6 @@ CREATE TABLE flashcards(
 CREATE TABLE IF NOT EXISTS resources (
   id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   user_id integer REFERENCES users(id),
-  resource_type varchar(100) NOT NULL,
   external_url text,
   markdown_content text,
   content_embedding vector(1536),

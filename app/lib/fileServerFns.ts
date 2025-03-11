@@ -6,6 +6,7 @@ import { uploadFileToS3, type UploadedFile } from "./s3";
 import { generateEmbedding } from "./pdf";
 import { splitMarkdownBySecondHeading } from "./markdown";
 import { z } from "zod";
+import { convertUrlToMarkdown } from "./openai/convertUrlToMarkdown";
 
 function getResourceType(fileType: string) {
 	if (fileType.startsWith("image/")) return "image";
@@ -33,36 +34,26 @@ function getResourceType(fileType: string) {
 	return "other";
 }
 
+const uploadFileArgs = z
+	.object({
+		file: z.instanceof(File).optional(),
+		externalUrl: z.string().optional(),
+		titleId: z.number().optional(),
+		chapterId: z.number().optional(),
+	})
+	.refine(
+		(data) => data.titleId || data.chapterId,
+		"Must provide either titleId or chapterId",
+	);
 export interface UploadFileResult {
 	success: boolean;
 	fileId: number;
 	resourceId: number;
-	file: UploadedFile;
 }
 export const uploadFile = createServerFn({
 	method: "POST",
 })
-	.validator((data: unknown) => {
-		if (!(data instanceof FormData)) throw new Error("Invalid form data");
-		const file = data.get("file");
-		const externalUrl = data.get("externalUrl") || "";
-		const titleId = data.get("titleId");
-		const chapterId = data.get("chapterId");
-
-		if (!file || !(file instanceof File)) throw new Error("No file provided");
-		if (
-			(!titleId || Number.isNaN(Number(titleId))) &&
-			(!chapterId || Number.isNaN(Number(chapterId)))
-		)
-			throw new Error("Resource must be associated with a title or chapter");
-
-		return {
-			file,
-			externalUrl: typeof externalUrl === "string" ? externalUrl : "",
-			titleId: titleId ? Number(titleId) : null,
-			chapterId: chapterId ? Number(chapterId) : null,
-		};
-	})
+	.validator(uploadFileArgs)
 	.handler(
 		async ({
 			data: { file, externalUrl, titleId, chapterId },
@@ -70,26 +61,21 @@ export const uploadFile = createServerFn({
 			const session = await getSession(getCookie("aitSession"));
 			if (!session) throw new Error("Unauthorized: No session found");
 			try {
-				const uploadedFile = await uploadFileToS3(file);
+				let uploadedFile: UploadedFile;
+				if (file) uploadedFile = await uploadFileToS3(file);
 
 				const { resourceId, fileId } = await sql.begin(async (tx) => {
-					// If chapter is selected, validate that it belongs to the specified title
 					if (chapterId && titleId) {
-						const chapterCheck = await tx`
-						SELECT id FROM chapters WHERE id = ${chapterId} AND title_id = ${titleId}
-					`;
-
-						if (chapterCheck.length === 0) {
+						const chapterCheck =
+							await tx`SELECT id FROM chapters WHERE id = ${chapterId} AND title_id = ${titleId}`;
+						if (chapterCheck.length === 0)
 							throw new Error("Invalid chapter and title combination");
-						}
 					}
 
-					// First create the resource
 					const resourceResult = await tx`
-					INSERT INTO resources(user_id, resource_type, external_url, title_id, chapter_id)
+					INSERT INTO resources(user_id, external_url, title_id, chapter_id)
 					VALUES (
 						${session.userId},
-						${getResourceType(file.type)},
 						${externalUrl || null},
 						${titleId},
 						${chapterId}
@@ -98,8 +84,9 @@ export const uploadFile = createServerFn({
 				`;
 					const resourceId = resourceResult[0].id;
 
-					// Then create the file linked to the resource
-					const fileResult = await tx`
+					let fileId: number | null = null;
+					if (uploadedFile) {
+						const fileResult = await tx`
 					INSERT INTO files(resource_id, filename, original_name, content_type, size, url) 
 					VALUES (
 						${resourceId},
@@ -111,7 +98,8 @@ export const uploadFile = createServerFn({
 					)
 					RETURNING id
 				`;
-					const fileId = fileResult[0].id;
+						fileId = fileResult[0].id;
+					}
 					return { resourceId, fileId };
 				});
 
@@ -119,10 +107,8 @@ export const uploadFile = createServerFn({
 					success: true,
 					fileId: fileId,
 					resourceId: resourceId,
-					file: uploadedFile,
 				};
 			} catch (error) {
-				console.error("Error uploading file:", error);
 				throw new Error(
 					`Error uploading file: ${error instanceof Error ? error.message : "Unknown error"}`,
 				);
@@ -132,7 +118,6 @@ export const uploadFile = createServerFn({
 
 interface GetUserResourcesResult {
 	resource_id: number;
-	resource_type: string;
 	external_url: string | null;
 	markdown_content: string | null;
 	resource_created_at: string;
@@ -158,10 +143,9 @@ export const getUserFiles = createServerFn({ method: "GET" }).handler(
 		const resources: GetUserResourcesResult[] = await sql`
       SELECT 
         r.id as resource_id, 
-        r.resource_type,
         r.external_url,
         r.markdown_content,
-        r.created_at as resource_created_at,
+        r.created_at,
         r.title_id,
         t.name as title_name,
         t.author as title_author,
@@ -172,10 +156,9 @@ export const getUserFiles = createServerFn({ method: "GET" }).handler(
         f.original_name, 
         f.content_type, 
         f.size, 
-        f.url, 
-        f.created_at
+        f.url
       FROM resources r
-      JOIN files f ON r.id = f.resource_id
+      LEFT JOIN files f ON r.id = f.resource_id
       LEFT JOIN titles t ON r.title_id = t.id
       LEFT JOIN chapters c ON r.chapter_id = c.id
       WHERE r.user_id = ${session.userId}
@@ -185,10 +168,8 @@ export const getUserFiles = createServerFn({ method: "GET" }).handler(
 		return {
 			resources: resources.map((r) => ({
 				resourceId: r.resource_id,
-				resourceType: r.resource_type,
 				externalUrl: r.external_url,
 				markdownContent: r.markdown_content,
-				resourceCreatedAt: r.resource_created_at,
 				titleId: r.title_id,
 				titleName: r.title_name,
 				titleAuthor: r.title_author,
@@ -425,6 +406,79 @@ export const addMarkdownToPdf = createServerFn({ method: "POST" })
 				console.error("Error adding markdown:", error);
 				throw new Error(
 					`Error adding markdown: ${error instanceof Error ? error.message : "Unknown error"}`,
+				);
+			}
+		},
+	);
+
+export const convertExternalUrlToMarkdown = createServerFn({ method: "POST" })
+	.validator(
+		z.object({
+			resourceId: z.number(),
+		}),
+	)
+	.handler(
+		async ({
+			data: { resourceId },
+		}): Promise<{ success: boolean; markdownContent: string }> => {
+			const session = await getSession(getCookie("aitSession"));
+			if (!session) {
+				throw new Error("Unauthorized: No session found");
+			}
+
+			try {
+				const resourceCheck = await sql`
+					SELECT r.id, r.user_id, r.external_url, r.markdown_content
+					FROM resources r
+					WHERE r.id = ${resourceId}
+				`;
+
+				if (resourceCheck.length === 0) {
+					throw new Error("Resource not found");
+				}
+
+				if (resourceCheck[0].user_id !== session.userId) {
+					throw new Error(
+						"Unauthorized: You don't have permission to modify this resource",
+					);
+				}
+
+				const externalUrl = resourceCheck[0].external_url;
+				if (!externalUrl) {
+					throw new Error("Resource does not have an external URL");
+				}
+
+				const markdownResult = await convertUrlToMarkdown(externalUrl);
+				const markdownContent = `# ${markdownResult.title}\n\n${markdownResult.content}`;
+				await sql.begin(async (tx) => {
+					await tx`UPDATE resources SET markdown_content = ${markdownContent} WHERE id = ${resourceId}`;
+					const fullEmbedding = await generateEmbedding(markdownContent);
+					await tx`UPDATE resources SET content_embedding = ${sql.unsafe(`'[${fullEmbedding}]'`)} WHERE id = ${resourceId}`;
+
+					const sections = splitMarkdownBySecondHeading(markdownContent);
+					await tx`DELETE FROM resource_sections WHERE resource_id = ${resourceId}`;
+					for (let i = 0; i < sections.length; i++) {
+						const section = sections[i];
+						const sectionEmbedding = await generateEmbedding(
+							`${section.title}\n${section.content}`,
+						);
+						await tx`
+							INSERT INTO resource_sections(resource_id, title, content, section_order, section_embedding)
+							VALUES (
+								${resourceId},
+								${section.title},
+								${section.content},
+								${i},
+								${sql.unsafe(`'[${sectionEmbedding}]'`)}
+							)
+						`;
+					}
+				});
+				return { success: true, markdownContent };
+			} catch (error) {
+				console.error("Error converting URL to markdown:", error);
+				throw new Error(
+					`Error converting URL to markdown: ${error instanceof Error ? error.message : "Unknown error"}`,
 				);
 			}
 		},

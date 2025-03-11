@@ -1,6 +1,9 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { getUserFiles } from "../lib/fileServerFns";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+	getUserFiles,
+	convertExternalUrlToMarkdown,
+} from "../lib/fileServerFns";
 import { MarkdownEditor } from "./MarkdownEditor";
 import clsx from "clsx";
 
@@ -134,10 +137,28 @@ export function ResourceList({
 }: ResourceListProps) {
 	const [selectedResourceForMarkdown, setSelectedResourceForMarkdown] =
 		useState<Resource | null>(null);
+	const [isConverting, setIsConverting] = useState<number | null>(null);
+	const queryClient = useQueryClient();
 
 	const { data, isLoading, isError, error, refetch } = useQuery({
 		queryKey: ["userResources"],
 		queryFn: () => getUserFiles(),
+	});
+
+	const convertUrlMutation = useMutation({
+		mutationFn: async (resourceId: number) => {
+			return convertExternalUrlToMarkdown({ data: { resourceId } });
+		},
+		onMutate: (resourceId) => {
+			setIsConverting(resourceId);
+		},
+		onSuccess: (data) => {
+			queryClient.invalidateQueries({ queryKey: ["userResources"] });
+			setIsConverting(null);
+		},
+		onError: () => {
+			setIsConverting(null);
+		},
 	});
 
 	if (isLoading) {
@@ -248,9 +269,7 @@ export function ResourceList({
 										)}
 
 										<div className="text-sm text-gray-500 mt-1">
-											{new Date(
-												resource.resourceCreatedAt,
-											).toLocaleDateString()}
+											{new Date(resource.createdAt).toLocaleDateString()}
 										</div>
 									</div>
 									{onResourceSelect && (
@@ -267,14 +286,14 @@ export function ResourceList({
 
 							<div className="flex items-center p-3 pl-8 bg-gray-50">
 								<div className="mr-3">
-									<FileIcon type={resource.resourceType} />
+									<FileIcon type={resource.contentType} />
 								</div>
 								<div className="flex-1 min-w-0 text-left">
 									<div className="font-medium truncate">
 										{resource.originalName}
 									</div>
 									<div className="text-sm text-gray-500">
-										{formatFileSize(resource.size)} ·{" "}
+										{resource.size && `${formatFileSize(resource.size)} · `}
 										{new Date(resource.createdAt).toLocaleDateString()}
 									</div>
 								</div>
@@ -286,6 +305,25 @@ export function ResourceList({
 											className="px-2 py-1 text-xs bg-yellow-100 text-yellow-800 rounded-md hover:bg-yellow-200"
 										>
 											Add Markdown
+										</button>
+									)}
+									{resource.externalUrl && !resource.hasMarkdown && (
+										<button
+											type="button"
+											onClick={() =>
+												convertUrlMutation.mutate(resource.resourceId)
+											}
+											disabled={isConverting === resource.resourceId}
+											className={clsx(
+												"px-2 py-1 text-xs rounded-md",
+												isConverting === resource.resourceId
+													? "bg-blue-100 text-blue-400 cursor-not-allowed"
+													: "bg-blue-100 text-blue-800 hover:bg-blue-200",
+											)}
+										>
+											{isConverting === resource.resourceId
+												? "Converting..."
+												: "Convert URL"}
 										</button>
 									)}
 									{resource.hasMarkdown && (

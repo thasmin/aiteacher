@@ -22,12 +22,10 @@ export function FileUploader({
 	maxSizeMB = 10,
 }: FileUploaderProps) {
 	const [isDragging, setIsDragging] = useState(false);
-	const [selectedFile, setSelectedFile] = useState<File | null>(null);
-	const [externalUrl, setExternalUrl] = useState<string>("");
-	const [selectedTitleId, setSelectedTitleId] = useState<number | null>(null);
-	const [selectedChapterId, setSelectedChapterId] = useState<number | null>(
-		null,
-	);
+	const [selectedFile, setSelectedFile] = useState<File>();
+	const [externalUrl, setExternalUrl] = useState("");
+	const [selectedTitleId, setSelectedTitleId] = useState<number>();
+	const [selectedChapterId, setSelectedChapterId] = useState<number>();
 	const [availableChapters, setAvailableChapters] = useState<
 		{ id: number; name: string }[]
 	>([]);
@@ -53,33 +51,28 @@ export function FileUploader({
 
 	// Reset chapters when title changes
 	useEffect(() => {
-		setSelectedChapterId(null);
+		setSelectedChapterId(undefined);
 		if (selectedTitleId) {
 			refetchChapters();
 		}
 	}, [selectedTitleId, refetchChapters]);
 
 	const uploadMutation = useMutation({
-		mutationFn: async (file: File) => {
-			const formData = new FormData();
-			formData.append("file", file);
-			formData.append("externalUrl", externalUrl);
-
-			if (selectedTitleId) {
-				formData.append("titleId", selectedTitleId.toString());
-			}
-
-			if (selectedChapterId) {
-				formData.append("chapterId", selectedChapterId.toString());
-			}
-
-			return uploadFile({ data: formData });
+		mutationFn: async (file?: File) => {
+			return uploadFile({
+				data: {
+					file,
+					externalUrl,
+					titleId: selectedTitleId,
+					chapterId: selectedChapterId,
+				},
+			});
 		},
 		onSuccess: (data) => {
-			setSelectedFile(null);
+			setSelectedFile(undefined);
 			setExternalUrl("");
-			setSelectedTitleId(null);
-			setSelectedChapterId(null);
+			setSelectedTitleId(undefined);
+			setSelectedChapterId(undefined);
 			if (onSuccess) onSuccess(data);
 		},
 		onError: (error: Error) => {
@@ -122,7 +115,7 @@ export function FileUploader({
 	};
 
 	const handleUpload = () => {
-		if (selectedFile && (selectedTitleId || selectedChapterId)) {
+		if (selectedTitleId || selectedChapterId) {
 			uploadMutation.mutate(selectedFile);
 		}
 	};
@@ -193,7 +186,7 @@ export function FileUploader({
 							type="button"
 							onClick={(e) => {
 								e.stopPropagation();
-								setSelectedFile(null);
+								setSelectedFile(undefined);
 							}}
 							className="text-red-500 hover:text-red-700"
 						>
@@ -226,7 +219,9 @@ export function FileUploader({
 						id="title-select"
 						value={selectedTitleId || ""}
 						onChange={(e) =>
-							setSelectedTitleId(e.target.value ? Number(e.target.value) : null)
+							setSelectedTitleId(
+								e.target.value ? Number(e.target.value) : undefined,
+							)
 						}
 						className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
 						required
@@ -252,7 +247,7 @@ export function FileUploader({
 						value={selectedChapterId || ""}
 						onChange={(e) =>
 							setSelectedChapterId(
-								e.target.value ? Number(e.target.value) : null,
+								e.target.value ? Number(e.target.value) : undefined,
 							)
 						}
 						className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -287,13 +282,11 @@ export function FileUploader({
 					type="button"
 					onClick={handleUpload}
 					disabled={
-						!selectedFile ||
-						(!selectedTitleId && !selectedChapterId) ||
-						uploadMutation.isPending
+						(!selectedTitleId && !selectedChapterId) || uploadMutation.isPending
 					}
 					className={clsx(
 						"w-full py-2 px-4 rounded-md font-medium transition-colors",
-						selectedFile && (selectedTitleId || selectedChapterId)
+						selectedTitleId || selectedChapterId
 							? "bg-blue-600 hover:bg-blue-700 text-white"
 							: "bg-gray-300 text-gray-500 cursor-not-allowed",
 					)}
