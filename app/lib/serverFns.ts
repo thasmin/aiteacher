@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { createServerFn } from "@tanstack/react-start";
+import { createServerFn, json } from "@tanstack/react-start";
 import { getCookie } from "@tanstack/react-start/server";
 import nodemailer from "nodemailer";
 import type SMTPConnection from "nodemailer/lib/smtp-connection";
@@ -77,7 +77,7 @@ export const sendMagicLink = createServerFn({
 		const token = crypto.randomBytes(32).toString("hex");
 		const users = await sql`SELECT id FROM users WHERE email = ${email}`;
 		if (!users[0]) {
-			return new Response("Invalid email", { status: 400 });
+			throw json({ message: "Invalid email" }, { status: 400 });
 		}
 		await sql`
 		INSERT INTO login_tokens (user_id, token, expires)
@@ -403,33 +403,27 @@ export const updateUserRole = createServerFn({ method: "POST" })
 	.handler(async ({ data: { userId, role } }) => {
 		const currentUser = await getUser(getCookie("aitSession"));
 		if (!currentUser || currentUser.role !== "admin")
-			return new Response("Unauthorized", { status: 403 });
+			throw json({ message: "Unauthorized" }, { status: 403 });
 		if (!["user", "admin"].includes(role))
-			return new Response("Invalid role", { status: 400 });
+			throw json({ message: "Invalid role" }, { status: 400 });
 		await sql`UPDATE users SET role = ${role} WHERE id = ${userId}`;
 		return { success: true };
 	});
 
 // Get all available titles
-export const getTitles = createServerFn({ method: "GET" })
-	.handler(async () => {
-		const session = await getSession(getCookie("aitSession"));
-		if (!session) throw new Error("Unauthorized: No session found");
-		
-		const titles = await sql`
-			SELECT id, name, author
-			FROM titles
-			ORDER BY name
-		`;
-		
-		return {
-			titles: titles.map((t: any) => ({
-				id: t.id,
-				name: t.name,
-				author: t.author
-			}))
-		};
-	});
+export const getTitles = createServerFn({ method: "GET" }).handler(async () => {
+	const session = await getSession(getCookie("aitSession"));
+	if (!session) throw new Error("Unauthorized: No session found");
+	const titles: { id: string; name: string; author: string }[] =
+		await sql`SELECT id, name, author FROM titles ORDER BY name`;
+	return {
+		titles: titles.map((t) => ({
+			id: t.id,
+			name: t.name,
+			author: t.author,
+		})),
+	};
+});
 
 // Get chapters for a specific title
 export const getChaptersByTitle = createServerFn({ method: "GET" })
@@ -437,20 +431,19 @@ export const getChaptersByTitle = createServerFn({ method: "GET" })
 	.handler(async (ctx) => {
 		const session = await getSession(getCookie("aitSession"));
 		if (!session) throw new Error("Unauthorized: No session found");
-		
-		const chapters = await sql`
-			SELECT id, title_id, num, name
-			FROM chapters
-			WHERE title_id = ${ctx.data}
-			ORDER BY num
-		`;
-		
+		const chapters: {
+			id: string;
+			title_id: string;
+			num: number;
+			name: string;
+		}[] =
+			await sql`SELECT id, title_id, num, name FROM chapters WHERE title_id = ${ctx.data} ORDER BY num`;
 		return {
-			chapters: chapters.map((c: any) => ({
+			chapters: chapters.map((c) => ({
 				id: c.id,
 				titleId: c.title_id,
 				num: c.num,
-				name: c.name
-			}))
+				name: c.name,
+			})),
 		};
 	});
