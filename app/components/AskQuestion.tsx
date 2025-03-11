@@ -20,9 +20,9 @@ export default function AskQuestion({
 	question,
 }: { lo: LO; question: Question }) {
 	const [answer, setAnswer] = React.useState("");
-	const [selectedOption, setSelectedOption] = React.useState<number | null>(
-		null,
-	);
+	const [selectedOption, setSelectedOption] = React.useState<
+		number | undefined
+	>();
 	const answerQuestionFn = useServerFn(answerQuestion);
 
 	const refreshQuestion = () => {
@@ -37,19 +37,23 @@ export default function AskQuestion({
 
 	const queryClient = useQueryClient();
 	const handleSubmit = async (formData: FormData) => {
+		let answer = formData.get("answer")?.toString() ?? "";
 		if (
 			question.type === "multiple_choice" &&
-			selectedOption !== null &&
+			selectedOption !== undefined &&
 			question.options
 		) {
 			const selectedOptionText = question.options[selectedOption];
-			formData.set(
-				"answer",
-				`Option ${selectedOption + 1}: ${selectedOptionText}`,
-			);
-			formData.set("selectedOption", selectedOption.toString());
+			answer = `Option ${selectedOption + 1}: ${selectedOptionText}`;
 		}
-		await answerQuestionFn({ data: formData });
+		await answerQuestionFn({
+			data: {
+				answer,
+				selectedOption: selectedOption,
+				questionId: question.id,
+				questionType: question.type,
+			},
+		});
 		queryClient.invalidateQueries({
 			queryKey: askQuestionQueryOptions(lo.id).queryKey,
 		});

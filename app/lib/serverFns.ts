@@ -58,12 +58,7 @@ export const loadTitle = createServerFn({ method: "GET" })
 export const sendMagicLink = createServerFn({
 	method: "POST",
 })
-	.validator((data: unknown) => {
-		if (!(data instanceof FormData)) throw new Error("Invalid form data");
-		const email = data.get("email");
-		if (!email) throw new Error("Email is required");
-		return { email: email.toString() };
-	})
+	.validator(z.object({ email: z.string().email() }))
 	.handler(async ({ data: { email } }) => {
 		const transporter = nodemailer.createTransport({
 			host: process.env.SMTP_HOST,
@@ -239,19 +234,13 @@ export const loadLO = createServerFn({ method: "GET" })
 	);
 
 const answerQuestionArgs = z.object({
-	questionId: z.string().regex(/^\d+$/).transform(Number),
+	questionId: z.number(),
 	answer: z.string().nonempty(),
 	questionType: z.enum(["short_answer", "multiple_choice"]).optional(),
-	selectedOption: z.string().regex(/^\d+$/).transform(Number).optional(),
-	correctOption: z.string().regex(/^\d+$/).transform(Number).optional(),
+	selectedOption: z.number().optional(),
 });
 export const answerQuestion = createServerFn({ method: "POST" })
-	.validator((data: unknown) => {
-		if (!(data instanceof FormData)) {
-			throw new Error("Invalid form data");
-		}
-		return answerQuestionArgs.parse(Object.fromEntries(data));
-	})
+	.validator(answerQuestionArgs)
 	.handler(
 		async ({ data: { questionId, answer, questionType, selectedOption } }) => {
 			const session = await getSession(getCookie("aitSession"));
@@ -393,13 +382,7 @@ export const loadAllUsers = createServerFn({ method: "GET" }).handler(
 );
 
 export const updateUserRole = createServerFn({ method: "POST" })
-	.validator((data: unknown) => {
-		if (!(data instanceof FormData)) throw new Error("Invalid form data");
-		const userId = data.get("userId");
-		const role = data.get("role");
-		if (!userId || !role) throw new Error("Missing required fields");
-		return { userId: Number(userId), role: role.toString() };
-	})
+	.validator(z.object({ userId: z.number(), role: z.enum(["user", "admin"]) }))
 	.handler(async ({ data: { userId, role } }) => {
 		const currentUser = await getUser(getCookie("aitSession"));
 		if (!currentUser || currentUser.role !== "admin")

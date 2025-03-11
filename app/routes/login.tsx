@@ -51,7 +51,9 @@ function RouteComponent() {
 				onSubmit={async (e) => {
 					e.preventDefault();
 					const formData = new FormData(e.currentTarget);
-					const response = await sendMagicLink({ data: formData });
+					const email = formData.get("email")?.toString();
+					if (!email) return;
+					const response = await sendMagicLink({ data: { email } });
 					console.log(response);
 				}}
 			>

@@ -12,13 +12,13 @@ interface User {
 	id: number;
 	name: string;
 	email: string;
-	role: string;
+	role: "user" | "admin";
 }
 
 function AdminUsersPage() {
 	const navigate = useNavigate();
 	const [editingUserId, setEditingUserId] = useState<number | null>(null);
-	const [selectedRole, setSelectedRole] = useState<string>("");
+	const [selectedRole, setSelectedRole] = useState<"user" | "admin">("user");
 
 	const { data: userData } = useQuery({
 		queryKey: ["user"],
@@ -31,7 +31,8 @@ function AdminUsersPage() {
 	});
 
 	const updateRoleMutation = useMutation({
-		mutationFn: (formData: FormData) => updateUserRole({ data: formData }),
+		mutationFn: (data: { userId: number; role: "user" | "admin" }) =>
+			updateUserRole({ data }),
 		onSuccess: () => {
 			setEditingUserId(null);
 			refetch();
@@ -53,7 +54,7 @@ function AdminUsersPage() {
 		const formData = new FormData();
 		formData.append("userId", userId.toString());
 		formData.append("role", selectedRole);
-		updateRoleMutation.mutate(formData);
+		updateRoleMutation.mutate({ userId, role: selectedRole });
 	};
 
 	if (!userData || !userData.user) {
@@ -93,7 +94,9 @@ function AdminUsersPage() {
 										{editingUserId === user.id ? (
 											<select
 												value={selectedRole}
-												onChange={(e) => setSelectedRole(e.target.value)}
+												onChange={(e) =>
+													setSelectedRole(e.target.value as "user" | "admin")
+												}
 												className="border rounded p-1"
 											>
 												<option value="user">User</option>
