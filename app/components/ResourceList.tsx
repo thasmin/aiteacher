@@ -123,12 +123,15 @@ const FileIcon = ({ type }: { type: string }) => {
 };
 
 type Resource = Awaited<ReturnType<typeof getUserFiles>>["resources"][number];
-interface FileListProps {
+interface ResourceListProps {
 	className?: string;
 	onResourceSelect?: (resource: Resource) => void;
 }
 
-export function FileList({ className, onResourceSelect }: FileListProps) {
+export function ResourceList({
+	className,
+	onResourceSelect,
+}: ResourceListProps) {
 	const [selectedResourceForMarkdown, setSelectedResourceForMarkdown] =
 		useState<Resource | null>(null);
 
