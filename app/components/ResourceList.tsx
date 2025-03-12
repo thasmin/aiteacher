@@ -255,19 +255,6 @@ export function ResourceList({
 											)}
 										</div>
 
-										{resource.externalUrl && (
-											<div className="mt-1">
-												<a
-													href={resource.externalUrl}
-													target="_blank"
-													rel="noopener noreferrer"
-													className="text-sm text-blue-600 hover:text-blue-800 hover:underline"
-												>
-													External Link
-												</a>
-											</div>
-										)}
-
 										<div className="text-sm text-gray-500 mt-1">
 											{new Date(resource.createdAt).toLocaleDateString()}
 										</div>
@@ -293,8 +280,17 @@ export function ResourceList({
 										{resource.originalName}
 									</div>
 									<div className="text-sm text-gray-500">
-										{resource.size && `${formatFileSize(resource.size)} · `}
-										{new Date(resource.createdAt).toLocaleDateString()}
+										{resource.size && `${formatFileSize(resource.size)}`}
+										{resource.externalUrl && (
+											<a
+												href={resource.externalUrl}
+												target="_blank"
+												rel="noopener noreferrer"
+												className="text-sm text-blue-600 hover:text-blue-800 hover:underline"
+											>
+												External Link
+											</a>
+										)}
 									</div>
 								</div>
 								<div className="flex items-center space-x-2">
