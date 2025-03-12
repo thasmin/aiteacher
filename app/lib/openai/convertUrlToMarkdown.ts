@@ -1,56 +1,41 @@
-import { z } from "zod";
+import { Readability } from "@mozilla/readability";
+import { JSDOM } from "jsdom";
+import turndown from "turndown";
 import openai from "./common";
 
-const responseSchema = z.object({
-	title: z.string().describe("The title of the webpage or document"),
-	content: z
-		.string()
-		.describe("The formatted markdown content extracted from the URL"),
-	sections: z
-		.array(
-			z.object({
-				heading: z.string().describe("Section heading"),
-				content: z.string().describe("Section content in markdown format"),
-			}),
-		)
-		.describe("The content broken down into logical sections"),
-});
-
 export const convertUrlToMarkdown = async (url: string) => {
-	const systemPrompt = `You are an AI assistant that extracts content from URLs and converts it to well-formatted markdown.
-  
-Your task is to:
-1. Extract the primary content from the provided URL
-2. Convert it to clean, well-formatted markdown
-3. Preserve the original structure and meaning
-4. Remove advertisements, navigation elements, footers, and other non-content elements
-5. Organize content into logical sections with proper headings
-6. Include lists, tables, and code blocks as appropriate
-7. Return the content in a structured format that can be stored and searched
-
-Respond with a JSON object containing the title, full markdown content, and sections.`;
-
 	try {
+		const html = await fetch(url).then((resp) => resp.text());
+		const stripped = html
+			.replace(/<style[\s\S]*?<\/style>/g, "")
+			.replace(/<script[\s\S]*?<\/script>/g, "");
+		const dom = new JSDOM(stripped);
+		const readable = new Readability(dom.window.document).parse();
+		const content = readable?.content;
+		const markdown = new turndown().turndown(content);
+		const systemPrompt = `Please reformat the following markdown text to optimize it for retrieval-augmented generation (RAG):
+1. Divide the content using second-level (##) headings as natural section breaks
+2. Ensure each section contains complete, self-contained information
+3. If sections are too long (over 2000 characters), split them further with meaningful subheadings
+4. If sections are too short, consider merging related concepts
+5. Maintain all original information and context
+6. Preserve the hierarchical structure of headings (# for main title, ## for major sections, ### for subsections)
+7. Remove any redundant or duplicate content
+8. Standardize heading format for consistent retrieval`;
 		const completion = await openai.chat.completions.create({
 			model: "o3-mini",
 			messages: [
-				{
-					role: "system",
-					content: systemPrompt,
-				},
+				{ role: "system", content: systemPrompt },
 				{
 					role: "user",
-					content: `Please extract content from this URL and convert it to markdown: ${url}`,
+					content: `Please reformat this markdown:\n\n${markdown}`,
 				},
 			],
-			response_format: { type: "json_object" },
 		});
-
-		const responseText = completion.choices[0].message.content;
-		if (!responseText) throw new Error("Empty response from OpenAI");
-		return responseSchema.parse(responseText);
+		console.log(completion);
+		const reformatted = completion.choices[0].message.content;
+		return { title: dom.window.document.title, content: reformatted };
 	} catch (error) {
-		console.error("Error converting URL to markdown:", error);
 		throw new Error(
 			`Failed to convert URL to markdown: ${error instanceof Error ? error.message : "Unknown error"}`,
 		);
