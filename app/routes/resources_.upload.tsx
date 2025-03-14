@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute } from "@tanstack/react-router";
 import { FileUploader } from "../components/FileUploader";
 import Layout from "../components/Layout";
 
@@ -18,7 +18,12 @@ function RouteComponent() {
 	return (
 		<Layout>
 			<div className="max-w-4xl mx-auto">
-				<h1 className="text-2xl font-bold mb-4">Upload New Resource</h1>
+				<div className="flex justify-between items-center mb-4">
+					<h1 className="text-2xl font-bold mb-4">Upload New Resource</h1>
+					<Link to="/resources" className="border rounded p-1">
+						Back
+					</Link>
+				</div>
 				<FileUploader
 					onSuccess={handleUploadSuccess}
 					onError={handleUploadError}
