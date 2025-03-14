@@ -27,6 +27,7 @@ import { Route as MagicCodeImport } from './routes/magic.$code'
 import { Route as AuthGooglecallbackImport } from './routes/auth/googlecallback'
 import { Route as AuthFbcallbackImport } from './routes/auth/fbcallback'
 import { Route as AdminUsersImport } from './routes/admin/users'
+import { Route as ResourceIdSectionsImport } from './routes/resource.$id.sections'
 
 // Create/Update Routes
 
@@ -123,6 +124,12 @@ const AuthFbcallbackRoute = AuthFbcallbackImport.update({
 const AdminUsersRoute = AdminUsersImport.update({
   id: '/admin/users',
   path: '/admin/users',
+  getParentRoute: () => rootRoute,
+} as any)
+
+const ResourceIdSectionsRoute = ResourceIdSectionsImport.update({
+  id: '/resource/$id/sections',
+  path: '/resource/$id/sections',
   getParentRoute: () => rootRoute,
 } as any)
 
@@ -242,6 +249,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminIndexImport
       parentRoute: typeof rootRoute
     }
+    '/resource/$id/sections': {
+      id: '/resource/$id/sections'
+      path: '/resource/$id/sections'
+      fullPath: '/resource/$id/sections'
+      preLoaderRoute: typeof ResourceIdSectionsImport
+      parentRoute: typeof rootRoute
+    }
   }
 }
 
@@ -264,6 +278,7 @@ export interface FileRoutesByFullPath {
   '/magic/$code': typeof MagicCodeRoute
   '/resources/upload': typeof ResourcesUploadRoute
   '/admin': typeof AdminIndexRoute
+  '/resource/$id/sections': typeof ResourceIdSectionsRoute
 }
 
 export interface FileRoutesByTo {
@@ -283,6 +298,7 @@ export interface FileRoutesByTo {
   '/magic/$code': typeof MagicCodeRoute
   '/resources/upload': typeof ResourcesUploadRoute
   '/admin': typeof AdminIndexRoute
+  '/resource/$id/sections': typeof ResourceIdSectionsRoute
 }
 
 export interface FileRoutesById {
@@ -303,6 +319,7 @@ export interface FileRoutesById {
   '/magic/$code': typeof MagicCodeRoute
   '/resources_/upload': typeof ResourcesUploadRoute
   '/admin/': typeof AdminIndexRoute
+  '/resource/$id/sections': typeof ResourceIdSectionsRoute
 }
 
 export interface FileRouteTypes {
@@ -324,6 +341,7 @@ export interface FileRouteTypes {
     | '/magic/$code'
     | '/resources/upload'
     | '/admin'
+    | '/resource/$id/sections'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -342,6 +360,7 @@ export interface FileRouteTypes {
     | '/magic/$code'
     | '/resources/upload'
     | '/admin'
+    | '/resource/$id/sections'
   id:
     | '__root__'
     | '/'
@@ -360,6 +379,7 @@ export interface FileRouteTypes {
     | '/magic/$code'
     | '/resources_/upload'
     | '/admin/'
+    | '/resource/$id/sections'
   fileRoutesById: FileRoutesById
 }
 
@@ -380,6 +400,7 @@ export interface RootRouteChildren {
   MagicCodeRoute: typeof MagicCodeRoute
   ResourcesUploadRoute: typeof ResourcesUploadRoute
   AdminIndexRoute: typeof AdminIndexRoute
+  ResourceIdSectionsRoute: typeof ResourceIdSectionsRoute
 }
 
 const rootRouteChildren: RootRouteChildren = {
@@ -399,6 +420,7 @@ const rootRouteChildren: RootRouteChildren = {
   MagicCodeRoute: MagicCodeRoute,
   ResourcesUploadRoute: ResourcesUploadRoute,
   AdminIndexRoute: AdminIndexRoute,
+  ResourceIdSectionsRoute: ResourceIdSectionsRoute,
 }
 
 export const routeTree = rootRoute
@@ -426,7 +448,8 @@ export const routeTree = rootRoute
         "/auth/googlecallback",
         "/magic/$code",
         "/resources_/upload",
-        "/admin/"
+        "/admin/",
+        "/resource/$id/sections"
       ]
     },
     "/": {
@@ -476,6 +499,9 @@ export const routeTree = rootRoute
     },
     "/admin/": {
       "filePath": "admin/index.tsx"
+    },
+    "/resource/$id/sections": {
+      "filePath": "resource.$id.sections.tsx"
     }
   }
 }

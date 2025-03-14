@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import clsx from "clsx";
 import { useState } from "react";
 import {
 	convertExternalUrlToMarkdown,
-	getUserFiles,
+	getResources,
 } from "../lib/fileServerFns";
 import { MarkdownEditor } from "./MarkdownEditor";
 
@@ -125,7 +126,7 @@ const FileIcon = ({ type }: { type: string }) => {
 	return icon;
 };
 
-type Resource = Awaited<ReturnType<typeof getUserFiles>>["resources"][number];
+type Resource = Awaited<ReturnType<typeof getResources>>["resources"][number];
 interface ResourceListProps {
 	className?: string;
 	onResourceSelect?: (resource: Resource) => void;
@@ -142,7 +143,7 @@ export function ResourceList({
 
 	const { data, isLoading, isError, error, refetch } = useQuery({
 		queryKey: ["userResources"],
-		queryFn: () => getUserFiles(),
+		queryFn: () => getResources(),
 	});
 
 	const convertUrlMutation = useMutation({
@@ -237,15 +238,23 @@ export function ResourceList({
 						>
 							<div className="p-3 border-b border-gray-100">
 								<div className="flex items-center">
-									<div className="flex-1 min-w-0 text-left">
+									<div className="flex-1 min-w-0">
+										<div className="text-md text-green-600 mt-1">
+											{resource.externalUrl
+												? resource.externalUrl
+												: resource.originalName
+													? resource.originalName
+													: "Unknown Resource"}
+										</div>
+										<Link
+											to="/resource/$id/sections"
+											params={{ id: resource.resourceId }}
+										>
+											{resource.numSections} sections
+										</Link>
 										<div className="text-sm font-medium text-indigo-700 mt-1">
 											{resource.titleName && (
-												<span>
-													{resource.titleName}{" "}
-													{resource.titleAuthor && (
-														<span>by {resource.titleAuthor}</span>
-													)}
-												</span>
+												<span>Title: {resource.titleName} </span>
 											)}
 											{resource.chapterName && (
 												<span className="ml-1">

@@ -6,33 +6,7 @@ import { splitMarkdownBySecondHeading } from "./markdown";
 import { convertUrlToMarkdown } from "./openai/convertUrlToMarkdown";
 import { generateEmbedding } from "./pdf";
 import { type UploadedFile, uploadFileToS3 } from "./s3";
-import { getSession } from "./utils";
-
-function getResourceType(fileType: string) {
-	if (fileType.startsWith("image/")) return "image";
-	if (fileType === "application/pdf") return "pdf";
-	if (
-		fileType.includes("word") ||
-		fileType ===
-			"application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-	)
-		return "doc";
-	if (
-		fileType.includes("presentation") ||
-		fileType ===
-			"application/vnd.openxmlformats-officedocument.presentationml.presentation"
-	)
-		return "presentation";
-	if (
-		fileType.includes("spreadsheet") ||
-		fileType ===
-			"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-	)
-		return "spreadsheet";
-	if (fileType.includes("audio")) return "audio";
-	if (fileType.includes("video")) return "video";
-	return "other";
-}
+import { getSession, getUser } from "./utils";
 
 const uploadFileArgs = z
 	.object({
@@ -73,9 +47,8 @@ export const uploadFile = createServerFn({
 					}
 
 					const resourceResult = await tx`
-					INSERT INTO resources(user_id, external_url, title_id, chapter_id)
+					INSERT INTO resources(external_url, title_id, chapter_id)
 					VALUES (
-						${session.userId},
 						${externalUrl || null},
 						${titleId},
 						${chapterId}
@@ -116,7 +89,7 @@ export const uploadFile = createServerFn({
 		},
 	);
 
-interface GetUserResourcesResult {
+interface GetResourcesResult {
 	resource_id: number;
 	external_url: string | null;
 	markdown_content: string | null;
@@ -133,14 +106,16 @@ interface GetUserResourcesResult {
 	size: number;
 	url: string;
 	created_at: string;
+	num_sections: number;
 }
 
-export const getUserFiles = createServerFn({ method: "GET" }).handler(
-	async () => {
-		const session = await getSession(getCookie("aitSession"));
-		if (!session) return { resources: [] };
-
-		const resources: GetUserResourcesResult[] = await sql`
+export const getResource = createServerFn({ method: "GET" })
+	.validator((data: { resourceId: number }) => data)
+	.handler(async ({ data: { resourceId } }) => {
+		const user = await getUser(getCookie("aitSession"));
+		if (user?.role !== "admin")
+			throw new Error("Unauthorized: only admins can get resources");
+		const resources: GetResourcesResult[] = await sql`
       SELECT 
         r.id as resource_id, 
         r.external_url,
@@ -156,12 +131,67 @@ export const getUserFiles = createServerFn({ method: "GET" }).handler(
         f.original_name, 
         f.content_type, 
         f.size, 
-        f.url
+        f.url,
+				(SELECT COUNT(rs.id) FROM resource_sections rs WHERE rs.resource_id = r.id) as num_sections
       FROM resources r
       LEFT JOIN files f ON r.id = f.resource_id
       LEFT JOIN titles t ON r.title_id = t.id
       LEFT JOIN chapters c ON r.chapter_id = c.id
-      WHERE r.user_id = ${session.userId}
+      WHERE r.id = ${resourceId}
+    `;
+		const r = resources[0];
+		if (!r) {
+			console.error("getResource: Resource not found");
+			return null;
+		}
+		return {
+			resourceId: r.resource_id,
+			externalUrl: r.external_url,
+			markdownContent: r.markdown_content,
+			titleId: r.title_id,
+			titleName: r.title_name,
+			titleAuthor: r.title_author,
+			chapterId: r.chapter_id,
+			chapterName: r.chapter_name,
+			chapterNum: r.chapter_num,
+			fileId: r.file_id,
+			originalName: r.original_name,
+			contentType: r.content_type,
+			size: r.size,
+			url: r.url,
+			createdAt: r.created_at,
+			hasMarkdown: r.markdown_content !== null,
+			numSections: r.num_sections,
+		};
+	});
+
+export const getResources = createServerFn({ method: "GET" }).handler(
+	async () => {
+		const user = await getUser(getCookie("aitSession"));
+		if (user?.role !== "admin")
+			throw new Error("Unauthorized: only admins can get resources");
+		const resources: GetResourcesResult[] = await sql`
+      SELECT 
+        r.id as resource_id, 
+        r.external_url,
+        r.markdown_content,
+        r.created_at,
+        r.title_id,
+        t.name as title_name,
+        t.author as title_author,
+        r.chapter_id,
+        c.name as chapter_name,
+        c.num as chapter_num,
+        f.id as file_id, 
+        f.original_name, 
+        f.content_type, 
+        f.size, 
+        f.url,
+				(SELECT COUNT(rs.id) FROM resource_sections rs WHERE rs.resource_id = r.id) as num_sections
+      FROM resources r
+      LEFT JOIN files f ON r.id = f.resource_id
+      LEFT JOIN titles t ON r.title_id = t.id
+      LEFT JOIN chapters c ON r.chapter_id = c.id
       ORDER BY r.created_at DESC
     `;
 
@@ -183,10 +213,39 @@ export const getUserFiles = createServerFn({ method: "GET" }).handler(
 				url: r.url,
 				createdAt: r.created_at,
 				hasMarkdown: r.markdown_content !== null,
+				numSections: r.num_sections,
 			})),
 		};
 	},
 );
+
+interface ResourceSectionResult {
+	section_id: number;
+	resource_id: number;
+	title: string;
+	content: string;
+	section_order: number;
+}
+export const getResourceSections = createServerFn({ method: "GET" })
+	.validator(z.object({ resourceId: z.number() }))
+	.handler(async ({ data: { resourceId } }) => {
+		const user = await getUser(getCookie("aitSession"));
+		if (user?.role !== "admin")
+			throw new Error("Unauthorized: only admins can get resources");
+		const sectionResults: ResourceSectionResult[] = await sql`
+			SELECT s.id as section_id, r.id as resource_id, s.section_order, s.title, s.content
+			FROM resource_sections s JOIN resources r ON s.resource_id = r.id
+			WHERE r.id = ${resourceId}
+			ORDER BY s.section_order
+		`;
+		return sectionResults.map((s) => ({
+			sectionId: s.section_id,
+			resourceId: s.resource_id,
+			title: s.title,
+			content: s.content,
+			num: s.section_order,
+		}));
+	});
 
 interface SectionResult {
 	section_id: number;
@@ -233,14 +292,11 @@ export const searchPDFs = createServerFn({ method: "POST" })
 	.validator(z.object({ query: z.string() }))
 	.handler(
 		async ({ data: { query } }): Promise<{ results: SearchPDFResult }> => {
-			const session = await getSession(getCookie("aitSession"));
-			if (!session) {
-				throw new Error("Unauthorized: No session found");
-			}
-
+			const user = await getUser(getCookie("aitSession"));
+			if (user?.role !== "admin")
+				throw new Error("Unauthorized: only admins can search PDFs");
 			try {
 				const queryEmbedding = await generateEmbedding(query);
-
 				const sectionResults: SectionResult[] = await sql`
 					SELECT 
 						s.id as section_id,
@@ -254,7 +310,6 @@ export const searchPDFs = createServerFn({ method: "POST" })
 					JOIN resources r ON s.resource_id = r.id
 					LEFT JOIN files f ON f.resource_id = r.id
 					WHERE s.section_embedding IS NOT NULL
-					AND r.user_id = ${session.userId}
 					ORDER BY similarity DESC
 					LIMIT 7
 				`;
@@ -279,10 +334,7 @@ export const searchPDFs = createServerFn({ method: "POST" })
 						1 - (r.content_embedding <=> ${sql.unsafe(`'[${queryEmbedding}]'`)}) as similarity
 					FROM resources r
 					LEFT JOIN files f ON f.resource_id = r.id
-					WHERE 
-						r.content_embedding IS NOT NULL
-						AND r.markdown_content IS NOT NULL
-						AND r.user_id = ${session.userId}
+					WHERE r.content_embedding IS NOT NULL AND r.markdown_content IS NOT NULL
 					ORDER BY similarity DESC
 					LIMIT 3
 				`;
@@ -307,89 +359,37 @@ export const searchPDFs = createServerFn({ method: "POST" })
 	);
 
 export const addMarkdownToPdf = createServerFn({ method: "POST" })
-	.validator((data: unknown) => {
-		if (typeof data !== "object" || !data) {
-			throw new Error("Invalid data");
-		}
-
-		const { resourceId, markdown } = data as {
-			resourceId: number;
-			markdown: string;
-		};
-
-		if (typeof resourceId !== "number" || !resourceId) {
-			throw new Error("Resource ID is required");
-		}
-
-		if (typeof markdown !== "string" || !markdown.trim()) {
-			throw new Error("Markdown content is required");
-		}
-
-		return { resourceId, markdown };
-	})
+	.validator(z.object({ resourceId: z.number(), markdown: z.string() }))
 	.handler(
 		async ({
 			data: { resourceId, markdown },
 		}): Promise<{ success: boolean }> => {
-			const session = await getSession(getCookie("aitSession"));
-			if (!session) {
-				throw new Error("Unauthorized: No session found");
-			}
-
+			const user = await getUser(getCookie("aitSession"));
+			if (user?.role !== "admin")
+				throw new Error("Unauthorized: only admins can add markdown");
 			try {
-				const resourceCheck = await sql`
-					SELECT r.id, r.user_id 
-					FROM resources r
-					WHERE r.id = ${resourceId}
-				`;
-
-				if (resourceCheck.length === 0) {
-					throw new Error("Resource not found");
-				}
-
-				if (resourceCheck[0].user_id !== session.userId) {
-					throw new Error(
-						"Unauthorized: You don't have permission to modify this resource",
-					);
-				}
-
+				const resourceCheck =
+					await sql`SELECT r.id FROM resources r WHERE r.id = ${resourceId}`;
+				if (resourceCheck.length === 0)
+					throw new Error("addMarkdownToPdf: Resource not found");
 				await sql.begin(async (tx) => {
-					await tx`
-						UPDATE resources
-						SET markdown_content = ${markdown}
-						WHERE id = ${resourceId}
-					`;
-
+					await tx`UPDATE resources SET markdown_content = ${markdown} WHERE id = ${resourceId}`;
 					const sections = splitMarkdownBySecondHeading(markdown);
-
-					const fullEmbedding = await generateEmbedding(markdown);
-
-					await tx`
-						UPDATE resources
-						SET content_embedding = ${sql.unsafe(`'[${fullEmbedding}]'`)}
-						WHERE id = ${resourceId}
-					`;
-
-					await tx`
-						DELETE FROM resource_sections
-						WHERE resource_id = ${resourceId}
-					`;
-
+					// openai embeddings are only available for < 8192 tokens
+					try {
+						const fullEmbedding = await generateEmbedding(markdown);
+						await tx`UPDATE resources SET content_embedding = ${sql.unsafe(`'[${fullEmbedding}]'`)} WHERE id = ${resourceId}`;
+					} catch {
+						await tx`UPDATE resources SET content_embedding = NULL WHERE id = ${resourceId}`;
+					}
+					await tx`DELETE FROM resource_sections WHERE resource_id = ${resourceId}`;
 					for (let i = 0; i < sections.length; i++) {
 						const section = sections[i];
-
 						const sectionEmbedding = await generateEmbedding(
 							`${section.title}\n${section.content}`,
 						);
-
 						await tx`
-							INSERT INTO resource_sections (
-								resource_id,
-								title,
-								content,
-								section_order,
-								section_embedding
-							)
+							INSERT INTO resource_sections(resource_id, title, content, section_order, section_embedding)
 							VALUES (
 								${resourceId},
 								${section.title},
@@ -400,7 +400,6 @@ export const addMarkdownToPdf = createServerFn({ method: "POST" })
 						`;
 					}
 				});
-
 				return { success: true };
 			} catch (error) {
 				console.error("Error adding markdown:", error);
@@ -412,41 +411,23 @@ export const addMarkdownToPdf = createServerFn({ method: "POST" })
 	);
 
 export const convertExternalUrlToMarkdown = createServerFn({ method: "POST" })
-	.validator(
-		z.object({
-			resourceId: z.number(),
-		}),
-	)
+	.validator(z.object({ resourceId: z.number() }))
 	.handler(
 		async ({
 			data: { resourceId },
 		}): Promise<{ success: boolean; markdownContent: string }> => {
-			const session = await getSession(getCookie("aitSession"));
-			if (!session) {
-				throw new Error("Unauthorized: No session found");
-			}
-
+			const user = await getUser(getCookie("aitSession"));
+			if (user?.role !== "admin")
+				throw new Error("Unauthorized: only admins can convert URLs");
 			try {
 				const resourceCheck = await sql`
-					SELECT r.id, r.user_id, r.external_url, r.markdown_content
-					FROM resources r
-					WHERE r.id = ${resourceId}
+					SELECT r.id, r.external_url, r.markdown_content FROM resources r WHERE r.id = ${resourceId}
 				`;
-
-				if (resourceCheck.length === 0) {
-					throw new Error("Resource not found");
-				}
-
-				if (resourceCheck[0].user_id !== session.userId) {
-					throw new Error(
-						"Unauthorized: You don't have permission to modify this resource",
-					);
-				}
-
+				if (resourceCheck.length === 0)
+					throw new Error("convertUrlToMarkdown: Resource not found");
 				const externalUrl = resourceCheck[0].external_url;
-				if (!externalUrl) {
+				if (!externalUrl)
 					throw new Error("Resource does not have an external URL");
-				}
 
 				const markdownResult = await convertUrlToMarkdown(externalUrl);
 				const markdownContent = `# ${markdownResult.title}\n\n${markdownResult.content}`;
