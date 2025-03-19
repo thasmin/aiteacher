@@ -11,6 +11,8 @@
 	"dependencies": {
 		"@aws-sdk/client-s3": "^3.758.0",
 		"@aws-sdk/lib-storage": "^3.758.0",
+		"@azure-rest/ai-document-intelligence": "^1.0.0",
+		"@azure/core-auth": "^1.9.0",
 		"@mozilla/readability": "^0.6.0",
 		"@tanstack/react-query": "^5.67.2",
 		"@tanstack/react-router": "^1.114.3",
@@ -41,6 +43,7 @@
 		"@types/nodemailer": "^6.4.17",
 		"@types/react": "^19.0.10",
 		"@types/react-dom": "^19.0.4",
+		"@types/react-syntax-highlighter": "^15.5.13",
 		"@vitejs/plugin-react": "^4.3.4",
 		"tailwindcss": "^4.0.12",
 		"typescript": "^5.8.2",

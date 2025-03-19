@@ -430,6 +430,10 @@ export const convertExternalUrlToMarkdown = createServerFn({ method: "POST" })
 					throw new Error("Resource does not have an external URL");
 
 				const markdownResult = await convertUrlToMarkdown(externalUrl);
+				if (!markdownResult)
+					throw new Error(
+						`Error converting URL to markdown for resource id ${resourceId}`,
+					);
 				const markdownContent = `# ${markdownResult.title}\n\n${markdownResult.content}`;
 				await sql.begin(async (tx) => {
 					await tx`UPDATE resources SET markdown_content = ${markdownContent} WHERE id = ${resourceId}`;

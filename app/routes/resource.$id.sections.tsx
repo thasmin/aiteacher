@@ -114,7 +114,7 @@ function RouteComponent() {
 							<div>
 								Section {s.num + 1}: {s.title}
 							</div>
-							<SyntaxHighlighter language="markdown">
+							<SyntaxHighlighter language="markdown" wrapLongLines>
 								{s.content}
 							</SyntaxHighlighter>
 						</div>
