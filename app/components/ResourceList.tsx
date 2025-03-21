@@ -6,7 +6,6 @@ import {
 	convertExternalUrlToMarkdown,
 	getResources,
 } from "../lib/fileServerFns";
-import { MarkdownEditor } from "./MarkdownEditor";
 
 const formatFileSize = (bytes: number) => {
 	if (bytes < 1024) return `${bytes} B`;
@@ -136,12 +135,10 @@ export function ResourceList({
 	className,
 	onResourceSelect,
 }: ResourceListProps) {
-	const [selectedResourceForMarkdown, setSelectedResourceForMarkdown] =
-		useState<Resource | null>(null);
 	const [isConverting, setIsConverting] = useState<number | null>(null);
 	const queryClient = useQueryClient();
 
-	const { data, isLoading, isError, error, refetch } = useQuery({
+	const { data, isLoading, isError, error } = useQuery({
 		queryKey: ["userResources"],
 		queryFn: () => getResources(),
 	});
@@ -211,21 +208,6 @@ export function ResourceList({
 		);
 	}
 
-	if (selectedResourceForMarkdown) {
-		return (
-			<div className={className}>
-				<MarkdownEditor
-					resourceId={selectedResourceForMarkdown.resourceId}
-					initialMarkdown={selectedResourceForMarkdown.markdownContent || ""}
-					onSuccess={() => {
-						setSelectedResourceForMarkdown(null);
-						refetch();
-					}}
-					onCancel={() => setSelectedResourceForMarkdown(null)}
-				/>
-			</div>
-		);
-	}
 
 	return (
 		<div className={clsx("", className)}>
@@ -314,15 +296,6 @@ export function ResourceList({
 									</div>
 								</div>
 								<div className="flex items-center space-x-2">
-									{!resource.hasMarkdown && (
-										<button
-											type="button"
-											onClick={() => setSelectedResourceForMarkdown(resource)}
-											className="px-2 py-1 text-xs bg-yellow-100 text-yellow-800 rounded-md hover:bg-yellow-200"
-										>
-											Add Markdown
-										</button>
-									)}
 									{resource.externalUrl && !resource.hasMarkdown && (
 										<button
 											type="button"
@@ -340,15 +313,6 @@ export function ResourceList({
 											{isConverting === resource.resourceId
 												? "Converting..."
 												: "Convert URL"}
-										</button>
-									)}
-									{resource.hasMarkdown && (
-										<button
-											type="button"
-											onClick={() => setSelectedResourceForMarkdown(resource)}
-											className="px-2 py-1 text-xs bg-green-100 text-green-800 rounded-md hover:bg-green-200"
-										>
-											Edit Markdown
 										</button>
 									)}
 									<a
