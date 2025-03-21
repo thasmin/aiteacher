@@ -30,11 +30,15 @@ const loadTitles = createServerFn({ method: "GET" }).handler(async () => {
 		ORDER BY t.name, c.num
 	`) as Chapter[];
 	return chapters.reduce((acc, c) => {
-		const chapter = { id: c.id, name: c.chapter_name, num: c.chapter_num };
-		const title = acc.find((title) => title.id === c.chapter_id);
+		const chapter = {
+			id: c.chapter_id,
+			name: c.chapter_name,
+			num: c.chapter_num,
+		};
+		const title = acc.find((title) => title.id === c.id);
 		if (!title) {
 			acc.push({
-				id: c.chapter_id,
+				id: c.id,
 				name: c.name,
 				author: c.author,
 				chapters: [chapter],
@@ -84,6 +88,8 @@ function RouteComponent() {
 			await router.invalidate();
 		},
 	});
+
+	console.log("data", titlesQuery.data);
 	return (
 		<Layout>
 			<h1>Titles</h1>
