@@ -500,3 +500,21 @@ export const reformatMarkdownContent = createServerFn({ method: "POST" })
 			}
 		},
 	);
+
+export const updateResourceMarkdown = createServerFn({ method: "POST" })
+	.validator(
+		z.object({
+			resourceId: z.number(),
+			markdown: z.string(),
+		}),
+	)
+	.handler(async ({ data: { resourceId, markdown } }) => {
+		const user = await getUser(getCookie("aitSession"));
+		if (user?.role !== "admin")
+			throw new Error("Unauthorized: only admins can update resources");
+		await sql.begin(async (tx) => {
+			await tx`UPDATE resources SET markdown_content = ${markdown} WHERE id = ${resourceId}`;
+			await createSectionsFromMarkdown(tx, resourceId, markdown);
+			return { success: true };
+		});
+	});
