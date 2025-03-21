@@ -262,6 +262,17 @@ export function ResourceList({
 													Chapter {resource.chapterNum}: {resource.chapterName}
 												</span>
 											)}
+											{resource.markdownContent && (
+												<div className="text-sm text-gray-700 mt-1 italic">
+													Markdown Title:{" "}
+													{resource.markdownContent
+														.split("\n")[0]
+														.trim()
+														.substring(2, 100)}
+													{resource.markdownContent.split("\n")[0].trim()
+														.length > 100 && "..."}
+												</div>
+											)}
 										</div>
 
 										<div className="text-sm text-gray-500 mt-1">
