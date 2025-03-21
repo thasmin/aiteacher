@@ -89,7 +89,6 @@ function RouteComponent() {
 		},
 	});
 
-	console.log("data", titlesQuery.data);
 	return (
 		<Layout>
 			<h1>Titles</h1>
