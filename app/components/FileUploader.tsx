@@ -100,7 +100,6 @@ export function FileUploader({
 			setSelectedFile(undefined);
 			setExternalUrl("");
 			setMarkdown("");
-			setSelectedTitleId(undefined);
 			setSelectedChapterId(undefined);
 			if (onSuccess) onSuccess(data);
 		},
