@@ -21,7 +21,7 @@ export const convertUrlToMarkdown = async (url: string) => {
 		return await convertPdfToMarkdown(url);
 };
 
-const reformatMarkdown = async (markdown: string) => {
+export const reformatMarkdown = async (markdown: string) => {
 	const systemPrompt = `Please reformat the following markdown text to optimize it for retrieval-augmented generation (RAG):
 1. Divide the content using second-level (##) headings as natural section breaks
 2. Ensure each section contains complete, self-contained information

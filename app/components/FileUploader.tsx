@@ -1,7 +1,11 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
 import { useEffect, useRef, useState } from "react";
-import { type UploadFileResult, uploadFile } from "../lib/fileServerFns";
+import {
+	type UploadFileResult,
+	reformatMarkdownContent,
+	uploadFile,
+} from "../lib/fileServerFns";
 import { getChaptersByTitle, getTitles } from "../lib/serverFns";
 
 interface FileUploaderProps {
@@ -25,14 +29,36 @@ export function FileUploader({
 	const [selectedFile, setSelectedFile] = useState<File>();
 	const [externalUrl, setExternalUrl] = useState("");
 	const [markdown, setMarkdown] = useState("");
+	const [isReformatting, setIsReformatting] = useState(false);
 	const [selectedTitleId, setSelectedTitleId] = useState<number>();
 	const [selectedChapterId, setSelectedChapterId] = useState<number>();
-	const [availableChapters, setAvailableChapters] = useState<
-		{ id: number; name: string }[]
-	>([]);
 	const fileInputRef = useRef<HTMLInputElement>(null);
 
 	const maxSizeBytes = maxSizeMB * 1024 * 1024;
+
+	const reformatMutation = useMutation({
+		mutationFn: async (markdown: string) => {
+			return reformatMarkdownContent({
+				data: { markdown },
+			});
+		},
+		onSuccess: (data) => {
+			setMarkdown(data.reformattedMarkdown);
+		},
+		onError: (error: Error) => {
+			console.error("Error reformatting markdown:", error);
+		},
+		onSettled: () => {
+			setIsReformatting(false);
+		},
+	});
+
+	const handleReformatMarkdown = () => {
+		if (!markdown.trim())
+			return console.error("There is no markdown to reformat.");
+		setIsReformatting(true);
+		reformatMutation.mutate(markdown);
+	};
 
 	// Fetch titles
 	const { data: titlesData } = useQuery({
@@ -282,12 +308,27 @@ export function FileUploader({
 				</div>
 
 				<div className="mb-3">
-					<label
-						htmlFor="markdown-content"
-						className="block text-sm font-medium text-gray-700 mb-1"
-					>
-						Markdown Content (optional)
-					</label>
+					<div className="flex justify-between items-center mb-1">
+						<label
+							htmlFor="markdown-content"
+							className="block text-sm font-medium text-gray-700"
+						>
+							Markdown Content (optional)
+						</label>
+						<button
+							type="button"
+							onClick={handleReformatMarkdown}
+							disabled={!markdown.trim() || isReformatting}
+							className={clsx(
+								"text-xs px-2 py-1 rounded transition-colors",
+								markdown.trim() && !isReformatting
+									? "bg-blue-100 text-blue-700 hover:bg-blue-200"
+									: "bg-gray-100 text-gray-400 cursor-not-allowed",
+							)}
+						>
+							{isReformatting ? "Reformatting..." : "Reformat with AI"}
+						</button>
+					</div>
 					<textarea
 						id="markdown-content"
 						value={markdown}
@@ -302,9 +343,6 @@ export function FileUploader({
 ## Summary
 This document covers..."
 					/>
-					<p className="text-xs text-gray-500 mt-1">
-						Enter markdown content that describes this resource. This will be used for searching and context.
-					</p>
 				</div>
 
 				<button

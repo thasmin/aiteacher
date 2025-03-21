@@ -3,7 +3,10 @@ import { getCookie } from "@tanstack/react-start/server";
 import { type TransactionSQL, sql } from "bun";
 import { z } from "zod";
 import { splitMarkdownBySecondHeading } from "./markdown";
-import { convertUrlToMarkdown } from "./openai/convertUrlToMarkdown";
+import {
+	convertUrlToMarkdown,
+	reformatMarkdown,
+} from "./openai/convertUrlToMarkdown";
 import { generateEmbedding } from "./pdf";
 import { type UploadedFile, uploadFileToS3 } from "./s3";
 import { getSession, getUser } from "./utils";
@@ -472,6 +475,27 @@ export const convertExternalUrlToMarkdown = createServerFn({ method: "POST" })
 				console.error("Error converting URL to markdown:", error);
 				throw new Error(
 					`Error converting URL to markdown: ${error instanceof Error ? error.message : "Unknown error"}`,
+				);
+			}
+		},
+	);
+
+export const reformatMarkdownContent = createServerFn({ method: "POST" })
+	.validator(z.object({ markdown: z.string() }))
+	.handler(
+		async ({
+			data: { markdown },
+		}): Promise<{ reformattedMarkdown: string }> => {
+			const user = await getUser(getCookie("aitSession"));
+			if (user?.role !== "admin")
+				throw new Error("Unauthorized: only admins can reformat markdown");
+			try {
+				const reformattedMarkdown = await reformatMarkdown(markdown);
+				return { reformattedMarkdown };
+			} catch (error) {
+				console.error("Error reformatting markdown:", error);
+				throw new Error(
+					`Error reformatting markdown: ${error instanceof Error ? error.message : "Unknown error"}`,
 				);
 			}
 		},
