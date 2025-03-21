@@ -24,6 +24,7 @@ export function FileUploader({
 	const [isDragging, setIsDragging] = useState(false);
 	const [selectedFile, setSelectedFile] = useState<File>();
 	const [externalUrl, setExternalUrl] = useState("");
+	const [markdown, setMarkdown] = useState("");
 	const [selectedTitleId, setSelectedTitleId] = useState<number>();
 	const [selectedChapterId, setSelectedChapterId] = useState<number>();
 	const [availableChapters, setAvailableChapters] = useState<
@@ -65,12 +66,14 @@ export function FileUploader({
 					externalUrl,
 					titleId: selectedTitleId,
 					chapterId: selectedChapterId,
+					markdown: markdown.trim() || undefined,
 				},
 			});
 		},
 		onSuccess: (data) => {
 			setSelectedFile(undefined);
 			setExternalUrl("");
+			setMarkdown("");
 			setSelectedTitleId(undefined);
 			setSelectedChapterId(undefined);
 			if (onSuccess) onSuccess(data);
@@ -276,6 +279,32 @@ export function FileUploader({
 						className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
 						placeholder="https://example.com/resource"
 					/>
+				</div>
+
+				<div className="mb-3">
+					<label
+						htmlFor="markdown-content"
+						className="block text-sm font-medium text-gray-700 mb-1"
+					>
+						Markdown Content (optional)
+					</label>
+					<textarea
+						id="markdown-content"
+						value={markdown}
+						onChange={(e) => setMarkdown(e.target.value)}
+						className="w-full h-64 p-3 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none font-mono"
+						placeholder="# Title of the document
+
+## Main topics
+- Topic 1
+- Topic 2
+
+## Summary
+This document covers..."
+					/>
+					<p className="text-xs text-gray-500 mt-1">
+						Enter markdown content that describes this resource. This will be used for searching and context.
+					</p>
 				</div>
 
 				<button

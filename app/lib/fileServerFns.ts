@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getCookie } from "@tanstack/react-start/server";
-import { sql } from "bun";
+import { type TransactionSQL, sql } from "bun";
 import { z } from "zod";
 import { splitMarkdownBySecondHeading } from "./markdown";
 import { convertUrlToMarkdown } from "./openai/convertUrlToMarkdown";
@@ -8,12 +8,40 @@ import { generateEmbedding } from "./pdf";
 import { type UploadedFile, uploadFileToS3 } from "./s3";
 import { getSession, getUser } from "./utils";
 
+async function createSectionsFromMarkdown(
+	tx: TransactionSQL,
+	resourceId: number,
+	markdown: string,
+): Promise<void> {
+	const fullEmbedding = await generateEmbedding(markdown);
+	await tx`UPDATE resources SET content_embedding = ${sql.unsafe(`'[${fullEmbedding}]'`)} WHERE id = ${resourceId}`;
+	await tx`DELETE FROM resource_sections WHERE resource_id = ${resourceId}`;
+	const sections = splitMarkdownBySecondHeading(markdown);
+	for (let i = 0; i < sections.length; i++) {
+		const section = sections[i];
+		const sectionEmbedding = await generateEmbedding(
+			`${section.title}\n${section.content}`,
+		);
+		await tx`
+      INSERT INTO resource_sections(resource_id, title, content, section_order, section_embedding)
+      VALUES (
+        ${resourceId},
+        ${section.title},
+        ${section.content},
+        ${i},
+        ${sql.unsafe(`'[${sectionEmbedding}]'`)}
+      )
+    `;
+	}
+}
+
 const uploadFileArgs = z
 	.object({
 		file: z.instanceof(File).optional(),
 		externalUrl: z.string().optional(),
 		titleId: z.number().optional(),
 		chapterId: z.number().optional(),
+		markdown: z.string().optional(),
 	})
 	.refine(
 		(data) => data.titleId || data.chapterId,
@@ -30,7 +58,7 @@ export const uploadFile = createServerFn({
 	.validator(uploadFileArgs)
 	.handler(
 		async ({
-			data: { file, externalUrl, titleId, chapterId },
+			data: { file, externalUrl, titleId, chapterId, markdown },
 		}): Promise<UploadFileResult> => {
 			const session = await getSession(getCookie("aitSession"));
 			if (!session) throw new Error("Unauthorized: No session found");
@@ -47,11 +75,12 @@ export const uploadFile = createServerFn({
 					}
 
 					const resourceResult = await tx`
-					INSERT INTO resources(external_url, title_id, chapter_id)
+					INSERT INTO resources(external_url, title_id, chapter_id, markdown_content)
 					VALUES (
 						${externalUrl || null},
 						${titleId},
-						${chapterId}
+						${chapterId},
+						${markdown || null}
 					)
 					RETURNING id
 				`;
@@ -73,6 +102,15 @@ export const uploadFile = createServerFn({
 				`;
 						fileId = fileResult[0].id;
 					}
+
+					if (markdown) {
+						try {
+							await createSectionsFromMarkdown(tx, resourceId, markdown);
+						} catch (error) {
+							console.error("Error creating embeddings for markdown:", error);
+						}
+					}
+
 					return { resourceId, fileId };
 				});
 
@@ -372,34 +410,17 @@ export const addMarkdownToPdf = createServerFn({ method: "POST" })
 					await sql`SELECT r.id FROM resources r WHERE r.id = ${resourceId}`;
 				if (resourceCheck.length === 0)
 					throw new Error("addMarkdownToPdf: Resource not found");
+
 				await sql.begin(async (tx) => {
 					await tx`UPDATE resources SET markdown_content = ${markdown} WHERE id = ${resourceId}`;
-					const sections = splitMarkdownBySecondHeading(markdown);
-					// openai embeddings are only available for < 8192 tokens
 					try {
-						const fullEmbedding = await generateEmbedding(markdown);
-						await tx`UPDATE resources SET content_embedding = ${sql.unsafe(`'[${fullEmbedding}]'`)} WHERE id = ${resourceId}`;
-					} catch {
+						await createSectionsFromMarkdown(tx, resourceId, markdown);
+					} catch (error) {
+						console.error("Error creating embeddings:", error);
 						await tx`UPDATE resources SET content_embedding = NULL WHERE id = ${resourceId}`;
 					}
-					await tx`DELETE FROM resource_sections WHERE resource_id = ${resourceId}`;
-					for (let i = 0; i < sections.length; i++) {
-						const section = sections[i];
-						const sectionEmbedding = await generateEmbedding(
-							`${section.title}\n${section.content}`,
-						);
-						await tx`
-							INSERT INTO resource_sections(resource_id, title, content, section_order, section_embedding)
-							VALUES (
-								${resourceId},
-								${section.title},
-								${section.content},
-								${i},
-								${sql.unsafe(`'[${sectionEmbedding}]'`)}
-							)
-						`;
-					}
 				});
+
 				return { success: true };
 			} catch (error) {
 				console.error("Error adding markdown:", error);
@@ -435,30 +456,17 @@ export const convertExternalUrlToMarkdown = createServerFn({ method: "POST" })
 						`Error converting URL to markdown for resource id ${resourceId}`,
 					);
 				const markdownContent = `# ${markdownResult.title}\n\n${markdownResult.content}`;
+
 				await sql.begin(async (tx) => {
 					await tx`UPDATE resources SET markdown_content = ${markdownContent} WHERE id = ${resourceId}`;
-					const fullEmbedding = await generateEmbedding(markdownContent);
-					await tx`UPDATE resources SET content_embedding = ${sql.unsafe(`'[${fullEmbedding}]'`)} WHERE id = ${resourceId}`;
-
-					const sections = splitMarkdownBySecondHeading(markdownContent);
-					await tx`DELETE FROM resource_sections WHERE resource_id = ${resourceId}`;
-					for (let i = 0; i < sections.length; i++) {
-						const section = sections[i];
-						const sectionEmbedding = await generateEmbedding(
-							`${section.title}\n${section.content}`,
-						);
-						await tx`
-							INSERT INTO resource_sections(resource_id, title, content, section_order, section_embedding)
-							VALUES (
-								${resourceId},
-								${section.title},
-								${section.content},
-								${i},
-								${sql.unsafe(`'[${sectionEmbedding}]'`)}
-							)
-						`;
+					try {
+						await createSectionsFromMarkdown(tx, resourceId, markdownContent);
+					} catch (error) {
+						console.error("Error creating embeddings:", error);
+						await tx`UPDATE resources SET content_embedding = NULL WHERE id = ${resourceId}`;
 					}
 				});
+
 				return { success: true, markdownContent };
 			} catch (error) {
 				console.error("Error converting URL to markdown:", error);
