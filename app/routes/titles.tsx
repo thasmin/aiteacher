@@ -93,7 +93,7 @@ function RouteComponent() {
 						<h2>{title.name}</h2>
 						<ol className="ml-5">
 							{title.chapters.map((chapter) => (
-								<li key={chapter.id}>
+								<li key={chapter.id} className="flex gap-2 items-center">
 									{chapter.name}
 									<button
 										type="button"
