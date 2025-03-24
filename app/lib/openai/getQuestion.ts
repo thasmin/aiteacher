@@ -1,9 +1,11 @@
 import { getCookie } from "@tanstack/react-start/server";
 import { sql } from "bun";
 import { zodResponseFormat } from "openai/helpers/zod";
+import { encoding_for_model } from "tiktoken";
 import { z } from "zod";
 import { getDBQuestions } from "../db/question";
-import { getChapterContent, getSession } from "../utils";
+import { generateEmbedding } from "../pdf";
+import { getSession } from "../utils";
 import openai from "./common";
 
 export interface Question {
@@ -63,10 +65,44 @@ export default async function getQuestions(loId: number): Promise<Question[]> {
 			}));
 	}
 
-	const chapterContent = await getChapterContent({
-		titleId: data.title_id,
-		num: data.chapter_num,
-	});
+	interface LO {
+		id: number;
+		name: string;
+		description: string;
+	}
+	const lo: LO | undefined = (
+		await sql`SELECT lo.id, lo.name, lo.description FROM learning_objectives lo WHERE lo.id = ${loId}`
+	)[0];
+	if (!lo) throw new Error("Learning objective not found");
+
+	const queryEmbedding = await generateEmbedding(
+		`${lo.name}\n${lo.description}`,
+	);
+	interface SectionResult {
+		id: number;
+		title: string;
+		content: string;
+		similarity: number;
+	}
+	const sectionResults: SectionResult[] = await sql`
+		SELECT s.id, s.title, s.content,
+			1 - (s.section_embedding <=> ${sql.unsafe(`'[${queryEmbedding}]'`)}) as similarity
+		FROM resource_sections s
+		WHERE s.section_embedding IS NOT NULL
+		ORDER BY similarity DESC
+		LIMIT 5
+	`;
+
+	const enc = encoding_for_model("text-davinci-003");
+	const maxTokens = 10000;
+	let currentTokens = 0;
+	const sectionContent: string[] = [];
+	for (const section of sectionResults) {
+		currentTokens += enc.encode(section.content).length;
+		if (currentTokens > maxTokens) break;
+		sectionContent.push(section.content);
+	}
+
 	const scoreMessage =
 		data.score && data.feedback
 			? `The student's last answer to a question for this learning objective received a score of ${data.score} and feedback of "${data.feedback}".`
@@ -74,11 +110,14 @@ export default async function getQuestions(loId: number): Promise<Question[]> {
 
 	const content = [
 		`You're teaching chapter ${data.chapter_num} of ${data.title_name} by ${data.author}.\n`,
-		chapterContent ? `The content of the chapter is:\n${chapterContent}\n` : "",
+		sectionContent
+			? `Here is some relevant documentation:\n${sectionContent.join("\n")}\n`
+			: "",
 		`Your student is trying to learn the learning objective "${data.lo_name}"`,
 		`which is defined as "${data.lo_description}".`,
 		scoreMessage,
-		"Please create one short answer and at least one multiple choice question for the student.",
+		"Please create enough multiple choice questions for this student to test their knowledge of the learning objective.",
+		"In addition, please create one short answer question that covers the main points of the learning objective.",
 		"For multiple choice questions, provide 3-4 options where only one is correct. Make the incorrect options plausible but clearly wrong upon careful consideration.",
 	].join(" ");
 

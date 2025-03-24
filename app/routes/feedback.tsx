@@ -4,25 +4,25 @@ import { Suspense } from "react";
 import { z } from "zod";
 import AnswerQuestion from "../components/AnswerQuestion";
 import Layout from "../components/Layout";
-import { answerQueryOptions, titleQueryOptions } from "../lib/queries";
+import { loQuestionsQueryOptions, titleQueryOptions } from "../lib/queries";
 
-const qsSchema = z.object({ answerId: z.number() });
+const qsSchema = z.object({ loId: z.number() });
 export const Route = createFileRoute("/feedback")({
 	component: RouteComponent,
 	validateSearch: (qs) => qsSchema.parse(qs),
 	loaderDeps: (opts) => opts.search,
-	loader: async ({ context: { queryClient, session }, deps: { answerId } }) => {
+	loader: async ({ context: { queryClient, session }, deps: { loId } }) => {
 		if (!session) throw redirect({ href: "/login" });
 		queryClient.ensureQueryData(titleQueryOptions(session.chapterId));
-		queryClient.ensureQueryData(answerQueryOptions(answerId));
+		queryClient.ensureQueryData(loQuestionsQueryOptions(loId));
 	},
 });
 
 function RouteComponent() {
 	const { session } = Route.parentRoute.useLoaderData();
 	const titleQuery = useSuspenseQuery(titleQueryOptions(session?.chapterId));
-	const { answerId } = Route.useSearch();
-	const answerQuery = useSuspenseQuery(answerQueryOptions(answerId));
+	const { loId } = Route.useSearch();
+	const loQuery = useSuspenseQuery(loQuestionsQueryOptions(loId));
 	return (
 		<Layout>
 			<Suspense fallback={<div>Loading...</div>}>
@@ -33,9 +33,13 @@ function RouteComponent() {
 					Chapter {titleQuery.data?.chapterNum}: {titleQuery.data?.chapterName}
 				</h2>
 			</Suspense>
-			<div>Learning Objective: {answerQuery.data?.loName}</div>
-			<div>Question: {answerQuery.data?.questionText}</div>
-			{answerQuery.data && <AnswerQuestion answer={answerQuery.data} />}
+			<div>Learning Objective: {loQuery.data?.lo?.name}</div>
+			{loQuery.data.questions.map((q) => (
+				<div key={q.id}>
+					<div>Question: {q.text}</div>
+					{<AnswerQuestion answer={q} />}
+				</div>
+			))}
 		</Layout>
 	);
 }

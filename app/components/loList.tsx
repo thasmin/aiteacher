@@ -67,7 +67,7 @@ export default function LoList({ chapterId, los }: Props) {
 									<Link
 										className="border rounded p-1"
 										to="/feedback"
-										search={{ answerId: lo.answerId }}
+										search={{ loId: lo.id }}
 									>
 										Learn
 									</Link>

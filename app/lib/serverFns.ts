@@ -1,5 +1,4 @@
 import crypto from "node:crypto";
-import { redirect } from "@tanstack/react-router";
 import { createServerFn, json } from "@tanstack/react-start";
 import { getCookie } from "@tanstack/react-start/server";
 import { sql } from "bun";
@@ -166,12 +165,11 @@ export const loadLO = createServerFn({ method: "GET" })
 			LEFT JOIN answers a ON q.id = a.question_id
 			WHERE lo.id = ${loId}
 			ORDER BY q.id DESC, a.id DESC
-			LIMIT 1
 		`;
 
 			const loData = data[0];
 			if (!loData) {
-				console.error("Learning objective not found");
+				console.error("loadLO: Learning objective not found");
 				return { question: null, lo: null };
 			}
 			const lo = {
@@ -232,56 +230,59 @@ export const loadLO = createServerFn({ method: "GET" })
 		},
 	);
 
-const answerQuestionArgs = z.object({
-	questionId: z.number(),
-	answer: z.string().nonempty(),
-	questionType: z.enum(["short_answer", "multiple_choice"]).optional(),
-	selectedOption: z.number().optional(),
-});
-export const answerQuestion = createServerFn({ method: "POST" })
+// TODO: validate that mutiple questions have numeric answers
+const answerQuestionArgs = z.array(
+	z.object({
+		questionId: z.number(),
+		answer: z.string().nonempty(),
+	}),
+);
+export const answerQuestions = createServerFn({ method: "POST" })
 	.validator(answerQuestionArgs)
-	.handler(
-		async ({ data: { questionId, answer, questionType, selectedOption } }) => {
-			const session = await getSession(getCookie("aitSession"));
-			if (!session) {
-				console.error("No session found");
-				return null;
-			}
+	.handler(async ({ data: answers }) => {
+		const session = await getSession(getCookie("aitSession"));
+		if (!session) {
+			console.error("No session found");
+			return null;
+		}
 
-			const questionData: {
-				type: "multiple_choice" | "short_answer";
-				correct_option: number;
-			}[] = await sql`SELECT * FROM questions WHERE id = ${questionId}`;
-			if (!questionData[0]) {
-				console.error("Question not found");
-				return null;
-			}
+		interface QuestionData {
+			type: "multiple_choice" | "short_answer";
+			correct_option?: number;
+		}
+		const answerIds = await Promise.all(
+			answers.map(async (answer) => {
+				const questionData: QuestionData[] =
+					await sql`SELECT type, correct_option FROM questions WHERE id = ${answer.questionId}`;
+				const question = questionData[0];
+				if (!question)
+					throw new Error(`Question ${answer.questionId} not found`);
 
-			let isCorrect: boolean | null = null;
-			if (
-				questionData[0].type === "multiple_choice" &&
-				selectedOption !== undefined
-			) {
-				isCorrect = selectedOption === questionData[0].correct_option;
-			}
+				let isCorrect: boolean | null = null;
+				if (
+					question.type === "multiple_choice" &&
+					answer.answer !== undefined
+				) {
+					isCorrect = +answer.answer === questionData[0].correct_option;
+				}
 
-			await sql`DELETE FROM answers WHERE question_id = ${questionId}`;
-			const result: { id: number }[] = await sql`
+				await sql`DELETE FROM answers WHERE question_id = ${answer.questionId}`;
+				const result: { id: number }[] = await sql`
 				INSERT INTO answers(question_id, user_id, answer_text, selected_option, is_correct)
 				VALUES(
-					${questionId}, 
+					${answer.questionId}, 
 					${session.userId}, 
-					${questionType === "short_answer" ? answer : null}, 
-					${questionType === "multiple_choice" ? selectedOption : null}, 
+					${question.type === "short_answer" ? answer.answer : null}, 
+					${question.type === "multiple_choice" ? +answer.answer : null}, 
 					${isCorrect}
 				)
 				RETURNING id
 			`;
-			const answerId = result[0].id;
-			await getAnswerFeedback(answerId);
-			throw redirect({ href: `/feedback?answerId=${answerId}` });
-		},
-	);
+				return result[0].id;
+			}),
+		);
+		await Promise.all(answerIds.map(getAnswerFeedback));
+	});
 
 export const loadFlashcards = createServerFn({ method: "GET" })
 	.validator((data: unknown) => z.object({ answerId: z.number() }).parse(data))
@@ -292,46 +293,6 @@ export const loadFlashcards = createServerFn({ method: "GET" })
 			return { answer: null, flashcards: [] };
 		}
 		return getFlashcards(answerId);
-	});
-
-interface GetAnswer {
-	answer_id: number;
-	answer_text: string;
-	score: number;
-	feedback: string;
-	next_steps: string[];
-	question_id: number;
-	question_text: string;
-	lo_id: number;
-	lo_name: string;
-	lo_description: string;
-	chapter_id: number;
-}
-export const loadAnswer = createServerFn({ method: "GET" })
-	.validator((data: number) => data)
-	.handler(async ({ data: answerId }) => {
-		const data: GetAnswer[] = await sql`
-			SELECT a.id answer_id, a.answer_text, a.score, a.feedback, a.next_steps,
-			q.id question_id, q.text question_text,
-			lo.id lo_id, lo.name lo_name, lo.description lo_description, lo.chapter_id
-			FROM answers a
-			JOIN questions q ON a.question_id = q.id
-			JOIN learning_objectives lo on q.lo_id = lo.id
-			WHERE a.id = ${answerId}
-		`;
-		if (!data[0]) {
-			console.error("Answer not found");
-			return null;
-		}
-		return {
-			answerId: data[0].answer_id,
-			text: data[0].answer_text,
-			loName: data[0].lo_name,
-			questionText: data[0].question_text,
-			score: data[0].score,
-			feedback: data[0].feedback,
-			nextSteps: data[0].next_steps,
-		};
 	});
 
 const loadLessonArgs = z.object({ answerId: z.number(), step: z.number() });
@@ -428,4 +389,60 @@ export const getChaptersByTitle = createServerFn({ method: "GET" })
 				name: c.name,
 			})),
 		};
+	});
+
+interface LOQuestion {
+	lo_id: number;
+	lo_name: string;
+	lo_description: string;
+	question_id: number | null;
+	question_text: string;
+	type: "short_answer" | "multiple_choice";
+	options: string[] | null;
+	correct_option: number | null;
+	answer_id: number | null;
+	answer_text: string | null;
+	selected_option: number | null;
+	is_correct: boolean | null;
+	score: number | null;
+	feedback: string | null;
+	next_steps: string[] | null;
+}
+export const loadLOQuestions = createServerFn({ method: "GET" })
+	.validator((data: { loId: number }) => data.loId)
+	.handler(async ({ data: loId }) => {
+		const data: LOQuestion[] = await sql`
+			SELECT 
+				lo.id lo_id, lo.name lo_name,
+				q.id question_id, q.text question_text, q.type, q.options, q.correct_option,
+				a.id answer_id, a.answer_text, a.selected_option, a.is_correct, a.score, a.feedback, a.next_steps
+			FROM learning_objectives lo
+			LEFT JOIN questions q ON lo.id = q.lo_id
+			LEFT JOIN answers a ON q.id = a.question_id
+			WHERE lo.id = ${loId}
+			ORDER BY q.id ASC
+		`;
+
+		if (!data[0]) {
+			console.error("loadLOQuestions: Learning objective not found");
+			return { questions: [], lo: null };
+		}
+		const lo = { id: data[0].lo_id, name: data[0].lo_name };
+		const questions = data[0].question_id
+			? data.map((d) => ({
+					id: d.question_id ?? -1,
+					text: d.question_text,
+					type: d.type,
+					options: d.options,
+					correctOption: d.correct_option,
+					answerId: d.answer_id,
+					answerText: d.answer_text,
+					selectedOption: d.selected_option,
+					isCorrect: d.is_correct,
+					score: d.score,
+					feedback: d.feedback,
+					nextSteps: d.next_steps,
+				}))
+			: await getQuestions(loId);
+		return { questions, lo };
 	});

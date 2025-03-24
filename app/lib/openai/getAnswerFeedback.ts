@@ -13,11 +13,20 @@ const FeedbackEvent = z.object({
 	}),
 });
 
-export default async function getAnswerFeedback(answerId: number) {
+interface AnswerFeedback {
+	answerId: number;
+	text: string;
+	score: number | null;
+	feedback: string | null;
+	nextSteps: string[];
+}
+export default async function getAnswerFeedback(
+	answerId: number,
+): Promise<AnswerFeedback | null> {
 	const session = await getSession(getCookie("aitSession"));
 	if (!session) {
 		console.error("Cannot get answer feedback: No session found");
-		return { answer: null, feedback: null };
+		return null;
 	}
 
 	const result = await sql`

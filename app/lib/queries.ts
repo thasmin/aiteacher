@@ -1,7 +1,7 @@
 import {
-	loadAnswer,
 	loadFlashcards,
 	loadLO,
+	loadLOQuestions,
 	loadLOs,
 	loadLesson,
 	loadTitle,
@@ -29,12 +29,12 @@ export const flashcardsQueryOptions = (answerId: number) => ({
 	queryFn: () => loadFlashcards({ data: { answerId } }),
 });
 
-export const answerQueryOptions = (answerId: number) => ({
-	queryKey: ["answer", answerId],
-	queryFn: () => loadAnswer({ data: answerId }),
-});
-
 export const lessonQueryOptions = (answerId: number, step: number) => ({
 	queryKey: ["lesson", answerId, step],
 	queryFn: () => loadLesson({ data: { answerId, step } }),
+});
+
+export const loQuestionsQueryOptions = (loId: number) => ({
+	queryKey: ["lo", loId, "questions"],
+	queryFn: () => loadLOQuestions({ data: { loId } }),
 });
