@@ -6,6 +6,7 @@ import nodemailer from "nodemailer";
 import type SMTPConnection from "nodemailer/lib/smtp-connection";
 import { z } from "zod";
 import { getDBLesson } from "./db/lesson";
+import createEvaluation from "./openai/createEvaluation";
 import getAnswerFeedback from "./openai/getAnswerFeedback";
 import getFlashcards from "./openai/getFlashcards";
 import getLesson from "./openai/getLesson";
@@ -91,39 +92,35 @@ interface IndexData {
 	lo_id: number;
 	lo_name: string;
 	lo_description: string;
-	question_id: number | null;
-	answer_id: number | null;
 	score: number | null;
+	next_steps: string | null;
 }
 const loadLOsArgs = z.object({
 	chapterId: z.number(),
 });
 export const loadLOs = createServerFn({ method: "GET" })
-	.validator((data: unknown) => loadLOsArgs.parse(data))
+	.validator(loadLOsArgs)
 	.handler(async (ctx) => {
 		const session = await getSession(getCookie("aitSession"));
 		if (!session) return [];
 		const data: IndexData[] = await sql`
-	WITH scores AS (
-    SELECT a.id answer_id, question_id, lo_id, score
-		FROM answers a JOIN questions q ON a.question_id = q.id
-    ORDER BY a.id DESC
-		LIMIT 1
-  )
-  SELECT lo.id lo_id, lo.name lo_name, lo.description lo_description, scores.question_id, scores.answer_id, scores.score
+	WITH evals AS (
+		SELECT DISTINCT ON (lo_id) id, lo_id, score, next_steps
+		FROM evaluations WHERE user_id = ${session.userId} ORDER BY lo_id, id DESC
+	)
+  SELECT lo.id lo_id, lo.name lo_name, lo.description lo_description, e.score, e.next_steps
     FROM chapters c
     JOIN learning_objectives lo on lo.chapter_id = c.id
-    LEFT JOIN scores ON scores.lo_id = lo.id
-    WHERE chapter_id = ${ctx.data.chapterId} AND lo.user_id = ${session.userId}
-    ORDER BY lo.id
-		`;
+		LEFT JOIN evals e ON e.lo_id = lo.id
+    WHERE chapter_id = ${ctx.data.chapterId}
+    ORDER BY lo.id, e.id DESC`;
 		return data.map((d) => ({
 			id: d.lo_id,
 			chapterId: ctx.data.chapterId,
 			name: d.lo_name,
 			description: d.lo_description,
-			answerId: d.answer_id,
 			score: d.score,
+			nextSteps: JSON.parse(d.next_steps ?? "[]"),
 		}));
 	});
 
@@ -161,7 +158,8 @@ export const loadLO = createServerFn({ method: "GET" })
 				a.id answer_id, a.score,
 				(SELECT COUNT(l.id) FROM lessons l WHERE l.answer_id = a.id) num_lessons
 			FROM learning_objectives lo
-			LEFT JOIN questions q ON lo.id = q.lo_id
+			LEFT JOIN evaluations e on lo.id = e.lo_id
+			LEFT JOIN questions q ON e.id = q.eval_id
 			LEFT JOIN answers a ON q.id = a.question_id
 			WHERE lo.id = ${loId}
 			ORDER BY q.id DESC, a.id DESC
@@ -230,6 +228,11 @@ export const loadLO = createServerFn({ method: "GET" })
 		},
 	);
 
+interface QuestionData {
+	type: "multiple_choice" | "short_answer";
+	correct_option?: number;
+}
+
 // TODO: validate that mutiple questions have numeric answers
 const answerQuestionArgs = z.array(
 	z.object({
@@ -241,15 +244,14 @@ export const answerQuestions = createServerFn({ method: "POST" })
 	.validator(answerQuestionArgs)
 	.handler(async ({ data: answers }) => {
 		const session = await getSession(getCookie("aitSession"));
-		if (!session) {
-			console.error("No session found");
-			return null;
-		}
+		if (!session) throw new Error("No session found");
 
-		interface QuestionData {
-			type: "multiple_choice" | "short_answer";
-			correct_option?: number;
-		}
+		const evalIds =
+			await sql`SELECT DISTINCT eval_id FROM questions WHERE id IN ${sql(answers.map((a) => a.questionId))}`;
+		if (evalIds.length !== 1)
+			throw new Error("All questions must be part of the same evaluation");
+		const evalId = evalIds[0].eval_id;
+
 		const answerIds = await Promise.all(
 			answers.map(async (answer) => {
 				const questionData: QuestionData[] =
@@ -281,7 +283,11 @@ export const answerQuestions = createServerFn({ method: "POST" })
 				return result[0].id;
 			}),
 		);
-		await Promise.all(answerIds.map(getAnswerFeedback));
+		const answerRows = await Promise.all(answerIds.map(getAnswerFeedback));
+		await createEvaluation(
+			evalId,
+			answerRows.filter((a) => a !== null),
+		);
 	});
 
 export const loadFlashcards = createServerFn({ method: "GET" })
@@ -406,7 +412,6 @@ interface LOQuestion {
 	is_correct: boolean | null;
 	score: number | null;
 	feedback: string | null;
-	next_steps: string[] | null;
 }
 export const loadLOQuestions = createServerFn({ method: "GET" })
 	.validator((data: { loId: number }) => data.loId)
@@ -415,18 +420,17 @@ export const loadLOQuestions = createServerFn({ method: "GET" })
 			SELECT 
 				lo.id lo_id, lo.name lo_name,
 				q.id question_id, q.text question_text, q.type, q.options, q.correct_option,
-				a.id answer_id, a.answer_text, a.selected_option, a.is_correct, a.score, a.feedback, a.next_steps
+				a.id answer_id, a.answer_text, a.selected_option, a.is_correct, a.score, a.feedback
 			FROM learning_objectives lo
-			LEFT JOIN questions q ON lo.id = q.lo_id
+			LEFT JOIN evaluations e on lo.id = e.lo_id
+			LEFT JOIN questions q ON e.id = q.eval_id
 			LEFT JOIN answers a ON q.id = a.question_id
 			WHERE lo.id = ${loId}
 			ORDER BY q.id ASC
 		`;
 
-		if (!data[0]) {
-			console.error("loadLOQuestions: Learning objective not found");
-			return { questions: [], lo: null };
-		}
+		if (!data[0])
+			throw new Error("loadLOQuestions: Learning objective not found");
 		const lo = { id: data[0].lo_id, name: data[0].lo_name };
 		const questions = data[0].question_id
 			? data.map((d) => ({
@@ -436,13 +440,23 @@ export const loadLOQuestions = createServerFn({ method: "GET" })
 					options: d.options,
 					correctOption: d.correct_option,
 					answerId: d.answer_id,
-					answerText: d.answer_text,
+					answerText:
+						d.type === "short_answer"
+							? d.answer_text
+							: d.options?.[d.selected_option ?? 0],
 					selectedOption: d.selected_option,
 					isCorrect: d.is_correct,
 					score: d.score,
 					feedback: d.feedback,
-					nextSteps: d.next_steps,
 				}))
-			: await getQuestions(loId);
+			: (await getQuestions(loId)).map((q) => ({
+					...q,
+					answerId: null,
+					answerText: null,
+					selectedOption: null,
+					isCorrect: null,
+					score: null,
+					feedback: null,
+				}));
 		return { questions, lo };
 	});

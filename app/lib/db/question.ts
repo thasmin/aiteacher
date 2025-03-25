@@ -31,7 +31,8 @@ export async function getDBQuestions(loId: number) {
 			a.id answer_id, a.answer_text, a.selected_option, a.is_correct, a.feedback, a.score,
 			c.num chapter_num, c.name chapter_name, t.id title_id, t.name title_name, t.author author
 		FROM learning_objectives lo
-		LEFT JOIN questions q ON lo.id = q.lo_id
+		LEFT JOIN evaluations e on lo.id = e.lo_id
+		LEFT JOIN questions q ON e.id = q.eval_id
 		LEFT JOIN answers a ON q.id = a.question_id
 		JOIN chapters c ON lo.chapter_id = c.id
 		JOIN titles t ON c.title_id = t.id

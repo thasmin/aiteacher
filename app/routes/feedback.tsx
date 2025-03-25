@@ -4,7 +4,8 @@ import { Suspense } from "react";
 import { z } from "zod";
 import AnswerQuestion from "../components/AnswerQuestion";
 import Layout from "../components/Layout";
-import { loQuestionsQueryOptions, titleQueryOptions } from "../lib/queries";
+import { titleQueryOptions } from "../lib/queries";
+import loadLOAnswers from "../lib/serverFns/loadLOAnswers";
 
 const qsSchema = z.object({ loId: z.number() });
 export const Route = createFileRoute("/feedback")({
@@ -14,15 +15,20 @@ export const Route = createFileRoute("/feedback")({
 	loader: async ({ context: { queryClient, session }, deps: { loId } }) => {
 		if (!session) throw redirect({ href: "/login" });
 		queryClient.ensureQueryData(titleQueryOptions(session.chapterId));
-		queryClient.ensureQueryData(loQuestionsQueryOptions(loId));
+		queryClient.ensureQueryData(loAnswersQueryOptions(loId));
 	},
+});
+
+export const loAnswersQueryOptions = (loId: number) => ({
+	queryKey: ["lo", loId, "questions"],
+	queryFn: () => loadLOAnswers({ data: { loId } }),
 });
 
 function RouteComponent() {
 	const { session } = Route.parentRoute.useLoaderData();
 	const titleQuery = useSuspenseQuery(titleQueryOptions(session?.chapterId));
 	const { loId } = Route.useSearch();
-	const loQuery = useSuspenseQuery(loQuestionsQueryOptions(loId));
+	const loQuery = useSuspenseQuery(loAnswersQueryOptions(loId));
 	return (
 		<Layout>
 			<Suspense fallback={<div>Loading...</div>}>
@@ -34,10 +40,38 @@ function RouteComponent() {
 				</h2>
 			</Suspense>
 			<div>Learning Objective: {loQuery.data?.lo?.name}</div>
-			{loQuery.data.questions.map((q) => (
-				<div key={q.id}>
-					<div>Question: {q.text}</div>
-					{<AnswerQuestion answer={q} />}
+
+			<div className="flex flex-wrap">
+				{loQuery.data.questions.map((q) => (
+					<AnswerQuestion
+						key={q.id}
+						answer={{
+							type: q.type,
+							questionText: q.text,
+							answerText: q.answerText,
+							score: q.score,
+							feedback: q.feedback,
+						}}
+					/>
+				))}
+			</div>
+
+			<h2 className="mt-2 text-2xl">Next Steps</h2>
+			<div>
+				{/*
+				<Link
+					to="/flashcards"
+					search={{ answerId: answer.answerId }}
+					className="border rounded p-1"
+				>
+					View Flashcards
+				</Link>
+				*/}
+			</div>
+
+			{loQuery.data.lo.nextSteps.map((step, index) => (
+				<div key={index} className="p-2 prose max-w-3xl">
+					{step}
 				</div>
 			))}
 		</Layout>

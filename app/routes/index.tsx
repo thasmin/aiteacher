@@ -20,6 +20,7 @@ function Home() {
 	const titleQuery = useSuspenseQuery(titleQueryOptions(session?.chapterId));
 	const losQuery = useSuspenseQuery(losQueryOptions(session?.chapterId));
 	if (!session) return null;
+	console.log(losQuery.data);
 	return (
 		<Layout>
 			<Suspense fallback={<div>Loading...</div>}>

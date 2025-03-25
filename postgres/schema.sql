@@ -11,10 +11,18 @@ CREATE TABLE chapters(
 CREATE TABLE learning_objectives(
   id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   chapter_id integer NOT NULL,
-  user_id integer NOT NULL,
   name text NOT NULL,
   description text NOT NULL,
   FOREIGN KEY(chapter_id) REFERENCES chapters(id)
+);
+CREATE TABLE evaluations(
+  id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  lo_id integer NOT NULL,
+  user_id integer NOT NULL,
+  score integer,
+  next_steps jsonb NOT NULL DEFAULT '[]',
+  FOREIGN KEY(lo_id) REFERENCES learning_objectives(id),
+  CONSTRAINT valid_score CHECK (score >= 0 AND score <= 100),
 );
 CREATE TABLE questions(
   id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -31,7 +39,6 @@ CREATE TABLE questions(
     (type = 'short_answer' AND (options IS NULL AND correct_option IS NULL))
   )
 );
-
 CREATE TABLE answers(
   id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   question_id integer NOT NULL,
@@ -41,7 +48,6 @@ CREATE TABLE answers(
   is_correct BOOLEAN NULL,
   score integer,
   feedback text,
-  next_steps jsonb,
   FOREIGN KEY(question_id) REFERENCES questions(id),
   CONSTRAINT valid_answer CHECK (
     (answer_text IS NOT NULL AND selected_option IS NULL AND is_correct IS NULL) OR
@@ -143,13 +149,13 @@ CREATE TABLE IF NOT EXISTS files (
   created_at timestamptz DEFAULT CURRENT_TIMESTAMP
 );
 
-INSERT INTO titles(name, author) VALUES('Harry Potter and the Sorcerer''s Stone', 'J.K. Rowling');
-INSERT INTO chapters(title_id, num, name) SELECT id, 1, 'The Boy Who Lived' FROM titles; INSERT INTO learning_objectives( chapter_id, user_id, name, description) VALUES (1, 1, 'Understanding the Ordinary World', 'Students will analyze the normal life of the Dursleys and how it contrasts with the magical world.');
-INSERT INTO learning_objectives(chapter_id, user_id, name, description) VALUES (1, 1, 'Character Introduction', 'Students will identify and describe the main characters introduced in this chapter, including Mr. and Mrs. Dursley, and their views on magic.');
-INSERT INTO learning_objectives(chapter_id, user_id, name, description) VALUES (1, 1, 'Theme of Normalcy vs. Magic', 'Students will explore the theme of normalcy and the Dursleys'' fear of anything abnormal or magical.');
-INSERT INTO learning_objectives(chapter_id, user_id, name, description) VALUES (1, 1, 'Foreshadowing', 'Students will recognize foreshadowing elements that set the stage for Harry''s significance and the mysterious events happening around Privet Drive.');
-INSERT INTO learning_objectives(chapter_id, user_id, name, description) VALUES (1, 1, 'Setting the Tone', 'Students will evaluate how the author establishes the tone of the story and foreshadows the magical events to come through the descriptions of the Dursleys'' day.');
-INSERT INTO learning_objectives(chapter_id, user_id, name, description) VALUES (1, 1, 'Plot Development', 'Students will discuss how the introduction of magical elements incrementally builds intrigue and prepares the reader for the fantasy elements of the story.');
+-- INSERT INTO titles(name, author) VALUES('Harry Potter and the Sorcerer''s Stone', 'J.K. Rowling');
+-- INSERT INTO chapters(title_id, num, name) SELECT id, 1, 'The Boy Who Lived' FROM titles; INSERT INTO learning_objectives( chapter_id, user_id, name, description) VALUES (1, 1, 'Understanding the Ordinary World', 'Students will analyze the normal life of the Dursleys and how it contrasts with the magical world.');
+-- INSERT INTO learning_objectives(chapter_id, user_id, name, description) VALUES (1, 1, 'Character Introduction', 'Students will identify and describe the main characters introduced in this chapter, including Mr. and Mrs. Dursley, and their views on magic.');
+-- INSERT INTO learning_objectives(chapter_id, user_id, name, description) VALUES (1, 1, 'Theme of Normalcy vs. Magic', 'Students will explore the theme of normalcy and the Dursleys'' fear of anything abnormal or magical.');
+-- INSERT INTO learning_objectives(chapter_id, user_id, name, description) VALUES (1, 1, 'Foreshadowing', 'Students will recognize foreshadowing elements that set the stage for Harry''s significance and the mysterious events happening around Privet Drive.');
+-- INSERT INTO learning_objectives(chapter_id, user_id, name, description) VALUES (1, 1, 'Setting the Tone', 'Students will evaluate how the author establishes the tone of the story and foreshadows the magical events to come through the descriptions of the Dursleys'' day.');
+-- INSERT INTO learning_objectives(chapter_id, user_id, name, description) VALUES (1, 1, 'Plot Development', 'Students will discuss how the introduction of magical elements incrementally builds intrigue and prepares the reader for the fantasy elements of the story.');
 
 -- INSERT INTO titles( name, author) VALUES('Principles of Economics 3e', 'OpenStax');
 -- INSERT INTO chapters(title_id, num, name) SELECT id, 1, 'Welcome to Economics!' FROM titles t WHERE t.name = 'Principles of Economics 3e';

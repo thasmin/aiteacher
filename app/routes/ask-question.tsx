@@ -5,12 +5,13 @@ import { Suspense, useState } from "react";
 import { z } from "zod";
 import AskQuestion from "../components/AskQuestion";
 import Layout from "../components/Layout";
-import {
-	loQueryOptions,
-	loQuestionsQueryOptions,
-	titleQueryOptions,
-} from "../lib/queries";
-import { answerQuestions } from "../lib/serverFns";
+import { loQueryOptions, titleQueryOptions } from "../lib/queries";
+import { answerQuestions, loadLOQuestions } from "../lib/serverFns";
+
+const loQuestionsQueryOptions = (loId: number) => ({
+	queryKey: ["lo", loId, "questions"],
+	queryFn: () => loadLOQuestions({ data: { loId } }),
+});
 
 const qsSchema = z.object({ loId: z.number() });
 export const Route = createFileRoute("/ask-question")({

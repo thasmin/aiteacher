@@ -37,7 +37,8 @@ export async function getDBLesson(answerId: number, step: number) {
 		l.id lesson_id, l.text lesson_text
 		FROM answers a
 		JOIN questions q ON a.question_id = q.id
-		JOIN learning_objectives lo on q.lo_id = lo.id
+		JOIN evaluations e on q.eval_id = e.id
+		JOIN learning_objectives lo on e.lo_id = lo.id
 		JOIN chapters c ON lo.chapter_id = c.id
 		JOIN titles t ON c.title_id = t.id
 		LEFT JOIN lessons l ON a.id = l.answer_id AND step = ${step}

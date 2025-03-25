@@ -1,7 +1,6 @@
 import {
 	loadFlashcards,
 	loadLO,
-	loadLOQuestions,
 	loadLOs,
 	loadLesson,
 	loadTitle,
@@ -32,9 +31,4 @@ export const flashcardsQueryOptions = (answerId: number) => ({
 export const lessonQueryOptions = (answerId: number, step: number) => ({
 	queryKey: ["lesson", answerId, step],
 	queryFn: () => loadLesson({ data: { answerId, step } }),
-});
-
-export const loQuestionsQueryOptions = (loId: number) => ({
-	queryKey: ["lo", loId, "questions"],
-	queryFn: () => loadLOQuestions({ data: { loId } }),
 });

@@ -43,16 +43,13 @@ export default async function getLOs(chapterId: number): Promise<LO[] | null> {
 		return null;
 	}
 
-	/*
-  // uncomment to prevent learning objectives from changing
-	if (chapter[0].loId) {
-		return chapter.map((c) => ({
+	if (chapters[0].loId) {
+		return chapters.map((c) => ({
 			loId: c.loId,
 			loName: c.loName,
 			loDescription: c.loDescription,
 		}));
 	}
-  */
 
 	const { titleId, titleName, author, num } = chapters[0];
 	const chapterContent = await getChapterContent({ titleId, num });
@@ -74,13 +71,13 @@ export default async function getLOs(chapterId: number): Promise<LO[] | null> {
 	}
 
 	const ret = sql.begin(async (tx) => {
-		await tx`DELETE FROM learning_objectives WHERE chapter_id = ${chapterId} and user_id = ${session.userId}`;
+		await tx`DELETE FROM learning_objectives WHERE chapter_id = ${chapterId}`;
 		return Promise.all([
 			parsed.data.learningObjectives.map(
 				(lo) =>
 					tx`
-						INSERT INTO learning_objectives(user_id, chapter_id, name, description)
-						VALUES(${session.userId}, ${chapterId}, ${lo.name}, ${lo.description})
+						INSERT INTO learning_objectives(chapter_id, name, description)
+						VALUES(${chapterId}, ${lo.name}, ${lo.description})
 					`,
 			),
 		]);

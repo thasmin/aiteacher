@@ -11,8 +11,8 @@ interface LO {
 	chapterId: number;
 	name: string;
 	description: string;
-	answerId: number | null;
 	score: number | null;
+	nextSteps: string[];
 }
 
 const loadNewLOs = createServerFn({ method: "POST" })
@@ -62,22 +62,21 @@ export default function LoList({ chapterId, los }: Props) {
 								<p>{lo.description}</p>
 							</td>
 							<td className="text-center">{scoreToGrade(lo.score)}</td>
-							<td>
-								{lo.answerId ? (
+							<td className="flex gap-2">
+								<Link
+									className="border rounded p-1"
+									to="/ask-question"
+									search={{ loId: lo.id }}
+								>
+									Test
+								</Link>
+								{lo.nextSteps.length > 0 && (
 									<Link
 										className="border rounded p-1"
 										to="/feedback"
 										search={{ loId: lo.id }}
 									>
-										Learn
-									</Link>
-								) : (
-									<Link
-										className="border rounded p-1"
-										to="/ask-question"
-										search={{ loId: lo.id }}
-									>
-										Learn
+										Review
 									</Link>
 								)}
 							</td>
