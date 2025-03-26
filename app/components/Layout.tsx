@@ -81,15 +81,12 @@ const Layout = ({ children }: Props) => {
 					<Link to="/titles" className="border rounded p-1">
 						Titles
 					</Link>
-					<Link to="/resources" className="border rounded p-1">
-						Resources
-					</Link>
 					<Suspense fallback={<div>Loading...</div>}>
 						<UserSection user={userQuery.data.user} />
 					</Suspense>
 				</nav>
 			</header>
-			<main className="p-4">{children}</main>
+			<main className="p-4 flex-1">{children}</main>
 			<footer className="p-4">
 				<p>Copyright © 2025 Axelby</p>
 			</footer>

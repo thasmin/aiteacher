@@ -228,7 +228,7 @@ export function ResourceList({
 													: "Unknown Resource"}
 										</div>
 										<Link
-											to="/resource/$id/sections"
+											to="/admin/resource/$id/sections"
 											params={{ id: resource.resourceId }}
 										>
 											{resource.numSections} sections

@@ -1,11 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, createFileRoute } from "@tanstack/react-router";
-import Layout from "../components/Layout";
-import { PDFSearch } from "../components/PDFSearch";
-import { ResourceList } from "../components/ResourceList";
-import { loadUser } from "../lib/serverFns";
+import Layout from "../../components/Layout";
+import { PDFSearch } from "../../components/PDFSearch";
+import { ResourceList } from "../../components/ResourceList";
+import { loadUser } from "../../lib/serverFns";
 
-export const Route = createFileRoute("/resources")({
+export const Route = createFileRoute("/admin/resources")({
 	component: FilesPage,
 });
 
@@ -69,7 +69,7 @@ function FilesPage() {
 				<div className="flex justify-between items-center mb-4">
 					<div className="flex justify-between items-center w-full">
 						<h1 className="text-2xl font-bold">Resources & File Management</h1>
-						<Link to="/resources/upload" className="rounded border p-1">
+						<Link to="/admin/resources/upload" className="rounded border p-1">
 							Upload
 						</Link>
 					</div>

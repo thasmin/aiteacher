@@ -12,7 +12,6 @@
 
 import { Route as rootRoute } from './routes/__root'
 import { Route as TitlesImport } from './routes/titles'
-import { Route as ResourcesImport } from './routes/resources'
 import { Route as NewQuestionImport } from './routes/new-question'
 import { Route as LogoutImport } from './routes/logout'
 import { Route as LoginImport } from './routes/login'
@@ -21,24 +20,20 @@ import { Route as FeedbackImport } from './routes/feedback'
 import { Route as AskQuestionImport } from './routes/ask-question'
 import { Route as IndexImport } from './routes/index'
 import { Route as AdminIndexImport } from './routes/admin/index'
-import { Route as ResourcesUploadImport } from './routes/resources_.upload'
 import { Route as MagicCodeImport } from './routes/magic.$code'
 import { Route as AuthGooglecallbackImport } from './routes/auth/googlecallback'
 import { Route as AuthFbcallbackImport } from './routes/auth/fbcallback'
 import { Route as AdminUsersImport } from './routes/admin/users'
-import { Route as ResourceIdSectionsImport } from './routes/resource.$id.sections'
+import { Route as AdminResourcesImport } from './routes/admin/resources'
+import { Route as AdminLosImport } from './routes/admin/los'
+import { Route as AdminResourcesUploadImport } from './routes/admin/resources_.upload'
+import { Route as AdminResourceIdSectionsImport } from './routes/admin/resource.$id.sections'
 
 // Create/Update Routes
 
 const TitlesRoute = TitlesImport.update({
   id: '/titles',
   path: '/titles',
-  getParentRoute: () => rootRoute,
-} as any)
-
-const ResourcesRoute = ResourcesImport.update({
-  id: '/resources',
-  path: '/resources',
   getParentRoute: () => rootRoute,
 } as any)
 
@@ -90,12 +85,6 @@ const AdminIndexRoute = AdminIndexImport.update({
   getParentRoute: () => rootRoute,
 } as any)
 
-const ResourcesUploadRoute = ResourcesUploadImport.update({
-  id: '/resources_/upload',
-  path: '/resources/upload',
-  getParentRoute: () => rootRoute,
-} as any)
-
 const MagicCodeRoute = MagicCodeImport.update({
   id: '/magic/$code',
   path: '/magic/$code',
@@ -120,9 +109,27 @@ const AdminUsersRoute = AdminUsersImport.update({
   getParentRoute: () => rootRoute,
 } as any)
 
-const ResourceIdSectionsRoute = ResourceIdSectionsImport.update({
-  id: '/resource/$id/sections',
-  path: '/resource/$id/sections',
+const AdminResourcesRoute = AdminResourcesImport.update({
+  id: '/admin/resources',
+  path: '/admin/resources',
+  getParentRoute: () => rootRoute,
+} as any)
+
+const AdminLosRoute = AdminLosImport.update({
+  id: '/admin/los',
+  path: '/admin/los',
+  getParentRoute: () => rootRoute,
+} as any)
+
+const AdminResourcesUploadRoute = AdminResourcesUploadImport.update({
+  id: '/admin/resources_/upload',
+  path: '/admin/resources/upload',
+  getParentRoute: () => rootRoute,
+} as any)
+
+const AdminResourceIdSectionsRoute = AdminResourceIdSectionsImport.update({
+  id: '/admin/resource/$id/sections',
+  path: '/admin/resource/$id/sections',
   getParentRoute: () => rootRoute,
 } as any)
 
@@ -179,18 +186,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof NewQuestionImport
       parentRoute: typeof rootRoute
     }
-    '/resources': {
-      id: '/resources'
-      path: '/resources'
-      fullPath: '/resources'
-      preLoaderRoute: typeof ResourcesImport
-      parentRoute: typeof rootRoute
-    }
     '/titles': {
       id: '/titles'
       path: '/titles'
       fullPath: '/titles'
       preLoaderRoute: typeof TitlesImport
+      parentRoute: typeof rootRoute
+    }
+    '/admin/los': {
+      id: '/admin/los'
+      path: '/admin/los'
+      fullPath: '/admin/los'
+      preLoaderRoute: typeof AdminLosImport
+      parentRoute: typeof rootRoute
+    }
+    '/admin/resources': {
+      id: '/admin/resources'
+      path: '/admin/resources'
+      fullPath: '/admin/resources'
+      preLoaderRoute: typeof AdminResourcesImport
       parentRoute: typeof rootRoute
     }
     '/admin/users': {
@@ -221,13 +235,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MagicCodeImport
       parentRoute: typeof rootRoute
     }
-    '/resources_/upload': {
-      id: '/resources_/upload'
-      path: '/resources/upload'
-      fullPath: '/resources/upload'
-      preLoaderRoute: typeof ResourcesUploadImport
-      parentRoute: typeof rootRoute
-    }
     '/admin/': {
       id: '/admin/'
       path: '/admin'
@@ -235,11 +242,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminIndexImport
       parentRoute: typeof rootRoute
     }
-    '/resource/$id/sections': {
-      id: '/resource/$id/sections'
-      path: '/resource/$id/sections'
-      fullPath: '/resource/$id/sections'
-      preLoaderRoute: typeof ResourceIdSectionsImport
+    '/admin/resources_/upload': {
+      id: '/admin/resources_/upload'
+      path: '/admin/resources/upload'
+      fullPath: '/admin/resources/upload'
+      preLoaderRoute: typeof AdminResourcesUploadImport
+      parentRoute: typeof rootRoute
+    }
+    '/admin/resource/$id/sections': {
+      id: '/admin/resource/$id/sections'
+      path: '/admin/resource/$id/sections'
+      fullPath: '/admin/resource/$id/sections'
+      preLoaderRoute: typeof AdminResourceIdSectionsImport
       parentRoute: typeof rootRoute
     }
   }
@@ -255,15 +269,16 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/logout': typeof LogoutRoute
   '/new-question': typeof NewQuestionRoute
-  '/resources': typeof ResourcesRoute
   '/titles': typeof TitlesRoute
+  '/admin/los': typeof AdminLosRoute
+  '/admin/resources': typeof AdminResourcesRoute
   '/admin/users': typeof AdminUsersRoute
   '/auth/fbcallback': typeof AuthFbcallbackRoute
   '/auth/googlecallback': typeof AuthGooglecallbackRoute
   '/magic/$code': typeof MagicCodeRoute
-  '/resources/upload': typeof ResourcesUploadRoute
   '/admin': typeof AdminIndexRoute
-  '/resource/$id/sections': typeof ResourceIdSectionsRoute
+  '/admin/resources/upload': typeof AdminResourcesUploadRoute
+  '/admin/resource/$id/sections': typeof AdminResourceIdSectionsRoute
 }
 
 export interface FileRoutesByTo {
@@ -274,15 +289,16 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/logout': typeof LogoutRoute
   '/new-question': typeof NewQuestionRoute
-  '/resources': typeof ResourcesRoute
   '/titles': typeof TitlesRoute
+  '/admin/los': typeof AdminLosRoute
+  '/admin/resources': typeof AdminResourcesRoute
   '/admin/users': typeof AdminUsersRoute
   '/auth/fbcallback': typeof AuthFbcallbackRoute
   '/auth/googlecallback': typeof AuthGooglecallbackRoute
   '/magic/$code': typeof MagicCodeRoute
-  '/resources/upload': typeof ResourcesUploadRoute
   '/admin': typeof AdminIndexRoute
-  '/resource/$id/sections': typeof ResourceIdSectionsRoute
+  '/admin/resources/upload': typeof AdminResourcesUploadRoute
+  '/admin/resource/$id/sections': typeof AdminResourceIdSectionsRoute
 }
 
 export interface FileRoutesById {
@@ -294,15 +310,16 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/logout': typeof LogoutRoute
   '/new-question': typeof NewQuestionRoute
-  '/resources': typeof ResourcesRoute
   '/titles': typeof TitlesRoute
+  '/admin/los': typeof AdminLosRoute
+  '/admin/resources': typeof AdminResourcesRoute
   '/admin/users': typeof AdminUsersRoute
   '/auth/fbcallback': typeof AuthFbcallbackRoute
   '/auth/googlecallback': typeof AuthGooglecallbackRoute
   '/magic/$code': typeof MagicCodeRoute
-  '/resources_/upload': typeof ResourcesUploadRoute
   '/admin/': typeof AdminIndexRoute
-  '/resource/$id/sections': typeof ResourceIdSectionsRoute
+  '/admin/resources_/upload': typeof AdminResourcesUploadRoute
+  '/admin/resource/$id/sections': typeof AdminResourceIdSectionsRoute
 }
 
 export interface FileRouteTypes {
@@ -315,15 +332,16 @@ export interface FileRouteTypes {
     | '/login'
     | '/logout'
     | '/new-question'
-    | '/resources'
     | '/titles'
+    | '/admin/los'
+    | '/admin/resources'
     | '/admin/users'
     | '/auth/fbcallback'
     | '/auth/googlecallback'
     | '/magic/$code'
-    | '/resources/upload'
     | '/admin'
-    | '/resource/$id/sections'
+    | '/admin/resources/upload'
+    | '/admin/resource/$id/sections'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -333,15 +351,16 @@ export interface FileRouteTypes {
     | '/login'
     | '/logout'
     | '/new-question'
-    | '/resources'
     | '/titles'
+    | '/admin/los'
+    | '/admin/resources'
     | '/admin/users'
     | '/auth/fbcallback'
     | '/auth/googlecallback'
     | '/magic/$code'
-    | '/resources/upload'
     | '/admin'
-    | '/resource/$id/sections'
+    | '/admin/resources/upload'
+    | '/admin/resource/$id/sections'
   id:
     | '__root__'
     | '/'
@@ -351,15 +370,16 @@ export interface FileRouteTypes {
     | '/login'
     | '/logout'
     | '/new-question'
-    | '/resources'
     | '/titles'
+    | '/admin/los'
+    | '/admin/resources'
     | '/admin/users'
     | '/auth/fbcallback'
     | '/auth/googlecallback'
     | '/magic/$code'
-    | '/resources_/upload'
     | '/admin/'
-    | '/resource/$id/sections'
+    | '/admin/resources_/upload'
+    | '/admin/resource/$id/sections'
   fileRoutesById: FileRoutesById
 }
 
@@ -371,15 +391,16 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   LogoutRoute: typeof LogoutRoute
   NewQuestionRoute: typeof NewQuestionRoute
-  ResourcesRoute: typeof ResourcesRoute
   TitlesRoute: typeof TitlesRoute
+  AdminLosRoute: typeof AdminLosRoute
+  AdminResourcesRoute: typeof AdminResourcesRoute
   AdminUsersRoute: typeof AdminUsersRoute
   AuthFbcallbackRoute: typeof AuthFbcallbackRoute
   AuthGooglecallbackRoute: typeof AuthGooglecallbackRoute
   MagicCodeRoute: typeof MagicCodeRoute
-  ResourcesUploadRoute: typeof ResourcesUploadRoute
   AdminIndexRoute: typeof AdminIndexRoute
-  ResourceIdSectionsRoute: typeof ResourceIdSectionsRoute
+  AdminResourcesUploadRoute: typeof AdminResourcesUploadRoute
+  AdminResourceIdSectionsRoute: typeof AdminResourceIdSectionsRoute
 }
 
 const rootRouteChildren: RootRouteChildren = {
@@ -390,15 +411,16 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   LogoutRoute: LogoutRoute,
   NewQuestionRoute: NewQuestionRoute,
-  ResourcesRoute: ResourcesRoute,
   TitlesRoute: TitlesRoute,
+  AdminLosRoute: AdminLosRoute,
+  AdminResourcesRoute: AdminResourcesRoute,
   AdminUsersRoute: AdminUsersRoute,
   AuthFbcallbackRoute: AuthFbcallbackRoute,
   AuthGooglecallbackRoute: AuthGooglecallbackRoute,
   MagicCodeRoute: MagicCodeRoute,
-  ResourcesUploadRoute: ResourcesUploadRoute,
   AdminIndexRoute: AdminIndexRoute,
-  ResourceIdSectionsRoute: ResourceIdSectionsRoute,
+  AdminResourcesUploadRoute: AdminResourcesUploadRoute,
+  AdminResourceIdSectionsRoute: AdminResourceIdSectionsRoute,
 }
 
 export const routeTree = rootRoute
@@ -418,15 +440,16 @@ export const routeTree = rootRoute
         "/login",
         "/logout",
         "/new-question",
-        "/resources",
         "/titles",
+        "/admin/los",
+        "/admin/resources",
         "/admin/users",
         "/auth/fbcallback",
         "/auth/googlecallback",
         "/magic/$code",
-        "/resources_/upload",
         "/admin/",
-        "/resource/$id/sections"
+        "/admin/resources_/upload",
+        "/admin/resource/$id/sections"
       ]
     },
     "/": {
@@ -450,11 +473,14 @@ export const routeTree = rootRoute
     "/new-question": {
       "filePath": "new-question.tsx"
     },
-    "/resources": {
-      "filePath": "resources.tsx"
-    },
     "/titles": {
       "filePath": "titles.tsx"
+    },
+    "/admin/los": {
+      "filePath": "admin/los.tsx"
+    },
+    "/admin/resources": {
+      "filePath": "admin/resources.tsx"
     },
     "/admin/users": {
       "filePath": "admin/users.tsx"
@@ -468,14 +494,14 @@ export const routeTree = rootRoute
     "/magic/$code": {
       "filePath": "magic.$code.tsx"
     },
-    "/resources_/upload": {
-      "filePath": "resources_.upload.tsx"
-    },
     "/admin/": {
       "filePath": "admin/index.tsx"
     },
-    "/resource/$id/sections": {
-      "filePath": "resource.$id.sections.tsx"
+    "/admin/resources_/upload": {
+      "filePath": "admin/resources_.upload.tsx"
+    },
+    "/admin/resource/$id/sections": {
+      "filePath": "admin/resource.$id.sections.tsx"
     }
   }
 }

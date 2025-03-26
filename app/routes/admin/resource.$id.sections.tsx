@@ -8,14 +8,14 @@ import { createServerFn, useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import SyntaxHighlighter from "react-syntax-highlighter";
 import { z } from "zod";
-import Layout from "../components/Layout";
+import Layout from "../../components/Layout";
 import {
 	convertExternalUrlToMarkdown,
 	getResource,
 	getResourceSections,
 	reformatMarkdownContent,
 	updateResourceMarkdown,
-} from "../lib/fileServerFns";
+} from "../../lib/fileServerFns";
 
 const loadResource = createServerFn({ method: "GET" })
 	.validator(z.object({ resourceId: z.number() }))
@@ -41,7 +41,7 @@ const sectionsQuery = (resourceId: number) => ({
 	queryFn: () => loadResourceSections({ data: { resourceId } }),
 });
 
-export const Route = createFileRoute("/resource/$id/sections")({
+export const Route = createFileRoute("/admin/resource/$id/sections")({
 	params: z.object({ id: z.string().regex(/^\d+$/).transform(Number) }),
 	loader: async ({ params, context: { queryClient } }) => {
 		queryClient.ensureQueryData(resourceQuery(params.id));

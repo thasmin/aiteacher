@@ -33,11 +33,15 @@ export const createSessionCookie = async (
 
 export const getSession = async (sessionId: string | null | undefined) => {
 	if (!sessionId || sessionId.length === 0) return null;
-	const result: { user_id: number; chapter_id: number }[] =
-		await sql`SELECT s.user_id, s.chapter_id FROM sessions s WHERE session_id = ${sessionId}`;
+	const result: { user_id: number; title_id: number; chapter_id: number }[] =
+		await sql`
+			SELECT s.user_id, s.chapter_id, c.title_id
+			FROM sessions s LEFT JOIN chapters c on s.chapter_id = c.id
+			WHERE session_id = ${sessionId}`;
 	if (!result[0]) return null;
 	return {
 		userId: result[0].user_id,
+		titleId: result[0].title_id,
 		chapterId: result[0].chapter_id,
 	};
 };
@@ -53,5 +57,10 @@ export const getUser = async (sessionId: string | null | undefined) => {
 		SELECT u.id, u.name, u.last_chapter_id, u.role
 		FROM sessions s JOIN users u ON s.user_id = u.id
 		WHERE s.session_id = ${sessionId}`;
-	return result[0];
+	return {
+		id: result[0].id,
+		name: result[0].name,
+		lastChapterId: result[0].last_chapter_id,
+		role: result[0].role,
+	};
 };

@@ -23,36 +23,38 @@ interface Title {
 	chapters: { id: number; name: string; num: number }[];
 }
 
-const loadTitles = createServerFn({ method: "GET" }).handler(async () => {
-	const chapters = (await sql`
+const loadTitlesAndChapters = createServerFn({ method: "GET" }).handler(
+	async () => {
+		const chapters = (await sql`
 		SELECT t.id id, t.name name, author, c.id chapter_id, c.name chapter_name, c.num chapter_num
 		FROM titles t JOIN chapters c ON t.id = c.title_id
 		ORDER BY t.name, c.num
 	`) as Chapter[];
-	return chapters.reduce((acc, c) => {
-		const chapter = {
-			id: c.chapter_id,
-			name: c.chapter_name,
-			num: c.chapter_num,
-		};
-		const title = acc.find((title) => title.id === c.id);
-		if (!title) {
-			acc.push({
-				id: c.id,
-				name: c.name,
-				author: c.author,
-				chapters: [chapter],
-			});
-		} else {
-			title.chapters.push(chapter);
-		}
-		return acc;
-	}, [] as Title[]);
-});
+		return chapters.reduce((acc, c) => {
+			const chapter = {
+				id: c.chapter_id,
+				name: c.chapter_name,
+				num: c.chapter_num,
+			};
+			const title = acc.find((title) => title.id === c.id);
+			if (!title) {
+				acc.push({
+					id: c.id,
+					name: c.name,
+					author: c.author,
+					chapters: [chapter],
+				});
+			} else {
+				title.chapters.push(chapter);
+			}
+			return acc;
+		}, [] as Title[]);
+	},
+);
 
 const titleQueryOptions = () => ({
-	queryKey: ["titles"],
-	queryFn: () => loadTitles(),
+	queryKey: ["titles", "chapters"],
+	queryFn: () => loadTitlesAndChapters(),
 });
 
 export const Route = createFileRoute("/titles")({
