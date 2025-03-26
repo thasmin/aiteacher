@@ -1,5 +1,6 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, redirect } from "@tanstack/react-router";
+import { marked } from "marked";
 import { Suspense } from "react";
 import { z } from "zod";
 import AnswerQuestion from "../components/AnswerQuestion";
@@ -56,7 +57,7 @@ function RouteComponent() {
 				))}
 			</div>
 
-			<h2 className="mt-2 text-2xl">Next Steps</h2>
+			<h2 className="mt-2 text-2xl">Lesson</h2>
 			<div>
 				{/*
 				<Link
@@ -69,11 +70,14 @@ function RouteComponent() {
 				*/}
 			</div>
 
-			{loQuery.data.lo.nextSteps.map((step, index) => (
-				<div key={index} className="p-2 prose max-w-3xl">
-					{step}
-				</div>
-			))}
+			{loQuery.data.lo.lesson && (
+				<div
+					className="prose"
+					dangerouslySetInnerHTML={{
+						__html: `Lesson: ${marked(loQuery.data.lo.lesson ?? "")}`,
+					}}
+				/>
+			)}
 		</Layout>
 	);
 }

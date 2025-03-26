@@ -12,7 +12,6 @@ interface LO {
 	name: string;
 	description: string;
 	score: number | null;
-	nextSteps: string[];
 }
 
 const loadNewLOs = createServerFn({ method: "POST" })
@@ -70,7 +69,7 @@ export default function LoList({ chapterId, los }: Props) {
 								>
 									Test
 								</Link>
-								{lo.nextSteps.length > 0 && (
+								{lo.score !== undefined && (
 									<Link
 										className="border rounded p-1"
 										to="/feedback"

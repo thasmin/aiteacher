@@ -8,7 +8,7 @@ interface EvalData {
 	lo_name: string;
 	lo_description: string;
 	eval_id: number;
-	next_steps: string;
+	lesson: string;
 }
 
 interface QuestionData {
@@ -31,7 +31,7 @@ const loadLOAnswers = createServerFn({ method: "GET" })
 		const session = await getSession(getCookie("aitSession"));
 		if (!session) throw new Error("No session found");
 		const evalData: EvalData[] = await sql`
-			SELECT lo.id lo_id, lo.name lo_name, e.id eval_id, e.next_steps
+			SELECT lo.id lo_id, lo.name lo_name, e.id eval_id, e.lesson
 			FROM learning_objectives lo JOIN evaluations e on lo.id = e.lo_id
 			WHERE lo.id = ${loId} and e.user_id = ${session.userId}
       ORDER BY e.id DESC LIMIT 1
@@ -56,7 +56,7 @@ const loadLOAnswers = createServerFn({ method: "GET" })
 		const lo = {
 			id: evl.lo_id,
 			name: evl.lo_name,
-			nextSteps: JSON.parse(evl.next_steps ?? "[]") as string[],
+			lesson: evl.lesson,
 		};
 		const questions = qData.map((d) => ({
 			id: d.question_id ?? -1,

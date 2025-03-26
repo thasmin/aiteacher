@@ -58,7 +58,7 @@ export default async function createEvaluation(
 
 	const responseType = z.object({
 		score: z.number(),
-		nextSteps: z.array(z.string()),
+		lessonMarkdown: z.string(),
 	});
 	const completion = await openai.chat.completions.create({
 		model: "o3-mini",
@@ -71,10 +71,10 @@ export default async function createEvaluation(
 					`which is defined as "${chapter.lo_description}".\n`,
 					"They were asked some questions to test their knowledge of the learning objective.",
 					...content,
-					"Please give an score from 1 to 100 that represents their knowledge of the learning objective.",
+					"Please give an score from 60 to 100 that represents their knowledge of the learning objective.",
 					"This score will be turned into a grade.",
-					"Then give them some next steps to improve their understanding of the learning objective.",
-					"It is important that the next steps are distinct and actionable. Giving only one next step is acceptable.",
+					"Please create a lesson with the information necessary to master the learning objective.",
+					"The student can only read markdown-formatted text. Do not include next steps in the lesson.",
 					"Assume the student has read the chapter and knows the content.",
 				].join(" "),
 			},
@@ -89,6 +89,6 @@ export default async function createEvaluation(
 	}
 	await sql`
     UPDATE evaluations
-    SET score = ${parsed.data.score}, next_steps = ${JSON.stringify(parsed.data.nextSteps)}
+    SET score = ${parsed.data.score}, lesson = ${parsed.data.lessonMarkdown}
     WHERE id = ${evalId}`;
 }

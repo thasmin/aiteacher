@@ -1,10 +1,4 @@
-import {
-	loadFlashcards,
-	loadLO,
-	loadLOs,
-	loadLesson,
-	loadTitle,
-} from "./serverFns";
+import { loadFlashcards, loadLO, loadLOs, loadTitle } from "./serverFns";
 
 export const titleQueryOptions = (chapterId?: number) => ({
 	queryKey: ["title", chapterId],
@@ -26,9 +20,4 @@ export const loQueryOptions = (loId: number) => ({
 export const flashcardsQueryOptions = (answerId: number) => ({
 	queryKey: ["flashcards", answerId],
 	queryFn: () => loadFlashcards({ data: { answerId } }),
-});
-
-export const lessonQueryOptions = (answerId: number, step: number) => ({
-	queryKey: ["lesson", answerId, step],
-	queryFn: () => loadLesson({ data: { answerId, step } }),
 });

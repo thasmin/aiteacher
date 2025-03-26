@@ -20,7 +20,7 @@ CREATE TABLE evaluations(
   lo_id integer NOT NULL,
   user_id integer NOT NULL,
   score integer,
-  next_steps jsonb NOT NULL DEFAULT '[]',
+  lesson text,
   FOREIGN KEY(lo_id) REFERENCES learning_objectives(id),
   CONSTRAINT valid_score CHECK (score >= 0 AND score <= 100),
 );
@@ -54,16 +54,6 @@ CREATE TABLE answers(
     (answer_text IS NULL AND selected_option IS NOT NULL AND is_correct IS NOT NULL)
   )
 );
-CREATE TABLE lessons(
-  id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  answer_id integer NOT NULL,
-  step integer NOT NULL,
-  user_id integer NOT NULL,
-  text text NOT NULL,
-  FOREIGN KEY(answer_id) REFERENCES answers(id)
-);
-CREATE INDEX idx_lessons_answer_id ON lessons(answer_id);
-CREATE UNIQUE INDEX idx_lessons_answer_id_step_user_id ON lessons(answer_id, step, user_id);
 
 CREATE TABLE users(
   id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

@@ -5,11 +5,9 @@ import { sql } from "bun";
 import nodemailer from "nodemailer";
 import type SMTPConnection from "nodemailer/lib/smtp-connection";
 import { z } from "zod";
-import { getDBLesson } from "./db/lesson";
 import createEvaluation from "./openai/createEvaluation";
 import getAnswerFeedback from "./openai/getAnswerFeedback";
 import getFlashcards from "./openai/getFlashcards";
-import getLesson from "./openai/getLesson";
 import getQuestions, { type Question } from "./openai/getQuestion";
 import { isUserSubscribed } from "./stripe";
 import { getSession, getUser } from "./utils";
@@ -93,7 +91,6 @@ interface IndexData {
 	lo_name: string;
 	lo_description: string;
 	score: number | null;
-	next_steps: string | null;
 }
 const loadLOsArgs = z.object({
 	chapterId: z.number(),
@@ -105,10 +102,10 @@ export const loadLOs = createServerFn({ method: "GET" })
 		if (!session) return [];
 		const data: IndexData[] = await sql`
 	WITH evals AS (
-		SELECT DISTINCT ON (lo_id) id, lo_id, score, next_steps
+		SELECT DISTINCT ON (lo_id) id, lo_id, score
 		FROM evaluations WHERE user_id = ${session.userId} ORDER BY lo_id, id DESC
 	)
-  SELECT lo.id lo_id, lo.name lo_name, lo.description lo_description, e.score, e.next_steps
+  SELECT lo.id lo_id, lo.name lo_name, lo.description lo_description, e.score
     FROM chapters c
     JOIN learning_objectives lo on lo.chapter_id = c.id
 		LEFT JOIN evals e ON e.lo_id = lo.id
@@ -120,7 +117,6 @@ export const loadLOs = createServerFn({ method: "GET" })
 			name: d.lo_name,
 			description: d.lo_description,
 			score: d.score,
-			nextSteps: JSON.parse(d.next_steps ?? "[]"),
 		}));
 	});
 
@@ -299,41 +295,6 @@ export const loadFlashcards = createServerFn({ method: "GET" })
 			return { answer: null, flashcards: [] };
 		}
 		return getFlashcards(answerId);
-	});
-
-const loadLessonArgs = z.object({ answerId: z.number(), step: z.number() });
-export const loadLesson = createServerFn({ method: "GET" })
-	.validator((data: unknown) => loadLessonArgs.parse(data))
-	.handler(async ({ data: { answerId, step } }) => {
-		const session = await getSession(getCookie("aitSession"));
-		if (!session) {
-			console.error("Cannot load lesson: No session found");
-			return null;
-		}
-		const data = await getDBLesson(answerId, step);
-		if (!data) {
-			console.error("Cannot load lesson: Answer not found");
-			return null;
-		}
-		const stepText = data.nextSteps[step];
-		if (!stepText) {
-			console.error("Cannot load lesson: Step not found");
-			return null;
-		}
-		let lessonText = data.lessonText;
-		if (!lessonText) {
-			lessonText = await getLesson(data.answerId, step).then(
-				(data) => data?.text ?? "",
-			);
-		}
-		return {
-			loId: data.loId,
-			loName: data.loName,
-			questionText: data.questionText,
-			answerText: data.answerText,
-			stepText,
-			lessonText,
-		};
 	});
 
 export const loadAllUsers = createServerFn({ method: "GET" }).handler(
