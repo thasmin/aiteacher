@@ -13,6 +13,7 @@ CREATE TABLE learning_objectives(
   chapter_id integer NOT NULL,
   name text NOT NULL,
   description text NOT NULL,
+  deleted boolean NOT NULL DEFAULT false,
   FOREIGN KEY(chapter_id) REFERENCES chapters(id)
 );
 CREATE TABLE evaluations(
