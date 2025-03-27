@@ -2,8 +2,9 @@ import { getCookie } from "@tanstack/react-start/server";
 import { sql } from "bun";
 import { zodResponseFormat } from "openai/helpers/zod";
 import { z } from "zod";
-import { getChapterContent, getSession } from "../utils";
+import { getUser } from "../utils";
 import openai from "./common";
+import { getResourceContent } from "./utils";
 
 const LOEvent = z.object({
 	learningObjectives: z.array(
@@ -15,27 +16,23 @@ const LOEvent = z.object({
 });
 
 interface ChapterData {
-	titleId: number;
-	titleName: string;
+	title_id: number;
+	title_name: string;
 	author: string;
+	chapter_name: string;
 	num: number;
-	loId: number | null;
-	loName: string | null;
-	loDescription: string | null;
+	lo_id: number | null;
+	lo_name: string | null;
+	lo_description: string | null;
 }
 
-type LO = Pick<ChapterData, "loId" | "loName" | "loDescription">;
-
-export default async function getLOs(chapterId: number): Promise<LO[] | null> {
-	const session = await getSession(getCookie("aitSession"));
-	if (!session) {
-		console.error("cannot get los: No user found");
-		return null;
-	}
+export default async function generateLOs(chapterId: number) {
+	const user = await getUser(getCookie("aitSession"));
+	if (user?.role !== "admin") throw new Error("cannot get los: not admin");
 	const chapters: ChapterData[] = await sql`
-		SELECT t.id title_id, t.name title, author, num, lo.id lo_id, lo.name lo_name, lo.description lo_description
+		SELECT t.id title_id, t.name title, author, num, c.name chapter_name, lo.id lo_id, lo.name lo_name, lo.description lo_description
 		FROM chapters c JOIN titles t on c.title_id = t.id
-		LEFT JOIN learning_objectives lo on lo.chapter_id = c.id AND lo.user_id = ${session.userId}
+		LEFT JOIN learning_objectives lo on lo.chapter_id = c.id
 		WHERE c.id = ${chapterId}
 	`;
 	if (chapters.length === 0) {
@@ -43,19 +40,15 @@ export default async function getLOs(chapterId: number): Promise<LO[] | null> {
 		return null;
 	}
 
-	if (chapters[0].loId) {
-		return chapters.map((c) => ({
-			loId: c.loId,
-			loName: c.loName,
-			loDescription: c.loDescription,
-		}));
-	}
-
-	const { titleId, titleName, author, num } = chapters[0];
-	const chapterContent = await getChapterContent({ titleId, num });
+	const { title_name, author, chapter_name, num } = chapters[0];
+	const resourceContent: string[] = await getResourceContent(
+		`Chapter ${num} called ${chapter_name} in ${title_name} by ${author}`,
+	);
 	const content = [
-		`You're teaching chapter ${num} of ${titleName} by ${author}.\n`,
-		chapterContent ? `The content of the chapter is:\n${chapterContent}\n` : "",
+		`You're teaching chapter ${num} of ${title_name} by ${author}.\n`,
+		resourceContent
+			? `Some relevant content in the chapter is:\n${resourceContent.join("\n")}\n`
+			: "",
 		"What are the learning objectives that the student should learn for this chapter?\n",
 	].join(" ");
 	const completion = await openai.chat.completions.create({
@@ -70,20 +63,23 @@ export default async function getLOs(chapterId: number): Promise<LO[] | null> {
 		return null;
 	}
 
-	const ret = sql.begin(async (tx) => {
-		await tx`DELETE FROM learning_objectives WHERE chapter_id = ${chapterId}`;
-		return Promise.all([
+	const ret: number[] = await sql.begin(async (tx) => {
+		await tx`UPDATE learning_objectives SET deleted = true WHERE chapter_id = ${chapterId}`;
+		const inserts: { id: number }[] = await Promise.all(
 			parsed.data.learningObjectives.map(
 				(lo) =>
 					tx`
 						INSERT INTO learning_objectives(chapter_id, name, description)
 						VALUES(${chapterId}, ${lo.name}, ${lo.description})
+						RETURNING id
 					`,
 			),
-		]);
+		);
+		console.log("inserts", inserts);
+		return inserts.map((i) => i.id);
 	});
 	return parsed.data.learningObjectives.map((lo, index) => ({
-		loId: ret[index] ?? "",
+		loId: ret[index] ?? -1,
 		loName: lo.name,
 		loDescription: lo.description,
 	}));

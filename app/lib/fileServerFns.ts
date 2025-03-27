@@ -7,7 +7,7 @@ import {
 	convertUrlToMarkdown,
 	reformatMarkdown,
 } from "./openai/convertUrlToMarkdown";
-import { generateEmbedding } from "./pdf";
+import { generateEmbedding } from "./openai/utils";
 import { type UploadedFile, uploadFileToS3 } from "./s3";
 import { getSession, getUser } from "./utils";
 

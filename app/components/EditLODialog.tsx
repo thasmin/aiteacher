@@ -1,8 +1,8 @@
 import { useMutation } from "@tanstack/react-query";
 import { createServerFn, useServerFn } from "@tanstack/react-start";
+import { getCookie } from "@tanstack/react-start/server";
 import { sql } from "bun";
 import { useState } from "react";
-import { getCookie } from "vinxi/http";
 import { z } from "zod";
 import { getUser } from "../lib/utils";
 
@@ -15,8 +15,7 @@ const addLO = createServerFn({ method: "POST" })
 	.validator(addLOArgs)
 	.handler(async ({ data: { chapterId, name, description } }) => {
 		const user = await getUser(getCookie("aitSession"));
-		if (!user) throw new Error("Not logged in");
-		if (user.role !== "admin") throw new Error("Not admin");
+		if (user?.role !== "admin") throw new Error("cannot add lo: not admin");
 		await sql`
       INSERT INTO learning_objectives(chapter_id, name, description)
       VALUES(${chapterId}, ${name}, ${description})
@@ -105,16 +104,16 @@ const EditLODialog: React.FC<Props> = ({ lo, onClose, onSave }) => {
 						/>
 					</div>
 
-					<div className="flex gap-2">
-						<button type="submit" className="border rounded p-1">
-							Save
-						</button>
+					<div className="flex gap-2 justify-between">
 						<button
 							type="button"
 							className="border rounded p-1"
 							onClick={onClose}
 						>
 							Close
+						</button>
+						<button type="submit" className="border rounded p-1">
+							Save
 						</button>
 					</div>
 				</form>

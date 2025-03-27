@@ -1,12 +1,11 @@
 import { getCookie } from "@tanstack/react-start/server";
 import { sql } from "bun";
 import { zodResponseFormat } from "openai/helpers/zod";
-import { encoding_for_model } from "tiktoken";
 import { z } from "zod";
 import { getDBQuestions } from "../db/question";
-import { generateEmbedding } from "../pdf";
 import { getSession } from "../utils";
 import openai from "./common";
+import { getResourceContent } from "./utils";
 
 export interface Question {
 	id: number;
@@ -75,33 +74,9 @@ export default async function getQuestions(loId: number): Promise<Question[]> {
 	)[0];
 	if (!lo) throw new Error("Learning objective not found");
 
-	const queryEmbedding = await generateEmbedding(
+	const resourceContent: string[] = await getResourceContent(
 		`${lo.name}\n${lo.description}`,
 	);
-	interface SectionResult {
-		id: number;
-		title: string;
-		content: string;
-		similarity: number;
-	}
-	const sectionResults: SectionResult[] = await sql`
-		SELECT s.id, s.title, s.content,
-			1 - (s.section_embedding <=> ${sql.unsafe(`'[${queryEmbedding}]'`)}) as similarity
-		FROM resource_sections s
-		WHERE s.section_embedding IS NOT NULL
-		ORDER BY similarity DESC
-		LIMIT 5
-	`;
-
-	const enc = encoding_for_model("text-davinci-003");
-	const maxTokens = 10000;
-	let currentTokens = 0;
-	const sectionContent: string[] = [];
-	for (const section of sectionResults) {
-		currentTokens += enc.encode(section.content).length;
-		if (currentTokens > maxTokens) break;
-		sectionContent.push(section.content);
-	}
 
 	const scoreMessage =
 		data.score && data.feedback
@@ -110,8 +85,8 @@ export default async function getQuestions(loId: number): Promise<Question[]> {
 
 	const content = [
 		`You're teaching chapter ${data.chapter_num} of ${data.title_name} by ${data.author}.\n`,
-		sectionContent
-			? `Here is some relevant documentation:\n${sectionContent.join("\n")}\n`
+		resourceContent
+			? `Here is some relevant documentation:\n${resourceContent.join("\n")}\n`
 			: "",
 		`Your student is trying to learn the learning objective "${data.lo_name}"`,
 		`which is defined as "${data.lo_description}".`,

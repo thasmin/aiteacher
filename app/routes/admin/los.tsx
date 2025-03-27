@@ -6,11 +6,15 @@ import {
 } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { createServerFn, useServerFn } from "@tanstack/react-start";
+import { getCookie } from "@tanstack/react-start/server";
 import { sql } from "bun";
 import { useState } from "react";
 import { z } from "zod";
+import DeleteLODialog from "../../components/DeleteLODialog";
 import EditLODialog from "../../components/EditLODialog";
 import Layout from "../../components/Layout";
+import generateLOs from "../../lib/openai/generateLOs";
+import { getUser } from "../../lib/utils";
 
 const loadTitles = createServerFn({ method: "GET" }).handler(async () => {
 	return sql`SELECT t.id, t.name, author FROM titles t ORDER BY t.name`;
@@ -20,12 +24,6 @@ const titlesQueryOptions = {
 	queryKey: ["titles"],
 	queryFn: () => loadTitles(),
 };
-
-const deleteLO = createServerFn({ method: "POST" })
-	.validator(z.object({ id: z.number() }))
-	.handler(async ({ data: { id } }) => {
-		await sql`UPDATE learning_objectives SET deleted = true WHERE id = ${id}`;
-	});
 
 interface DBChapterWithLO {
 	chapter_id: number;
@@ -51,8 +49,8 @@ const loadChaptersWithLOs = createServerFn({ method: "GET" })
 		const chapters: DBChapterWithLO[] = await sql`
 		SELECT c.id chapter_id, c.name chapter_name, c.num chapter_num, lo.id lo_id, lo.name lo_name, lo.description lo_description
 		FROM chapters c
-    JOIN learning_objectives lo ON lo.chapter_id = c.id
-		WHERE c.title_id = ${titleId} AND NOT lo.deleted
+    LEFT JOIN learning_objectives lo ON lo.chapter_id = c.id
+		WHERE c.title_id = ${titleId} AND (lo.id IS NULL OR NOT lo.deleted)
 		ORDER BY c.num, lo.id
 	`;
 		return chapters.reduce((acc, c) => {
@@ -64,14 +62,26 @@ const loadChaptersWithLOs = createServerFn({ method: "GET" })
 					los: [],
 				});
 			}
-			const chapter = acc.find((a) => a.id === c.chapter_id);
-			chapter?.los.push({
-				id: c.lo_id,
-				name: c.lo_name,
-				description: c.lo_description,
-			});
+			if (c.lo_id) {
+				const chapter = acc.find((a) => a.id === c.chapter_id);
+				chapter?.los.push({
+					id: c.lo_id,
+					name: c.lo_name,
+					description: c.lo_description,
+				});
+			}
 			return acc;
 		}, [] as ChapterWithLOs[]);
+	});
+
+const generateLOsFn = createServerFn({ method: "POST" })
+	.validator(z.object({ chapterId: z.number() }))
+	.handler(async ({ data: { chapterId } }) => {
+		const user = await getUser(getCookie("aitSession"));
+		if (user?.role !== "admin")
+			throw new Error("cannot generate los: not admin");
+		await generateLOs(chapterId);
+		return { result: "ok" };
 	});
 
 export const Route = createFileRoute("/admin/los")({
@@ -85,8 +95,9 @@ function RouteComponent() {
 	const { session } = Route.parentRoute.useLoaderData();
 	const titles = useSuspenseQuery(titlesQueryOptions);
 	const [titleId, setTitleId] = useState(`${session?.titleId}`);
+	const queryKey = ["title", titleId, "chapters", "los"];
 	const chapters = useQuery({
-		queryKey: ["title", titleId, "chapters", "los"],
+		queryKey,
 		queryFn: () => loadChaptersWithLOs({ data: { titleId: +titleId } }),
 		enabled: !!titleId,
 	});
@@ -94,16 +105,6 @@ function RouteComponent() {
 	const queryClient = useQueryClient();
 
 	const [deletingLO, setDeletingLO] = useState<{ id: number; name: string }>();
-	const deleteLOMutation = useMutation({
-		mutationFn: useServerFn(deleteLO),
-		onSuccess: () => {
-			setDeletingLO(undefined);
-			queryClient.invalidateQueries({
-				queryKey: ["title", titleId, "chapters", "los"],
-			});
-		},
-	});
-
 	const [editingLO, setEditingLO] = useState<{
 		id?: number;
 		chapterId?: number;
@@ -113,8 +114,13 @@ function RouteComponent() {
 	const handleAddLO = (chapterId: number) => {
 		setEditingLO({ chapterId, name: "", description: "" });
 	};
+
+	const generateLOsMutation = useMutation({
+		mutationFn: useServerFn(generateLOsFn),
+		onSuccess: () => queryClient.invalidateQueries({ queryKey }),
+	});
 	const handleGenerateLO = (chapterId: number) => {
-		setEditingLO(null);
+		generateLOsMutation.mutate({ data: { chapterId } });
 	};
 
 	return (
@@ -124,38 +130,17 @@ function RouteComponent() {
 				onClose={() => setEditingLO(null)}
 				onSave={() => {
 					setEditingLO(null);
-					queryClient.invalidateQueries({
-						queryKey: ["title", titleId, "chapters", "los"],
-					});
+					queryClient.invalidateQueries({ queryKey });
 				}}
 			/>
-
-			<dialog open={!!deletingLO} onClose={() => setDeletingLO(undefined)}>
-				<div className="fixed inset-0 z-10 flex items-center justify-center bg-black/70">
-					<div className="flex flex-col gap-4 p-4 bg-white rounded shadow">
-						<div>Are you sure you want to delete {deletingLO?.name}?</div>
-						<div className="flex gap-2 mt-4 justify-between">
-							<button
-								type="button"
-								className="border rounded p-1"
-								onClick={() => setDeletingLO(undefined)}
-							>
-								Cancel
-							</button>
-							<button
-								type="button"
-								className="border rounded p-1 bg-red-700 text-white"
-								onClick={() => {
-									if (!deletingLO) return;
-									deleteLOMutation.mutate({ data: { id: deletingLO.id } });
-								}}
-							>
-								Yes, delete
-							</button>
-						</div>
-					</div>
-				</div>
-			</dialog>
+			<DeleteLODialog
+				lo={deletingLO}
+				onClose={() => setDeletingLO(undefined)}
+				onDelete={() => {
+					setDeletingLO(undefined);
+					queryClient.invalidateQueries({ queryKey });
+				}}
+			/>
 
 			<div className="max-w-4xl mx-auto">
 				<div>Choose a title</div>
@@ -184,13 +169,15 @@ function RouteComponent() {
 								>
 									Add
 								</button>
-								<button
-									type="button"
-									className="border rounded p-1 ml-2"
-									onClick={() => handleGenerateLO(c.id)}
-								>
-									Generate
-								</button>
+								{c.los.length === 0 && (
+									<button
+										type="button"
+										className="border rounded p-1 ml-2"
+										onClick={() => handleGenerateLO(c.id)}
+									>
+										Generate
+									</button>
+								)}
 							</div>
 							{c.los.map((lo) => (
 								<div key={lo.id} className="flex gap-2 items-center ml-3">
