@@ -45,12 +45,13 @@ export default async function generateLOs(chapterId: number) {
 		`Chapter ${num} called ${chapter_name} in ${title_name} by ${author}`,
 	);
 	const content = [
-		`You're teaching chapter ${num} of ${title_name} by ${author}.\n`,
+		`You're teaching chapter ${num} of ${title_name} by ${author}.`,
 		resourceContent
-			? `Some relevant content in the chapter is:\n${resourceContent.join("\n")}\n`
+			? `Some relevant content in the chapter is:\n${resourceContent.join("\n")}`
 			: "",
-		"What are the learning objectives that the student should learn for this chapter?\n",
-	].join(" ");
+		"What are the learning objectives that the student should learn for this chapter?",
+		"There are many other chapters in this title, so these learning objectives should be specific to this chapter.",
+	].join("\n");
 	const completion = await openai.chat.completions.create({
 		model: "o3-mini",
 		messages: [{ role: "user", content }],

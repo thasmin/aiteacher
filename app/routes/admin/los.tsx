@@ -175,7 +175,10 @@ function RouteComponent() {
 										className="border rounded p-1 ml-2"
 										onClick={() => handleGenerateLO(c.id)}
 									>
-										Generate
+										{generateLOsMutation.isPending &&
+										generateLOsMutation.variables.data.chapterId === c.id
+											? "Generating..."
+											: "Generate"}
 									</button>
 								)}
 							</div>
