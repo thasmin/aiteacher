@@ -73,6 +73,12 @@ export default async function getQuestions(loId: number): Promise<Question[]> {
 		await sql`SELECT lo.id, lo.name, lo.description FROM learning_objectives lo WHERE lo.id = ${loId}`
 	)[0];
 	if (!lo) throw new Error("Learning objective not found");
+	let evals =
+		await sql`SELECT id FROM evaluations WHERE lo_id = ${loId} AND user_id = ${session.userId}`;
+	if (!evals[0])
+		evals =
+			await sql`INSERT INTO evaluations(lo_id, user_id) VALUES(${loId}, ${session.userId}) RETURNING id`;
+	const evalId = evals[0].id;
 
 	const resourceContent: string[] = await getResourceContent(
 		`${lo.name}\n${lo.description}`,
@@ -94,6 +100,7 @@ export default async function getQuestions(loId: number): Promise<Question[]> {
 		"Please create enough multiple choice questions for this student to test their knowledge of the learning objective.",
 		"In addition, please create one short answer question that covers the main points of the learning objective.",
 		"For multiple choice questions, provide 3-4 options where only one is correct. Make the incorrect options plausible but clearly wrong upon careful consideration.",
+		"The student will be taking an exam on this title. Please create questions that are as close to that exam as possible.",
 	].join(" ");
 
 	const completion = await openai.chat.completions.create({
@@ -116,9 +123,9 @@ export default async function getQuestions(loId: number): Promise<Question[]> {
 	const newQuestions: Question[] = [];
 	for (const question of results) {
 		const result: { id: number }[] = await sql`
-			INSERT INTO questions(lo_id, user_id, text, type, options, correct_option)
+			INSERT INTO questions(eval_id, user_id, text, type, options, correct_option)
 			VALUES(
-				${data.lo_id}, 
+				${evalId}, 
 				${session.userId}, 
 				${question.text}, 
 				${question.type}, 

@@ -34,7 +34,7 @@ export default function LoList({ chapterId, los }: Props) {
 								<p>{lo.description}</p>
 							</td>
 							<td className="text-center">{scoreToGrade(lo.score)}</td>
-							<td className="flex gap-2">
+							<td className="gap-2 align-middle">
 								<Link
 									className="border rounded p-1"
 									to="/ask-question"
@@ -42,7 +42,7 @@ export default function LoList({ chapterId, los }: Props) {
 								>
 									Test
 								</Link>
-								{lo.score !== undefined && (
+								{lo.score !== null && (
 									<Link
 										className="border rounded p-1"
 										to="/feedback"

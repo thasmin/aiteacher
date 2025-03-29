@@ -53,11 +53,11 @@ export default async function getAnswerFeedback(
 		score = data.is_correct ? 100 : 0;
 		if (data.is_correct) {
 			const selectedOption = data.options[data.selected_option];
-			feedback = `Correct! You selected the right answer: "${selectedOption}".`;
+			feedback = "Correct! You selected the correct answer.";
 		} else {
 			const correctOption = data.options[data.correct_option];
 			const selectedOption = data.options[data.selected_option];
-			feedback = `Incorrect. You selected "${selectedOption}", but the correct answer is "${correctOption}".`;
+			feedback = `Incorrect. You selected "${selectedOption}".`;
 		}
 	} else if (data.question_type === "short_answer" && data.answer_text) {
 		const chapterContent = await getChapterContent({

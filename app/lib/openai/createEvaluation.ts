@@ -54,7 +54,6 @@ export default async function createEvaluation(
 				".",
 			].join(" "),
 		);
-	console.log("content", content);
 
 	const responseType = z.object({
 		score: z.number(),

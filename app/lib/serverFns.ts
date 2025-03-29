@@ -131,7 +131,7 @@ interface GetLO {
 	correct_option: number | null;
 	answer_id: number | null;
 	score: number | null;
-	num_lessons: number;
+	has_lesson: boolean;
 }
 
 interface LO {
@@ -140,6 +140,7 @@ interface LO {
 	description: string;
 	answerId: number | null;
 	score: number | null;
+	hasLesson: boolean;
 }
 export const loadLO = createServerFn({ method: "GET" })
 	.validator((data: { loId: number }) => data.loId)
@@ -150,9 +151,9 @@ export const loadLO = createServerFn({ method: "GET" })
 			const data: GetLO[] = await sql`
 			SELECT 
 				lo.id lo_id, lo.name lo_name, lo.description lo_description,
+				e.lesson IS NOT NULL as has_lesson,
 				q.id question_id, q.text question_text, q.type, q.options, q.correct_option,
-				a.id answer_id, a.score,
-				(SELECT COUNT(l.id) FROM lessons l WHERE l.answer_id = a.id) num_lessons
+				a.id answer_id, a.score
 			FROM learning_objectives lo
 			LEFT JOIN evaluations e on lo.id = e.lo_id
 			LEFT JOIN questions q ON e.id = q.eval_id
@@ -172,6 +173,7 @@ export const loadLO = createServerFn({ method: "GET" })
 				description: loData.lo_description,
 				answerId: loData.answer_id || null,
 				score: loData.score || null,
+				hasLesson: loData.has_lesson,
 			};
 
 			let question: null | Question = null;
