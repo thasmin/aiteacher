@@ -1,5 +1,9 @@
-import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
-import { createFileRoute, useRouter } from "@tanstack/react-router";
+import {
+	useMutation,
+	useQueryClient,
+	useSuspenseQuery,
+} from "@tanstack/react-query";
+import { createFileRoute } from "@tanstack/react-router";
 import { createServerFn, useServerFn } from "@tanstack/react-start";
 import { getCookie } from "@tanstack/react-start/server";
 import { sql } from "bun";
@@ -79,15 +83,15 @@ const changeChapterFn = createServerFn({ method: "POST" })
 	});
 
 function RouteComponent() {
-	const router = useRouter();
 	const { session } = Route.parentRoute.useLoaderData();
 	const titlesQuery = useSuspenseQuery(titleQueryOptions());
 	const changeChapterServerFn = useServerFn(changeChapterFn);
+	const queryClient = useQueryClient();
 	const { mutate: changeChapter } = useMutation({
 		mutationKey: ["changeChapter"],
 		mutationFn: async (chapterId: number) => {
 			await changeChapterServerFn({ data: { chapterId } });
-			await router.invalidate();
+			queryClient.invalidateQueries(titleQueryOptions());
 		},
 	});
 
