@@ -1,8 +1,28 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createServerFn } from "@tanstack/react-start";
+import { sql } from "bun";
 import { useEffect, useState } from "react";
+import { getCookie } from "vinxi/http";
 import Layout from "../../components/Layout";
-import { loadAllUsers, loadUser, updateUserRole } from "../../lib/serverFns";
+import { loadUser, updateUserRole } from "../../lib/serverFns";
+import { getUser } from "../../lib/utils";
+
+const BoxIcon: React.FC<{ name: string }> = ({ name }) => {
+	// @ts-ignore
+	return <box-icon name={name} />;
+};
+
+export const loadAllUsers = createServerFn({ method: "GET" }).handler(
+	async () => {
+		const user = await getUser(getCookie("aitSession"));
+		if (!user || user.role !== "admin")
+			return new Response("Unauthorized", { status: 403 });
+		const users =
+			await sql`SELECT id, name, email, role FROM users ORDER BY name`;
+		return users;
+	},
+);
 
 export const Route = createFileRoute("/admin/users")({
 	component: AdminUsersPage,
@@ -73,7 +93,7 @@ function AdminUsersPage() {
 
 	return (
 		<Layout>
-			<div className="max-w-4xl mx-auto py-8">
+			<div className="max-w-4xl mx-auto">
 				<h1 className="text-2xl font-bold mb-6">User Management</h1>
 				<div className="bg-white rounded-lg shadow-sm p-6">
 					<table className="w-full">
@@ -92,55 +112,54 @@ function AdminUsersPage() {
 									<td className="p-2">{user.email}</td>
 									<td className="p-2">
 										{editingUserId === user.id ? (
-											<select
-												value={selectedRole}
-												onChange={(e) =>
-													setSelectedRole(e.target.value as "user" | "admin")
-												}
-												className="border rounded p-1"
-											>
-												<option value="user">User</option>
-												<option value="admin">Admin</option>
-											</select>
-										) : (
-											<span
-												className={
-													user.role === "admin"
-														? "text-blue-600 font-medium"
-														: ""
-												}
-											>
-												{user.role}
-											</span>
-										)}
-									</td>
-									<td className="p-2">
-										{editingUserId === user.id ? (
 											<div className="flex gap-2">
+												<select
+													value={selectedRole}
+													onChange={(e) =>
+														setSelectedRole(e.target.value as "user" | "admin")
+													}
+													className="border rounded p-1"
+												>
+													<option value="user">user</option>
+													<option value="admin">admin</option>
+												</select>
 												<button
 													type="button"
+													className="leading-0 border rounded p-1"
 													onClick={() => handleSubmitRole(user.id)}
-													className="bg-green-500 text-white px-3 py-1 rounded text-sm"
 												>
-													Save
+													<BoxIcon name="check" />
 												</button>
 												<button
 													type="button"
+													className="leading-0 border rounded p-1"
 													onClick={() => setEditingUserId(null)}
-													className="bg-gray-300 text-gray-700 px-3 py-1 rounded text-sm"
 												>
-													Cancel
+													<BoxIcon name="x" />
 												</button>
 											</div>
 										) : (
-											<button
-												type="button"
-												onClick={() => handleEditRole(user)}
-												className="bg-blue-500 text-white px-3 py-1 rounded text-sm"
-											>
-												Edit Role
-											</button>
+											<div className="flex items-center gap-2">
+												<div>{user.role}</div>
+												<button
+													type="button"
+													className="leading-0 border rounded p-1"
+													onClick={() => setEditingUserId(user.id)}
+												>
+													<BoxIcon name="edit" />
+												</button>
+											</div>
 										)}
+									</td>
+									<td className="p-2">
+										<Link
+											to="/admin/users/$userId/progress"
+											params={{ userId: user.id }}
+											onClick={() => handleEditRole(user)}
+											className="border px-3 py-1 rounded text-sm"
+										>
+											Progress
+										</Link>
 									</td>
 								</tr>
 							))}

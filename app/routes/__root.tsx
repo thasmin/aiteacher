@@ -28,6 +28,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 				{ title: "AI Teacher" },
 			],
 			links: [{ rel: "stylesheet", href: appCss }],
+			scripts: [{ src: "https://unpkg.com/boxicons@2.1.4/dist/boxicons.js" }],
 		}),
 		beforeLoad: async ({ context: { queryClient } }) => {
 			const sessionId =
@@ -37,12 +38,14 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 							.split(";")
 							.find((c) => c.trim().startsWith("aitSession="))
 							?.split("=")[1]) ?? "";
-			queryClient.ensureQueryData({
-				queryKey: ["session"],
-				queryFn: () => sessionId,
-				staleTime: Number.POSITIVE_INFINITY,
-			});
-			queryClient.ensureQueryData(userQueryOptions(sessionId));
+			await Promise.all([
+				queryClient.ensureQueryData({
+					queryKey: ["session"],
+					queryFn: () => sessionId,
+					staleTime: Number.POSITIVE_INFINITY,
+				}),
+				queryClient.ensureQueryData(userQueryOptions(sessionId)),
+			]);
 			return loadUser();
 		},
 		loader: async ({ context: { session } }) => {

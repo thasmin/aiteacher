@@ -27,6 +27,7 @@ import { Route as AdminUsersImport } from './routes/admin/users'
 import { Route as AdminResourcesImport } from './routes/admin/resources'
 import { Route as AdminLosImport } from './routes/admin/los'
 import { Route as AdminResourcesUploadImport } from './routes/admin/resources_.upload'
+import { Route as AdminUsersUserIdProgressImport } from './routes/admin/users_.$userId.progress'
 import { Route as AdminResourceIdSectionsImport } from './routes/admin/resource.$id.sections'
 
 // Create/Update Routes
@@ -124,6 +125,12 @@ const AdminLosRoute = AdminLosImport.update({
 const AdminResourcesUploadRoute = AdminResourcesUploadImport.update({
   id: '/admin/resources_/upload',
   path: '/admin/resources/upload',
+  getParentRoute: () => rootRoute,
+} as any)
+
+const AdminUsersUserIdProgressRoute = AdminUsersUserIdProgressImport.update({
+  id: '/admin/users_/$userId/progress',
+  path: '/admin/users/$userId/progress',
   getParentRoute: () => rootRoute,
 } as any)
 
@@ -256,6 +263,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminResourceIdSectionsImport
       parentRoute: typeof rootRoute
     }
+    '/admin/users_/$userId/progress': {
+      id: '/admin/users_/$userId/progress'
+      path: '/admin/users/$userId/progress'
+      fullPath: '/admin/users/$userId/progress'
+      preLoaderRoute: typeof AdminUsersUserIdProgressImport
+      parentRoute: typeof rootRoute
+    }
   }
 }
 
@@ -279,6 +293,7 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AdminIndexRoute
   '/admin/resources/upload': typeof AdminResourcesUploadRoute
   '/admin/resource/$id/sections': typeof AdminResourceIdSectionsRoute
+  '/admin/users/$userId/progress': typeof AdminUsersUserIdProgressRoute
 }
 
 export interface FileRoutesByTo {
@@ -299,6 +314,7 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminIndexRoute
   '/admin/resources/upload': typeof AdminResourcesUploadRoute
   '/admin/resource/$id/sections': typeof AdminResourceIdSectionsRoute
+  '/admin/users/$userId/progress': typeof AdminUsersUserIdProgressRoute
 }
 
 export interface FileRoutesById {
@@ -320,6 +336,7 @@ export interface FileRoutesById {
   '/admin/': typeof AdminIndexRoute
   '/admin/resources_/upload': typeof AdminResourcesUploadRoute
   '/admin/resource/$id/sections': typeof AdminResourceIdSectionsRoute
+  '/admin/users_/$userId/progress': typeof AdminUsersUserIdProgressRoute
 }
 
 export interface FileRouteTypes {
@@ -342,6 +359,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/admin/resources/upload'
     | '/admin/resource/$id/sections'
+    | '/admin/users/$userId/progress'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -361,6 +379,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/admin/resources/upload'
     | '/admin/resource/$id/sections'
+    | '/admin/users/$userId/progress'
   id:
     | '__root__'
     | '/'
@@ -380,6 +399,7 @@ export interface FileRouteTypes {
     | '/admin/'
     | '/admin/resources_/upload'
     | '/admin/resource/$id/sections'
+    | '/admin/users_/$userId/progress'
   fileRoutesById: FileRoutesById
 }
 
@@ -401,6 +421,7 @@ export interface RootRouteChildren {
   AdminIndexRoute: typeof AdminIndexRoute
   AdminResourcesUploadRoute: typeof AdminResourcesUploadRoute
   AdminResourceIdSectionsRoute: typeof AdminResourceIdSectionsRoute
+  AdminUsersUserIdProgressRoute: typeof AdminUsersUserIdProgressRoute
 }
 
 const rootRouteChildren: RootRouteChildren = {
@@ -421,6 +442,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminIndexRoute: AdminIndexRoute,
   AdminResourcesUploadRoute: AdminResourcesUploadRoute,
   AdminResourceIdSectionsRoute: AdminResourceIdSectionsRoute,
+  AdminUsersUserIdProgressRoute: AdminUsersUserIdProgressRoute,
 }
 
 export const routeTree = rootRoute
@@ -449,7 +471,8 @@ export const routeTree = rootRoute
         "/magic/$code",
         "/admin/",
         "/admin/resources_/upload",
-        "/admin/resource/$id/sections"
+        "/admin/resource/$id/sections",
+        "/admin/users_/$userId/progress"
       ]
     },
     "/": {
@@ -502,6 +525,9 @@ export const routeTree = rootRoute
     },
     "/admin/resource/$id/sections": {
       "filePath": "admin/resource.$id.sections.tsx"
+    },
+    "/admin/users_/$userId/progress": {
+      "filePath": "admin/users_.$userId.progress.tsx"
     }
   }
 }

@@ -13,8 +13,10 @@ export const Route = createFileRoute("/flashcards")({
 	loaderDeps: (opts) => opts.search,
 	loader: async ({ context: { queryClient, session }, deps: { answerId } }) => {
 		if (!session) throw redirect({ href: "/login" });
-		queryClient.ensureQueryData(titleQueryOptions(session.chapterId));
-		queryClient.ensureQueryData(flashcardsQueryOptions(answerId));
+		await Promise.all([
+			queryClient.ensureQueryData(titleQueryOptions(session.chapterId)),
+			queryClient.ensureQueryData(flashcardsQueryOptions(answerId)),
+		]);
 	},
 });
 

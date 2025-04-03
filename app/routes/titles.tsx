@@ -64,7 +64,7 @@ const titleQueryOptions = () => ({
 export const Route = createFileRoute("/titles")({
 	component: RouteComponent,
 	loader: async ({ context: { queryClient } }) => {
-		queryClient.ensureQueryData(titleQueryOptions());
+		await queryClient.ensureQueryData(titleQueryOptions());
 	},
 });
 

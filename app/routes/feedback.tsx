@@ -15,8 +15,10 @@ export const Route = createFileRoute("/feedback")({
 	loaderDeps: (opts) => opts.search,
 	loader: async ({ context: { queryClient, session }, deps: { loId } }) => {
 		if (!session) throw redirect({ href: "/login" });
-		queryClient.ensureQueryData(titleQueryOptions(session.chapterId));
-		queryClient.ensureQueryData(loAnswersQueryOptions(loId));
+		await Promise.all([
+			queryClient.ensureQueryData(titleQueryOptions(session.chapterId)),
+			queryClient.ensureQueryData(loAnswersQueryOptions(loId)),
+		]);
 	},
 });
 

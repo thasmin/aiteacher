@@ -5,8 +5,6 @@ import { sql } from "bun";
 import nodemailer from "nodemailer";
 import type SMTPConnection from "nodemailer/lib/smtp-connection";
 import { z } from "zod";
-import createEvaluation from "./openai/createEvaluation";
-import getAnswerFeedback from "./openai/getAnswerFeedback";
 import getFlashcards from "./openai/getFlashcards";
 import getQuestions, { type Question } from "./openai/getQuestion";
 import { isUserSubscribed } from "./stripe";
@@ -226,68 +224,6 @@ export const loadLO = createServerFn({ method: "GET" })
 		},
 	);
 
-interface QuestionData {
-	type: "multiple_choice" | "short_answer";
-	correct_option?: number;
-}
-
-// TODO: validate that mutiple questions have numeric answers
-const answerQuestionArgs = z.array(
-	z.object({
-		questionId: z.number(),
-		answer: z.string().nonempty(),
-	}),
-);
-export const answerQuestions = createServerFn({ method: "POST" })
-	.validator(answerQuestionArgs)
-	.handler(async ({ data: answers }) => {
-		const session = await getSession(getCookie("aitSession"));
-		if (!session) throw new Error("No session found");
-
-		const evalIds =
-			await sql`SELECT DISTINCT eval_id FROM questions WHERE id IN ${sql(answers.map((a) => a.questionId))}`;
-		if (evalIds.length !== 1)
-			throw new Error("All questions must be part of the same evaluation");
-		const evalId = evalIds[0].eval_id;
-
-		const answerIds = await Promise.all(
-			answers.map(async (answer) => {
-				const questionData: QuestionData[] =
-					await sql`SELECT type, correct_option FROM questions WHERE id = ${answer.questionId}`;
-				const question = questionData[0];
-				if (!question)
-					throw new Error(`Question ${answer.questionId} not found`);
-
-				let isCorrect: boolean | null = null;
-				if (
-					question.type === "multiple_choice" &&
-					answer.answer !== undefined
-				) {
-					isCorrect = +answer.answer === questionData[0].correct_option;
-				}
-
-				await sql`DELETE FROM answers WHERE question_id = ${answer.questionId}`;
-				const result: { id: number }[] = await sql`
-				INSERT INTO answers(question_id, user_id, answer_text, selected_option, is_correct)
-				VALUES(
-					${answer.questionId}, 
-					${session.userId}, 
-					${question.type === "short_answer" ? answer.answer : null}, 
-					${question.type === "multiple_choice" ? +answer.answer : null}, 
-					${isCorrect}
-				)
-				RETURNING id
-			`;
-				return result[0].id;
-			}),
-		);
-		const answerRows = await Promise.all(answerIds.map(getAnswerFeedback));
-		await createEvaluation(
-			evalId,
-			answerRows.filter((a) => a !== null),
-		);
-	});
-
 export const loadFlashcards = createServerFn({ method: "GET" })
 	.validator((data: unknown) => z.object({ answerId: z.number() }).parse(data))
 	.handler(async ({ data: { answerId } }) => {
@@ -298,17 +234,6 @@ export const loadFlashcards = createServerFn({ method: "GET" })
 		}
 		return getFlashcards(answerId);
 	});
-
-export const loadAllUsers = createServerFn({ method: "GET" }).handler(
-	async () => {
-		const user = await getUser(getCookie("aitSession"));
-		if (!user || user.role !== "admin")
-			return new Response("Unauthorized", { status: 403 });
-		const users =
-			await sql`SELECT id, name, email, role FROM users ORDER BY name`;
-		return users;
-	},
-);
 
 export const updateUserRole = createServerFn({ method: "POST" })
 	.validator(z.object({ userId: z.number(), role: z.enum(["user", "admin"]) }))
@@ -360,10 +285,13 @@ export const getChaptersByTitle = createServerFn({ method: "GET" })
 		};
 	});
 
+interface LOData {
+	id: number;
+	name: string;
+	description: string;
+}
+
 interface LOQuestion {
-	lo_id: number;
-	lo_name: string;
-	lo_description: string;
 	question_id: number | null;
 	question_text: string;
 	type: "short_answer" | "multiple_choice";
@@ -379,22 +307,26 @@ interface LOQuestion {
 export const loadLOQuestions = createServerFn({ method: "GET" })
 	.validator((data: { loId: number }) => data.loId)
 	.handler(async ({ data: loId }) => {
+		const session = await getSession(getCookie("aitSession"));
+		if (!session) throw new Error("No session found");
+
+		const loRows: LOData = await sql`
+			SELECT lo.id, lo.name, lo.description FROM learning_objectives lo WHERE lo.id = ${loId}`;
+
 		const data: LOQuestion[] = await sql`
+			WITH eval AS (SELECT MAX(id) id FROM evaluations WHERE lo_id = ${loId} AND user_id = ${session.userId})
 			SELECT 
-				lo.id lo_id, lo.name lo_name,
 				q.id question_id, q.text question_text, q.type, q.options, q.correct_option,
 				a.id answer_id, a.answer_text, a.selected_option, a.is_correct, a.score, a.feedback
-			FROM learning_objectives lo
-			LEFT JOIN evaluations e on lo.id = e.lo_id
-			LEFT JOIN questions q ON e.id = q.eval_id
+			FROM questions q
+			JOIN evaluations e on q.eval_id = e.id AND e.id IN (SELECT id FROM eval)
 			LEFT JOIN answers a ON q.id = a.question_id
-			WHERE lo.id = ${loId}
-			ORDER BY q.id ASC
+			ORDER BY q.id ASC;
 		`;
 
 		if (!data[0])
 			throw new Error("loadLOQuestions: Learning objective not found");
-		const lo = { id: data[0].lo_id, name: data[0].lo_name };
+		const lo = loRows[0];
 		const questions = data[0].question_id
 			? data.map((d) => ({
 					id: d.question_id ?? -1,

@@ -44,8 +44,10 @@ const sectionsQuery = (resourceId: number) => ({
 export const Route = createFileRoute("/admin/resource/$id/sections")({
 	params: z.object({ id: z.string().regex(/^\d+$/).transform(Number) }),
 	loader: async ({ params, context: { queryClient } }) => {
-		queryClient.ensureQueryData(resourceQuery(params.id));
-		queryClient.ensureQueryData(sectionsQuery(params.id));
+		await Promise.all([
+			queryClient.ensureQueryData(resourceQuery(params.id)),
+			queryClient.ensureQueryData(sectionsQuery(params.id)),
+		]);
 	},
 	component: RouteComponent,
 });

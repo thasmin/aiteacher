@@ -22,6 +22,8 @@ CREATE TABLE evaluations(
   id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   lo_id integer NOT NULL,
   user_id integer NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  graded_at timestamptz
   score integer,
   lesson text,
   FOREIGN KEY(lo_id) REFERENCES learning_objectives(id),

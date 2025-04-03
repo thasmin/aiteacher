@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { getCookie } from "@tanstack/react-start/server";
 import { sql } from "bun";
 
 export const getChapterContent = async (chapter: {
@@ -45,6 +46,22 @@ export const getSession = async (sessionId: string | null | undefined) => {
 		chapterId: result[0].chapter_id,
 	};
 };
+
+export type SessionData = {
+	userId: number;
+	titleId: number;
+	chapterId: number;
+};
+
+export function withSession<Args extends unknown[], Return>(
+	fn: (sessionData: SessionData, ...args: Args) => Return,
+) {
+	return async (...args: Args) => {
+		const session = await getSession(getCookie("aitSession"));
+		if (!session) throw new Error("No user found");
+		fn(session, ...args);
+	};
+}
 
 export const getUser = async (sessionId: string | null | undefined) => {
 	if (!sessionId || sessionId.length === 0) return null;

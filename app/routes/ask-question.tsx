@@ -6,7 +6,8 @@ import { z } from "zod";
 import AskQuestion from "../components/AskQuestion";
 import Layout from "../components/Layout";
 import { loQueryOptions, titleQueryOptions } from "../lib/queries";
-import { answerQuestions, loadLOQuestions } from "../lib/serverFns";
+import { loadLOQuestions } from "../lib/serverFns";
+import answerQuestions from "../lib/serverFns/answerQuestions";
 
 const loQuestionsQueryOptions = (loId: number) => ({
 	queryKey: ["lo", loId, "questions"],
@@ -20,8 +21,10 @@ export const Route = createFileRoute("/ask-question")({
 	loaderDeps: (opts) => opts.search,
 	loader: async ({ context: { queryClient, session }, deps: { loId } }) => {
 		if (!session) throw redirect({ href: "/login" });
-		queryClient.ensureQueryData(titleQueryOptions(session.chapterId));
-		queryClient.ensureQueryData(loQueryOptions(loId));
+		await Promise.all([
+			queryClient.ensureQueryData(titleQueryOptions(session.chapterId)),
+			queryClient.ensureQueryData(loQueryOptions(loId)),
+		]);
 	},
 });
 

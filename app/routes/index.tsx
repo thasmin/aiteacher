@@ -9,8 +9,10 @@ export const Route = createFileRoute("/")({
 	component: Home,
 	loader: async ({ context: { queryClient, session } }) => {
 		if (!session) throw redirect({ href: "/login" });
-		queryClient.ensureQueryData(losQueryOptions(session.chapterId));
-		queryClient.ensureQueryData(titleQueryOptions(session.chapterId));
+		await Promise.all([
+			queryClient.ensureQueryData(losQueryOptions(session.chapterId)),
+			queryClient.ensureQueryData(titleQueryOptions(session.chapterId)),
+		]);
 		return { session };
 	},
 });

@@ -86,7 +86,7 @@ const generateLOsFn = createServerFn({ method: "POST" })
 
 export const Route = createFileRoute("/admin/los")({
 	loader: async ({ context: { queryClient } }) => {
-		queryClient.ensureQueryData(titlesQueryOptions);
+		await queryClient.ensureQueryData(titlesQueryOptions);
 	},
 	component: RouteComponent,
 });
