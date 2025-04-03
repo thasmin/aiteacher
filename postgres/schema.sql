@@ -32,7 +32,6 @@ CREATE TABLE evaluations(
 CREATE TABLE questions(
   id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   lo_id integer NOT NULL,
-  user_id integer NOT NULL,
   text text NOT NULL,
   num INTEGER,
   type text NOT NULL,
