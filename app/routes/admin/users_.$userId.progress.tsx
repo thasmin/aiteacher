@@ -3,6 +3,7 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 import { createServerFn, useServerFn } from "@tanstack/react-start";
 import { sql } from "bun";
 import dayjs from "dayjs";
+import { marked } from "marked";
 import { getCookie } from "vinxi/http";
 import { z } from "zod";
 import Layout from "../../components/Layout";
@@ -14,6 +15,7 @@ interface EvalData {
 	id: number;
 	score: number;
 	graded_at: Date | null;
+	lesson: string | null;
 	lo_id: number;
 	lo_name: string;
 	chapter_id: number;
@@ -39,7 +41,7 @@ const loadUserProgress = createServerFn({ method: "GET" })
 	.handler(async ({ data: { userId } }) => {
 		const userSql = getUser(getCookie("aitSession"));
 		const evaluationsSql: Promise<EvalData[]> = sql`
-			SELECT e.id, e.score, e.graded_at,
+			SELECT e.id, e.score, e.graded_at, e.lesson,
 				lo.id lo_id, lo.name lo_name,
 				c.id chapter_id, c.name chapter_name, c.num chapter_num
 			FROM evaluations e
@@ -67,6 +69,7 @@ const loadUserProgress = createServerFn({ method: "GET" })
 				id: e.id,
 				score: e.score,
 				gradedAt: e.graded_at,
+				lesson: e.lesson,
 				loId: e.lo_id,
 				loName: e.lo_name,
 				chapterId: e.chapter_id,
@@ -211,6 +214,14 @@ function RouteComponent() {
 									</div>
 								</div>
 							))}
+						{e.lesson && (
+							<div
+								className="prose border rounded p-1 text-sm"
+								dangerouslySetInnerHTML={{
+									__html: marked(e.lesson) as string,
+								}}
+							/>
+						)}
 					</div>
 				))}
 			</div>

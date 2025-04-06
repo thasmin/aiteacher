@@ -86,6 +86,8 @@ export async function createEvaluation(
 					"Short answer questions should count five times towards the final score.",
 					"Please create a lesson with the information necessary to master the learning objective.",
 					"The student can only read markdown-formatted text. Do not include next steps in the lesson.",
+					"Please start the lesson by identifying what the student got wrong ",
+					"and proceed with the information necessary for the student to get the next question right.",
 					"Assume the student has read the chapter and knows the content.",
 				].join(" "),
 			},
