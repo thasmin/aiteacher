@@ -17,13 +17,14 @@ import { Route as LogoutImport } from './routes/logout'
 import { Route as LoginImport } from './routes/login'
 import { Route as FlashcardsImport } from './routes/flashcards'
 import { Route as FeedbackImport } from './routes/feedback'
-import { Route as AssessmentImport } from './routes/assessment'
 import { Route as AskQuestionImport } from './routes/ask-question'
 import { Route as IndexImport } from './routes/index'
 import { Route as AdminIndexImport } from './routes/admin/index'
 import { Route as MagicCodeImport } from './routes/magic.$code'
+import { Route as ChapterChapterIdImport } from './routes/chapter.$chapterId'
 import { Route as AuthGooglecallbackImport } from './routes/auth/googlecallback'
 import { Route as AuthFbcallbackImport } from './routes/auth/fbcallback'
+import { Route as AssessmentChapterIdImport } from './routes/assessment.$chapterId'
 import { Route as AdminUsersImport } from './routes/admin/users'
 import { Route as AdminResourcesImport } from './routes/admin/resources'
 import { Route as AdminLosImport } from './routes/admin/los'
@@ -69,12 +70,6 @@ const FeedbackRoute = FeedbackImport.update({
   getParentRoute: () => rootRoute,
 } as any)
 
-const AssessmentRoute = AssessmentImport.update({
-  id: '/assessment',
-  path: '/assessment',
-  getParentRoute: () => rootRoute,
-} as any)
-
 const AskQuestionRoute = AskQuestionImport.update({
   id: '/ask-question',
   path: '/ask-question',
@@ -99,6 +94,12 @@ const MagicCodeRoute = MagicCodeImport.update({
   getParentRoute: () => rootRoute,
 } as any)
 
+const ChapterChapterIdRoute = ChapterChapterIdImport.update({
+  id: '/chapter/$chapterId',
+  path: '/chapter/$chapterId',
+  getParentRoute: () => rootRoute,
+} as any)
+
 const AuthGooglecallbackRoute = AuthGooglecallbackImport.update({
   id: '/auth/googlecallback',
   path: '/auth/googlecallback',
@@ -108,6 +109,12 @@ const AuthGooglecallbackRoute = AuthGooglecallbackImport.update({
 const AuthFbcallbackRoute = AuthFbcallbackImport.update({
   id: '/auth/fbcallback',
   path: '/auth/fbcallback',
+  getParentRoute: () => rootRoute,
+} as any)
+
+const AssessmentChapterIdRoute = AssessmentChapterIdImport.update({
+  id: '/assessment/$chapterId',
+  path: '/assessment/$chapterId',
   getParentRoute: () => rootRoute,
 } as any)
 
@@ -163,13 +170,6 @@ declare module '@tanstack/react-router' {
       path: '/ask-question'
       fullPath: '/ask-question'
       preLoaderRoute: typeof AskQuestionImport
-      parentRoute: typeof rootRoute
-    }
-    '/assessment': {
-      id: '/assessment'
-      path: '/assessment'
-      fullPath: '/assessment'
-      preLoaderRoute: typeof AssessmentImport
       parentRoute: typeof rootRoute
     }
     '/feedback': {
@@ -235,6 +235,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminUsersImport
       parentRoute: typeof rootRoute
     }
+    '/assessment/$chapterId': {
+      id: '/assessment/$chapterId'
+      path: '/assessment/$chapterId'
+      fullPath: '/assessment/$chapterId'
+      preLoaderRoute: typeof AssessmentChapterIdImport
+      parentRoute: typeof rootRoute
+    }
     '/auth/fbcallback': {
       id: '/auth/fbcallback'
       path: '/auth/fbcallback'
@@ -247,6 +254,13 @@ declare module '@tanstack/react-router' {
       path: '/auth/googlecallback'
       fullPath: '/auth/googlecallback'
       preLoaderRoute: typeof AuthGooglecallbackImport
+      parentRoute: typeof rootRoute
+    }
+    '/chapter/$chapterId': {
+      id: '/chapter/$chapterId'
+      path: '/chapter/$chapterId'
+      fullPath: '/chapter/$chapterId'
+      preLoaderRoute: typeof ChapterChapterIdImport
       parentRoute: typeof rootRoute
     }
     '/magic/$code': {
@@ -292,7 +306,6 @@ declare module '@tanstack/react-router' {
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/ask-question': typeof AskQuestionRoute
-  '/assessment': typeof AssessmentRoute
   '/feedback': typeof FeedbackRoute
   '/flashcards': typeof FlashcardsRoute
   '/login': typeof LoginRoute
@@ -302,8 +315,10 @@ export interface FileRoutesByFullPath {
   '/admin/los': typeof AdminLosRoute
   '/admin/resources': typeof AdminResourcesRoute
   '/admin/users': typeof AdminUsersRoute
+  '/assessment/$chapterId': typeof AssessmentChapterIdRoute
   '/auth/fbcallback': typeof AuthFbcallbackRoute
   '/auth/googlecallback': typeof AuthGooglecallbackRoute
+  '/chapter/$chapterId': typeof ChapterChapterIdRoute
   '/magic/$code': typeof MagicCodeRoute
   '/admin': typeof AdminIndexRoute
   '/admin/resources/upload': typeof AdminResourcesUploadRoute
@@ -314,7 +329,6 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/ask-question': typeof AskQuestionRoute
-  '/assessment': typeof AssessmentRoute
   '/feedback': typeof FeedbackRoute
   '/flashcards': typeof FlashcardsRoute
   '/login': typeof LoginRoute
@@ -324,8 +338,10 @@ export interface FileRoutesByTo {
   '/admin/los': typeof AdminLosRoute
   '/admin/resources': typeof AdminResourcesRoute
   '/admin/users': typeof AdminUsersRoute
+  '/assessment/$chapterId': typeof AssessmentChapterIdRoute
   '/auth/fbcallback': typeof AuthFbcallbackRoute
   '/auth/googlecallback': typeof AuthGooglecallbackRoute
+  '/chapter/$chapterId': typeof ChapterChapterIdRoute
   '/magic/$code': typeof MagicCodeRoute
   '/admin': typeof AdminIndexRoute
   '/admin/resources/upload': typeof AdminResourcesUploadRoute
@@ -337,7 +353,6 @@ export interface FileRoutesById {
   __root__: typeof rootRoute
   '/': typeof IndexRoute
   '/ask-question': typeof AskQuestionRoute
-  '/assessment': typeof AssessmentRoute
   '/feedback': typeof FeedbackRoute
   '/flashcards': typeof FlashcardsRoute
   '/login': typeof LoginRoute
@@ -347,8 +362,10 @@ export interface FileRoutesById {
   '/admin/los': typeof AdminLosRoute
   '/admin/resources': typeof AdminResourcesRoute
   '/admin/users': typeof AdminUsersRoute
+  '/assessment/$chapterId': typeof AssessmentChapterIdRoute
   '/auth/fbcallback': typeof AuthFbcallbackRoute
   '/auth/googlecallback': typeof AuthGooglecallbackRoute
+  '/chapter/$chapterId': typeof ChapterChapterIdRoute
   '/magic/$code': typeof MagicCodeRoute
   '/admin/': typeof AdminIndexRoute
   '/admin/resources_/upload': typeof AdminResourcesUploadRoute
@@ -361,7 +378,6 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/ask-question'
-    | '/assessment'
     | '/feedback'
     | '/flashcards'
     | '/login'
@@ -371,8 +387,10 @@ export interface FileRouteTypes {
     | '/admin/los'
     | '/admin/resources'
     | '/admin/users'
+    | '/assessment/$chapterId'
     | '/auth/fbcallback'
     | '/auth/googlecallback'
+    | '/chapter/$chapterId'
     | '/magic/$code'
     | '/admin'
     | '/admin/resources/upload'
@@ -382,7 +400,6 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/ask-question'
-    | '/assessment'
     | '/feedback'
     | '/flashcards'
     | '/login'
@@ -392,8 +409,10 @@ export interface FileRouteTypes {
     | '/admin/los'
     | '/admin/resources'
     | '/admin/users'
+    | '/assessment/$chapterId'
     | '/auth/fbcallback'
     | '/auth/googlecallback'
+    | '/chapter/$chapterId'
     | '/magic/$code'
     | '/admin'
     | '/admin/resources/upload'
@@ -403,7 +422,6 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/ask-question'
-    | '/assessment'
     | '/feedback'
     | '/flashcards'
     | '/login'
@@ -413,8 +431,10 @@ export interface FileRouteTypes {
     | '/admin/los'
     | '/admin/resources'
     | '/admin/users'
+    | '/assessment/$chapterId'
     | '/auth/fbcallback'
     | '/auth/googlecallback'
+    | '/chapter/$chapterId'
     | '/magic/$code'
     | '/admin/'
     | '/admin/resources_/upload'
@@ -426,7 +446,6 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AskQuestionRoute: typeof AskQuestionRoute
-  AssessmentRoute: typeof AssessmentRoute
   FeedbackRoute: typeof FeedbackRoute
   FlashcardsRoute: typeof FlashcardsRoute
   LoginRoute: typeof LoginRoute
@@ -436,8 +455,10 @@ export interface RootRouteChildren {
   AdminLosRoute: typeof AdminLosRoute
   AdminResourcesRoute: typeof AdminResourcesRoute
   AdminUsersRoute: typeof AdminUsersRoute
+  AssessmentChapterIdRoute: typeof AssessmentChapterIdRoute
   AuthFbcallbackRoute: typeof AuthFbcallbackRoute
   AuthGooglecallbackRoute: typeof AuthGooglecallbackRoute
+  ChapterChapterIdRoute: typeof ChapterChapterIdRoute
   MagicCodeRoute: typeof MagicCodeRoute
   AdminIndexRoute: typeof AdminIndexRoute
   AdminResourcesUploadRoute: typeof AdminResourcesUploadRoute
@@ -448,7 +469,6 @@ export interface RootRouteChildren {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AskQuestionRoute: AskQuestionRoute,
-  AssessmentRoute: AssessmentRoute,
   FeedbackRoute: FeedbackRoute,
   FlashcardsRoute: FlashcardsRoute,
   LoginRoute: LoginRoute,
@@ -458,8 +478,10 @@ const rootRouteChildren: RootRouteChildren = {
   AdminLosRoute: AdminLosRoute,
   AdminResourcesRoute: AdminResourcesRoute,
   AdminUsersRoute: AdminUsersRoute,
+  AssessmentChapterIdRoute: AssessmentChapterIdRoute,
   AuthFbcallbackRoute: AuthFbcallbackRoute,
   AuthGooglecallbackRoute: AuthGooglecallbackRoute,
+  ChapterChapterIdRoute: ChapterChapterIdRoute,
   MagicCodeRoute: MagicCodeRoute,
   AdminIndexRoute: AdminIndexRoute,
   AdminResourcesUploadRoute: AdminResourcesUploadRoute,
@@ -479,7 +501,6 @@ export const routeTree = rootRoute
       "children": [
         "/",
         "/ask-question",
-        "/assessment",
         "/feedback",
         "/flashcards",
         "/login",
@@ -489,8 +510,10 @@ export const routeTree = rootRoute
         "/admin/los",
         "/admin/resources",
         "/admin/users",
+        "/assessment/$chapterId",
         "/auth/fbcallback",
         "/auth/googlecallback",
+        "/chapter/$chapterId",
         "/magic/$code",
         "/admin/",
         "/admin/resources_/upload",
@@ -503,9 +526,6 @@ export const routeTree = rootRoute
     },
     "/ask-question": {
       "filePath": "ask-question.tsx"
-    },
-    "/assessment": {
-      "filePath": "assessment.tsx"
     },
     "/feedback": {
       "filePath": "feedback.tsx"
@@ -534,11 +554,17 @@ export const routeTree = rootRoute
     "/admin/users": {
       "filePath": "admin/users.tsx"
     },
+    "/assessment/$chapterId": {
+      "filePath": "assessment.$chapterId.tsx"
+    },
     "/auth/fbcallback": {
       "filePath": "auth/fbcallback.tsx"
     },
     "/auth/googlecallback": {
       "filePath": "auth/googlecallback.tsx"
+    },
+    "/chapter/$chapterId": {
+      "filePath": "chapter.$chapterId.tsx"
     },
     "/magic/$code": {
       "filePath": "magic.$code.tsx"
