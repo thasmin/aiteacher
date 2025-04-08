@@ -84,40 +84,6 @@ export const sendMagicLink = createServerFn({
 		});
 	});
 
-interface IndexData {
-	lo_id: number;
-	lo_name: string;
-	lo_description: string;
-	score: number | null;
-}
-const loadLOsArgs = z.object({
-	chapterId: z.number(),
-});
-export const loadLOs = createServerFn({ method: "GET" })
-	.validator(loadLOsArgs)
-	.handler(async (ctx) => {
-		const session = await getSession(getCookie("aitSession"));
-		if (!session) return [];
-		const data: IndexData[] = await sql`
-	WITH evals AS (
-		SELECT DISTINCT ON (lo_id) id, lo_id, score
-		FROM evaluations WHERE user_id = ${session.userId} ORDER BY lo_id, id DESC
-	)
-  SELECT lo.id lo_id, lo.name lo_name, lo.description lo_description, e.score
-    FROM chapters c
-    JOIN learning_objectives lo on lo.chapter_id = c.id
-		LEFT JOIN evals e ON e.lo_id = lo.id
-    WHERE chapter_id = ${ctx.data.chapterId}
-    ORDER BY lo.id, e.id DESC`;
-		return data.map((d) => ({
-			id: d.lo_id,
-			chapterId: ctx.data.chapterId,
-			name: d.lo_name,
-			description: d.lo_description,
-			score: d.score,
-		}));
-	});
-
 interface GetLO {
 	lo_id: number;
 	lo_name: string;

@@ -17,6 +17,7 @@ import { Route as LogoutImport } from './routes/logout'
 import { Route as LoginImport } from './routes/login'
 import { Route as FlashcardsImport } from './routes/flashcards'
 import { Route as FeedbackImport } from './routes/feedback'
+import { Route as AssessmentImport } from './routes/assessment'
 import { Route as AskQuestionImport } from './routes/ask-question'
 import { Route as IndexImport } from './routes/index'
 import { Route as AdminIndexImport } from './routes/admin/index'
@@ -65,6 +66,12 @@ const FlashcardsRoute = FlashcardsImport.update({
 const FeedbackRoute = FeedbackImport.update({
   id: '/feedback',
   path: '/feedback',
+  getParentRoute: () => rootRoute,
+} as any)
+
+const AssessmentRoute = AssessmentImport.update({
+  id: '/assessment',
+  path: '/assessment',
   getParentRoute: () => rootRoute,
 } as any)
 
@@ -156,6 +163,13 @@ declare module '@tanstack/react-router' {
       path: '/ask-question'
       fullPath: '/ask-question'
       preLoaderRoute: typeof AskQuestionImport
+      parentRoute: typeof rootRoute
+    }
+    '/assessment': {
+      id: '/assessment'
+      path: '/assessment'
+      fullPath: '/assessment'
+      preLoaderRoute: typeof AssessmentImport
       parentRoute: typeof rootRoute
     }
     '/feedback': {
@@ -278,6 +292,7 @@ declare module '@tanstack/react-router' {
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/ask-question': typeof AskQuestionRoute
+  '/assessment': typeof AssessmentRoute
   '/feedback': typeof FeedbackRoute
   '/flashcards': typeof FlashcardsRoute
   '/login': typeof LoginRoute
@@ -299,6 +314,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/ask-question': typeof AskQuestionRoute
+  '/assessment': typeof AssessmentRoute
   '/feedback': typeof FeedbackRoute
   '/flashcards': typeof FlashcardsRoute
   '/login': typeof LoginRoute
@@ -321,6 +337,7 @@ export interface FileRoutesById {
   __root__: typeof rootRoute
   '/': typeof IndexRoute
   '/ask-question': typeof AskQuestionRoute
+  '/assessment': typeof AssessmentRoute
   '/feedback': typeof FeedbackRoute
   '/flashcards': typeof FlashcardsRoute
   '/login': typeof LoginRoute
@@ -344,6 +361,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/ask-question'
+    | '/assessment'
     | '/feedback'
     | '/flashcards'
     | '/login'
@@ -364,6 +382,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/ask-question'
+    | '/assessment'
     | '/feedback'
     | '/flashcards'
     | '/login'
@@ -384,6 +403,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/ask-question'
+    | '/assessment'
     | '/feedback'
     | '/flashcards'
     | '/login'
@@ -406,6 +426,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AskQuestionRoute: typeof AskQuestionRoute
+  AssessmentRoute: typeof AssessmentRoute
   FeedbackRoute: typeof FeedbackRoute
   FlashcardsRoute: typeof FlashcardsRoute
   LoginRoute: typeof LoginRoute
@@ -427,6 +448,7 @@ export interface RootRouteChildren {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AskQuestionRoute: AskQuestionRoute,
+  AssessmentRoute: AssessmentRoute,
   FeedbackRoute: FeedbackRoute,
   FlashcardsRoute: FlashcardsRoute,
   LoginRoute: LoginRoute,
@@ -457,6 +479,7 @@ export const routeTree = rootRoute
       "children": [
         "/",
         "/ask-question",
+        "/assessment",
         "/feedback",
         "/flashcards",
         "/login",
@@ -480,6 +503,9 @@ export const routeTree = rootRoute
     },
     "/ask-question": {
       "filePath": "ask-question.tsx"
+    },
+    "/assessment": {
+      "filePath": "assessment.tsx"
     },
     "/feedback": {
       "filePath": "feedback.tsx"
