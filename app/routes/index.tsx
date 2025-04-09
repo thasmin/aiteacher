@@ -7,10 +7,6 @@ import { Suspense } from "react";
 import Layout from "../components/Layout";
 import { getUserSubscription } from "../lib/db/subscription";
 import { titleQueryOptions } from "../lib/queries";
-import {
-	createBillingPortalUrl,
-	syncSubscription,
-} from "../lib/stripeServerFns";
 import { getSession, getUser } from "../lib/utils";
 
 interface AssessmentData {
@@ -76,23 +72,8 @@ function Home() {
 	const assessmentsQuery = useSuspenseQuery(
 		assessemntsQueryOptions(session?.titleId),
 	);
-	const subscriptionQuery = useSuspenseQuery(subscriptionQueryOptions);
 
 	if (!session) return null;
-
-	const handleSyncSubscription = async () => {
-		await syncSubscription();
-		subscriptionQuery.refetch();
-	};
-
-	const handleManageSubscription = async () => {
-		const result = await createBillingPortalUrl();
-		if (result.success && result.url) {
-			window.open(result.url, "_blank");
-		} else {
-			alert(`Error: ${result.error || "Could not create billing portal URL"}`);
-		}
-	};
 
 	return (
 		<Layout>
@@ -147,68 +128,6 @@ function Home() {
 						))}
 					</tbody>
 				</table>
-			</Suspense>
-
-			<Suspense fallback={<div>Loading subscription info...</div>}>
-				<div className="mt-8 border p-4 rounded">
-					<h2 className="text-xl font-bold mb-2">Subscription Status</h2>
-					{subscriptionQuery.data &&
-					subscriptionQuery.data.status === "active" ? (
-						<div>
-							<div className="flex items-center mb-2">
-								<span className="inline-block w-3 h-3 bg-green-500 rounded-full mr-2" />
-								<span className="font-medium">Active Subscription</span>
-							</div>
-
-							<div className="mb-4">
-								<p>
-									<strong>Plan:</strong> {subscriptionQuery.data.planType}
-								</p>
-								<p>
-									<strong>Status:</strong> {subscriptionQuery.data.status}
-								</p>
-								<p>
-									<strong>Renews:</strong>{" "}
-									{new Date(
-										subscriptionQuery.data.currentPeriodEnd,
-									).toLocaleDateString()}
-								</p>
-							</div>
-
-							<button
-								type="button"
-								onClick={handleManageSubscription}
-								className="inline-block bg-blue-500 text-white px-4 py-2 rounded hover:bg-blue-600 mr-2"
-							>
-								Manage Subscription
-							</button>
-							<button
-								type="button"
-								onClick={handleSyncSubscription}
-								className="inline-block bg-gray-200 px-4 py-2 rounded hover:bg-gray-300"
-							>
-								Refresh Data
-							</button>
-						</div>
-					) : (
-						<div>
-							<div className="flex items-center mb-4">
-								<span className="inline-block w-3 h-3 bg-gray-300 rounded-full mr-2" />
-								<span className="font-medium">No Active Subscription</span>
-							</div>
-							<p className="mb-4">
-								Subscribe to unlock premium features and content.
-							</p>
-							<button
-								type="button"
-								onClick={handleSyncSubscription}
-								className="mr-4 bg-gray-200 px-4 py-2 rounded hover:bg-gray-300"
-							>
-								Refresh Subscription Status
-							</button>
-						</div>
-					)}
-				</div>
 			</Suspense>
 		</Layout>
 	);

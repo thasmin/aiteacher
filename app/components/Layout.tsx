@@ -1,19 +1,23 @@
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
 import { Suspense } from "react";
-import { loadSubscriptionUrl } from "../lib/stripeServerFns";
+import {
+	createBillingPortalUrl,
+	loadSubscriptionUrl,
+} from "../lib/stripeServerFns";
 import { userQueryOptions } from "../routes/__root";
 
-const UserSection = ({
-	user,
-}: {
+interface UserSectionProps {
 	user: {
 		name: string;
 		isSubscribed: boolean;
 		billingPortalUrl?: string;
 		role?: string;
 	} | null;
-}) => {
+}
+const UserSection: React.FC<UserSectionProps> = ({ user }) => {
+	const getBillingPortalUrl = useServerFn(createBillingPortalUrl);
 	const handleSubscribe = async () => {
 		const url = await loadSubscriptionUrl();
 		if (!url) {
@@ -23,14 +27,27 @@ const UserSection = ({
 		window.location.href = url;
 	};
 
+	const handleManageSubscription = async () => {
+		const result = await getBillingPortalUrl();
+		if (result.success && result.url) {
+			window.open(result.url, "_blank");
+		} else {
+			alert(`Error: ${result.error || "Could not create billing portal URL"}`);
+		}
+	};
+
 	if (user)
 		return (
 			<>
 				<div>Logged in as {user.name}</div>
 				{user.isSubscribed ? (
-					<a href={user.billingPortalUrl} className="border rounded p-1">
+					<button
+						type="button"
+						onClick={handleManageSubscription}
+						className="border rounded p-1"
+					>
 						Manage subscription
-					</a>
+					</button>
 				) : (
 					<div>
 						<div>You are not subscribed</div>

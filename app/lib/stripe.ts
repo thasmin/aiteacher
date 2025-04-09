@@ -26,13 +26,8 @@ export const isUserSubscribed = async (userId: number) => {
 	try {
 		const subscription = await getUserSubscription(userId);
 		if (subscription?.status === "active") {
-			const session = await stripe.billingPortal.sessions.create({
-				customer: stripeCustomerId,
-				return_url: process.env.WEBSITE_URL,
-			});
 			return {
 				isSubscribed: true,
-				billingPortalUrl: session.url,
 				subscription: {
 					status: subscription.status,
 					planType: subscription.planType,
@@ -45,15 +40,8 @@ export const isUserSubscribed = async (userId: number) => {
 		const updatedSubscription = await getUserSubscription(userId);
 		const isSubscribed = updatedSubscription?.status === "active";
 		if (!isSubscribed) return { isSubscribed };
-
-		const session = await stripe.billingPortal.sessions.create({
-			customer: stripeCustomerId,
-			return_url: process.env.WEBSITE_URL,
-		});
-
 		return {
 			isSubscribed,
-			billingPortalUrl: session.url,
 			subscription: updatedSubscription
 				? {
 						status: updatedSubscription.status,
