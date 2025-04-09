@@ -70,8 +70,9 @@ export const getUser = async (sessionId: string | null | undefined) => {
 		name: string;
 		last_chapter_id: number;
 		role: string;
+		stripe_customer_id: string | null;
 	}[] = await sql`
-		SELECT u.id, u.name, u.last_chapter_id, u.role
+		SELECT u.id, u.name, u.last_chapter_id, u.role, u.stripe_customer_id
 		FROM sessions s JOIN users u ON s.user_id = u.id
 		WHERE s.session_id = ${sessionId}`;
 	return {
@@ -79,5 +80,6 @@ export const getUser = async (sessionId: string | null | undefined) => {
 		name: result[0].name,
 		lastChapterId: result[0].last_chapter_id,
 		role: result[0].role,
+		stripe_customer_id: result[0].stripe_customer_id,
 	};
 };
