@@ -1,0 +1,68 @@
+import { json } from "@tanstack/react-start";
+import { createAPIFileRoute } from "@tanstack/react-start/api";
+import type Stripe from "stripe";
+import {
+	getStripeClient,
+	handleTitlePurchaseWebhookEvent,
+} from "../../lib/stripe";
+
+export const APIRoute = createAPIFileRoute("/api/stripe-webhook")({
+	GET: () => {
+		return json({ message: "Stripe webhook endpoint is active" });
+	},
+
+	POST: async ({ request }) => {
+		try {
+			const stripe = getStripeClient();
+			if (!stripe) {
+				console.error("Stripe client initialization failed");
+				return json(
+					{ error: "Stripe client initialization failed" },
+					{ status: 500 },
+				);
+			}
+
+			const body = await request.text();
+			const signature = request.headers.get("stripe-signature");
+			if (!signature) {
+				console.error("Missing Stripe signature");
+				return json({ error: "Missing Stripe signature" }, { status: 400 });
+			}
+			let event: Stripe.Event;
+			try {
+				event = stripe.webhooks.constructEvent(
+					body,
+					signature,
+					process.env.STRIPE_WEBHOOK_SECRET || "",
+				);
+			} catch (err) {
+				console.error(
+					`Webhook signature verification failed: ${err instanceof Error ? err.message : "Unknown error"}`,
+				);
+				return json(
+					{ error: "Webhook signature verification failed" },
+					{ status: 400 },
+				);
+			}
+
+			switch (event.type) {
+				case "checkout.session.completed":
+				case "payment_intent.payment_failed":
+					await handleTitlePurchaseWebhookEvent(event);
+					break;
+				default:
+					console.log(`Unhandled event type: ${event.type}`);
+			}
+
+			return json({ received: true });
+		} catch (error) {
+			console.error("Error handling webhook:", error);
+			return json(
+				{
+					error: `Error handling webhook: ${error instanceof Error ? error.message : "Unknown error"}`,
+				},
+				{ status: 500 },
+			);
+		}
+	},
+});

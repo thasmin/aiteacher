@@ -65,13 +65,14 @@ export const sendMagicLink = createServerFn({
 		} as SMTPConnection.Options);
 
 		const token = crypto.randomBytes(32).toString("hex");
-		const users = await sql`SELECT id FROM users WHERE email = ${email}`;
+		let users = await sql`SELECT id FROM users WHERE email = ${email}`;
 		if (!users[0]) {
-			throw json({ message: "Invalid email" }, { status: 400 });
+			users =
+				await sql`INSERT INTO users(name, email, role) VALUES('', ${email}, 'user') RETURNING id`;
 		}
 		await sql`
 		INSERT INTO login_tokens (user_id, token, expires)
-		VALUES(${users[0].id}, ${token}, ${Date.now() + 1000 * 60 * 60 * 24 * 7})
+		VALUES(${users[0].id}, ${token}, ${new Date(Date.now() + 1000 * 60 * 60 * 24 * 7).toISOString()})
 		`;
 
 		const magicLink = `${process.env.WEBSITE_URL}/magic/${token}`;

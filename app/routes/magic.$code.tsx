@@ -12,7 +12,7 @@ const login = createServerFn({
 		const users = await sql`
 			SELECT user_id, last_chapter_id
 			FROM login_tokens lt JOIN users u ON lt.user_id = u.id
-			WHERE token = ${token} AND expires > ${Date.now()}`;
+			WHERE token = ${token} AND expires > now()`;
 		if (users[0]) {
 			await sql`DELETE FROM login_tokens WHERE token = ${token}`;
 			return await createSessionCookie(

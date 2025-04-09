@@ -1,6 +1,13 @@
 CREATE EXTENSION IF NOT EXISTS vector;
 
-CREATE TABLE titles(id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY, name text, author text);
+CREATE TABLE titles(
+  id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  name text NOT NULL,
+  author text NOT NULL,
+  price INTEGER NOT NULL,
+  currency TEXT NOT NULL DEFAULT 'usd',
+  stripe_product_id TEXT,
+);
 CREATE TABLE chapters(
   id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   title_id integer NOT NULL,
@@ -163,6 +170,22 @@ CREATE TABLE IF NOT EXISTS subscriptions (
 );
 CREATE INDEX IF NOT EXISTS idx_subscriptions_user_id ON subscriptions(user_id);
 CREATE INDEX IF NOT EXISTS idx_subscriptions_stripe_subscription_id ON subscriptions(stripe_subscription_id);
+
+CREATE TABLE IF NOT EXISTS title_purchases (
+  id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  user_id integer NOT NULL REFERENCES users(id),
+  title_id integer NOT NULL REFERENCES titles(id),
+  stripe_checkout_session_id text,
+  stripe_payment_intent_id text,
+  amount_paid integer NOT NULL,
+  currency text NOT NULL DEFAULT 'usd',
+  status text NOT NULL DEFAULT 'pending',
+  purchased_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT valid_status CHECK (status IN ('pending', 'complete', 'failed', 'refunded')),
+  UNIQUE(user_id, title_id)
+);
+CREATE INDEX IF NOT EXISTS idx_title_purchases_user_id ON title_purchases(user_id);
+CREATE INDEX IF NOT EXISTS idx_title_purchases_title_id ON title_purchases(title_id);
 
 
 -- INSERT INTO titles(name, author) VALUES('Harry Potter and the Sorcerer''s Stone', 'J.K. Rowling');
