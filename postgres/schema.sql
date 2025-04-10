@@ -79,7 +79,7 @@ CREATE TABLE users(
   email text NOT NULL,
   stripe_customer_id text,
   last_chapter_id integer REFERENCES chapters(id),
-  role text DEFAULT 'user'
+  role text DEFAULT 'student'
 );
 CREATE UNIQUE INDEX users_email_unique ON users(email);
 CREATE TABLE oauth(

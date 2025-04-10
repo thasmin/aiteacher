@@ -32,13 +32,15 @@ interface User {
 	id: number;
 	name: string;
 	email: string;
-	role: "user" | "admin";
+	role: "student" | "admin";
 }
 
 function AdminUsersPage() {
 	const navigate = useNavigate();
 	const [editingUserId, setEditingUserId] = useState<number | null>(null);
-	const [selectedRole, setSelectedRole] = useState<"user" | "admin">("user");
+	const [selectedRole, setSelectedRole] = useState<"student" | "admin">(
+		"student",
+	);
 
 	const { data: userData } = useQuery({
 		queryKey: ["user"],
@@ -51,7 +53,7 @@ function AdminUsersPage() {
 	});
 
 	const updateRoleMutation = useMutation({
-		mutationFn: (data: { userId: number; role: "user" | "admin" }) =>
+		mutationFn: (data: { userId: number; role: "student" | "admin" }) =>
 			updateUserRole({ data }),
 		onSuccess: () => {
 			setEditingUserId(null);
@@ -116,7 +118,9 @@ function AdminUsersPage() {
 												<select
 													value={selectedRole}
 													onChange={(e) =>
-														setSelectedRole(e.target.value as "user" | "admin")
+														setSelectedRole(
+															e.target.value as "student" | "admin",
+														)
 													}
 													className="border rounded p-1"
 												>

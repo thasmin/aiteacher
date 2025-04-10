@@ -16,7 +16,7 @@ import appCss from "../lib/global.css?url";
 import { loadUser } from "../lib/serverFns";
 
 export const userQueryOptions = (sessionId: string) => ({
-	queryKey: ["user", sessionId],
+	queryKey: ["session", sessionId],
 	queryFn: () => loadUser(),
 });
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(

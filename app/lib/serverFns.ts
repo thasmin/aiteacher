@@ -203,13 +203,13 @@ export const loadFlashcards = createServerFn({ method: "GET" })
 	});
 
 export const updateUserRole = createServerFn({ method: "POST" })
-	.validator(z.object({ userId: z.number(), role: z.enum(["user", "admin"]) }))
+	.validator(
+		z.object({ userId: z.number(), role: z.enum(["student", "admin"]) }),
+	)
 	.handler(async ({ data: { userId, role } }) => {
 		const currentUser = await getUser(getCookie("aitSession"));
 		if (!currentUser || currentUser.role !== "admin")
 			throw json({ message: "Unauthorized" }, { status: 403 });
-		if (!["user", "admin"].includes(role))
-			throw json({ message: "Invalid role" }, { status: 400 });
 		await sql`UPDATE users SET role = ${role} WHERE id = ${userId}`;
 		return { success: true };
 	});
