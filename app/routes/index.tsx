@@ -15,15 +15,18 @@ interface AssessmentData {
 	chapter_num: number;
 	ca_id: number;
 	score: number;
+	has_access: boolean;
 }
 const loadAssessments = createServerFn({ method: "GET" }).handler(async () => {
 	const session = await getSession(getCookie("aitSession"));
 	if (!session) return [];
 	const assessments: AssessmentData[] = await sql`
-		SELECT c.id chapter_id, c.name chapter_name, c.num chapter_num,
-			ca.id ca_id, ca.score score
-		FROM chapters c LEFT JOIN chapter_assessments ca ON ca.chapter_id = c.id
-		WHERE c.title_id = ${session.titleId} ORDER BY c.num
+		SELECT c.id chapter_id, c.name chapter_name, c.num chapter_num, ca.id ca_id, ca.score score, acc.has_access
+		FROM chapters c
+		LEFT JOIN chapter_assessments ca ON ca.chapter_id = c.id AND ca.user_id = ${session.userId}
+		JOIN has_access acc ON acc.chapter_id = c.id AND acc.user_id = ${session.userId}
+		WHERE c.title_id = ${session.titleId}
+	  ORDER BY c.num
 	`;
 	return assessments.map((a) => ({
 		chapterId: a.chapter_id,
@@ -31,6 +34,7 @@ const loadAssessments = createServerFn({ method: "GET" }).handler(async () => {
 		chapterNum: a.chapter_num,
 		caId: a.ca_id,
 		score: a.score,
+		hasAccess: a.has_access,
 	}));
 });
 
@@ -48,11 +52,6 @@ const loadSubscriptionFromDb = createServerFn({ method: "GET" }).handler(
 	},
 );
 
-const subscriptionQueryOptions = {
-	queryKey: ["subscription", "db"],
-	queryFn: () => loadSubscriptionFromDb(),
-};
-
 export const Route = createFileRoute("/")({
 	component: Home,
 	loader: async ({ context: { queryClient, session } }) => {
@@ -60,7 +59,6 @@ export const Route = createFileRoute("/")({
 		await Promise.all([
 			queryClient.ensureQueryData(titleQueryOptions(session.chapterId)),
 			queryClient.ensureQueryData(assessemntsQueryOptions(session.titleId)),
-			queryClient.ensureQueryData(subscriptionQueryOptions),
 		]);
 		return { session };
 	},
@@ -119,7 +117,7 @@ function Home() {
 											params={{ chapterId: a.chapterId }}
 										>
 											<button type="button" className="border rounded p-1">
-												Get started
+												{a.hasAccess ? "Get started" : "Upgrade to unlock"}
 											</button>
 										</Link>
 									)}

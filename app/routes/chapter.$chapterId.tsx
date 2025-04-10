@@ -1,5 +1,5 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { createFileRoute, redirect } from "@tanstack/react-router";
+import { Navigate, createFileRoute, redirect } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { getCookie } from "@tanstack/react-start/server";
 import { sql } from "bun";
@@ -15,30 +15,37 @@ interface IndexData {
 	lo_name: string;
 	lo_description: string;
 	score: number | null;
+	has_access: boolean;
 }
 const loadLOs = createServerFn({ method: "GET" })
 	.validator(z.object({ chapterId: z.number() }))
 	.handler(async (ctx) => {
 		const session = await getSession(getCookie("aitSession"));
-		if (!session) return [];
+		if (!session) return { status: "no-session", los: [] };
 		const data: IndexData[] = await sql`
 	WITH evals AS (
 		SELECT DISTINCT ON (lo_id) id, lo_id, score
 		FROM evaluations WHERE user_id = ${session.userId} ORDER BY lo_id, id DESC
 	)
-  SELECT lo.id lo_id, lo.name lo_name, lo.description lo_description, e.score
+  SELECT lo.id lo_id, lo.name lo_name, lo.description lo_description, e.score, ha.has_access
     FROM chapters c
-    JOIN learning_objectives lo on lo.chapter_id = c.id
+    JOIN learning_objectives lo on lo.chapter_id = c.id AND lo.user_id = ${session.userId}
+		JOIN has_access ha ON ha.chapter_id = c.id AND ha.user_id = ${session.userId}
 		LEFT JOIN evals e ON e.lo_id = lo.id
-    WHERE chapter_id = ${ctx.data.chapterId}
+    WHERE c.id = ${ctx.data.chapterId}
     ORDER BY lo.id, e.id DESC`;
-		return data.map((d) => ({
-			id: d.lo_id,
-			chapterId: ctx.data.chapterId,
-			name: d.lo_name,
-			description: d.lo_description,
-			score: d.score,
-		}));
+		if (!data[0]) return { status: "needs-assessment" };
+		if (!data[0].has_access) return { status: "no-access" };
+		return {
+			status: "success",
+			los: data.map((d) => ({
+				id: d.lo_id,
+				chapterId: ctx.data.chapterId,
+				name: d.lo_name,
+				description: d.lo_description,
+				score: d.score,
+			})),
+		};
 	});
 
 const losQueryOptions = (chapterId?: number) => ({
@@ -63,11 +70,18 @@ export const Route = createFileRoute("/chapter/$chapterId")({
 });
 
 function RouteComponent() {
-	const { session } = Route.parentRoute.useLoaderData();
-	const titleQuery = useSuspenseQuery(titleQueryOptions(session?.chapterId));
-	const losQuery = useSuspenseQuery(losQueryOptions(session?.chapterId));
+	const { chapterId } = Route.useParams();
+	const titleQuery = useSuspenseQuery(titleQueryOptions(chapterId));
+	const losQuery = useSuspenseQuery({ ...losQueryOptions(chapterId) });
 
-	if (!session) return null;
+	if (losQuery.data?.status === "needs-assessment")
+		return (
+			<Navigate
+				to="/assessment/$chapterId"
+				params={{ chapterId: chapterId }}
+				replace={true}
+			/>
+		);
 
 	return (
 		<Layout>
@@ -76,7 +90,7 @@ function RouteComponent() {
 					Learning Objectives for Chapter {titleQuery.data?.chapterNum}:{" "}
 					{titleQuery.data?.chapterName}
 				</h2>
-				<LoList chapterId={session.chapterId} los={losQuery.data} />
+				<LoList chapterId={chapterId} los={losQuery.data.los ?? []} />
 			</Suspense>
 		</Layout>
 	);

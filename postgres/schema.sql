@@ -187,6 +187,15 @@ CREATE TABLE IF NOT EXISTS title_purchases (
 CREATE INDEX IF NOT EXISTS idx_title_purchases_user_id ON title_purchases(user_id);
 CREATE INDEX IF NOT EXISTS idx_title_purchases_title_id ON title_purchases(title_id);
 
+CREATE VIEW has_access AS (
+  SELECT u.id user_id, c.id chapter_id, u.role = 'admin' OR c.num <= 2 OR tp.id IS NOT NULL OR s.id IS NOT NULL has_access
+	FROM chapters c
+  CROSS JOIN users u
+	LEFT JOIN title_purchases tp ON tp.title_id = c.title_id AND tp.user_id = u.id
+	LEFT JOIN subscriptions s ON s.user_id = u.id
+  GROUP BY u.id, c.id, has_access
+)
+-- CREATE INDEX IF NOT EXISTS idx_has_access_user_id_chapter_id ON has_access(user_id, chapter_id);
 
 -- INSERT INTO titles(name, author) VALUES('Harry Potter and the Sorcerer''s Stone', 'J.K. Rowling');
 -- INSERT INTO chapters(title_id, num, name) SELECT id, 1, 'The Boy Who Lived' FROM titles; INSERT INTO learning_objectives( chapter_id, user_id, name, description) VALUES (1, 1, 'Understanding the Ordinary World', 'Students will analyze the normal life of the Dursleys and how it contrasts with the magical world.');
