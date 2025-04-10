@@ -111,7 +111,6 @@ export const syncUserSubscriptions = async (
 	try {
 		const subscriptions = await stripe.subscriptions.list({
 			customer: stripeCustomerId,
-			expand: ["data.default_payment_method"],
 		});
 
 		for (const subscription of subscriptions.data) {
@@ -120,25 +119,20 @@ export const syncUserSubscriptions = async (
 				subscription.items.data[0]?.price.id ||
 				"unknown";
 
-			let paymentMethodId: string | null = null;
-
-			if (subscription.default_payment_method) {
-				const paymentMethod =
-					subscription.default_payment_method as Stripe.PaymentMethod;
-				paymentMethodId = paymentMethod.id;
-			}
-
+			const cpe = Math.max(
+				...subscription.items.data.map((d) => d.current_period_end),
+			);
 			const subscriptionData: SubscriptionData = {
 				userId,
 				stripeSubscriptionId: subscription.id,
 				planType,
 				status: subscription.status,
-				currentPeriodStart: new Date(subscription.current_period_start * 1000),
-				currentPeriodEnd: new Date(subscription.current_period_end * 1000),
+				currentPeriodStart: new Date(subscription.start_date * 1000),
+				currentPeriodEnd: new Date(cpe * 1000),
 				cancellationDate: subscription.canceled_at
 					? new Date(subscription.canceled_at * 1000)
 					: null,
-				paymentMethodId,
+				paymentMethodId: subscription.default_payment_method as string,
 			};
 
 			await saveSubscription(subscriptionData);
