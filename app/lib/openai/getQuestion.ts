@@ -5,7 +5,6 @@ import { z } from "zod";
 import { getDBQuestions } from "../db/question";
 import { getSession } from "../utils";
 import openai from "./common";
-import { getResourceContent } from "./utils";
 
 export interface Question {
 	id: number;
@@ -94,29 +93,22 @@ export async function generateQuestions(
 		lo_description: string;
 	},
 ) {
-	const resourceContent: string[] = await getResourceContent(
-		`${data.lo_name}\n${data.lo_description}`,
-	);
-
 	const scoreMessage =
 		data.score && data.feedback
 			? `The student's last answer to a question for this learning objective received a score of ${data.score} and feedback of "${data.feedback}".`
 			: "You don't know how much the student knows about this learning objective.";
 
 	const content = [
-		`You're teaching chapter ${data.chapter_num} of ${data.title_name} by ${data.author}.\n`,
-		resourceContent
-			? `Here is some relevant documentation:\n${resourceContent.join("\n")}\n`
-			: "",
+		`You're teaching a student who is trying to pass an exam on ${data.title_name} by ${data.author}.\n`,
 		`Your student is trying to learn the learning objective "${data.lo_name}"`,
 		`which is defined as "${data.lo_description}".`,
 		scoreMessage,
 		"Please create enough multiple choice questions for this student to test their knowledge of the learning objective.",
+		"The multiple choice questions should have 3-4 options where only one is correct.",
+		"The multiple choice questions should be challenging to an expert in the subject.",
+		"Incorrect options should be similar to the correct option except for a small detail that makes it clearly incorrect.",
 		"In addition, please create one short answer question that covers the main points of the learning objective.",
-		"For multiple choice questions, provide 3-4 options where only one is correct.",
-		"Incorrect options should be plausible and only wrong upon careful consideration.",
-		"The student will be taking an exam on this title. Please create questions that are as close to that exam as possible.",
-	].join(" ");
+	].join("\n");
 
 	const completion = await openai.chat.completions.create({
 		model: "o3-mini",
