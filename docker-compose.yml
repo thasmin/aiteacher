@@ -10,6 +10,12 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data 
       - ./postgres/schema.sql:/docker-entrypoint-initdb.d/schema.sql
+  frontend:
+    build: .
+    ports:
+      - 7332:7332
+    env_file:
+      - .env.local
  
 volumes:
   pgdata:
