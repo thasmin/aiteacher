@@ -131,6 +131,19 @@ function RouteComponent() {
 		});
 	};
 
+	const [currentCardIndex, setCurrentCardIndex] = useState(0);
+	const totalCards = loQuery.data?.questions
+		? loQuery.data.questions.length + 1
+		: 1; // +1 for the lesson card
+
+	const handlePrevCard = () => {
+		setCurrentCardIndex((prev) => Math.max(0, prev - 1));
+	};
+
+	const handleNextCard = () => {
+		setCurrentCardIndex((prev) => Math.min(totalCards - 1, prev + 1));
+	};
+
 	return (
 		<Layout>
 			<Suspense fallback={<div>Loading...</div>}>
@@ -143,40 +156,91 @@ function RouteComponent() {
 				</h2>
 			</Suspense>
 
-			{loQuery.data.lo && (
-				<>
-					<div>Your Lesson:</div>
-					<div
-						className="prose border-y my-2 p-1"
-						dangerouslySetInnerHTML={{
-							__html: marked(loQuery.data.lo.initialLesson) as string,
-						}}
-					/>
-					<p>Here's your question to learn about {loQuery.data.lo.name}:</p>
-				</>
-			)}
-			<Suspense fallback={<div>Loading...</div>}>
-				{loQuery.data.questions.map((q, index) => (
-					<AskQuestion
-						key={q.id}
-						question={q}
-						answer={answers[index]}
-						onAnswer={(a) => {
-							const update = [...answers];
-							update[index] = a;
-							setAnswers(update);
-						}}
-					/>
-				))}
-			</Suspense>
+			<div className="mt-6 text-center flex gap-4 items-center justify-center">
+				<div>
+					Answered {answers.filter((a) => a !== "").length} of{" "}
+					{loQuery.data.questions.length} questions
+				</div>
+				<button
+					type="button"
+					className="rounded border bg-blue-500 text-white py-2 px-6 disabled:opacity-50"
+					disabled={
+						answers.filter((a) => a !== "").length !==
+						loQuery.data.questions.length
+					}
+					onClick={handleCheckAnswers}
+				>
+					Check Answers
+				</button>
+			</div>
 
-			<button
-				type="button"
-				className="rounded border bg-blue-500 text-white py-1 px-3 mt-2 hover:bg-blue-600"
-				onClick={handleCheckAnswers}
-			>
-				Check Answers
-			</button>
+			<div className="relative mt-6">
+				<div className="flex justify-between items-center mb-4">
+					<button
+						type="button"
+						className="rounded border bg-gray-200 py-1 px-3 hover:bg-gray-300 disabled:opacity-50"
+						onClick={handlePrevCard}
+						disabled={currentCardIndex === 0}
+					>
+						Previous
+					</button>
+					<div className="text-sm text-gray-500">
+						{currentCardIndex + 1} of {totalCards}
+					</div>
+					<button
+						type="button"
+						className="rounded border bg-gray-200 py-1 px-3 hover:bg-gray-300 disabled:opacity-50"
+						onClick={handleNextCard}
+						disabled={currentCardIndex === totalCards - 1}
+					>
+						Next
+					</button>
+				</div>
+
+				<div className="overflow-hidden">
+					<div
+						className="flex transition-transform duration-300 ease-in-out"
+						style={{ transform: `translateX(-${currentCardIndex * 100}%)` }}
+					>
+						{loQuery.data.lo && (
+							<div className="min-w-full px-2">
+								<div className="bg-white rounded-lg shadow-md p-6 mb-1">
+									<h3 className="text-xl font-semibold mb-4">Your Lesson</h3>
+									<div
+										className="prose"
+										dangerouslySetInnerHTML={{
+											__html: marked(loQuery.data.lo.initialLesson) as string,
+										}}
+									/>
+								</div>
+							</div>
+						)}
+
+						<Suspense
+							fallback={<div className="min-w-full px-2">Loading...</div>}
+						>
+							{loQuery.data.questions.map((q, index) => (
+								<div key={q.id} className="min-w-full px-2">
+									<div className="bg-white rounded-lg shadow-md p-6 mb-1">
+										<h3 className="text-xl font-semibold mb-4">
+											Question {index + 1}
+										</h3>
+										<AskQuestion
+											question={q}
+											answer={answers[index]}
+											onAnswer={(a) => {
+												const update = [...answers];
+												update[index] = a;
+												setAnswers(update);
+											}}
+										/>
+									</div>
+								</div>
+							))}
+						</Suspense>
+					</div>
+				</div>
+			</div>
 		</Layout>
 	);
 }
