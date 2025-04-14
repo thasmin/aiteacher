@@ -47,6 +47,10 @@ export default async function createChapterAssessment(
 		"Each learning objective should be given a score from 60 to 100 indicating how much the student already understands based on their answer.",
 		"When the student masters all of the learning objectives, they should be able to get all of the final exam questions on this chapter's topic correctly.",
 		"Assume the student will be motivated to master the learning objectives, and be respectful of their time by minimizing the number of learning objectives and the amount of content they cover.",
+		"For each learning objective, please create a lesson with the information that the student needs to master the learning objective.",
+		"Please start the lesson by identifying what the student got wrong ",
+		"and proceed with the information necessary for the student to get the next question right.",
+		"The student can only read markdown-formatted text. Do not include next steps in the lesson.",
 	].join("\n");
 
 	const responseType = z.object({
@@ -56,6 +60,7 @@ export default async function createChapterAssessment(
 				name: z.string(),
 				description: z.string(),
 				score: z.number(),
+				initialLesson: z.string(),
 			}),
 		),
 	});
@@ -65,24 +70,19 @@ export default async function createChapterAssessment(
 		response_format: zodResponseFormat(responseType, "event"),
 	});
 	const message = completion.choices[0].message;
-	const parsed = responseType.safeParse(JSON.parse(message.content ?? "{}"));
-	console.log("parsed", parsed);
-	if (!parsed.success) {
-		console.error(parsed.error);
-		return null;
-	}
+	const parsed = responseType.parse(JSON.parse(message.content ?? "{}"));
 	console.log("parsed", parsed);
 	await sql.begin(async (tx) => {
 		await tx`DELETE FROM chapter_assessments WHERE chapter_id = ${chapterId} AND user_id = ${session.userId}`;
 		await tx`
     INSERT INTO chapter_assessments(chapter_id, user_id, answer, score)
-    VALUES(${chapterId}, ${session.userId}, ${answer}, ${parsed.data.score})
+    VALUES(${chapterId}, ${session.userId}, ${answer}, ${parsed.score})
     RETURNING id`;
 		await Promise.all(
-			parsed.data.learningObjectives.map(
+			parsed.learningObjectives.map(
 				(lo, ndx) => sql`
-  INSERT INTO learning_objectives(chapter_id, user_id, num, name, description)
-  VALUES(${chapterId}, ${session.userId}, ${ndx}, ${lo.name}, ${lo.description})
+  INSERT INTO learning_objectives(chapter_id, user_id, num, name, description, initial_lesson)
+  VALUES(${chapterId}, ${session.userId}, ${ndx}, ${lo.name}, ${lo.description}, ${lo.initialLesson})
   `,
 			),
 		);

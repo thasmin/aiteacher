@@ -95,14 +95,9 @@ export async function createEvaluation(
 		response_format: zodResponseFormat(responseType, "event"),
 	});
 	const message = completion.choices[0].message;
-	const parsed = responseType.safeParse(JSON.parse(message.content ?? "{}"));
-	console.log("parsed", parsed);
-	if (!parsed.success) {
-		console.error(parsed.error);
-		return null;
-	}
+	const parsed = responseType.parse(JSON.parse(message.content ?? "{}"));
 	await sql`
     UPDATE evaluations
-    SET graded_at = CURRENT_TIMESTAMP, score = ${parsed.data.score}, lesson = ${parsed.data.lessonMarkdown}
+    SET graded_at = CURRENT_TIMESTAMP, score = ${parsed.score}, lesson = ${parsed.lessonMarkdown}
     WHERE id = ${evalId}`;
 }
