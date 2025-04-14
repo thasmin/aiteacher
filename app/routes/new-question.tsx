@@ -15,6 +15,6 @@ export const Route = createFileRoute("/new-question")({
 	loaderDeps: (opts) => opts.search,
 	loader: async ({ deps: { loId } }) => {
 		await loadQuestion({ data: loId });
-		throw redirect({ href: `/ask-question?loId=${loId}` });
+		throw redirect({ href: `/lesson/${loId}` });
 	},
 });

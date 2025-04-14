@@ -37,8 +37,8 @@ export default function LoList({ chapterId, los }: Props) {
 							<td className="gap-2 align-middle">
 								<Link
 									className="border rounded p-1"
-									to="/ask-question"
-									search={{ loId: lo.id }}
+									to="/lesson/$loId"
+									params={{ loId: lo.id }}
 								>
 									Test
 								</Link>

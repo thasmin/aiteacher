@@ -95,12 +95,10 @@ const loQuestionsQueryOptions = (loId: number) => ({
 	queryFn: () => loadLOQuestions({ data: { loId } }),
 });
 
-const qsSchema = z.object({ loId: z.number() });
-export const Route = createFileRoute("/ask-question")({
+export const Route = createFileRoute("/lesson/$loId")({
 	component: RouteComponent,
-	validateSearch: (qs) => qsSchema.parse(qs),
-	loaderDeps: (opts) => opts.search,
-	loader: async ({ context: { queryClient, session }, deps: { loId } }) => {
+	params: z.object({ loId: z.string().regex(/^\d+$/).transform(Number) }),
+	loader: async ({ context: { queryClient, session }, params: { loId } }) => {
 		if (!session) throw redirect({ href: "/login" });
 		await Promise.all([
 			queryClient.ensureQueryData(titleQueryOptions(session.chapterId)),
@@ -112,7 +110,7 @@ export const Route = createFileRoute("/ask-question")({
 function RouteComponent() {
 	const { session } = Route.parentRoute.useLoaderData();
 	const titleQuery = useSuspenseQuery(titleQueryOptions(session?.chapterId));
-	const { loId } = Route.useSearch();
+	const { loId } = Route.useParams();
 	const loQuery = useSuspenseQuery(loQuestionsQueryOptions(loId));
 
 	const [answers, setAnswers] = useState<string[]>([]);
