@@ -21,18 +21,14 @@ const answerQuestionArgs = z.array(
 export const answerQuestions = createServerFn({ method: "POST" })
 	.validator(answerQuestionArgs)
 	.handler(async ({ data: answers }) => {
-		console.log("in answerQuestions");
 		const session = await getSession(getCookie("aitSession"));
 		if (!session) throw new Error("No session found");
-		console.log("session", session);
 
 		const evalIds =
 			await sql`SELECT DISTINCT eval_id FROM questions WHERE id IN ${sql(answers.map((a) => a.questionId))}`;
-		console.log("evalIds", evalIds);
 		if (evalIds.length !== 1)
 			throw new Error("All questions must be part of the same evaluation");
 		const evalId = evalIds[0].eval_id;
-		console.log("evalId", evalId);
 
 		const answerIds = await Promise.all(
 			answers.map(async (answer) => {
@@ -65,8 +61,7 @@ export const answerQuestions = createServerFn({ method: "POST" })
 				return result[0].id;
 			}),
 		);
-		const answerRows = await Promise.all(answerIds.map(getAnswerFeedback));
-		console.log("answerRows", answerRows);
+		await Promise.all(answerIds.map(getAnswerFeedback));
 		await createEvaluation(evalId);
 	});
 

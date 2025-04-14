@@ -17,7 +17,7 @@ interface LOData {
 	id: number;
 	name: string;
 	description: string;
-	initial_lesson: string;
+	lesson: string;
 }
 
 interface LOQuestion {
@@ -40,8 +40,13 @@ export const loadLOQuestions = createServerFn({ method: "GET" })
 		if (!session) throw new Error("No session found");
 
 		const loRows: LOData = await sql`
-			SELECT lo.id, lo.name, lo.description, initial_lesson FROM learning_objectives lo WHERE lo.id = ${loId}`;
-
+		WITH eval_lesson AS (
+			SELECT id, lo_id, lesson FROM evaluations
+			WHERE lo_id = ${loId} AND lesson IS NOT NULL ORDER BY graded_at desc LIMIT 1
+		)
+		SELECT lo.id, name, description, COALESCE(l.lesson, initial_lesson) lesson
+		FROM learning_objectives lo LEFT JOIN eval_lesson l ON lo.id = l.lo_id
+		WHERE lo.id = ${loId}`;
 		const data: LOQuestion[] = await sql`
 			WITH eval AS (SELECT MAX(id) id FROM evaluations WHERE lo_id = ${loId} AND user_id = ${session.userId})
 			SELECT 
@@ -59,7 +64,8 @@ export const loadLOQuestions = createServerFn({ method: "GET" })
 			id: loRows[0].id,
 			name: loRows[0].name,
 			description: loRows[0].description,
-			initialLesson: loRows[0].initial_lesson,
+			lesson: loRows[0].lesson,
+			hasGradedEvaluation: loRows[0].has_graded_evaluation,
 		};
 		const questions = data[0].question_id
 			? data.map((d) => ({
@@ -112,6 +118,8 @@ function RouteComponent() {
 	const titleQuery = useSuspenseQuery(titleQueryOptions(session?.chapterId));
 	const { loId } = Route.useParams();
 	const loQuery = useSuspenseQuery(loQuestionsQueryOptions(loId));
+	const lo = loQuery.data.lo;
+	const questions = loQuery.data.questions;
 
 	const [answers, setAnswers] = useState<string[]>([]);
 
@@ -123,16 +131,14 @@ function RouteComponent() {
 	const handleCheckAnswers = async () => {
 		answerMutation.mutate({
 			data: answers.map((answer, index) => ({
-				questionId: loQuery.data.questions[index].id,
+				questionId: questions[index].id,
 				answer,
 			})),
 		});
 	};
 
 	const [currentCardIndex, setCurrentCardIndex] = useState(0);
-	const totalCards = loQuery.data?.questions
-		? loQuery.data.questions.length + 1
-		: 1; // +1 for the lesson card
+	const totalCards = questions ? questions.length + 1 : 1; // +1 for the lesson card
 
 	const handlePrevCard = () => {
 		setCurrentCardIndex((prev) => Math.max(0, prev - 1));
@@ -157,15 +163,12 @@ function RouteComponent() {
 			<div className="mt-6 text-center flex gap-4 items-center justify-center">
 				<div>
 					Answered {answers.filter((a) => a !== "").length} of{" "}
-					{loQuery.data.questions.length} questions
+					{questions.length} questions
 				</div>
 				<button
 					type="button"
 					className="rounded border bg-blue-500 text-white py-2 px-6 disabled:opacity-50"
-					disabled={
-						answers.filter((a) => a !== "").length !==
-						loQuery.data.questions.length
-					}
+					disabled={answers.filter((a) => a !== "").length !== questions.length}
 					onClick={handleCheckAnswers}
 				>
 					Check Answers
@@ -200,42 +203,40 @@ function RouteComponent() {
 						className="flex transition-transform duration-300 ease-in-out"
 						style={{ transform: `translateX(-${currentCardIndex * 100}%)` }}
 					>
-						{loQuery.data.lo && (
+						{lo && !lo.hasGradedEvaluation && (
 							<div className="min-w-full px-2">
 								<div className="bg-white rounded-lg shadow-md p-6 mb-1">
-									<h3 className="text-xl font-semibold mb-4">Your Lesson</h3>
+									<h3 className="text-xl font-semibold mb-4">
+										Feedback from your assessment
+									</h3>
 									<div
 										className="prose"
 										dangerouslySetInnerHTML={{
-											__html: marked(loQuery.data.lo.initialLesson) as string,
+											__html: marked(lo.lesson) as string,
 										}}
 									/>
 								</div>
 							</div>
 						)}
 
-						<Suspense
-							fallback={<div className="min-w-full px-2">Loading...</div>}
-						>
-							{loQuery.data.questions.map((q, index) => (
-								<div key={q.id} className="min-w-full px-2">
-									<div className="bg-white rounded-lg shadow-md p-6 mb-1">
-										<h3 className="text-xl font-semibold mb-4">
-											Question {index + 1}
-										</h3>
-										<AskQuestion
-											question={q}
-											answer={answers[index]}
-											onAnswer={(a) => {
-												const update = [...answers];
-												update[index] = a;
-												setAnswers(update);
-											}}
-										/>
-									</div>
+						{questions.map((q, index) => (
+							<div key={q.id} className="min-w-full px-2">
+								<div className="bg-white rounded-lg shadow-md p-6 mb-1">
+									<h3 className="text-xl font-semibold mb-4">
+										Question {index + 1}
+									</h3>
+									<AskQuestion
+										question={q}
+										answer={answers[index]}
+										onAnswer={(a) => {
+											const update = [...answers];
+											update[index] = a;
+											setAnswers(update);
+										}}
+									/>
 								</div>
-							))}
-						</Suspense>
+							</div>
+						))}
 					</div>
 				</div>
 			</div>
