@@ -13,7 +13,7 @@ services:
   frontend:
     build: .
     ports:
-      - 7332:7332
+      - 7333:3000
     env_file:
       - .env.local
  

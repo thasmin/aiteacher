@@ -24,15 +24,14 @@ COPY . .
 # [optional] tests & build
 ENV NODE_ENV=production
 RUN bun test
-RUN bun run build
+RUN bun run --bun build
 
 # copy production dependencies and source code into final image
 FROM base AS release
 COPY --from=install /temp/prod/node_modules node_modules
-COPY --from=prerelease /usr/src/app/index.ts .
-COPY --from=prerelease /usr/src/app/package.json .
+COPY --from=prerelease /usr/src/app/.output .
 
 # run the app
 USER bun
-EXPOSE 7332/tcp
-ENTRYPOINT [ "bun", "run", "--bun", "index.ts" ]
+EXPOSE 3000/tcp
+ENTRYPOINT [ "bun", "run", "--bun", "server/index.mjs" ]
