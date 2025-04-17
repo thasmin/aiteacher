@@ -68,7 +68,7 @@ export const sendMagicLink = createServerFn({
 		let users = await sql`SELECT id FROM users WHERE email = ${email}`;
 		if (!users[0]) {
 			users =
-				await sql`INSERT INTO users(name, email, role) VALUES('', ${email}, 'user') RETURNING id`;
+				await sql`INSERT INTO users(name, email, role, last_chapter_id) VALUES('', ${email}, 'user', 1) RETURNING id`;
 		}
 		await sql`
 		INSERT INTO login_tokens (user_id, token, expires)
