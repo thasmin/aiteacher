@@ -13,26 +13,24 @@ export const Route = createFileRoute("/admin/")({
 function AdminPage() {
 	return (
 		<Layout>
-			<div className="max-w-4xl mx-auto flex flex-wrap gap-4">
-				<Link
-					to="/admin/resources"
-					className="border rounded p-1 w-40 h-40 flex items-center justify-center"
-				>
-					Resources
-				</Link>
-				<Link
-					to="/admin/los"
-					className="border rounded p-1 w-40 h-40 flex items-center justify-center"
-				>
-					Learning Objectives
-				</Link>
-				<Link
-					to="/admin/users"
-					className="border rounded p-1 w-40 h-40 flex items-center justify-center"
-				>
-					Users
-				</Link>
-			</div>
+			<Link
+				to="/admin/resources"
+				className="border rounded p-1 w-40 h-40 flex items-center justify-center"
+			>
+				Resources
+			</Link>
+			<Link
+				to="/admin/los"
+				className="border rounded p-1 w-40 h-40 flex items-center justify-center"
+			>
+				Learning Objectives
+			</Link>
+			<Link
+				to="/admin/users"
+				className="border rounded p-1 w-40 h-40 flex items-center justify-center"
+			>
+				Users
+			</Link>
 		</Layout>
 	);
 }

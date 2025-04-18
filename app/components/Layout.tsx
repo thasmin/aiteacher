@@ -103,7 +103,7 @@ const Layout = ({ children }: Props) => {
 					</Suspense>
 				</nav>
 			</header>
-			<main className="p-4 flex-1">{children}</main>
+			<main className="p-4 flex-1 max-w-4xl mx-auto">{children}</main>
 			<footer className="p-4">
 				<p>Copyright © 2025 Axelby</p>
 			</footer>

@@ -147,84 +147,81 @@ function RouteComponent() {
 
 	return (
 		<Layout>
-			<div className="max-w-4xl mx-auto">
-				<h1 className="text-2xl font-bold mb-6">User Progress</h1>
-				<div>{user?.name}</div>
+			<h1 className="text-2xl font-bold mb-6">User Progress</h1>
+			<div>{user?.name}</div>
 
-				<h2 className="mt-4 text-xl">Evaluations</h2>
-				{evaluations.map((e) => (
-					<div key={e.id} className="mb-5">
-						<div className="border rounded p-2 text-center">
-							<div>
-								{e.loName} for {e.chapterName}
-							</div>
-							<div>
-								Score: {e.score}{" "}
-								{e.gradedAt ? `on ${dayjs(e.gradedAt).format("MMMM d")}` : ""}
-							</div>
-							<div className="flex gap-2 justify-center">
-								<button
-									type="button"
-									className="p-1 rounded border"
-									onClick={() =>
-										recalcQuestions.mutate({ data: { evalId: e.id } })
-									}
-								>
-									Recreate Questions{" "}
-									{recalcQuestions.isPending && <div>...</div>}
-								</button>
-								<button
-									type="button"
-									className="p-1 rounded border"
-									onClick={() =>
-										recalcEval.mutate({
-											data: { userId: user.id, evalId: e.id },
-										})
-									}
-								>
-									Recalculate Evaluation and Lesson{" "}
-									{recalcEval.isPending && <div>...</div>}
-								</button>
-							</div>
+			<h2 className="mt-4 text-xl">Evaluations</h2>
+			{evaluations.map((e) => (
+				<div key={e.id} className="mb-5">
+					<div className="border rounded p-2 text-center">
+						<div>
+							{e.loName} for {e.chapterName}
 						</div>
-						{questions
-							.filter((q) => q.evalId === e.id)
-							.map((q) => (
-								<div key={q.questionId} className="flex border rounded">
-									<div className="p-1 border-r w-20 shrink-0">
-										{q.score && q.type === "multiple_choice" && (
-											<div>{q.score === 100 ? "Correct" : "Incorrect"}</div>
-										)}
-										{q.score && q.type === "short_answer" && (
-											<div>Score: {q.score}</div>
-										)}
-									</div>
-									<div className="p-1 grow">
-										{q.text}
-										{!q.score && q.type === "multiple_choice" && (
-											<ol className="list-decimal ml-5">
-												{q.options.map((o, i) => (
-													<li key={i}>
-														{q.correctOption === i && "* "}
-														{o}
-													</li>
-												))}
-											</ol>
-										)}
-									</div>
-								</div>
-							))}
-						{e.lesson && (
-							<div
-								className="prose border rounded p-1 text-sm"
-								dangerouslySetInnerHTML={{
-									__html: marked(e.lesson) as string,
-								}}
-							/>
-						)}
+						<div>
+							Score: {e.score}{" "}
+							{e.gradedAt ? `on ${dayjs(e.gradedAt).format("MMMM d")}` : ""}
+						</div>
+						<div className="flex gap-2 justify-center">
+							<button
+								type="button"
+								className="p-1 rounded border"
+								onClick={() =>
+									recalcQuestions.mutate({ data: { evalId: e.id } })
+								}
+							>
+								Recreate Questions {recalcQuestions.isPending && <div>...</div>}
+							</button>
+							<button
+								type="button"
+								className="p-1 rounded border"
+								onClick={() =>
+									recalcEval.mutate({
+										data: { userId: user.id, evalId: e.id },
+									})
+								}
+							>
+								Recalculate Evaluation and Lesson{" "}
+								{recalcEval.isPending && <div>...</div>}
+							</button>
+						</div>
 					</div>
-				))}
-			</div>
+					{questions
+						.filter((q) => q.evalId === e.id)
+						.map((q) => (
+							<div key={q.questionId} className="flex border rounded">
+								<div className="p-1 border-r w-20 shrink-0">
+									{q.score && q.type === "multiple_choice" && (
+										<div>{q.score === 100 ? "Correct" : "Incorrect"}</div>
+									)}
+									{q.score && q.type === "short_answer" && (
+										<div>Score: {q.score}</div>
+									)}
+								</div>
+								<div className="p-1 grow">
+									{q.text}
+									{!q.score && q.type === "multiple_choice" && (
+										<ol className="list-decimal ml-5">
+											{q.options.map((o, i) => (
+												<li key={i}>
+													{q.correctOption === i && "* "}
+													{o}
+												</li>
+											))}
+										</ol>
+									)}
+								</div>
+							</div>
+						))}
+					{e.lesson && (
+						<div
+							className="prose border rounded p-1 text-sm"
+							dangerouslySetInnerHTML={{
+								__html: marked(e.lesson) as string,
+							}}
+						/>
+					)}
+				</div>
+			))}
 		</Layout>
 	);
 }

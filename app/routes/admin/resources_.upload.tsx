@@ -17,20 +17,18 @@ function RouteComponent() {
 
 	return (
 		<Layout>
-			<div className="max-w-4xl mx-auto">
-				<div className="flex justify-between items-center mb-4">
-					<h1 className="text-2xl font-bold mb-4">Upload New Resource</h1>
-					<Link to="/admin/resources" className="border rounded p-1">
-						Back
-					</Link>
-				</div>
-				<FileUploader
-					onSuccess={handleUploadSuccess}
-					onError={handleUploadError}
-					accept="*"
-					maxSizeMB={25}
-				/>
+			<div className="flex justify-between items-center mb-4">
+				<h1 className="text-2xl font-bold mb-4">Upload New Resource</h1>
+				<Link to="/admin/resources" className="border rounded p-1">
+					Back
+				</Link>
 			</div>
+			<FileUploader
+				onSuccess={handleUploadSuccess}
+				onError={handleUploadError}
+				accept="*"
+				maxSizeMB={25}
+			/>
 		</Layout>
 	);
 }

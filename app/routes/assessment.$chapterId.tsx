@@ -98,46 +98,44 @@ function RouteComponent() {
 
 	return (
 		<Layout>
-			<div className="max-w-4xl mx-auto">
-				{titleQuery.data?.titleName}
-				<p>Let's find out what you know and what you need to learn.</p>
-				<Suspense fallback={<div>Loading...</div>}>
-					<p>
-						Providing complete answers will help us understand your knowledge
-						and identify areas where you need to focus your study.
-					</p>
+			{titleQuery.data?.titleName}
+			<p>Let's find out what you know and what you need to learn.</p>
+			<Suspense fallback={<div>Loading...</div>}>
+				<p>
+					Providing complete answers will help us understand your knowledge and
+					identify areas where you need to focus your study.
+				</p>
 
-					{titleQuery.data && assessment?.status === "no_access" && (
-						<Paywall titleData={titleQuery.data} />
-					)}
-					{assessment?.status === "success" && (
+				{titleQuery.data && assessment?.status === "no_access" && (
+					<Paywall titleData={titleQuery.data} />
+				)}
+				{assessment?.status === "success" && (
+					<div>
 						<div>
-							<div>
-								Chapter {assessment.chapterNum}: {assessment.chapterName}
-							</div>
-							<div>{assessment.question}</div>
-							<textarea
-								className="border rounded w-2xl h-20 block"
-								value={answer ?? ""}
-								onChange={(e) => setAnswer(e.target.value)}
-							/>
-							{assessment.score && <div>Last score: {assessment.score}</div>}
-							<button
-								type="button"
-								className="border rounded p-1"
-								disabled={gradeAnswer.isPending}
-								onClick={() =>
-									gradeAnswer.mutate({
-										data: { chapterId, answer },
-									})
-								}
-							>
-								{gradeAnswer.isPending ? "Grading..." : "Grade"}
-							</button>
+							Chapter {assessment.chapterNum}: {assessment.chapterName}
 						</div>
-					)}
-				</Suspense>
-			</div>
+						<div>{assessment.question}</div>
+						<textarea
+							className="border rounded w-2xl h-20 block"
+							value={answer ?? ""}
+							onChange={(e) => setAnswer(e.target.value)}
+						/>
+						{assessment.score && <div>Last score: {assessment.score}</div>}
+						<button
+							type="button"
+							className="border rounded p-1"
+							disabled={gradeAnswer.isPending}
+							onClick={() =>
+								gradeAnswer.mutate({
+									data: { chapterId, answer },
+								})
+							}
+						>
+							{gradeAnswer.isPending ? "Grading..." : "Grade"}
+						</button>
+					</div>
+				)}
+			</Suspense>
 		</Layout>
 	);
 }

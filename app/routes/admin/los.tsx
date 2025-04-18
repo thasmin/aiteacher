@@ -142,71 +142,69 @@ function RouteComponent() {
 				}}
 			/>
 
-			<div className="max-w-4xl mx-auto">
-				<div>Choose a title</div>
-				<select
-					className="border rounded"
-					value={titleId}
-					onChange={(e) => setTitleId(e.target.value)}
-				>
-					<option value="">---</option>
-					{titles.data.map((t) => (
-						<option key={t.id} value={t.id}>
-							{t.name}
-						</option>
-					))}
-				</select>
+			<div>Choose a title</div>
+			<select
+				className="border rounded"
+				value={titleId}
+				onChange={(e) => setTitleId(e.target.value)}
+			>
+				<option value="">---</option>
+				{titles.data.map((t) => (
+					<option key={t.id} value={t.id}>
+						{t.name}
+					</option>
+				))}
+			</select>
 
-				<div className="flex flex-col gap-3 mt-2">
-					{chapters.data?.map((c) => (
-						<div key={c.id} className="border rounded p-1 flex flex-col gap-1">
-							<div>
-								{c.num}: {c.name}
+			<div className="flex flex-col gap-3 mt-2">
+				{chapters.data?.map((c) => (
+					<div key={c.id} className="border rounded p-1 flex flex-col gap-1">
+						<div>
+							{c.num}: {c.name}
+							<button
+								type="button"
+								className="border rounded p-1 ml-2"
+								onClick={() => handleAddLO(c.id)}
+							>
+								Add
+							</button>
+							{c.los.length === 0 && (
 								<button
 									type="button"
 									className="border rounded p-1 ml-2"
-									onClick={() => handleAddLO(c.id)}
+									onClick={() => handleGenerateLO(c.id)}
 								>
-									Add
+									{generateLOsMutation.isPending &&
+									generateLOsMutation.variables.data.chapterId === c.id
+										? "Generating..."
+										: "Generate"}
 								</button>
-								{c.los.length === 0 && (
-									<button
-										type="button"
-										className="border rounded p-1 ml-2"
-										onClick={() => handleGenerateLO(c.id)}
-									>
-										{generateLOsMutation.isPending &&
-										generateLOsMutation.variables.data.chapterId === c.id
-											? "Generating..."
-											: "Generate"}
-									</button>
-								)}
-							</div>
-							{c.los.map((lo) => (
-								<div key={lo.id} className="flex gap-2 items-center ml-3">
-									<button
-										type="button"
-										className="border rounded p-1"
-										onClick={() => setEditingLO(lo)}
-									>
-										Edit
-									</button>
-									<button
-										type="button"
-										className="border rounded p-1"
-										onClick={() => setDeletingLO(lo)}
-									>
-										Delete
-									</button>
-									<div>
-										<div>{lo.name}</div>
-										<div>{lo.description}</div>
-									</div>
-								</div>
-							))}
+							)}
 						</div>
-					))}
-				</div>
+						{c.los.map((lo) => (
+							<div key={lo.id} className="flex gap-2 items-center ml-3">
+								<button
+									type="button"
+									className="border rounded p-1"
+									onClick={() => setEditingLO(lo)}
+								>
+									Edit
+								</button>
+								<button
+									type="button"
+									className="border rounded p-1"
+									onClick={() => setDeletingLO(lo)}
+								>
+									Delete
+								</button>
+								<div>
+									<div>{lo.name}</div>
+									<div>{lo.description}</div>
+								</div>
+							</div>
+						))}
+					</div>
+				))}
 			</div>
 		</Layout>
 	);
