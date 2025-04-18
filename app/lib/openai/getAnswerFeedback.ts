@@ -1,7 +1,7 @@
 import { getCookie } from "@tanstack/react-start/server";
 import { sql } from "bun";
 import { z } from "zod";
-import { getChapterContent, getSession } from "../utils";
+import { getSession } from "../utils";
 import { callOpenAI } from "./common";
 
 export interface AnswerFeedback {
@@ -55,15 +55,8 @@ export default async function getAnswerFeedback(
 			feedback = `Incorrect. You selected "${selectedOption}".`;
 		}
 	} else if (data.question_type === "short_answer" && data.answer_text) {
-		const chapterContent = await getChapterContent({
-			titleId: data.title_id,
-			num: data.chapter_num,
-		});
 		const content = [
 			`You're teaching chapter ${data.chapter_num} of ${data.title_name} by ${data.author}.\n`,
-			chapterContent
-				? `The content of the chapter is:\n${chapterContent}\n`
-				: "",
 			`Your student is trying to learn the learning objective "${data.lo_name}"`,
 			`which is defined as "${data.lo_description}".\n`,
 			`They were asked the question "${data.question_text}"\n`,

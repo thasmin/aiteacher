@@ -48,7 +48,7 @@ export default async function createChapterAssessment(
 		"Assume the student will be motivated to master the learning objectives, and be respectful of their time by minimizing the number of learning objectives and the amount of content they cover.",
 		"For each learning objective, please create a lesson with the information that the student needs to master the learning objective.",
 		"Please start the lesson by identifying what the student got wrong ",
-		"and proceed with the information necessary for the student to get the next question right.",
+		"and proceed with the information necessary for the fully learn the learning objective.",
 		"The student can only read markdown-formatted text. Do not include next steps in the lesson.",
 	].join("\n");
 

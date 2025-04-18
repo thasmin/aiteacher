@@ -4,7 +4,7 @@ import { createServerFn, useServerFn } from "@tanstack/react-start";
 import { getCookie } from "@tanstack/react-start/server";
 import { sql } from "bun";
 import { marked } from "marked";
-import { Suspense, useState } from "react";
+import { useState } from "react";
 import { z } from "zod";
 import AskQuestion from "../components/AskQuestion";
 import Layout from "../components/Layout";
@@ -150,15 +150,14 @@ function RouteComponent() {
 
 	return (
 		<Layout>
-			<Suspense fallback={<div>Loading...</div>}>
-				<h1>
-					{titleQuery.data?.titleName} by {titleQuery.data?.author}
-				</h1>
-				<h2>
-					Learning Objectives for Chapter {titleQuery.data?.chapterNum}:{" "}
-					{titleQuery.data?.chapterName}
-				</h2>
-			</Suspense>
+			<h1>
+				{titleQuery.data?.titleName} by {titleQuery.data?.author}
+			</h1>
+			<h2>
+				Chapter {titleQuery.data?.chapterNum}: {titleQuery.data?.chapterName}
+			</h2>
+			<div>Learning Objective: {lo.name}</div>
+			<div className="text-sm text-gray-600">{lo.description}</div>
 
 			<div className="mt-6 text-center flex gap-4 items-center justify-center">
 				<div>

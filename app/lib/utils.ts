@@ -2,19 +2,6 @@ import { randomUUID } from "node:crypto";
 import { getCookie } from "@tanstack/react-start/server";
 import { sql } from "bun";
 
-export const getChapterContent = async (chapter: {
-	titleId: number;
-	num: number;
-}) => {
-	const fileLoc = `./app/lib/titles/${chapter.titleId}/${chapter.num}.md`;
-	const contentFile = Bun.file(fileLoc);
-	if (!(await contentFile.exists()))
-		throw new Error(
-			`RAG for title id ${chapter.titleId} chapter ${chapter.num} does not exist at ${fileLoc}`,
-		);
-	return (await contentFile.exists()) ? await contentFile.text() : null;
-};
-
 export const createSessionCookie = async (
 	userId: number,
 	chapterId: number,
