@@ -1,19 +1,9 @@
 import { getCookie } from "@tanstack/react-start/server";
 import { sql } from "bun";
-import { zodResponseFormat } from "openai/helpers/zod";
 import { z } from "zod";
 import { getUser } from "../utils";
-import openai from "./common";
+import { callOpenAI } from "./common";
 import { getResourceContent } from "./utils";
-
-const LOEvent = z.object({
-	learningObjectives: z.array(
-		z.object({
-			name: z.string(),
-			description: z.string(),
-		}),
-	),
-});
 
 interface ChapterData {
 	title_id: number;
@@ -52,22 +42,23 @@ export default async function generateLOs(chapterId: number) {
 		"What are the learning objectives that the student should learn for this chapter?",
 		"There are many other chapters in this title, so these learning objectives should be specific to this chapter.",
 	].join("\n");
-	const completion = await openai.chat.completions.create({
-		model: "o3-mini",
-		messages: [{ role: "user", content }],
-		response_format: zodResponseFormat(LOEvent, "event"),
+	const responseType = z.object({
+		learningObjectives: z.array(
+			z.object({
+				name: z.string(),
+				description: z.string(),
+			}),
+		),
 	});
-	const message = completion.choices[0].message;
-	const parsed = LOEvent.safeParse(JSON.parse(message.content ?? "[]"));
-	if (!parsed.success) {
-		console.error(parsed.error);
-		return null;
-	}
+	const parsed = await callOpenAI(content, responseType, {
+		userId: user.id,
+		queryKey: ["generateLOs", chapterId],
+	});
 
 	const ret: number[] = await sql.begin(async (tx) => {
 		await tx`UPDATE learning_objectives SET deleted = true WHERE chapter_id = ${chapterId}`;
 		const inserts: { id: number }[] = await Promise.all(
-			parsed.data.learningObjectives.map(
+			parsed.learningObjectives.map(
 				(lo) =>
 					tx`
 						INSERT INTO learning_objectives(chapter_id, name, description)
@@ -79,7 +70,7 @@ export default async function generateLOs(chapterId: number) {
 		console.log("inserts", inserts);
 		return inserts.map((i) => i.id);
 	});
-	return parsed.data.learningObjectives.map((lo, index) => ({
+	return parsed.learningObjectives.map((lo, index) => ({
 		loId: ret[index] ?? -1,
 		loName: lo.name,
 		loDescription: lo.description,

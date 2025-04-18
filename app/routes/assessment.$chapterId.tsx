@@ -125,13 +125,14 @@ function RouteComponent() {
 							<button
 								type="button"
 								className="border rounded p-1"
+								disabled={gradeAnswer.isPending}
 								onClick={() =>
 									gradeAnswer.mutate({
 										data: { chapterId, answer },
 									})
 								}
 							>
-								Grade
+								{gradeAnswer.isPending ? "Grading..." : "Grade"}
 							</button>
 						</div>
 					)}

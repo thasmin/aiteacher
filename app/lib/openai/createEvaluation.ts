@@ -1,8 +1,7 @@
 import { sql } from "bun";
-import { zodResponseFormat } from "openai/helpers/zod.mjs";
 import { z } from "zod";
 import { withSession } from "../utils";
-import openai from "./common";
+import { callOpenAI } from "./common";
 
 export default function createEvaluationWithSession(evalId: number) {
 	return withSession(createEvaluation)(evalId);
@@ -62,40 +61,32 @@ export async function createEvaluation(
 		else throw new Error("createEvaluation: Unknown question type");
 		return output.join(" ");
 	};
-	const content = questions.map(answerDescription);
-	console.log("content", content);
+	const answerDescriptions = questions.map(answerDescription);
 
+	const content = [
+		`You're teaching chapter ${chapter.chapter_num} of ${chapter.title_name} by ${chapter.author}.\n`,
+		`Your student is trying to learn the learning objective "${chapter.lo_name}"`,
+		`which is defined as "${chapter.lo_description}".\n`,
+		"They were asked some questions to test their knowledge of the learning objective.",
+		...answerDescriptions,
+		"Please give an score from 60 to 100 that represents their knowledge of the learning objective.",
+		"To create this score, each correct multiple choice question is scored as 100 and each incorrect multiple choice question is scored as 60.",
+		"Combine the scores of each multiple choice question and short answer question to create the final score.",
+		"Short answer questions should count five times towards the final score.",
+		"Please create a lesson with the information necessary to master the learning objective.",
+		"The student can only read markdown-formatted text. Do not include next steps in the lesson.",
+		"Please start the lesson by identifying what the student got wrong ",
+		"and proceed with the information necessary for the student to get the next question right.",
+		"Assume the student has read the chapter and knows the content.",
+	].join(" ");
 	const responseType = z.object({
 		score: z.number(),
 		lessonMarkdown: z.string(),
 	});
-	const completion = await openai.chat.completions.create({
-		model: "o3-mini",
-		messages: [
-			{
-				role: "user",
-				content: [
-					`You're teaching chapter ${chapter.chapter_num} of ${chapter.title_name} by ${chapter.author}.\n`,
-					`Your student is trying to learn the learning objective "${chapter.lo_name}"`,
-					`which is defined as "${chapter.lo_description}".\n`,
-					"They were asked some questions to test their knowledge of the learning objective.",
-					...content,
-					"Please give an score from 60 to 100 that represents their knowledge of the learning objective.",
-					"To create this score, each correct multiple choice question is scored as 100 and each incorrect multiple choice question is scored as 60.",
-					"Combine the scores of each multiple choice question and short answer question to create the final score.",
-					"Short answer questions should count five times towards the final score.",
-					"Please create a lesson with the information necessary to master the learning objective.",
-					"The student can only read markdown-formatted text. Do not include next steps in the lesson.",
-					"Please start the lesson by identifying what the student got wrong ",
-					"and proceed with the information necessary for the student to get the next question right.",
-					"Assume the student has read the chapter and knows the content.",
-				].join(" "),
-			},
-		],
-		response_format: zodResponseFormat(responseType, "event"),
+	const parsed = await callOpenAI(content, responseType, {
+		userId: session.userId,
+		queryKey: ["createEvaluation", evalId],
 	});
-	const message = completion.choices[0].message;
-	const parsed = responseType.parse(JSON.parse(message.content ?? "{}"));
 	await sql`
     UPDATE evaluations
     SET graded_at = CURRENT_TIMESTAMP, score = ${parsed.score}, lesson = ${parsed.lessonMarkdown}

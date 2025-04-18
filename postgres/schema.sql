@@ -199,6 +199,42 @@ CREATE VIEW has_access AS (
   GROUP BY u.id, c.id, has_access
 );
 
+CREATE TABLE llm_providers(
+  id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  provider text NOT NULL,
+  model text NOT NULL,
+  start_at timestamptz NOT NULL,
+  end_at timestamptz NOT NULL DEFAULT '2100-01-01',
+  input_token_cost decimal(10, 8) NOT NULL,
+  output_token_cost decimal(10, 8) NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_llm_providers_start ON llm_providers(start_at);
+INSERT INTO llm_providers(provider, model, start_at, end_at, input_token_cost, output_token_cost)
+  VALUES('openai', 'gpt-4.1', '2025-04-17', '2100-01-01', 2000 / 1000000, 800 / 1000000);
+INSERT INTO llm_providers(provider, model, start_at, end_at, input_token_cost, output_token_cost)
+  VALUES('openai', 'gpt-4.1-mini', '2025-04-17', '2100-01-01', 40 / 1000000, 160 / 1000000);
+INSERT INTO llm_providers(provider, model, start_at, end_at, input_token_cost, output_token_cost)
+  VALUES('openai', 'gpt-4.1-nano', '2025-04-17', '2100-01-01', 10 / 1000000, 40 / 1000000);
+INSERT INTO llm_providers(provider, model, start_at, end_at, input_token_cost, output_token_cost)
+  VALUES('openai', 'o3-mini', '2025-04-17', '2100-01-01', 110 / 1000000, 440 / 1000000);
+INSERT INTO llm_providers(provider, model, start_at, end_at, input_token_cost, output_token_cost)
+  VALUES('openai', 'o4-mini', '2025-04-17', '2100-01-01', 110 / 1000000, 440 / 1000000);
+
+CREATE TABLE llm_apicall_log(
+  id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  provider text NOT NULL,
+  model text NOT NULL,
+  start_at timestamptz NOT NULL,
+  end_at timestamptz NOT NULL,
+  user_id integer NOT NULL REFERENCES users(id),
+  query_key jsonb NOT NULL,
+  input_tokens integer,
+  output_tokens integer,
+  prompt text NOT NULL,
+  response text NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_llm_apicall_log_user_id ON llm_apicall_log(user_id);
+
 INSERT INTO titles(name, author, price, stripe_product_id) VALUES('AWS Certified Cloud Practitioner', 'Amazon Web Services', 2999, 'prod_S6JsYFVx76aDzz');
 INSERT INTO chapters(title_id, num, name, question) SELECT id, 1, 'Introduction to Cloud Computing and AWS', 'What is cloud computing and how does AWS exemplify this model in terms of service delivery and scalability?' FROM titles WHERE name = 'AWS Certified Cloud Practitioner';
 INSERT INTO chapters(title_id, num, name, question) SELECT id, 2, 'AWS Core Services: Compute', 'How do AWS compute services, such as EC2, enable scalable and flexible application deployments? Provide an example.' FROM titles WHERE name = 'AWS Certified Cloud Practitioner';

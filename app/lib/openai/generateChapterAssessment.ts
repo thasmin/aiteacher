@@ -1,9 +1,8 @@
 import { getCookie } from "@tanstack/react-start/server";
 import { sql } from "bun";
-import { zodResponseFormat } from "openai/helpers/zod.mjs";
 import { z } from "zod";
 import { getSession } from "../utils";
-import openai from "./common";
+import { callOpenAI } from "./common";
 
 interface Chapter {
 	chapter_num: number;
@@ -64,14 +63,10 @@ export default async function createChapterAssessment(
 			}),
 		),
 	});
-	const completion = await openai.chat.completions.create({
-		model: "o3-mini",
-		messages: [{ role: "user", content }],
-		response_format: zodResponseFormat(responseType, "event"),
+	const parsed = await callOpenAI(content, responseType, {
+		userId: session.userId,
+		queryKey: ["createChapterAssessment", chapterId],
 	});
-	const message = completion.choices[0].message;
-	const parsed = responseType.parse(JSON.parse(message.content ?? "{}"));
-	console.log("parsed", parsed);
 	await sql.begin(async (tx) => {
 		await tx`DELETE FROM chapter_assessments WHERE chapter_id = ${chapterId} AND user_id = ${session.userId}`;
 		await tx`

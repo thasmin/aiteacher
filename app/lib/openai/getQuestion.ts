@@ -1,10 +1,9 @@
 import { getCookie } from "@tanstack/react-start/server";
 import { sql } from "bun";
-import { zodResponseFormat } from "openai/helpers/zod";
 import { z } from "zod";
 import { getDBQuestions } from "../db/question";
 import { getSession } from "../utils";
-import openai from "./common";
+import { callOpenAI } from "./common";
 
 export interface Question {
 	id: number;
@@ -28,11 +27,6 @@ const ShortAnswerQuestionEvent = z.object({
 		text: z.string(),
 		type: z.literal("short_answer"),
 	}),
-});
-
-const QuestionEvent = z.object({
-	short_answer: ShortAnswerQuestionEvent,
-	multiple_choice: z.array(MultipleChoiceQuestionEvent),
 });
 
 export default async function getQuestions(loId: number): Promise<Question[]> {
@@ -93,6 +87,9 @@ export async function generateQuestions(
 		lo_description: string;
 	},
 ) {
+	const session = await getSession(getCookie("aitSession"));
+	if (!session) throw new Error("Cannot get answer feedback: No session found");
+
 	const scoreMessage =
 		data.score && data.feedback
 			? `The student's last answer to a question for this learning objective received a score of ${data.score} and feedback of "${data.feedback}".`
@@ -109,23 +106,18 @@ export async function generateQuestions(
 		"Incorrect options should be similar to the correct option except for a small detail that makes it clearly incorrect.",
 		"In addition, please create one short answer question that covers the main points of the learning objective.",
 	].join("\n");
-
-	const completion = await openai.chat.completions.create({
-		model: "o3-mini",
-		messages: [{ role: "user", content }],
-		response_format: zodResponseFormat(QuestionEvent, "questions"),
+	const responseType = z.object({
+		short_answer: ShortAnswerQuestionEvent,
+		multiple_choice: z.array(MultipleChoiceQuestionEvent),
+	});
+	const parsed = await callOpenAI(content, responseType, {
+		userId: session.userId,
+		queryKey: ["generateQuestions", evalId],
 	});
 
-	const message = completion.choices[0].message;
-	const parsed = QuestionEvent.safeParse(JSON.parse(message.content ?? "[]"));
-	if (!parsed.success) {
-		console.error(`error getting questions: ${parsed.error}`);
-		return [];
-	}
-
 	const results = [
-		...parsed.data.multiple_choice.map((q) => q.question),
-		parsed.data.short_answer.question,
+		...parsed.multiple_choice.map((q) => q.question),
+		parsed.short_answer.question,
 	];
 	const newQuestions: Question[] = [];
 	for (const question of results) {

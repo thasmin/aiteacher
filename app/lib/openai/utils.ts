@@ -1,24 +1,6 @@
 import { sql } from "bun";
 import { encoding_for_model } from "tiktoken";
-import openai from "./common";
-
-export async function generateEmbedding(text: string): Promise<number[]> {
-	try {
-		// Truncate text if it's too large (OpenAI has token limits)
-		const truncatedText = text.slice(0, 100000);
-		const response = await openai.embeddings.create({
-			model: "text-embedding-3-small",
-			input: truncatedText,
-			encoding_format: "float",
-		});
-		return response.data[0].embedding;
-	} catch (error) {
-		console.error("Error generating embedding:", error);
-		throw new Error(
-			`Failed to generate embedding: ${error instanceof Error ? error.message : String(error)}`,
-		);
-	}
-}
+import { generateEmbedding } from "./common";
 
 export async function getResourceContent(query: string, maxTokens = 30000) {
 	const queryEmbedding = await generateEmbedding(query);

@@ -7,9 +7,11 @@ import {
 } from "@azure-rest/ai-document-intelligence";
 import { AzureKeyCredential } from "@azure/core-auth";
 import { Readability } from "@mozilla/readability";
+import { getCookie } from "@tanstack/react-start/server";
 import { JSDOM } from "jsdom";
 import turndown from "turndown";
-import openai from "./common";
+import { getSession } from "../utils";
+import { callOpenAIUnparsed } from "./common";
 
 export const convertUrlToMarkdown = async (url: string) => {
 	if (url.endsWith(".pdf")) return await convertPdfToMarkdown(url);
@@ -22,7 +24,9 @@ export const convertUrlToMarkdown = async (url: string) => {
 };
 
 export const reformatMarkdown = async (markdown: string) => {
-	const systemPrompt = `Please reformat the following markdown text to optimize it for retrieval-augmented generation (RAG):
+	const session = await getSession(getCookie("aitSession"));
+	if (!session) throw new Error("Cannot get answer feedback: No session found");
+	const content = `Please reformat the following markdown text to optimize it for retrieval-augmented generation (RAG):
 1. Divide the content using second-level (##) headings as natural section breaks
 2. Ensure each section contains complete, self-contained information
 3. If sections are too long (over 2000 characters), split them further with meaningful subheadings
@@ -31,24 +35,13 @@ export const reformatMarkdown = async (markdown: string) => {
 6. Preserve the hierarchical structure of headings (# for main title, ## for major sections, ### for subsections)
 7. Remove any redundant or duplicate content
 8. Standardize heading format for consistent retrieval
-9. Output just the reformatted markdown. Do not include any other text or formatting`;
-	let reformatted = "";
-	const stream = await openai.responses.create({
-		model: "o3-mini",
-		instructions: systemPrompt,
-		input: `Please reformat this markdown:\n\n${markdown}`,
-		stream: true,
-		store: false,
+9. Output just the reformatted markdown. Do not include any other text or formatting
+
+${markdown}`;
+	return callOpenAIUnparsed(content, {
+		userId: session.userId,
+		queryKey: ["reformatMarkdown"],
 	});
-	const types: string[] = [];
-	for await (const chunk of stream) {
-		if (chunk.type === "response.output_text.delta") reformatted += chunk.delta;
-		// if (!types.includes(chunk.type)) {
-		// 	types.push(chunk.type);
-		// 	console.log("-- chatgpt chunk type:", chunk.type, chunk);
-		// }
-	}
-	return reformatted;
 };
 
 const convertHtmlToMarkdown = async (html: string) => {

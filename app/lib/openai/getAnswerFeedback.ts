@@ -1,13 +1,8 @@
 import { getCookie } from "@tanstack/react-start/server";
 import { sql } from "bun";
-import { zodResponseFormat } from "openai/helpers/zod";
 import { z } from "zod";
 import { getChapterContent, getSession } from "../utils";
-import openai from "./common";
-
-const FeedbackEvent = z.object({
-	feedback: z.object({ score: z.number(), feedback: z.string() }),
-});
+import { callOpenAI } from "./common";
 
 export interface AnswerFeedback {
 	answerId: number;
@@ -64,35 +59,29 @@ export default async function getAnswerFeedback(
 			titleId: data.title_id,
 			num: data.chapter_num,
 		});
-		const completion = await openai.chat.completions.create({
-			model: "o3-mini",
-			messages: [
-				{
-					role: "user",
-					content: [
-						`You're teaching chapter ${data.chapter_num} of ${data.title_name} by ${data.author}.\n`,
-						chapterContent
-							? `The content of the chapter is:\n${chapterContent}\n`
-							: "",
-						`Your student is trying to learn the learning objective "${data.lo_name}"`,
-						`which is defined as "${data.lo_description}".\n`,
-						`They were asked the question "${data.question_text}"\n`,
-						`They answered "${data.answer_text}"\n`,
-						"Please grade their answer using a score between 1 and 100, give them feedback,",
-						"and give them some next steps to improve their understanding of the learning objective.",
-						"It is important that the next steps are distinct and actionable. Giving only one next step is acceptable.",
-						"Assume the student has read the chapter and knows the content.",
-					].join(" "),
-				},
-			],
-			response_format: zodResponseFormat(FeedbackEvent, "event"),
+		const content = [
+			`You're teaching chapter ${data.chapter_num} of ${data.title_name} by ${data.author}.\n`,
+			chapterContent
+				? `The content of the chapter is:\n${chapterContent}\n`
+				: "",
+			`Your student is trying to learn the learning objective "${data.lo_name}"`,
+			`which is defined as "${data.lo_description}".\n`,
+			`They were asked the question "${data.question_text}"\n`,
+			`They answered "${data.answer_text}"\n`,
+			"Please grade their answer using a score between 1 and 100, give them feedback,",
+			"and give them some next steps to improve their understanding of the learning objective.",
+			"It is important that the next steps are distinct and actionable. Giving only one next step is acceptable.",
+			"Assume the student has read the chapter and knows the content.",
+		].join(" ");
+		const responseType = z.object({
+			feedback: z.object({ score: z.number(), feedback: z.string() }),
 		});
-		const message = completion.choices[0].message;
-		const parsed = FeedbackEvent.safeParse(JSON.parse(message.content ?? "[]"));
-		if (!parsed.success)
-			throw new Error("unable to parse feedback event", parsed.error);
-		score = parsed.data.feedback.score;
-		feedback = parsed.data.feedback.feedback;
+		const parsed = await callOpenAI(content, responseType, {
+			userId: session.userId,
+			queryKey: ["getAnswerFeedback", answerId],
+		});
+		score = parsed.feedback.score;
+		feedback = parsed.feedback.feedback;
 	} else {
 		throw new Error("Unable to determine question type or missing answer text");
 	}

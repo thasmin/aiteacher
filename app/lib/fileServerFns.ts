@@ -3,11 +3,11 @@ import { getCookie } from "@tanstack/react-start/server";
 import { type TransactionSQL, sql } from "bun";
 import { z } from "zod";
 import { splitMarkdownBySecondHeading } from "./markdown";
+import { generateEmbedding } from "./openai/common";
 import {
 	convertUrlToMarkdown,
 	reformatMarkdown,
 } from "./openai/convertUrlToMarkdown";
-import { generateEmbedding } from "./openai/utils";
 import { type UploadedFile, uploadFileToS3 } from "./s3";
 import { getSession, getUser } from "./utils";
 
