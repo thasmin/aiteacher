@@ -13,7 +13,6 @@ interface AssessmentData {
 	chapter_id: number;
 	chapter_name: string;
 	chapter_num: number;
-	ca_id: number;
 	score: number;
 	has_access: boolean;
 }
@@ -21,10 +20,10 @@ const loadAssessments = createServerFn({ method: "GET" }).handler(async () => {
 	const session = await getSession(getCookie("aitSession"));
 	if (!session) return [];
 	const assessments: AssessmentData[] = await sql`
-		SELECT c.id chapter_id, c.name chapter_name, c.num chapter_num, ca.id ca_id, ca.score score, acc.has_access
+		SELECT c.id chapter_id, c.name chapter_name, c.num chapter_num, cs.score, acc.has_access
 		FROM chapters c
-		LEFT JOIN chapter_assessments ca ON ca.chapter_id = c.id AND ca.user_id = ${session.userId}
-		JOIN has_access acc ON acc.chapter_id = c.id AND acc.user_id = ${session.userId}
+			LEFT JOIN chapter_scores cs ON c.id = cs.chapter_id AND cs.user_id = ${session.userId}
+			JOIN has_access acc ON acc.chapter_id = c.id AND acc.user_id = ${session.userId}
 		WHERE c.title_id = ${session.titleId}
 	  ORDER BY c.num
 	`;
@@ -32,8 +31,7 @@ const loadAssessments = createServerFn({ method: "GET" }).handler(async () => {
 		chapterId: a.chapter_id,
 		chapterName: a.chapter_name,
 		chapterNum: a.chapter_num,
-		caId: a.ca_id,
-		score: a.score,
+		score: a.score ? +a.score : null,
 		hasAccess: a.has_access,
 	}));
 });
@@ -63,8 +61,9 @@ function Home() {
 
 	const progressMax = (assessmentsQuery.data?.length ?? 0) * 100;
 	const progressValue = (assessmentsQuery.data ?? [])
-		.map((a) => a.score)
+		.map((a) => a.score ?? 0)
 		.reduce((a, b) => a + b, 0);
+	console.log(assessmentsQuery.data);
 
 	if (!session) return null;
 
