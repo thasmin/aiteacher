@@ -63,7 +63,6 @@ function Home() {
 	const progressValue = (assessmentsQuery.data ?? [])
 		.map((a) => a.score ?? 0)
 		.reduce((a, b) => a + b, 0);
-	console.log(assessmentsQuery.data);
 
 	if (!session) return null;
 
