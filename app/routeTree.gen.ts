@@ -16,11 +16,11 @@ import { Route as NewQuestionImport } from './routes/new-question'
 import { Route as LogoutImport } from './routes/logout'
 import { Route as LoginImport } from './routes/login'
 import { Route as FlashcardsImport } from './routes/flashcards'
-import { Route as FeedbackImport } from './routes/feedback'
 import { Route as IndexImport } from './routes/index'
 import { Route as AdminIndexImport } from './routes/admin/index'
 import { Route as MagicCodeImport } from './routes/magic.$code'
 import { Route as LessonLoIdImport } from './routes/lesson.$loId'
+import { Route as FeedbackLoIdImport } from './routes/feedback.$loId'
 import { Route as ChapterChapterIdImport } from './routes/chapter.$chapterId'
 import { Route as AuthGooglecallbackImport } from './routes/auth/googlecallback'
 import { Route as AuthFbcallbackImport } from './routes/auth/fbcallback'
@@ -64,12 +64,6 @@ const FlashcardsRoute = FlashcardsImport.update({
   getParentRoute: () => rootRoute,
 } as any)
 
-const FeedbackRoute = FeedbackImport.update({
-  id: '/feedback',
-  path: '/feedback',
-  getParentRoute: () => rootRoute,
-} as any)
-
 const IndexRoute = IndexImport.update({
   id: '/',
   path: '/',
@@ -91,6 +85,12 @@ const MagicCodeRoute = MagicCodeImport.update({
 const LessonLoIdRoute = LessonLoIdImport.update({
   id: '/lesson/$loId',
   path: '/lesson/$loId',
+  getParentRoute: () => rootRoute,
+} as any)
+
+const FeedbackLoIdRoute = FeedbackLoIdImport.update({
+  id: '/feedback/$loId',
+  path: '/feedback/$loId',
   getParentRoute: () => rootRoute,
 } as any)
 
@@ -163,13 +163,6 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexImport
-      parentRoute: typeof rootRoute
-    }
-    '/feedback': {
-      id: '/feedback'
-      path: '/feedback'
-      fullPath: '/feedback'
-      preLoaderRoute: typeof FeedbackImport
       parentRoute: typeof rootRoute
     }
     '/flashcards': {
@@ -256,6 +249,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ChapterChapterIdImport
       parentRoute: typeof rootRoute
     }
+    '/feedback/$loId': {
+      id: '/feedback/$loId'
+      path: '/feedback/$loId'
+      fullPath: '/feedback/$loId'
+      preLoaderRoute: typeof FeedbackLoIdImport
+      parentRoute: typeof rootRoute
+    }
     '/lesson/$loId': {
       id: '/lesson/$loId'
       path: '/lesson/$loId'
@@ -305,7 +305,6 @@ declare module '@tanstack/react-router' {
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/feedback': typeof FeedbackRoute
   '/flashcards': typeof FlashcardsRoute
   '/login': typeof LoginRoute
   '/logout': typeof LogoutRoute
@@ -318,6 +317,7 @@ export interface FileRoutesByFullPath {
   '/auth/fbcallback': typeof AuthFbcallbackRoute
   '/auth/googlecallback': typeof AuthGooglecallbackRoute
   '/chapter/$chapterId': typeof ChapterChapterIdRoute
+  '/feedback/$loId': typeof FeedbackLoIdRoute
   '/lesson/$loId': typeof LessonLoIdRoute
   '/magic/$code': typeof MagicCodeRoute
   '/admin': typeof AdminIndexRoute
@@ -328,7 +328,6 @@ export interface FileRoutesByFullPath {
 
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/feedback': typeof FeedbackRoute
   '/flashcards': typeof FlashcardsRoute
   '/login': typeof LoginRoute
   '/logout': typeof LogoutRoute
@@ -341,6 +340,7 @@ export interface FileRoutesByTo {
   '/auth/fbcallback': typeof AuthFbcallbackRoute
   '/auth/googlecallback': typeof AuthGooglecallbackRoute
   '/chapter/$chapterId': typeof ChapterChapterIdRoute
+  '/feedback/$loId': typeof FeedbackLoIdRoute
   '/lesson/$loId': typeof LessonLoIdRoute
   '/magic/$code': typeof MagicCodeRoute
   '/admin': typeof AdminIndexRoute
@@ -352,7 +352,6 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRoute
   '/': typeof IndexRoute
-  '/feedback': typeof FeedbackRoute
   '/flashcards': typeof FlashcardsRoute
   '/login': typeof LoginRoute
   '/logout': typeof LogoutRoute
@@ -365,6 +364,7 @@ export interface FileRoutesById {
   '/auth/fbcallback': typeof AuthFbcallbackRoute
   '/auth/googlecallback': typeof AuthGooglecallbackRoute
   '/chapter/$chapterId': typeof ChapterChapterIdRoute
+  '/feedback/$loId': typeof FeedbackLoIdRoute
   '/lesson/$loId': typeof LessonLoIdRoute
   '/magic/$code': typeof MagicCodeRoute
   '/admin/': typeof AdminIndexRoute
@@ -377,7 +377,6 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/feedback'
     | '/flashcards'
     | '/login'
     | '/logout'
@@ -390,6 +389,7 @@ export interface FileRouteTypes {
     | '/auth/fbcallback'
     | '/auth/googlecallback'
     | '/chapter/$chapterId'
+    | '/feedback/$loId'
     | '/lesson/$loId'
     | '/magic/$code'
     | '/admin'
@@ -399,7 +399,6 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/feedback'
     | '/flashcards'
     | '/login'
     | '/logout'
@@ -412,6 +411,7 @@ export interface FileRouteTypes {
     | '/auth/fbcallback'
     | '/auth/googlecallback'
     | '/chapter/$chapterId'
+    | '/feedback/$loId'
     | '/lesson/$loId'
     | '/magic/$code'
     | '/admin'
@@ -421,7 +421,6 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
-    | '/feedback'
     | '/flashcards'
     | '/login'
     | '/logout'
@@ -434,6 +433,7 @@ export interface FileRouteTypes {
     | '/auth/fbcallback'
     | '/auth/googlecallback'
     | '/chapter/$chapterId'
+    | '/feedback/$loId'
     | '/lesson/$loId'
     | '/magic/$code'
     | '/admin/'
@@ -445,7 +445,6 @@ export interface FileRouteTypes {
 
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  FeedbackRoute: typeof FeedbackRoute
   FlashcardsRoute: typeof FlashcardsRoute
   LoginRoute: typeof LoginRoute
   LogoutRoute: typeof LogoutRoute
@@ -458,6 +457,7 @@ export interface RootRouteChildren {
   AuthFbcallbackRoute: typeof AuthFbcallbackRoute
   AuthGooglecallbackRoute: typeof AuthGooglecallbackRoute
   ChapterChapterIdRoute: typeof ChapterChapterIdRoute
+  FeedbackLoIdRoute: typeof FeedbackLoIdRoute
   LessonLoIdRoute: typeof LessonLoIdRoute
   MagicCodeRoute: typeof MagicCodeRoute
   AdminIndexRoute: typeof AdminIndexRoute
@@ -468,7 +468,6 @@ export interface RootRouteChildren {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  FeedbackRoute: FeedbackRoute,
   FlashcardsRoute: FlashcardsRoute,
   LoginRoute: LoginRoute,
   LogoutRoute: LogoutRoute,
@@ -481,6 +480,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthFbcallbackRoute: AuthFbcallbackRoute,
   AuthGooglecallbackRoute: AuthGooglecallbackRoute,
   ChapterChapterIdRoute: ChapterChapterIdRoute,
+  FeedbackLoIdRoute: FeedbackLoIdRoute,
   LessonLoIdRoute: LessonLoIdRoute,
   MagicCodeRoute: MagicCodeRoute,
   AdminIndexRoute: AdminIndexRoute,
@@ -500,7 +500,6 @@ export const routeTree = rootRoute
       "filePath": "__root.tsx",
       "children": [
         "/",
-        "/feedback",
         "/flashcards",
         "/login",
         "/logout",
@@ -513,6 +512,7 @@ export const routeTree = rootRoute
         "/auth/fbcallback",
         "/auth/googlecallback",
         "/chapter/$chapterId",
+        "/feedback/$loId",
         "/lesson/$loId",
         "/magic/$code",
         "/admin/",
@@ -523,9 +523,6 @@ export const routeTree = rootRoute
     },
     "/": {
       "filePath": "index.tsx"
-    },
-    "/feedback": {
-      "filePath": "feedback.tsx"
     },
     "/flashcards": {
       "filePath": "flashcards.tsx"
@@ -562,6 +559,9 @@ export const routeTree = rootRoute
     },
     "/chapter/$chapterId": {
       "filePath": "chapter.$chapterId.tsx"
+    },
+    "/feedback/$loId": {
+      "filePath": "feedback.$loId.tsx"
     },
     "/lesson/$loId": {
       "filePath": "lesson.$loId.tsx"

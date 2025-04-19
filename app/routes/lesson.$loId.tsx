@@ -126,7 +126,8 @@ function RouteComponent() {
 	const router = useRouter();
 	const answerMutation = useMutation({
 		mutationFn: useServerFn(answerQuestions),
-		onSuccess: () => router.navigate({ to: "/feedback", search: { loId } }),
+		onSuccess: () =>
+			router.navigate({ to: "/feedback/$loId", params: { loId } }),
 	});
 	const handleCheckAnswers = async () => {
 		answerMutation.mutate({

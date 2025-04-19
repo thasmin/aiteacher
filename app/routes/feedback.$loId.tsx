@@ -1,17 +1,15 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { createFileRoute, redirect } from "@tanstack/react-router";
-import { marked } from "marked";
+import { Link, createFileRoute, redirect } from "@tanstack/react-router";
 import { z } from "zod";
 import Layout from "../components/Layout";
 import { titleQueryOptions } from "../lib/queries";
 import loadLOAnswers from "../lib/serverFns/loadLOAnswers";
 
 const qsSchema = z.object({ loId: z.number() });
-export const Route = createFileRoute("/feedback")({
+export const Route = createFileRoute("/feedback/$loId")({
 	component: RouteComponent,
-	validateSearch: (qs) => qsSchema.parse(qs),
-	loaderDeps: (opts) => opts.search,
-	loader: async ({ context: { queryClient, session }, deps: { loId } }) => {
+	params: z.object({ loId: z.string().regex(/^\d+$/).transform(Number) }),
+	loader: async ({ context: { queryClient, session }, params: { loId } }) => {
 		if (!session) throw redirect({ href: "/login" });
 		await Promise.all([
 			queryClient.ensureQueryData(titleQueryOptions(session.chapterId)),
@@ -28,7 +26,7 @@ export const loAnswersQueryOptions = (loId: number) => ({
 function RouteComponent() {
 	const { session } = Route.parentRoute.useLoaderData();
 	const titleQuery = useSuspenseQuery(titleQueryOptions(session?.chapterId));
-	const { loId } = Route.useSearch();
+	const { loId } = Route.useParams();
 	const loQuery = useSuspenseQuery(loAnswersQueryOptions(loId));
 	return (
 		<Layout>
@@ -83,7 +81,15 @@ function RouteComponent() {
 				))}
 			</div>
 
-			<h2 className="mt-2 text-2xl">Lesson</h2>
+			<div className="mt-2 flex justify-stretch">
+				<Link
+					to="/lesson/$loId"
+					params={{ loId }}
+					className="grow text-center bg-blue-700 text-white p-2 rounded"
+				>
+					Continue studying
+				</Link>
+			</div>
 			{/*
 			<div>
 				<Link
@@ -95,15 +101,6 @@ function RouteComponent() {
 				</Link>
 			</div>
 			*/}
-
-			{loQuery.data.lo.lesson && (
-				<div
-					className="prose"
-					dangerouslySetInnerHTML={{
-						__html: `${marked(loQuery.data.lo.lesson ?? "")}`,
-					}}
-				/>
-			)}
 		</Layout>
 	);
 }

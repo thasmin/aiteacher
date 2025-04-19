@@ -45,8 +45,8 @@ export default function LoList({ chapterId, los }: Props) {
 								{lo.score !== null && (
 									<Link
 										className="border rounded p-1"
-										to="/feedback"
-										search={{ loId: lo.id }}
+										to="/feedback/$loId"
+										params={{ loId: lo.id }}
 									>
 										Review
 									</Link>
