@@ -106,9 +106,11 @@ function RouteComponent() {
 					identify areas where you need to focus your study.
 				</p>
 
-				{titleQuery.data && assessment?.status === "no_access" && (
-					<Paywall titleData={titleQuery.data} />
-				)}
+				<Paywall
+					show={!!titleQuery.data && assessment?.status === "no_access"}
+					titleData={titleQuery.data}
+				/>
+
 				{assessment?.status === "success" && (
 					<div>
 						<div>

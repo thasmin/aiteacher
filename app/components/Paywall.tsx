@@ -6,12 +6,15 @@ type TitleData = NonNullable<
 	Awaited<ReturnType<ReturnType<typeof titleQueryOptions>["queryFn"]>>
 >;
 interface Props {
-	titleData: TitleData;
+	show: boolean;
+	onClose?: () => void;
+	titleData?: TitleData | null;
 }
 
-const Paywall: React.FC<Props> = ({ titleData }) => {
+const Paywall: React.FC<Props> = ({ show, onClose, titleData }) => {
+	if (!titleData) return null;
 	return (
-		<Dialog.Root open={true}>
+		<Dialog.Root open={show} onOpenChange={(open) => !open && onClose?.()}>
 			<Dialog.Portal>
 				<Dialog.Overlay className="fixed inset-0 bg-black/50 backdrop-blur-sm" />
 				<Dialog.Content className="fixed inset-0 z-10 flex items-center justify-center">
@@ -33,9 +36,20 @@ const Paywall: React.FC<Props> = ({ titleData }) => {
 							>
 								Purchase
 							</button>
-							<Link to="/" className="border rounded p-1">
-								Go back
-							</Link>
+							{!onClose && (
+								<Link to="/" className="border rounded p-1">
+									Go back
+								</Link>
+							)}
+							{onClose && (
+								<button
+									type="button"
+									className={"border rounded p-1"}
+									onClick={onClose}
+								>
+									Close
+								</button>
+							)}
 						</div>
 					</div>
 				</Dialog.Content>

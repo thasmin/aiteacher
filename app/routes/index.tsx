@@ -5,7 +5,9 @@ import { createServerFn } from "@tanstack/react-start";
 import { getCookie } from "@tanstack/react-start/server";
 import { sql } from "bun";
 import clsx from "clsx";
+import { useState } from "react";
 import Layout from "../components/Layout";
+import Paywall from "../components/Paywall";
 import { titleQueryOptions } from "../lib/queries";
 import { getSession } from "../lib/utils";
 
@@ -58,6 +60,8 @@ function Home() {
 	const { session } = Route.parentRoute.useLoaderData();
 	const titleQuery = useQuery(titleQueryOptions(session?.chapterId));
 	const assessmentsQuery = useQuery(assessemntsQueryOptions(session?.titleId));
+
+	const [showPaywall, setShowPaywall] = useState(false);
 
 	const progressMax = (assessmentsQuery.data?.length ?? 0) * 100;
 	const progressValue = (assessmentsQuery.data ?? [])
@@ -172,26 +176,34 @@ function Home() {
 										View chapter
 									</Link>
 								)}
-								{!chapter.score && (
+								{!chapter.score && chapter.hasAccess && (
 									<Link
 										to="/assessment/$chapterId"
 										params={{ chapterId: chapter.chapterId }}
-										className={clsx(
-											"text-sm font-medium text-white p-3 rounded-xl",
-											color === "green" && "bg-green-700",
-											color === "blue" && "bg-blue-700",
-											color === "amber" && "bg-amber-700",
-											color === "orange" && "bg-orange-700",
-											color === "gray" && "bg-gray-500",
-										)}
+										className="text-sm font-medium text-white p-3 rounded-xl bg-gray-500"
 									>
 										Get started
 									</Link>
+								)}
+								{!chapter.score && !chapter.hasAccess && (
+									<button
+										type="button"
+										onClick={() => setShowPaywall(true)}
+										className="text-sm font-medium text-white p-3 rounded-xl bg-gray-500"
+									>
+										Unlock
+									</button>
 								)}
 							</div>
 						</div>
 					);
 				})}
+
+				<Paywall
+					show={showPaywall}
+					onClose={() => setShowPaywall(false)}
+					titleData={titleQuery.data}
+				/>
 			</div>
 		</Layout>
 	);
