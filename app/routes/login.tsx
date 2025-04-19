@@ -53,8 +53,7 @@ function RouteComponent() {
 					const formData = new FormData(e.currentTarget);
 					const email = formData.get("email")?.toString();
 					if (!email) return;
-					const response = await sendMagicLink({ data: { email } });
-					console.log(response);
+					await sendMagicLink({ data: { email } });
 				}}
 			>
 				<label htmlFor="email">Email</label>

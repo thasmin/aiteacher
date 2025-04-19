@@ -15,7 +15,6 @@ const login = createIsomorphicFn().server(async ({ data: token }) => {
 			users[0].user_id,
 			users[0].last_chapter_id,
 		);
-		console.log("sessionId", sessionId);
 		setCookie("aitSession", sessionId, {
 			path: "/",
 			httpOnly: true,

@@ -49,16 +49,11 @@ const convertHtmlToMarkdown = async (html: string) => {
 		const stripped = html
 			.replace(/<style[\s\S]*?<\/style>/g, "")
 			.replace(/<script[\s\S]*?<\/script>/g, "");
-		console.log("-- fetched html");
 		const dom = new JSDOM(stripped);
-		console.log("-- loaded into jsdom");
 		const readable = new Readability(dom.window.document).parse();
-		console.log("-- parsed readability");
 		const content = readable?.content;
 		const markdown = new turndown().turndown(content);
-		console.log("-- created markdown,", markdown.length, "characters");
 		const reformatted = await reformatMarkdown(markdown);
-		console.log("-- reformatted", reformatted);
 		return { title: dom.window.document.title, content: reformatted };
 	} catch (error) {
 		console.error(error);

@@ -67,7 +67,6 @@ export default async function generateLOs(chapterId: number) {
 					`,
 			),
 		);
-		console.log("inserts", inserts);
 		return inserts.map((i) => i.id);
 	});
 	return parsed.learningObjectives.map((lo, index) => ({

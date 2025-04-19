@@ -7,9 +7,7 @@ export const Route = createFileRoute("/admin/resources_/upload")({
 });
 
 function RouteComponent() {
-	const handleUploadSuccess = () => {
-		console.log("success");
-	};
+	const handleUploadSuccess = () => {};
 
 	const handleUploadError = (error: Error) => {
 		console.error("Upload error:", error);

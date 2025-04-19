@@ -120,13 +120,6 @@ export const googleCallback = createServerFn({ method: "GET" })
 					`.then((result) => result[0].id);
 			}
 
-			console.log(
-				userId,
-				"facebook",
-				accessToken,
-				accessTokenExpiresAt.toISOString(),
-				gUser.picture,
-			);
 			await sql`
 				INSERT INTO oauth(user_id, provider, access_token, expires, picture)
 				VALUES(

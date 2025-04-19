@@ -50,8 +50,6 @@ export const APIRoute = createAPIFileRoute("/api/stripe-webhook")({
 				case "payment_intent.payment_failed":
 					await handleTitlePurchaseWebhookEvent(event);
 					break;
-				default:
-					console.log(`Unhandled event type: ${event.type}`);
 			}
 
 			return json({ received: true });

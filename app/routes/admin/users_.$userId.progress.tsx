@@ -62,7 +62,6 @@ const loadUserProgress = createServerFn({ method: "GET" })
 			evaluationsSql,
 			questionsSql,
 		]);
-		console.log(await questionsSql);
 		return {
 			user,
 			evaluations: evaluations.map((e) => ({
