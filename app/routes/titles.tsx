@@ -6,9 +6,7 @@ import {
 } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { createServerFn, useServerFn } from "@tanstack/react-start";
-import { getCookie } from "@tanstack/react-start/server";
 import { sql } from "bun";
-import clsx from "clsx";
 import { useEffect } from "react";
 import { z } from "zod";
 import Layout from "../components/Layout";
@@ -17,7 +15,6 @@ import {
 	createTitleCheckoutUrl,
 	getTitlePurchaseDetails,
 } from "../lib/stripeServerFns";
-import { getUser } from "../lib/utils";
 
 interface Chapter {
 	id: number;
@@ -89,25 +86,10 @@ export const Route = createFileRoute("/titles")({
 	},
 });
 
-const changeChapterFn = createServerFn({ method: "POST" })
-	.validator(z.object({ chapterId: z.number() }))
-	.handler(async ({ data: { chapterId } }) => {
-		const sessionId = getCookie("aitSession");
-		if (!sessionId) return { result: "error", error: "No sessionId cookie" };
-		const user = await getUser(sessionId);
-		if (!user) return { result: "error", error: "Not logged in" };
-		await Promise.all([
-			sql`UPDATE sessions SET chapter_id = ${chapterId} WHERE session_id = ${sessionId}`,
-			sql`UPDATE users SET last_chapter_id = ${chapterId} WHERE id = ${user.id}`,
-		]);
-		return { result: "ok" };
-	});
-
 function RouteComponent() {
 	const { session } = Route.parentRoute.useLoaderData();
 	const search = Route.useSearch();
 	const titlesQuery = useSuspenseQuery(titleQueryOptions());
-	const changeChapterServerFn = useServerFn(changeChapterFn);
 	const checkPurchaseServerFn = useServerFn(checkTitlePurchase);
 	const getTitlePurchaseDetailsServerFn = useServerFn(getTitlePurchaseDetails);
 	const createTitleCheckoutUrlServerFn = useServerFn(createTitleCheckoutUrl);
@@ -120,14 +102,6 @@ function RouteComponent() {
 			alert("Purchase was canceled. You can try again later.");
 		}
 	}, [search.purchase, search.titleId]);
-
-	const { mutate: changeChapter } = useMutation({
-		mutationKey: ["changeChapter"],
-		mutationFn: async (chapterId: number) => {
-			await changeChapterServerFn({ data: { chapterId } });
-			queryClient.invalidateQueries(titleQueryOptions());
-		},
-	});
 
 	const { mutate: purchaseTitle, isPending: isPurchasing } = useMutation({
 		mutationKey: ["purchaseTitle"],
@@ -185,7 +159,7 @@ function RouteComponent() {
 
 					return (
 						<div key={title.id} className="border rounded-lg p-4 shadow-sm">
-							<div className="flex justify-between items-start mb-4">
+							<div className="flex justify-between items-start mb-4 gap-6">
 								<h2 className="text-xl font-semibold">{title.name}</h2>
 								<div>
 									{!purchaseStatus ? (
@@ -225,20 +199,6 @@ function RouteComponent() {
 											<span className="text-gray-700">
 												{chapter.num}. {chapter.name}
 											</span>
-											<button
-												type="button"
-												className={clsx(
-													"rounded border p-1 text-sm",
-													session?.chapterId === chapter.id
-														? "bg-blue-300 text-blue-800"
-														: "bg-gray-100 hover:bg-gray-200",
-												)}
-												onClick={() => changeChapter(chapter.id)}
-											>
-												{session?.chapterId === chapter.id
-													? "Current"
-													: "Select"}
-											</button>
 										</li>
 									))}
 								</ul>
