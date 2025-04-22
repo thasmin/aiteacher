@@ -1,14 +1,13 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { Navigate, createFileRoute, redirect } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
-import { getCookie } from "@tanstack/react-start/server";
 import { sql } from "bun";
 import { Suspense } from "react";
 import { z } from "zod";
 import Layout from "../components/Layout";
 import LoList from "../components/loList";
-import { titleQueryOptions } from "../lib/queries";
-import { getSession } from "../lib/utils";
+import { getSession } from "../lib/auth";
+import { chapterQueryOptions } from "../lib/queries";
 
 interface IndexData {
 	lo_id: number;
@@ -20,7 +19,7 @@ interface IndexData {
 const loadLOs = createServerFn({ method: "GET" })
 	.validator(z.object({ chapterId: z.number() }))
 	.handler(async (ctx) => {
-		const session = await getSession(getCookie("aitSession"));
+		const session = await getSession();
 		if (!session) return { status: "no-session", los: [] };
 		const data: IndexData[] = await sql`
 	WITH evals AS (
@@ -63,15 +62,15 @@ export const Route = createFileRoute("/chapter/$chapterId")({
 	}) => {
 		if (!session) throw redirect({ href: "/login" });
 		await Promise.all([
-			queryClient.ensureQueryData(titleQueryOptions(chapterId)),
-			queryClient.ensureQueryData(losQueryOptions(session.chapterId)),
+			queryClient.ensureQueryData(chapterQueryOptions(chapterId)),
+			queryClient.ensureQueryData(losQueryOptions(chapterId)),
 		]);
 	},
 });
 
 function RouteComponent() {
 	const { chapterId } = Route.useParams();
-	const titleQuery = useSuspenseQuery(titleQueryOptions(chapterId));
+	const chapterQuery = useSuspenseQuery(chapterQueryOptions(chapterId));
 	const losQuery = useSuspenseQuery({ ...losQueryOptions(chapterId) });
 
 	if (losQuery.data?.status === "needs-assessment")
@@ -87,8 +86,8 @@ function RouteComponent() {
 		<Layout>
 			<Suspense fallback={<div>Loading...</div>}>
 				<h2>
-					Learning Objectives for Chapter {titleQuery.data?.chapterNum}:{" "}
-					{titleQuery.data?.chapterName}
+					Learning Objectives for Chapter {chapterQuery.data?.chapterNum}:{" "}
+					{chapterQuery.data?.chapterName}
 				</h2>
 				<LoList chapterId={chapterId} los={losQuery.data.los ?? []} />
 			</Suspense>

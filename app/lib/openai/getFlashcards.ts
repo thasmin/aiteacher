@@ -1,12 +1,11 @@
-import { getCookie } from "@tanstack/react-start/server";
 import { z } from "zod";
+import { getSession } from "../auth";
 import { getAnswer } from "../db/answer";
 import { getDBFlashcards, updateDBFlashcards } from "../db/flashcards";
-import { getSession } from "../utils";
 import { callOpenAI } from "./common";
 
 export default async function getFlashcards(answerId: number) {
-	const session = await getSession(getCookie("aitSession"));
+	const session = await getSession();
 	if (!session) throw new Error("Cannot get answer feedback: No session found");
 
 	const answer = await getAnswer(answerId);

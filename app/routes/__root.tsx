@@ -7,28 +7,13 @@ import {
 	createRootRouteWithContext,
 } from "@tanstack/react-router";
 import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
-import { createIsomorphicFn } from "@tanstack/react-start";
-import { getCookie } from "@tanstack/react-start/server";
 import type { ReactNode } from "react";
 import { DefaultCatchBoundary } from "../components/DefaultCatchBoundary";
 import { NotFound } from "../components/NotFound";
+import { loadSession } from "../lib/authClient";
 // @ts-ignore
 import appCss from "../lib/global.css?url";
-import { loadUser } from "../lib/serverFns";
 
-export const userQueryOptions = (sessionId: string) => ({
-	queryKey: ["session", sessionId],
-	queryFn: () => loadUser(),
-});
-const getSessionId = createIsomorphicFn()
-	.server(() => getCookie("aitSession"))
-	.client(
-		() =>
-			document.cookie
-				.split(";")
-				.find((c) => c.trim().startsWith("aitSession="))
-				?.split("=")[1],
-	);
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 	{
 		head: () => ({
@@ -41,18 +26,12 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 			scripts: [{ src: "https://unpkg.com/boxicons@2.1.4/dist/boxicons.js" }],
 		}),
 		beforeLoad: async ({ context: { queryClient } }) => {
-			const sessionId = getSessionId() ?? "";
-			await Promise.all([
-				queryClient.ensureQueryData({
-					queryKey: ["session"],
-					queryFn: () => sessionId,
-					staleTime: Number.POSITIVE_INFINITY,
-				}),
-				queryClient.ensureQueryData(userQueryOptions(sessionId)),
-			]);
-			return loadUser();
-		},
-		loader: async ({ context: { session } }) => {
+			const session = await loadSession();
+			await queryClient.ensureQueryData({
+				queryKey: ["session"],
+				queryFn: () => session,
+				staleTime: 1000 * 60 * 60 * 24, // better-auth session is 7 days
+			});
 			return { session };
 		},
 		errorComponent: (props) => {

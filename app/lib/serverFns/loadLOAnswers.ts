@@ -1,7 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
-import { getCookie } from "@tanstack/react-start/server";
 import { sql } from "bun";
-import { getSession } from "../utils";
+import { getSession } from "../auth";
 
 interface EvalData {
 	lo_id: number;
@@ -28,7 +27,7 @@ interface QuestionData {
 const loadLOAnswers = createServerFn({ method: "GET" })
 	.validator((data: { loId: number }) => data.loId)
 	.handler(async ({ data: loId }) => {
-		const session = await getSession(getCookie("aitSession"));
+		const session = await getSession();
 		if (!session) throw new Error("No session found");
 		const evalData: EvalData[] = await sql`
 			SELECT lo.id lo_id, lo.name lo_name, e.id eval_id, e.lesson

@@ -1,6 +1,5 @@
-import { getCookie } from "@tanstack/react-start/server";
 import { sql } from "bun";
-import { getSession } from "../utils";
+import { getSession } from "../auth";
 
 export interface GetFlashcards {
 	flashcardId: number;
@@ -23,7 +22,7 @@ export async function updateDBFlashcards(
 	answerId: number,
 	flashcards: { front: string; back: string }[],
 ) {
-	const session = await getSession(getCookie("aitSession"));
+	const session = await getSession();
 	if (!session) {
 		console.error("cannot get flashcards: No session found");
 		return { answer: null, flashcards: [] };

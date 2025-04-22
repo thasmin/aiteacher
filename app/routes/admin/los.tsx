@@ -6,15 +6,14 @@ import {
 } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { createServerFn, useServerFn } from "@tanstack/react-start";
-import { getCookie } from "@tanstack/react-start/server";
 import { sql } from "bun";
 import { useState } from "react";
 import { z } from "zod";
 import DeleteLODialog from "../../components/DeleteLODialog";
 import EditLODialog from "../../components/EditLODialog";
 import Layout from "../../components/Layout";
+import { getSession } from "../../lib/auth";
 import generateLOs from "../../lib/openai/generateLOs";
-import { getUser } from "../../lib/utils";
 
 const loadTitles = createServerFn({ method: "GET" }).handler(async () => {
 	return sql`SELECT t.id, t.name, author FROM titles t ORDER BY t.name`;
@@ -77,7 +76,7 @@ const loadChaptersWithLOs = createServerFn({ method: "GET" })
 const generateLOsFn = createServerFn({ method: "POST" })
 	.validator(z.object({ chapterId: z.number() }))
 	.handler(async ({ data: { chapterId } }) => {
-		const user = await getUser(getCookie("aitSession"));
+		const user = await getSession();
 		if (user?.role !== "admin")
 			throw new Error("cannot generate los: not admin");
 		await generateLOs(chapterId);
@@ -85,14 +84,15 @@ const generateLOsFn = createServerFn({ method: "POST" })
 	});
 
 export const Route = createFileRoute("/admin/los")({
-	loader: async ({ context: { queryClient } }) => {
+	loader: async ({ context: { queryClient, session } }) => {
 		await queryClient.ensureQueryData(titlesQueryOptions);
+		return { session };
 	},
 	component: RouteComponent,
 });
 
 function RouteComponent() {
-	const { session } = Route.parentRoute.useLoaderData();
+	const { session } = Route.useLoaderData();
 	const titles = useSuspenseQuery(titlesQueryOptions);
 	const [titleId, setTitleId] = useState(`${session?.titleId}`);
 	const queryKey = ["title", titleId, "chapters", "los"];

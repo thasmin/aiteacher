@@ -1,26 +1,27 @@
-import crypto from "node:crypto";
 import { createServerFn, json } from "@tanstack/react-start";
-import { getCookie } from "@tanstack/react-start/server";
 import { sql } from "bun";
-import nodemailer from "nodemailer";
-import type SMTPConnection from "nodemailer/lib/smtp-connection";
 import { z } from "zod";
+import { getSession } from "./auth";
 import getFlashcards from "./openai/getFlashcards";
 import getQuestions, { type Question } from "./openai/getQuestion";
-import { isUserSubscribed } from "./stripe";
-import { getSession, getUser } from "./utils";
-
-export const loadUser = createServerFn({
-	method: "GET",
-}).handler(async () => {
-	const session = await getSession(getCookie("aitSession"));
-	const user = await getUser(getCookie("aitSession"));
-	if (!user || !session) return { session: null, user: null };
-	const isSubscribed = await isUserSubscribed(user.id);
-	return { session, user: { ...user, ...isSubscribed } };
-});
 
 interface TitleData {
+	id: number;
+	name: string;
+}
+
+export const loadTitle = createServerFn({ method: "GET" })
+	.validator((titleId: number) => titleId)
+	.handler(async (ctx) => {
+		const titleData: TitleData[] = await sql`
+		SELECT t.id id, t.name name FROM titles t WHERE c.id = ${ctx.data}
+		`;
+		if (!titleData[0])
+			throw new Error("error loading title: No title data found");
+		return titleData[0];
+	});
+
+interface ChapterData {
 	title_id: number;
 	title_name: string;
 	author: string;
@@ -29,10 +30,10 @@ interface TitleData {
 	chapter_name: string;
 }
 
-export const loadTitle = createServerFn({ method: "GET" })
+export const loadChapter = createServerFn({ method: "GET" })
 	.validator((chapterId: number) => chapterId)
 	.handler(async (ctx) => {
-		const titleData: TitleData[] = await sql`
+		const titleData: ChapterData[] = await sql`
 		SELECT t.id id, t.name title_name, author, c.id chapter_id, c.num chapter_num, c.name chapter_name
 		FROM titles t JOIN chapters c ON c.title_id = t.id WHERE c.id = ${ctx.data}
 		`;
@@ -50,42 +51,10 @@ export const loadTitle = createServerFn({ method: "GET" })
 		};
 	});
 
-export const sendMagicLink = createServerFn({
-	method: "POST",
-})
-	.validator(z.object({ email: z.string().email() }))
-	.handler(async ({ data: { email } }) => {
-		const transporter = nodemailer.createTransport({
-			host: process.env.SMTP_HOST,
-			port: process.env.SMTP_PORT,
-			auth: {
-				user: process.env.SMTP_USER,
-				pass: process.env.SMTP_PASS,
-			},
-		} as SMTPConnection.Options);
-
-		const token = crypto.randomBytes(32).toString("hex");
-		let users = await sql`SELECT id FROM users WHERE email = ${email}`;
-		if (!users[0]) {
-			users =
-				await sql`INSERT INTO users(name, email, role, last_chapter_id) VALUES('', ${email}, 'user', 1) RETURNING id`;
-		}
-		await sql`
-		INSERT INTO login_tokens (user_id, token, expires)
-		VALUES(${users[0].id}, ${token}, ${new Date(Date.now() + 1000 * 60 * 60 * 24 * 7).toISOString()})
-		`;
-
-		const magicLink = `${process.env.WEBSITE_URL}/magic/${token}`;
-		await transporter.sendMail({
-			from: '"AI Teacher" <dan@axelby.com>',
-			to: email,
-			subject: "Your AI Teacher Sign-in Link",
-			text: `Click here to sign in: ${magicLink}`,
-			html: `<a href="${magicLink}">Click here to sign in</a>`,
-		});
-	});
-
 interface GetLO {
+	chapter_name: string;
+	chapter_num: number;
+	title_name: string;
 	lo_id: number;
 	lo_name: string;
 	lo_description: string;
@@ -101,6 +70,9 @@ interface GetLO {
 
 interface LO {
 	id: number;
+	chapterName: string;
+	chapterNum: number;
+	titleName: string;
 	name: string;
 	description: string;
 	answerId: number | null;
@@ -115,11 +87,14 @@ export const loadLO = createServerFn({ method: "GET" })
 		}): Promise<{ question: Question | null; lo: LO | null }> => {
 			const data: GetLO[] = await sql`
 			SELECT 
+				c.name chapter_name, c.num chapter_num, t.name title_name,
 				lo.id lo_id, lo.name lo_name, lo.description lo_description,
 				e.lesson IS NOT NULL as has_lesson,
 				q.id question_id, q.text question_text, q.type, q.options, q.correct_option,
 				a.id answer_id, a.score
 			FROM learning_objectives lo
+			JOIN chapters c ON c.id = lo.chapter_id
+			JOIN titles t ON t.id = c.title_id
 			LEFT JOIN evaluations e on lo.id = e.lo_id
 			LEFT JOIN questions q ON e.id = q.eval_id
 			LEFT JOIN answers a ON q.id = a.question_id
@@ -134,6 +109,9 @@ export const loadLO = createServerFn({ method: "GET" })
 			}
 			const lo = {
 				id: loData.lo_id,
+				chapterName: loData.chapter_name,
+				chapterNum: loData.chapter_num,
+				titleName: loData.title_name,
 				name: loData.lo_name,
 				description: loData.lo_description,
 				answerId: loData.answer_id || null,
@@ -194,7 +172,7 @@ export const loadLO = createServerFn({ method: "GET" })
 export const loadFlashcards = createServerFn({ method: "GET" })
 	.validator((data: unknown) => z.object({ answerId: z.number() }).parse(data))
 	.handler(async ({ data: { answerId } }) => {
-		const session = await getSession(getCookie("aitSession"));
+		const session = await getSession();
 		if (!session) {
 			console.error("No session found");
 			return { answer: null, flashcards: [] };
@@ -204,10 +182,10 @@ export const loadFlashcards = createServerFn({ method: "GET" })
 
 export const updateUserRole = createServerFn({ method: "POST" })
 	.validator(
-		z.object({ userId: z.number(), role: z.enum(["student", "admin"]) }),
+		z.object({ userId: z.string(), role: z.enum(["student", "admin"]) }),
 	)
 	.handler(async ({ data: { userId, role } }) => {
-		const currentUser = await getUser(getCookie("aitSession"));
+		const currentUser = await getSession();
 		if (!currentUser || currentUser.role !== "admin")
 			throw json({ message: "Unauthorized" }, { status: 403 });
 		await sql`UPDATE users SET role = ${role} WHERE id = ${userId}`;
@@ -216,7 +194,7 @@ export const updateUserRole = createServerFn({ method: "POST" })
 
 // Get all available titles
 export const getTitles = createServerFn({ method: "GET" }).handler(async () => {
-	const session = await getSession(getCookie("aitSession"));
+	const session = await getSession();
 	if (!session) throw new Error("Unauthorized: No session found");
 	const titles: { id: string; name: string; author: string }[] =
 		await sql`SELECT id, name, author FROM titles ORDER BY name`;
@@ -233,7 +211,7 @@ export const getTitles = createServerFn({ method: "GET" }).handler(async () => {
 export const getChaptersByTitle = createServerFn({ method: "GET" })
 	.validator((titleId: number) => titleId)
 	.handler(async (ctx) => {
-		const session = await getSession(getCookie("aitSession"));
+		const session = await getSession();
 		if (!session) throw new Error("Unauthorized: No session found");
 		const chapters: {
 			id: string;

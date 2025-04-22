@@ -1,10 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
 import { sql } from "bun";
-import { getCookie } from "vinxi/http";
 import { z } from "zod";
+import { getSession } from "../auth";
 import createEvaluation from "../openai/createEvaluation";
 import getAnswerFeedback from "../openai/getAnswerFeedback";
-import { getSession } from "../utils";
 
 interface QuestionData {
 	type: "multiple_choice" | "short_answer";
@@ -21,7 +20,7 @@ const answerQuestionArgs = z.array(
 export const answerQuestions = createServerFn({ method: "POST" })
 	.validator(answerQuestionArgs)
 	.handler(async ({ data: answers }) => {
-		const session = await getSession(getCookie("aitSession"));
+		const session = await getSession();
 		if (!session) throw new Error("No session found");
 
 		const evalIds =

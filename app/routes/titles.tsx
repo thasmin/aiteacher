@@ -81,13 +81,14 @@ export const Route = createFileRoute("/titles")({
 			.optional()
 			.transform((val) => (val ? Number.parseInt(val, 10) : undefined)),
 	}),
-	loader: async ({ context: { queryClient } }) => {
+	loader: async ({ context: { queryClient, session } }) => {
 		await queryClient.ensureQueryData(titleQueryOptions());
+		return { session };
 	},
 });
 
 function RouteComponent() {
-	const { session } = Route.parentRoute.useLoaderData();
+	const { session } = Route.useLoaderData();
 	const search = Route.useSearch();
 	const titlesQuery = useSuspenseQuery(titleQueryOptions());
 	const checkPurchaseServerFn = useServerFn(checkTitlePurchase);

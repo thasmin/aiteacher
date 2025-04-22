@@ -2,7 +2,7 @@ import { sql } from "bun";
 import type Stripe from "stripe";
 
 export interface SubscriptionData {
-	userId: number;
+	userId: string;
 	stripeSubscriptionId: string;
 	planType: string;
 	status: Stripe.Subscription.Status;
@@ -13,6 +13,7 @@ export interface SubscriptionData {
 }
 
 export const saveSubscription = async (data: SubscriptionData) => {
+	console.log("h");
 	try {
 		const existingSubscriptions: { id: number }[] = await sql`
       SELECT id FROM subscriptions WHERE stripe_subscription_id = ${data.stripeSubscriptionId}
@@ -43,7 +44,7 @@ export const saveSubscription = async (data: SubscriptionData) => {
           current_period_start,
           current_period_end,
           cancellation_date,
-          payment_method_id,
+          payment_method_id
         ) VALUES (
           ${data.userId},
           ${data.stripeSubscriptionId},
@@ -52,7 +53,7 @@ export const saveSubscription = async (data: SubscriptionData) => {
           ${data.currentPeriodStart},
           ${data.currentPeriodEnd},
           ${data.cancellationDate || null},
-          ${data.paymentMethodId || null},
+          ${data.paymentMethodId || null}
         )
         RETURNING id
       `;
@@ -77,25 +78,13 @@ interface UserSubscriptionData {
 	updated_at: Date;
 }
 
-export const getUserSubscription = async (userId: number) => {
+export const getUserSubscription = async (userId: string) => {
 	try {
 		const subscriptions: UserSubscriptionData[] = await sql`
-      SELECT 
-        id,
-        user_id,
-        stripe_subscription_id,
-        plan_type,
-        status,
-        current_period_start,
-        current_period_end,
-        cancellation_date,
-        payment_method_id,
-        created_at,
-        updated_at
-      FROM subscriptions
-      WHERE user_id = ${userId}
-      ORDER BY updated_at DESC
-      LIMIT 1
+      SELECT
+				id, user_id, stripe_subscription_id, plan_type, status, current_period_start, current_period_end,
+				cancellation_date, payment_method_id, created_at, updated_at
+      FROM subscriptions WHERE user_id = ${userId} ORDER BY updated_at DESC LIMIT 1
     `;
 		if (subscriptions.length === 0) return null;
 

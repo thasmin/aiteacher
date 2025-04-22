@@ -1,10 +1,12 @@
 import { sql } from "bun";
 import { z } from "zod";
-import { withSession } from "../utils";
+import { loadSession } from "../authClient";
 import { callOpenAI } from "./common";
 
-export default function createEvaluationWithSession(evalId: number) {
-	return withSession(createEvaluation)(evalId);
+export default async function createEvaluationWithSession(evalId: number) {
+	const session = await loadSession();
+	if (!session) throw new Error("createEvaluation: No session found");
+	return createEvaluation({ userId: session.userId }, evalId);
 }
 
 interface QuestionData {
@@ -18,7 +20,7 @@ interface QuestionData {
 }
 
 export async function createEvaluation(
-	session: { userId: number },
+	session: { userId: string },
 	evalId: number,
 ) {
 	const chapters = await sql`

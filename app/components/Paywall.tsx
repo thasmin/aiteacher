@@ -8,20 +8,18 @@ type TitleData = NonNullable<
 interface Props {
 	show: boolean;
 	onClose?: () => void;
-	titleData?: TitleData | null;
+	titleName?: string;
 }
 
-const Paywall: React.FC<Props> = ({ show, onClose, titleData }) => {
-	if (!titleData) return null;
+const Paywall: React.FC<Props> = ({ show, onClose, titleName }) => {
+	if (!titleName) return null;
 	return (
 		<Dialog.Root open={show} onOpenChange={(open) => !open && onClose?.()}>
 			<Dialog.Portal>
 				<Dialog.Overlay className="fixed inset-0 bg-black/50 backdrop-blur-sm" />
 				<Dialog.Content className="fixed inset-0 z-10 flex items-center justify-center">
 					<div className=" flex flex-col items-center justify-center bg-white p-4 shadow-lg rounded">
-						<Dialog.Title>
-							Unlock {titleData.titleName} by {titleData.author}
-						</Dialog.Title>
+						<Dialog.Title>Unlock {titleName}</Dialog.Title>
 						<Dialog.Description>
 							Subscribe to AI Teacher or purchase this course to continue
 							studying.

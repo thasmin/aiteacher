@@ -1,5 +1,12 @@
 CREATE EXTENSION IF NOT EXISTS vector;
 
+-- from better-auth generate
+create table "users" ("id" text not null primary key, "name" text not null, "email" text not null unique, "emailVerified" boolean not null, "image" text, "createdAt" timestamp not null, "updatedAt" timestamp not null, "stripe_customer_id" text not null default '', "role" text not null default 'student', last_title_id INTEGER);
+create table "sessions" ("id" text not null primary key, "expiresAt" timestamp not null, "token" text not null unique, "createdAt" timestamp not null, "updatedAt" timestamp not null, "ipAddress" text, "userAgent" text, title_id INTEGER, "userId" text not null references "users" ("id"));
+create table "account" ("id" text not null primary key, "accountId" text not null, "providerId" text not null, "userId" text not null references "users" ("id"), "accessToken" text, "refreshToken" text, "idToken" text, "accessTokenExpiresAt" timestamp, "refreshTokenExpiresAt" timestamp, "scope" text, "password" text, "createdAt" timestamp not null, "updatedAt" timestamp not null);
+create table "verification" ("id" text not null primary key, "identifier" text not null, "value" text not null, "expiresAt" timestamp not null, "createdAt" timestamp, "updatedAt" timestamp);
+
+
 CREATE TABLE titles(
   id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   name text NOT NULL,
@@ -17,20 +24,10 @@ CREATE TABLE chapters(
   FOREIGN KEY(title_id) REFERENCES titles(id)
 );
 
-CREATE TABLE users(
-  id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  name text NOT NULL,
-  email text NOT NULL,
-  stripe_customer_id text,
-  last_chapter_id integer REFERENCES chapters(id),
-  role text DEFAULT 'student'
-);
-CREATE UNIQUE INDEX users_email_unique ON users(email);
-
 CREATE TABLE chapter_assessments(
   id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   chapter_id integer NOT NULL REFERENCES chapters(id),
-  user_id integer NOT NULL REFERENCES users(id),
+  user_id text NOT NULL REFERENCES users(id),
   answer text,
   score integer,
   FOREIGN KEY(chapter_id) REFERENCES chapters(id)
@@ -39,7 +36,7 @@ CREATE TABLE learning_objectives(
   id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   num integer NOT NULL,
   chapter_id integer NOT NULL REFERENCES chapters(id),
-  user_id integer NOT NULL REFERENCES users(id),
+  user_id text NOT NULL REFERENCES users(id),
   name text NOT NULL,
   description text NOT NULL,
   deleted boolean NOT NULL DEFAULT false,
@@ -50,7 +47,7 @@ CREATE TABLE learning_objectives(
 CREATE TABLE evaluations(
   id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   lo_id integer NOT NULL REFERENCES learning_objectives(id),
-  user_id integer NOT NULL REFERENCES users(id),
+  user_id text NOT NULL REFERENCES users(id),
   created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
   graded_at timestamptz,
   score integer,
@@ -73,7 +70,7 @@ CREATE TABLE questions(
 CREATE TABLE answers(
   id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   question_id integer NOT NULL REFERENCES questions(id),
-  user_id integer NOT NULL REFERENCES users(id),
+  user_id text NOT NULL REFERENCES users(id),
   answer_text text NULL,
   selected_option INTEGER NULL,
   is_correct BOOLEAN NULL,
@@ -85,25 +82,9 @@ CREATE TABLE answers(
   )
 );
 
-CREATE TABLE oauth(
-  id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  user_id integer NOT NULL REFERENCES users(id),
-  provider text NOT NULL,
-  access_token text NOT NULL,
-  refresh_token text,
-  expires timestamptz,
-  picture text NOT NULL
-);
-CREATE TABLE sessions(
-  id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  user_id integer NOT NULL REFERENCES users(id),
-  session_id text NOT NULL,
-  expires timestamptz NOT NULL,
-  chapter_id integer REFERENCES chapters(id)
-);
 CREATE TABLE login_tokens(
   id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  user_id integer NOT NULL REFERENCES users(id),
+  user_id text NOT NULL REFERENCES users(id),
   token text NOT NULL,
   expires timestamptz NOT NULL
 );
@@ -111,55 +92,14 @@ CREATE TABLE login_tokens(
 CREATE TABLE flashcards(
   id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   answer_id integer NOT NULL REFERENCES answers(id),
-  user_id integer NOT NULL REFERENCES users(id),
+  user_id text NOT NULL REFERENCES users(id),
   front text NOT NULL,
   back text NOT NULL
 );
 
-CREATE TABLE IF NOT EXISTS resources (
-  id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  external_url text,
-  markdown_content text,
-  content_embedding vector(1536),
-  title_id integer REFERENCES titles(id),
-  chapter_id integer REFERENCES chapters(id),
-  created_at timestamptz DEFAULT CURRENT_TIMESTAMP,
-  updated_at timestamptz DEFAULT CURRENT_TIMESTAMP,
-  CONSTRAINT resource_association CHECK (
-    title_id IS NOT NULL OR chapter_id IS NOT NULL
-  ),
-  CONSTRAINT valid_chapter_title FOREIGN KEY (chapter_id) 
-    REFERENCES chapters(id) MATCH SIMPLE 
-    ON UPDATE NO ACTION ON DELETE NO ACTION
-);
-CREATE INDEX IF NOT EXISTS idx_resources_content_embedding ON resources USING ivfflat (content_embedding vector_cosine_ops) WITH (lists = 100);
-
-CREATE TABLE IF NOT EXISTS resource_sections (
-  id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  resource_id integer NOT NULL REFERENCES resources(id) ON DELETE CASCADE,
-  title text NOT NULL,
-  content text NOT NULL,
-  section_order integer NOT NULL,
-  section_embedding vector(1536),
-  created_at timestamptz DEFAULT CURRENT_TIMESTAMP
-);
-CREATE INDEX IF NOT EXISTS idx_resource_sections_resource_id ON resource_sections(resource_id);
-CREATE INDEX IF NOT EXISTS idx_resource_sections_embedding ON resource_sections USING ivfflat (section_embedding vector_cosine_ops) WITH (lists = 100);
-
-CREATE TABLE IF NOT EXISTS files (
-  id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  resource_id integer REFERENCES resources(id) ON DELETE CASCADE,
-  filename varchar(255) NOT NULL,
-  original_name varchar(255) NOT NULL,
-  content_type varchar(100),
-  size integer,
-  url text NOT NULL,
-  created_at timestamptz DEFAULT CURRENT_TIMESTAMP
-);
-
 CREATE TABLE IF NOT EXISTS subscriptions (
   id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  user_id integer NOT NULL REFERENCES users(id),
+  user_id text NOT NULL REFERENCES users(id),
   stripe_subscription_id text NOT NULL UNIQUE,
   plan_type text NOT NULL,
   status text NOT NULL,
@@ -176,7 +116,7 @@ CREATE INDEX IF NOT EXISTS idx_subscriptions_stripe_subscription_id ON subscript
 
 CREATE TABLE IF NOT EXISTS title_purchases (
   id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  user_id integer NOT NULL REFERENCES users(id),
+  user_id text NOT NULL REFERENCES users(id),
   title_id integer NOT NULL REFERENCES titles(id),
   stripe_checkout_session_id text,
   stripe_payment_intent_id text,
@@ -226,7 +166,7 @@ CREATE TABLE llm_apicall_log(
   model text NOT NULL,
   start_at timestamptz NOT NULL,
   end_at timestamptz NOT NULL,
-  user_id integer NOT NULL REFERENCES users(id),
+  user_id text NOT NULL REFERENCES users(id),
   query_key jsonb NOT NULL,
   input_tokens integer,
   output_tokens integer,

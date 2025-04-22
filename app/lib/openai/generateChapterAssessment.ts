@@ -1,7 +1,6 @@
-import { getCookie } from "@tanstack/react-start/server";
 import { sql } from "bun";
 import { z } from "zod";
-import { getSession } from "../utils";
+import { getSession } from "../auth";
 import { callOpenAI } from "./common";
 
 interface Chapter {
@@ -26,7 +25,7 @@ export default async function createChapterAssessment(
 	chapterId: number,
 	answer: string,
 ) {
-	const session = await getSession(getCookie("aitSession"));
+	const session = await getSession();
 	if (!session) throw new Error("createChapterAssessment: No session found");
 	const chapters: Chapter[] = await sql`
     SELECT c.num chapter_num, c.name chapter_name, c.question, c.title_id, t.name title_name, author

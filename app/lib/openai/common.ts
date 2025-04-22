@@ -11,7 +11,7 @@ const openai = new OpenAI({
 });
 
 interface Context {
-	userId: number;
+	userId: string;
 	queryKey: unknown[];
 }
 

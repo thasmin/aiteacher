@@ -1,8 +1,14 @@
-import { loadFlashcards, loadLO, loadTitle } from "./serverFns";
+import { loadChapter, loadFlashcards, loadLO, loadTitle } from "./serverFns";
 
-export const titleQueryOptions = (chapterId?: number) => ({
-	queryKey: ["title", chapterId],
-	queryFn: () => loadTitle({ data: chapterId ?? -1 }),
+export const titleQueryOptions = (titleId?: number) => ({
+	queryKey: ["title", titleId],
+	queryFn: () => loadTitle({ data: titleId ?? -1 }),
+	enabled: !!titleId,
+});
+
+export const chapterQueryOptions = (chapterId?: number) => ({
+	queryKey: ["chapter", chapterId],
+	queryFn: () => loadChapter({ data: chapterId ?? -1 }),
 	enabled: !!chapterId,
 });
 

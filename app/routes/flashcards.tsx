@@ -14,27 +14,24 @@ export const Route = createFileRoute("/flashcards")({
 	loader: async ({ context: { queryClient, session }, deps: { answerId } }) => {
 		if (!session) throw redirect({ href: "/login" });
 		await Promise.all([
-			queryClient.ensureQueryData(titleQueryOptions(session.chapterId)),
+			queryClient.ensureQueryData(titleQueryOptions(session.titleId)),
 			queryClient.ensureQueryData(flashcardsQueryOptions(answerId)),
 		]);
+		return { session };
 	},
 });
 
 function RouteComponent() {
-	const { session } = Route.parentRoute.useLoaderData();
-	const titleQuery = useSuspenseQuery(titleQueryOptions(session?.chapterId));
+	const { session } = Route.useLoaderData();
+	const titleQuery = useSuspenseQuery(titleQueryOptions(session?.titleId));
 	const { answerId } = Route.useSearch();
 	const flashcardsQuery = useSuspenseQuery(flashcardsQueryOptions(answerId));
 
 	return (
 		<Layout>
 			<Suspense fallback={<div>Loading...</div>}>
-				<h1>
-					{titleQuery.data?.titleName} by {titleQuery.data?.author}
-				</h1>
-				<h2>
-					{titleQuery.data?.chapterNum}: {titleQuery.data?.chapterName}
-				</h2>
+				<h1>{titleQuery.data?.name}</h1>
+				{/* <h2>{titleQuery.data?.chapterNum}: {titleQuery.data?.chapterName}</h2> */}
 			</Suspense>
 			<Suspense fallback={<div>Loading...</div>}>
 				<div>Learning Objective: {flashcardsQuery.data?.answer?.loName}</div>

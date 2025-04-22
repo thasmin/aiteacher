@@ -4,12 +4,11 @@ import { createServerFn, useServerFn } from "@tanstack/react-start";
 import { sql } from "bun";
 import dayjs from "dayjs";
 import { marked } from "marked";
-import { getCookie } from "vinxi/http";
 import { z } from "zod";
 import Layout from "../../components/Layout";
+import { loadSession } from "../../lib/authClient";
 import { createEvaluation } from "../../lib/openai/createEvaluation";
 import recreateQuestions from "../../lib/openai/recreateQuestions";
-import { getUser } from "../../lib/utils";
 
 interface EvalData {
 	id: number;
@@ -37,9 +36,9 @@ interface QuestionData {
 }
 
 const loadUserProgress = createServerFn({ method: "GET" })
-	.validator(z.object({ userId: z.number() }))
+	.validator(z.object({ userId: z.string() }))
 	.handler(async ({ data: { userId } }) => {
-		const userSql = getUser(getCookie("aitSession"));
+		const userSql = loadSession();
 		const evaluationsSql: Promise<EvalData[]> = sql`
 			SELECT e.id, e.score, e.graded_at, e.lesson,
 				lo.id lo_id, lo.name lo_name,
@@ -95,15 +94,16 @@ const recalcQs = createServerFn({ method: "POST" })
 	.handler(async ({ data: { evalId } }) => recreateQuestions(evalId));
 
 const recalcEvaluation = createServerFn({ method: "POST" })
-	.validator(z.object({ userId: z.number(), evalId: z.number() }))
+	.validator(z.object({ userId: z.string(), evalId: z.number() }))
 	.handler(async ({ data: { userId, evalId } }) => {
 		await createEvaluation({ userId }, evalId);
 	});
 
 export const Route = createFileRoute("/admin/users_/$userId/progress")({
-	params: z.object({ userId: z.string().regex(/^\d+$/).transform(Number) }),
-	beforeLoad: async ({ params, context: { user } }) => {
-		if (user?.role !== "admin") throw redirect({ to: "/" });
+	params: z.object({ userId: z.string() }),
+	beforeLoad: async () => {
+		const session = await loadSession();
+		if (session?.role !== "admin") throw redirect({ to: "/" });
 	},
 	loader: async ({ params, context: { queryClient } }) => {
 		await queryClient.ensureQueryData({

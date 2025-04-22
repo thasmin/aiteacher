@@ -1,8 +1,7 @@
-import { getCookie } from "@tanstack/react-start/server";
 import { sql } from "bun";
 import { z } from "zod";
+import { getSession } from "../auth";
 import { getDBQuestions } from "../db/question";
-import { getSession } from "../utils";
 import { callOpenAI } from "./common";
 
 export interface Question {
@@ -30,7 +29,7 @@ const ShortAnswerQuestionEvent = z.object({
 });
 
 export default async function getQuestions(loId: number): Promise<Question[]> {
-	const session = await getSession(getCookie("aitSession"));
+	const session = await getSession();
 	if (!session) {
 		console.error("error getting questions: no session found");
 		return [];
@@ -87,7 +86,7 @@ export async function generateQuestions(
 		lo_description: string;
 	},
 ) {
-	const session = await getSession(getCookie("aitSession"));
+	const session = await getSession();
 	if (!session) throw new Error("Cannot get answer feedback: No session found");
 
 	const scoreMessage =

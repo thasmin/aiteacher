@@ -1,22 +1,15 @@
-import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { Suspense } from "react";
+import { authClient, useSessionSuspenseQuery } from "../lib/authClient";
 import {
 	createBillingPortalUrl,
 	loadSubscriptionUrl,
 } from "../lib/stripeServerFns";
-import { userQueryOptions } from "../routes/__root";
 
-interface UserSectionProps {
-	user: {
-		name: string;
-		isSubscribed: boolean;
-		billingPortalUrl?: string;
-		role?: string;
-	} | null;
-}
-const UserSection: React.FC<UserSectionProps> = ({ user }) => {
+const UserSection: React.FC = () => {
+	const sessionQuery = useSessionSuspenseQuery();
 	const getBillingPortalUrl = useServerFn(createBillingPortalUrl);
 	const handleSubscribe = async () => {
 		const url = await loadSubscriptionUrl();
@@ -36,6 +29,13 @@ const UserSection: React.FC<UserSectionProps> = ({ user }) => {
 		}
 	};
 
+	const queryClient = useQueryClient();
+	const logout = async () => {
+		await authClient.signOut();
+		queryClient.invalidateQueries();
+	};
+
+	const user = sessionQuery.data;
 	if (user)
 		return (
 			<>
@@ -66,9 +66,9 @@ const UserSection: React.FC<UserSectionProps> = ({ user }) => {
 						Admin
 					</Link>
 				)}
-				<Link to="/logout" className="border rounded p-1">
+				<button type="button" onClick={logout} className="border rounded p-1">
 					Logout
-				</Link>
+				</button>
 			</>
 		);
 	return (
@@ -82,12 +82,6 @@ interface Props {
 	children: React.ReactNode;
 }
 const Layout = ({ children }: Props) => {
-	const sessionQuery = useQuery({
-		queryKey: ["session"],
-		queryFn: () => "",
-		staleTime: Number.POSITIVE_INFINITY,
-	});
-	const userQuery = useSuspenseQuery(userQueryOptions(sessionQuery.data ?? ""));
 	return (
 		<div className="flex flex-col min-h-screen">
 			<header className="flex items-center justify-between p-4">
@@ -99,7 +93,7 @@ const Layout = ({ children }: Props) => {
 						Titles
 					</Link>
 					<Suspense fallback={<div>Loading...</div>}>
-						<UserSection user={userQuery.data.user} />
+						<UserSection />
 					</Suspense>
 				</nav>
 			</header>

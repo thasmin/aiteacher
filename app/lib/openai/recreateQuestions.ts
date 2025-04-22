@@ -1,6 +1,5 @@
-import { getCookie } from "@tanstack/react-start/server";
 import { sql } from "bun";
-import { getUser } from "../utils";
+import { getSession } from "../auth";
 import { generateQuestions } from "./getQuestion";
 
 interface QuestionData {
@@ -17,7 +16,7 @@ interface QuestionData {
 }
 
 export default async function recreateQuestions(evalId: number) {
-	const user = await getUser(getCookie("aitSession"));
+	const user = await getSession();
 	if (user?.role !== "admin")
 		throw new Error("Cannot recreate questions: not admin");
 

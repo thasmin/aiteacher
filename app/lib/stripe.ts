@@ -15,7 +15,7 @@ export const getStripeClient = () => {
 	return new Stripe(process.env.STRIPE_SECRET_KEY);
 };
 
-export const isUserSubscribed = async (userId: number) => {
+export const isUserSubscribed = async (userId: string) => {
 	const stripe = getStripeClient();
 	if (!stripe) return { isSubscribed: false };
 
@@ -57,7 +57,7 @@ export const isUserSubscribed = async (userId: number) => {
 	}
 };
 
-export const getSubscriptionUrl = async (userId: number) => {
+export const getSubscriptionUrl = async (userId: string) => {
 	if (!process.env.STRIPE_SECRET_KEY) {
 		console.error("Missing Stripe secret key");
 		return null;
@@ -102,7 +102,7 @@ export const getSubscriptionUrl = async (userId: number) => {
 };
 
 export const syncUserSubscriptions = async (
-	userId: number,
+	userId: string,
 	stripeCustomerId: string,
 ) => {
 	const stripe = getStripeClient();
@@ -173,7 +173,7 @@ export const getTitlePriceInfo = async (
 	}
 };
 
-export const getTitleCheckoutUrl = async (userId: number, titleId: number) => {
+export const getTitleCheckoutUrl = async (userId: string, titleId: number) => {
 	if (!process.env.STRIPE_SECRET_KEY) {
 		console.error("Missing Stripe secret key");
 		return null;

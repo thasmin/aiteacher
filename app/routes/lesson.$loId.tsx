@@ -1,23 +1,26 @@
 import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
 import { createServerFn, useServerFn } from "@tanstack/react-start";
-import { getCookie } from "@tanstack/react-start/server";
 import { sql } from "bun";
 import { marked } from "marked";
 import { useState } from "react";
 import { z } from "zod";
 import AskQuestion from "../components/AskQuestion";
 import Layout from "../components/Layout";
+import { getSession } from "../lib/auth";
+import { loadSession } from "../lib/authClient";
 import getQuestions from "../lib/openai/getQuestion";
-import { loQueryOptions, titleQueryOptions } from "../lib/queries";
+import { loQueryOptions } from "../lib/queries";
 import answerQuestions from "../lib/serverFns/answerQuestions";
-import { getSession } from "../lib/utils";
 
 interface LOData {
 	id: number;
 	name: string;
 	description: string;
 	lesson: string;
+	chapter_name: string;
+	chapter_num: number;
+	title_name: string;
 }
 
 interface LOQuestion {
@@ -36,7 +39,7 @@ interface LOQuestion {
 export const loadLOQuestions = createServerFn({ method: "GET" })
 	.validator((data: { loId: number }) => data.loId)
 	.handler(async ({ data: loId }) => {
-		const session = await getSession(getCookie("aitSession"));
+		const session = await getSession();
 		if (!session) throw new Error("No session found");
 
 		const loRows: LOData = await sql`
@@ -44,8 +47,12 @@ export const loadLOQuestions = createServerFn({ method: "GET" })
 			SELECT id, lo_id, lesson FROM evaluations
 			WHERE lo_id = ${loId} AND lesson IS NOT NULL ORDER BY graded_at desc LIMIT 1
 		)
-		SELECT lo.id, name, description, COALESCE(l.lesson, initial_lesson) lesson
+		SELECT 
+			lo.id, name, description, COALESCE(l.lesson, initial_lesson) lesson,
+			c.name chapter_name, c.num chapter_num, t.name title_name	
 		FROM learning_objectives lo LEFT JOIN eval_lesson l ON lo.id = l.lo_id
+		JOIN chapters c ON lo.chapter_id = c.id
+		JOIN titles t ON c.title_id = t.id
 		WHERE lo.id = ${loId}`;
 		const data: LOQuestion[] = await sql`
 			WITH eval AS (SELECT MAX(id) id FROM evaluations WHERE lo_id = ${loId} AND user_id = ${session.userId})
@@ -62,6 +69,9 @@ export const loadLOQuestions = createServerFn({ method: "GET" })
 			throw new Error("loadLOQuestions: Learning objective not found");
 		const lo = {
 			id: loRows[0].id,
+			chapterName: loRows[0].chapter_name,
+			chapterNum: loRows[0].chapter_num,
+			titleName: loRows[0].title_name,
 			name: loRows[0].name,
 			description: loRows[0].description,
 			lesson: loRows[0].lesson,
@@ -104,18 +114,13 @@ const loQuestionsQueryOptions = (loId: number) => ({
 export const Route = createFileRoute("/lesson/$loId")({
 	component: RouteComponent,
 	params: z.object({ loId: z.string().regex(/^\d+$/).transform(Number) }),
-	loader: async ({ context: { queryClient, session }, params: { loId } }) => {
-		if (!session) throw redirect({ href: "/login" });
-		await Promise.all([
-			queryClient.ensureQueryData(titleQueryOptions(session.chapterId)),
-			queryClient.ensureQueryData(loQueryOptions(loId)),
-		]);
+	loader: async ({ context: { queryClient }, params: { loId } }) => {
+		if (!loadSession()) throw redirect({ href: "/login" });
+		await queryClient.ensureQueryData(loQueryOptions(loId));
 	},
 });
 
 function RouteComponent() {
-	const { session } = Route.parentRoute.useLoaderData();
-	const titleQuery = useSuspenseQuery(titleQueryOptions(session?.chapterId));
 	const { loId } = Route.useParams();
 	const loQuery = useSuspenseQuery(loQuestionsQueryOptions(loId));
 	const lo = loQuery.data.lo;
@@ -151,11 +156,9 @@ function RouteComponent() {
 
 	return (
 		<Layout>
-			<h1>
-				{titleQuery.data?.titleName} by {titleQuery.data?.author}
-			</h1>
+			<h1>{loQuery.data?.lo.titleName}</h1>
 			<h2>
-				Chapter {titleQuery.data?.chapterNum}: {titleQuery.data?.chapterName}
+				Chapter {loQuery.data?.lo.chapterNum}: {loQuery.data?.lo.chapterName}
 			</h2>
 			<div>Learning Objective: {lo.name}</div>
 			<div className="text-sm text-gray-600">{lo.description}</div>

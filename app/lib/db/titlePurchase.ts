@@ -1,7 +1,7 @@
 import { sql } from "bun";
 
 export interface TitlePurchaseData {
-	userId: number;
+	userId: string;
 	titleId: number;
 	stripeCheckoutSessionId?: string;
 	stripePaymentIntentId?: string;
@@ -12,7 +12,7 @@ export interface TitlePurchaseData {
 
 export interface TitlePurchase {
 	id: number;
-	userId: number;
+	userId: string;
 	titleId: number;
 	stripeCheckoutSessionId: string | null;
 	stripePaymentIntentId: string | null;
@@ -66,7 +66,7 @@ export const saveTitlePurchase = async (
 };
 
 export const getUserTitlePurchases = async (
-	userId: number,
+	userId: string,
 ): Promise<TitlePurchase[]> => {
 	try {
 		const purchases = await sql`
@@ -91,7 +91,7 @@ export const getUserTitlePurchases = async (
 };
 
 export const getUserTitlePurchase = async (
-	userId: number,
+	userId: string,
 	titleId: number,
 ): Promise<TitlePurchase | null> => {
 	try {
@@ -119,7 +119,7 @@ export const getUserTitlePurchase = async (
 };
 
 export const hasUserPurchasedTitle = async (
-	userId: number,
+	userId: string,
 	titleId: number,
 ): Promise<boolean> => {
 	try {

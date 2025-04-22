@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
-import { getCookie } from "vinxi/http";
 import { z } from "zod";
+import { getSession } from "./auth";
 import { getUserSubscription } from "./db/subscription";
 import {
 	getUserTitlePurchase,
@@ -14,11 +14,10 @@ import {
 	isUserSubscribed,
 	syncUserSubscriptions,
 } from "./stripe";
-import { getUser } from "./utils";
 
 export const loadSubscriptionUrl = createServerFn({ method: "GET" }).handler(
 	async () => {
-		const user = await getUser(getCookie("aitSession"));
+		const user = await getSession();
 		if (!user) return null;
 		return getSubscriptionUrl(user.id);
 	},
@@ -27,20 +26,20 @@ export const loadSubscriptionUrl = createServerFn({ method: "GET" }).handler(
 export const loadUserSubscriptionDetails = createServerFn({
 	method: "GET",
 }).handler(async () => {
-	const user = await getUser(getCookie("aitSession"));
+	const user = await getSession();
 	if (!user) return null;
 	return getUserSubscription(user.id);
 });
 
 export const syncSubscription = createServerFn({ method: "POST" }).handler(
 	async () => {
-		const user = await getUser(getCookie("aitSession"));
+		const user = await getSession();
 		if (!user) return { success: false, error: "User not authenticated" };
-		if (!user.stripe_customer_id)
+		if (!user.stripeCustomerId)
 			return { success: false, error: "No Stripe customer ID found" };
 
 		try {
-			await syncUserSubscriptions(user.id, user.stripe_customer_id);
+			await syncUserSubscriptions(user.id, user.stripeCustomerId);
 			return { success: true };
 		} catch (error) {
 			console.error("Error syncing subscription:", error);
@@ -56,16 +55,16 @@ export const syncSubscription = createServerFn({ method: "POST" }).handler(
 export const createBillingPortalUrl = createServerFn({
 	method: "POST",
 }).handler(async () => {
-	const user = await getUser(getCookie("aitSession"));
+	const user = await getSession();
 	if (!user) return { success: false, error: "User not authenticated" };
-	if (!user.stripe_customer_id)
+	if (!user.stripeCustomerId)
 		return { success: false, error: "No Stripe customer ID found" };
 
 	try {
 		const stripe = getStripeClient();
 		if (!stripe) throw new Error("Stripe client initialization failed");
 		const session = await stripe.billingPortal.sessions.create({
-			customer: user.stripe_customer_id,
+			customer: user.stripeCustomerId,
 			return_url: process.env.WEBSITE_URL,
 		});
 		return { success: true, url: session.url };
@@ -81,7 +80,7 @@ export const createBillingPortalUrl = createServerFn({
 export const checkTitlePurchase = createServerFn({ method: "GET" })
 	.validator(z.object({ titleId: z.number() }))
 	.handler(async ({ data: { titleId } }) => {
-		const user = await getUser(getCookie("aitSession"));
+		const user = await getSession();
 		if (!user) return { purchased: false, error: "User not authenticated" };
 
 		try {
@@ -103,7 +102,7 @@ export const checkTitlePurchase = createServerFn({ method: "GET" })
 export const getTitlePurchaseDetails = createServerFn({ method: "GET" })
 	.validator(z.object({ titleId: z.number() }))
 	.handler(async ({ data: { titleId } }) => {
-		const user = await getUser(getCookie("aitSession"));
+		const user = await getSession();
 		if (!user) return { error: "User not authenticated" };
 
 		try {
@@ -137,7 +136,7 @@ export const getTitlePurchaseDetails = createServerFn({ method: "GET" })
 export const createTitleCheckoutUrl = createServerFn({ method: "POST" })
 	.validator(z.object({ titleId: z.number() }))
 	.handler(async ({ data: { titleId } }) => {
-		const user = await getUser(getCookie("aitSession"));
+		const user = await getSession();
 		if (!user) return { success: false, error: "User not authenticated" };
 
 		try {
@@ -173,3 +172,11 @@ export const createTitleCheckoutUrl = createServerFn({ method: "POST" })
 			};
 		}
 	});
+
+export const isSubscribed = createServerFn({ method: "GET" }).handler(
+	async () => {
+		const session = await getSession();
+		if (!session) return false;
+		return isUserSubscribed(session.userId);
+	},
+);

@@ -3,10 +3,10 @@ import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { sql } from "bun";
 import { useEffect, useState } from "react";
-import { getCookie } from "vinxi/http";
 import Layout from "../../components/Layout";
-import { loadUser, updateUserRole } from "../../lib/serverFns";
-import { getUser } from "../../lib/utils";
+import { getSession } from "../../lib/auth";
+import { loadSession } from "../../lib/authClient";
+import { updateUserRole } from "../../lib/serverFns";
 
 const BoxIcon: React.FC<{ name: string }> = ({ name }) => {
 	// @ts-ignore
@@ -15,7 +15,7 @@ const BoxIcon: React.FC<{ name: string }> = ({ name }) => {
 
 export const loadAllUsers = createServerFn({ method: "GET" }).handler(
 	async () => {
-		const user = await getUser(getCookie("aitSession"));
+		const user = await getSession();
 		if (!user || user.role !== "admin")
 			return new Response("Unauthorized", { status: 403 });
 		const users =
@@ -29,7 +29,7 @@ export const Route = createFileRoute("/admin/users")({
 });
 
 interface User {
-	id: number;
+	id: string;
 	name: string;
 	email: string;
 	role: "student" | "admin";
@@ -37,14 +37,14 @@ interface User {
 
 function AdminUsersPage() {
 	const navigate = useNavigate();
-	const [editingUserId, setEditingUserId] = useState<number | null>(null);
+	const [editingUserId, setEditingUserId] = useState("");
 	const [selectedRole, setSelectedRole] = useState<"student" | "admin">(
 		"student",
 	);
 
 	const { data: userData } = useQuery({
 		queryKey: ["user"],
-		queryFn: loadUser,
+		queryFn: loadSession,
 	});
 
 	const { data: users, refetch } = useQuery({
@@ -53,16 +53,16 @@ function AdminUsersPage() {
 	});
 
 	const updateRoleMutation = useMutation({
-		mutationFn: (data: { userId: number; role: "student" | "admin" }) =>
+		mutationFn: (data: { userId: string; role: "student" | "admin" }) =>
 			updateUserRole({ data }),
 		onSuccess: () => {
-			setEditingUserId(null);
+			setEditingUserId("");
 			refetch();
 		},
 	});
 
 	useEffect(() => {
-		if (userData?.user && userData.user.role !== "admin") {
+		if (userData && userData.role !== "admin") {
 			navigate({ to: "/" });
 		}
 	}, [userData, navigate]);
@@ -72,14 +72,14 @@ function AdminUsersPage() {
 		setSelectedRole(user.role);
 	};
 
-	const handleSubmitRole = (userId: number) => {
+	const handleSubmitRole = (userId: string) => {
 		const formData = new FormData();
 		formData.append("userId", userId.toString());
 		formData.append("role", selectedRole);
 		updateRoleMutation.mutate({ userId, role: selectedRole });
 	};
 
-	if (!userData || !userData.user) {
+	if (!userData) {
 		return (
 			<Layout>
 				<h1 className="text-2xl font-bold mb-6">Loading...</h1>
@@ -87,7 +87,7 @@ function AdminUsersPage() {
 		);
 	}
 
-	if (userData.user.role !== "admin") {
+	if (userData.role !== "admin") {
 		return null; // Will redirect due to useEffect
 	}
 
@@ -132,7 +132,7 @@ function AdminUsersPage() {
 											<button
 												type="button"
 												className="leading-0 border rounded p-1"
-												onClick={() => setEditingUserId(null)}
+												onClick={() => setEditingUserId("")}
 											>
 												<BoxIcon name="x" />
 											</button>

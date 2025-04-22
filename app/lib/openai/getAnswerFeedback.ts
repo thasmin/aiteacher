@@ -1,7 +1,6 @@
-import { getCookie } from "@tanstack/react-start/server";
 import { sql } from "bun";
 import { z } from "zod";
-import { getSession } from "../utils";
+import { getSession } from "../auth";
 import { callOpenAI } from "./common";
 
 export interface AnswerFeedback {
@@ -13,7 +12,7 @@ export interface AnswerFeedback {
 export default async function getAnswerFeedback(
 	answerId: number,
 ): Promise<AnswerFeedback> {
-	const session = await getSession(getCookie("aitSession"));
+	const session = await getSession();
 	if (!session) throw new Error("Cannot get answer feedback: No session found");
 
 	const result = await sql`

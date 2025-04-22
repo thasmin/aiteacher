@@ -2,14 +2,14 @@ import * as Progress from "@radix-ui/react-progress";
 import { useQuery } from "@tanstack/react-query";
 import { Link, createFileRoute, redirect } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
-import { getCookie } from "@tanstack/react-start/server";
 import { sql } from "bun";
 import clsx from "clsx";
 import { useState } from "react";
 import Layout from "../components/Layout";
 import Paywall from "../components/Paywall";
+import { getSession } from "../lib/auth";
+import { loadSession } from "../lib/authClient";
 import { titleQueryOptions } from "../lib/queries";
-import { getSession } from "../lib/utils";
 
 interface AssessmentData {
 	chapter_id: number;
@@ -18,38 +18,42 @@ interface AssessmentData {
 	score: number;
 	has_access: boolean;
 }
-const loadAssessments = createServerFn({ method: "GET" }).handler(async () => {
-	const session = await getSession(getCookie("aitSession"));
-	if (!session) return [];
-	const assessments: AssessmentData[] = await sql`
+const loadIndexAssessments = createServerFn({ method: "GET" }).handler(
+	async () => {
+		const session = await getSession();
+		if (!session) return [];
+		// TODO: properly choose a title id
+		const titleId = session.titleId ?? 1;
+		const assessments: AssessmentData[] = await sql`
 		SELECT c.id chapter_id, c.name chapter_name, c.num chapter_num, cs.score, acc.has_access
 		FROM chapters c
 			LEFT JOIN chapter_scores cs ON c.id = cs.chapter_id AND cs.user_id = ${session.userId}
 			JOIN has_access acc ON acc.chapter_id = c.id AND acc.user_id = ${session.userId}
-		WHERE c.title_id = ${session.titleId}
+		WHERE c.title_id = ${titleId}
 	  ORDER BY c.num
 	`;
-	return assessments.map((a) => ({
-		chapterId: a.chapter_id,
-		chapterName: a.chapter_name,
-		chapterNum: a.chapter_num,
-		score: a.score ? +a.score : null,
-		hasAccess: a.has_access,
-	}));
-});
+		return assessments.map((a) => ({
+			chapterId: a.chapter_id,
+			chapterName: a.chapter_name,
+			chapterNum: a.chapter_num,
+			score: a.score ? +a.score : null,
+			hasAccess: a.has_access,
+		}));
+	},
+);
 
 const assessemntsQueryOptions = (titleId?: number) => ({
 	queryKey: ["title", titleId, "assessments"],
-	queryFn: () => loadAssessments(),
+	queryFn: () => loadIndexAssessments(),
 	enabled: !!titleId,
 });
 
 export const Route = createFileRoute("/")({
 	component: Home,
-	loader: async ({ context: { queryClient, session } }) => {
+	loader: async ({ context: { queryClient } }) => {
+		const session = await loadSession();
 		if (!session) throw redirect({ href: "/login" });
 		await Promise.all([
-			queryClient.ensureQueryData(titleQueryOptions(session.chapterId)),
 			queryClient.ensureQueryData(assessemntsQueryOptions(session.titleId)),
 		]);
 		return { session };
@@ -57,8 +61,8 @@ export const Route = createFileRoute("/")({
 });
 
 function Home() {
-	const { session } = Route.parentRoute.useLoaderData();
-	const titleQuery = useQuery(titleQueryOptions(session?.chapterId));
+	const { session } = Route.useLoaderData();
+	const titleQuery = useQuery(titleQueryOptions(session?.titleId));
 	const assessmentsQuery = useQuery(assessemntsQueryOptions(session?.titleId));
 
 	const [showPaywall, setShowPaywall] = useState(false);
@@ -72,7 +76,7 @@ function Home() {
 
 	return (
 		<Layout>
-			<h1 className="text-2xl">{titleQuery.data?.titleName} Progress</h1>
+			<h1 className="text-2xl">{titleQuery.data?.name} Progress</h1>
 			<p>
 				Each chapter starts with a question for you to show what you know. We'll
 				create lessons to round out your knowledge.
@@ -202,7 +206,7 @@ function Home() {
 				<Paywall
 					show={showPaywall}
 					onClose={() => setShowPaywall(false)}
-					titleData={titleQuery.data}
+					titleName={titleQuery.data?.name}
 				/>
 			</div>
 		</Layout>

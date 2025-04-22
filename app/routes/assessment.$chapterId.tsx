@@ -5,15 +5,14 @@ import {
 } from "@tanstack/react-query";
 import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
 import { createServerFn, useServerFn } from "@tanstack/react-start";
-import { getCookie } from "@tanstack/react-start/server";
 import { sql } from "bun";
 import { Suspense, useState } from "react";
 import { z } from "zod";
 import Layout from "../components/Layout";
 import Paywall from "../components/Paywall";
+import { getSession } from "../lib/auth";
 import createChapterAssessment from "../lib/openai/generateChapterAssessment";
-import { titleQueryOptions } from "../lib/queries";
-import { getSession } from "../lib/utils";
+import { chapterQueryOptions } from "../lib/queries";
 
 interface AssessmentData {
 	chapter_id: number;
@@ -28,7 +27,7 @@ interface AssessmentData {
 const loadAssessments = createServerFn({ method: "GET" })
 	.validator(z.object({ chapterId: z.number() }))
 	.handler(async ({ data: { chapterId } }) => {
-		const session = await getSession(getCookie("aitSession"));
+		const session = await getSession();
 		if (!session) return { status: "no_session" };
 		const assessments: AssessmentData[] = await sql`
 		SELECT c.id chapter_id, c.name chapter_name, c.num chapter_num, c.question question,
@@ -71,7 +70,7 @@ export const Route = createFileRoute("/assessment/$chapterId")({
 	}) => {
 		if (!session) throw redirect({ href: "/login" });
 		await Promise.all([
-			queryClient.ensureQueryData(titleQueryOptions(chapterId)),
+			queryClient.ensureQueryData(chapterQueryOptions(chapterId)),
 			queryClient.ensureQueryData(assessmentsQueryOptions(chapterId)),
 		]);
 		return { session };
@@ -80,7 +79,7 @@ export const Route = createFileRoute("/assessment/$chapterId")({
 
 function RouteComponent() {
 	const { chapterId } = Route.useParams();
-	const titleQuery = useSuspenseQuery(titleQueryOptions(chapterId));
+	const chapterQuery = useSuspenseQuery(chapterQueryOptions(chapterId));
 	const assessmentsQuery = useSuspenseQuery(assessmentsQueryOptions(chapterId));
 	const assessment = assessmentsQuery.data;
 
@@ -98,7 +97,7 @@ function RouteComponent() {
 
 	return (
 		<Layout>
-			{titleQuery.data?.titleName}
+			{chapterQuery.data?.titleName}
 			<p>Let's find out what you know and what you need to learn.</p>
 			<Suspense fallback={<div>Loading...</div>}>
 				<p>
@@ -107,8 +106,8 @@ function RouteComponent() {
 				</p>
 
 				<Paywall
-					show={!!titleQuery.data && assessment?.status === "no_access"}
-					titleData={titleQuery.data}
+					show={!!chapterQuery.data && assessment?.status === "no_access"}
+					titleName={chapterQuery.data?.titleName}
 				/>
 
 				{assessment?.status === "success" && (

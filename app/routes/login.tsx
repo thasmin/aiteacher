@@ -1,26 +1,20 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
+import { useState } from "react";
 import Layout from "../components/Layout";
-import { getFacebookLoginUrl } from "../lib/auth/facebook";
-import { getGoogleLoginUrl } from "../lib/auth/google";
-import { sendMagicLink } from "../lib/serverFns";
+import { authClient, useSessionQuery } from "../lib/authClient";
 
 export const Route = createFileRoute("/login")({
 	component: RouteComponent,
+	beforeLoad: () => {},
 	loader: async ({ context: { session } }) => {
 		if (session) throw redirect({ href: "/" });
 	},
 });
 
 function RouteComponent() {
-	const handleFacebookLogin = async () => {
-		const url = await getFacebookLoginUrl();
-		if (url) window.location.href = url;
-	};
+	const sessionQuery = useSessionQuery();
 
-	const handleGoogleLogin = async () => {
-		const url = await getGoogleLoginUrl();
-		if (url) window.location.href = url;
-	};
+	const [email, setEmail] = useState("");
 
 	return (
 		<Layout>
@@ -28,7 +22,7 @@ function RouteComponent() {
 				<button
 					type="button"
 					className="border rounded p-1"
-					onClick={handleFacebookLogin}
+					onClick={() => authClient.signIn.social({ provider: "facebook" })}
 				>
 					Login with Facebook
 				</button>
@@ -38,35 +32,34 @@ function RouteComponent() {
 				<button
 					type="button"
 					className="border rounded p-1"
-					onClick={handleGoogleLogin}
+					onClick={() => authClient.signIn.social({ provider: "google" })}
 				>
 					Login with Google
 				</button>
 			</div>
 
-			<form
-				action={sendMagicLink.url}
-				method="post"
-				className="mt-2"
-				onSubmit={async (e) => {
-					e.preventDefault();
-					const formData = new FormData(e.currentTarget);
-					const email = formData.get("email")?.toString();
-					if (!email) return;
-					await sendMagicLink({ data: { email } });
+			<label htmlFor="email">Email</label>
+			<input
+				id="email"
+				type="text"
+				name="email"
+				className="border rounded p-1"
+				value={email}
+				onChange={(e) => setEmail(e.target.value)}
+				onKeyDown={(e) => {
+					if (e.key === "Enter")
+						authClient.signIn.magicLink({ email, callbackURL: "/" });
 				}}
+			/>
+			<button
+				type="button"
+				className="mt-2 border rounded p-1"
+				onClick={() => authClient.signIn.magicLink({ email, callbackURL: "/" })}
 			>
-				<label htmlFor="email">Email</label>
-				<input
-					id="email"
-					type="text"
-					name="email"
-					className="border rounded p-1"
-				/>
-				<button type="submit" className="border rounded p-1">
-					Login with Email
-				</button>
-			</form>
+				Login with Email
+			</button>
+
+			<pre>{JSON.stringify(sessionQuery.data, null, 2)}</pre>
 		</Layout>
 	);
 }

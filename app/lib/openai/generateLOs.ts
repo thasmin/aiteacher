@@ -1,9 +1,7 @@
-import { getCookie } from "@tanstack/react-start/server";
 import { sql } from "bun";
 import { z } from "zod";
-import { getUser } from "../utils";
+import { getSession } from "../auth";
 import { callOpenAI } from "./common";
-import { getResourceContent } from "./utils";
 
 interface ChapterData {
 	title_id: number;
@@ -17,7 +15,7 @@ interface ChapterData {
 }
 
 export default async function generateLOs(chapterId: number) {
-	const user = await getUser(getCookie("aitSession"));
+	const user = await getSession();
 	if (user?.role !== "admin") throw new Error("cannot get los: not admin");
 	const chapters: ChapterData[] = await sql`
 		SELECT t.id title_id, t.name title, author, num, c.name chapter_name, lo.id lo_id, lo.name lo_name, lo.description lo_description
@@ -31,14 +29,8 @@ export default async function generateLOs(chapterId: number) {
 	}
 
 	const { title_name, author, chapter_name, num } = chapters[0];
-	const resourceContent: string[] = await getResourceContent(
-		`Chapter ${num} called ${chapter_name} in ${title_name} by ${author}`,
-	);
 	const content = [
 		`You're teaching chapter ${num} of ${title_name} by ${author}.`,
-		resourceContent
-			? `Some relevant content in the chapter is:\n${resourceContent.join("\n")}`
-			: "",
 		"What are the learning objectives that the student should learn for this chapter?",
 		"There are many other chapters in this title, so these learning objectives should be specific to this chapter.",
 	].join("\n");

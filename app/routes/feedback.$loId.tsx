@@ -12,9 +12,10 @@ export const Route = createFileRoute("/feedback/$loId")({
 	loader: async ({ context: { queryClient, session }, params: { loId } }) => {
 		if (!session) throw redirect({ href: "/login" });
 		await Promise.all([
-			queryClient.ensureQueryData(titleQueryOptions(session.chapterId)),
+			queryClient.ensureQueryData(titleQueryOptions(session.titleId)),
 			queryClient.ensureQueryData(loAnswersQueryOptions(loId)),
 		]);
+		return { session };
 	},
 });
 
@@ -24,18 +25,14 @@ export const loAnswersQueryOptions = (loId: number) => ({
 });
 
 function RouteComponent() {
-	const { session } = Route.parentRoute.useLoaderData();
-	const titleQuery = useSuspenseQuery(titleQueryOptions(session?.chapterId));
+	const { session } = Route.useLoaderData();
+	const titleQuery = useSuspenseQuery(titleQueryOptions(session?.titleId));
 	const { loId } = Route.useParams();
 	const loQuery = useSuspenseQuery(loAnswersQueryOptions(loId));
 	return (
 		<Layout>
-			<h1>
-				{titleQuery.data?.titleName} by {titleQuery.data?.author}
-			</h1>
-			<h2>
-				Chapter {titleQuery.data?.chapterNum}: {titleQuery.data?.chapterName}
-			</h2>
+			<h1>{titleQuery.data?.name}</h1>
+			{/* <h2>Chapter {titleQuery.data?.chapterNum}: {titleQuery.data?.chapterName}</h2> */}
 			<div>Learning Objective: {loQuery.data?.lo?.name}</div>
 
 			<div className="flex flex-col gap-2 mt-3">
