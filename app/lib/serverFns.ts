@@ -1,5 +1,4 @@
 import { createServerFn, json } from "@tanstack/react-start";
-import { sql } from "bun";
 import { z } from "zod";
 import { getSession } from "./auth";
 import db from "./db/db";
@@ -8,60 +7,31 @@ import getQuestions, { type Question } from "./openai/getQuestion";
 
 export const loadTitle = createServerFn({ method: "GET" })
 	.validator((titleId: number) => titleId)
-	.handler(async (ctx) => {
-		return db
+	.handler(async (ctx) =>
+		db
 			.selectFrom("titles")
 			.select(["id", "name"])
 			.where("id", "=", ctx.data)
-			.executeTakeFirstOrThrow();
-	});
-
-interface ChapterData {
-	title_id: number;
-	title_name: string;
-	author: string;
-	chapter_id: number;
-	chapter_num: number;
-	chapter_name: string;
-}
+			.executeTakeFirstOrThrow(),
+	);
 
 export const loadChapter = createServerFn({ method: "GET" })
 	.validator((chapterId: number) => chapterId)
-	.handler(async (ctx) => {
-		const titleData: ChapterData[] = await sql`
-		SELECT t.id id, t.name title_name, author, c.id chapter_id, c.num chapter_num, c.name chapter_name
-		FROM titles t JOIN chapters c ON c.title_id = t.id WHERE c.id = ${ctx.data}
-		`;
-		if (!titleData[0]) {
-			console.error("error loading title: No title data found");
-			return null;
-		}
-		return {
-			titleId: titleData[0].title_id,
-			titleName: titleData[0].title_name,
-			author: titleData[0].author,
-			chapterId: titleData[0].chapter_id,
-			chapterNum: titleData[0].chapter_num,
-			chapterName: titleData[0].chapter_name,
-		};
-	});
-
-interface GetLO {
-	chapter_name: string;
-	chapter_num: number;
-	title_name: string;
-	lo_id: number;
-	lo_name: string;
-	lo_description: string;
-	question_id: number | null;
-	question_text: string;
-	type: "short_answer" | "multiple_choice";
-	options: string[] | null;
-	correct_option: number | null;
-	answer_id: number | null;
-	score: number | null;
-	has_lesson: boolean;
-}
+	.handler(async (ctx) =>
+		db
+			.selectFrom("chapters as c")
+			.innerJoin("titles as t", "c.titleId", "t.id")
+			.select([
+				"t.id as titleId",
+				"t.name as titleName",
+				"author",
+				"c.id as chapterId",
+				"c.num as chapterNum",
+				"c.name as chapterName",
+			])
+			.where("c.id", "=", ctx.data)
+			.executeTakeFirstOrThrow(),
+	);
 
 interface LO {
 	id: number;
@@ -80,54 +50,59 @@ export const loadLO = createServerFn({ method: "GET" })
 		async ({
 			data: loId,
 		}): Promise<{ question: Question | null; lo: LO | null }> => {
-			const data: GetLO[] = await sql`
-			SELECT 
-				c.name chapter_name, c.num chapter_num, t.name title_name,
-				lo.id lo_id, lo.name lo_name, lo.description lo_description,
-				e.lesson IS NOT NULL as has_lesson,
-				q.id question_id, q.text question_text, q.type, q.options, q.correct_option,
-				a.id answer_id, a.score
-			FROM learning_objectives lo
-			JOIN chapters c ON c.id = lo.chapter_id
-			JOIN titles t ON t.id = c.title_id
-			LEFT JOIN evaluations e on lo.id = e.lo_id
-			LEFT JOIN questions q ON e.id = q.eval_id
-			LEFT JOIN answers a ON q.id = a.question_id
-			WHERE lo.id = ${loId}
-			ORDER BY q.id DESC, a.id DESC
-		`;
-
-			const loData = data[0];
-			if (!loData) {
-				console.error("loadLO: Learning objective not found");
-				return { question: null, lo: null };
-			}
+			const loData = await db
+				.selectFrom("learningObjectives as lo")
+				.innerJoin("chapters as c", "lo.chapterId", "c.id")
+				.innerJoin("titles as t", "c.titleId", "t.id")
+				.leftJoin("evaluations as e", "lo.id", "e.loId")
+				.leftJoin("questions as q", "e.id", "q.evalId")
+				.leftJoin("answers as a", "q.id", "a.questionId")
+				.select((eb) => [
+					"c.name as chapterName",
+					"c.num as chapterNum",
+					"t.name as titleName",
+					"lo.id as loId",
+					"lo.name as loName",
+					"lo.description as loDescription",
+					eb("e.lesson", "is not", null).as("hasLesson"),
+					"q.id as questionId",
+					"q.text as questionText",
+					"q.type",
+					"q.options",
+					"q.correctOption",
+					"a.id as answerId",
+					"a.score",
+				])
+				.where("lo.id", "=", loId)
+				.orderBy("q.id", "desc")
+				.orderBy("a.id", "desc")
+				.executeTakeFirstOrThrow();
 			const lo = {
-				id: loData.lo_id,
-				chapterName: loData.chapter_name,
-				chapterNum: loData.chapter_num,
-				titleName: loData.title_name,
-				name: loData.lo_name,
-				description: loData.lo_description,
-				answerId: loData.answer_id || null,
+				id: loData.loId,
+				chapterName: loData.chapterName,
+				chapterNum: loData.chapterNum,
+				titleName: loData.titleName,
+				name: loData.loName,
+				description: loData.loDescription,
+				answerId: loData.answerId || null,
 				score: loData.score || null,
-				hasLesson: loData.has_lesson,
+				hasLesson: !!loData.hasLesson,
 			};
 
 			let question: null | Question = null;
-			if (loData.question_id) {
+			if (loData.questionId) {
 				if (loData.type === "multiple_choice") {
 					question = {
-						id: loData.question_id,
-						text: loData.question_text,
+						id: loData.questionId,
+						text: loData.questionText ?? "",
 						type: "multiple_choice",
 						options: loData.options ?? [],
-						correctOption: loData.correct_option ?? -1,
+						correctOption: loData.correctOption ?? -1,
 					};
 				} else {
 					question = {
-						id: loData.question_id,
-						text: loData.question_text,
+						id: loData.questionId,
+						text: loData.questionText ?? "",
 						type: "short_answer",
 						options: null,
 						correctOption: null,
@@ -183,44 +158,29 @@ export const updateUserRole = createServerFn({ method: "POST" })
 		const currentUser = await getSession();
 		if (!currentUser || currentUser.role !== "admin")
 			throw json({ message: "Unauthorized" }, { status: 403 });
-		await sql`UPDATE users SET role = ${role} WHERE id = ${userId}`;
+		await db.updateTable("users").set({ role }).where("id", "=", userId);
 		return { success: true };
 	});
 
-// Get all available titles
 export const getTitles = createServerFn({ method: "GET" }).handler(async () => {
 	const session = await getSession();
 	if (!session) throw new Error("Unauthorized: No session found");
-	const titles: { id: string; name: string; author: string }[] =
-		await sql`SELECT id, name, author FROM titles ORDER BY name`;
-	return {
-		titles: titles.map((t) => ({
-			id: t.id,
-			name: t.name,
-			author: t.author,
-		})),
-	};
+	return db
+		.selectFrom("titles")
+		.select(["id", "name", "author"])
+		.orderBy("name")
+		.execute();
 });
 
-// Get chapters for a specific title
 export const getChaptersByTitle = createServerFn({ method: "GET" })
 	.validator((titleId: number) => titleId)
 	.handler(async (ctx) => {
 		const session = await getSession();
 		if (!session) throw new Error("Unauthorized: No session found");
-		const chapters: {
-			id: string;
-			title_id: string;
-			num: number;
-			name: string;
-		}[] =
-			await sql`SELECT id, title_id, num, name FROM chapters WHERE title_id = ${ctx.data} ORDER BY num`;
-		return {
-			chapters: chapters.map((c) => ({
-				id: c.id,
-				titleId: c.title_id,
-				num: c.num,
-				name: c.name,
-			})),
-		};
+		return db
+			.selectFrom("chapters")
+			.select(["id", "titleId", "num", "name"])
+			.where("titleId", "=", ctx.data)
+			.orderBy("num")
+			.execute();
 	});

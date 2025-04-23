@@ -1,5 +1,5 @@
-import { sql } from "bun";
 import Stripe from "stripe";
+import db from "./db/db";
 import {
 	type SubscriptionData,
 	getUserSubscription,
@@ -19,9 +19,13 @@ export const isUserSubscribed = async (userId: string) => {
 	const stripe = getStripeClient();
 	if (!stripe) return { isSubscribed: false };
 
-	const users: { stripe_customer_id: string | null }[] =
-		await sql`SELECT stripe_customer_id FROM users WHERE id = ${userId}`;
-	const stripeCustomerId = users[0]?.stripe_customer_id;
+	const user = await db
+		.selectFrom("users")
+		.select("stripeCustomerId")
+		.where("id", "=", userId)
+		.executeTakeFirst();
+
+	const stripeCustomerId = user?.stripeCustomerId;
 	if (!stripeCustomerId) return { isSubscribed: false };
 
 	try {
@@ -63,12 +67,11 @@ export const getSubscriptionUrl = async (userId: string) => {
 		return null;
 	}
 
-	const users: { email: string; stripe_customer_id: string | null }[] =
-		await sql`SELECT u.email, u.stripe_customer_id FROM users u WHERE id = ${userId}`;
-	if (!users[0]) {
-		console.error("Invalid userId");
-		return null;
-	}
+	const user = await db
+		.selectFrom("users as u")
+		.select(["u.email", "u.stripeCustomerId"])
+		.where("id", "=", userId)
+		.executeTakeFirstOrThrow();
 
 	const stripe = getStripeClient();
 	if (!stripe) return null;
@@ -77,18 +80,22 @@ export const getSubscriptionUrl = async (userId: string) => {
 		console.error("Error retrieving price");
 		return null;
 	}
-	let customerId = users[0].stripe_customer_id;
+	let customerId = user.stripeCustomerId;
 	if (!customerId)
 		customerId = await stripe.customers
-			.search({ query: `email:"${users[0].email}"` })
+			.search({ query: `email:"${user.email}"` })
 			.then((data) => data.data[0]?.id);
 	if (!customerId) {
 		customerId = await stripe.customers
-			.create({ email: users[0].email })
+			.create({ email: user.email })
 			.then((c) => c?.id);
 	}
 	if (!customerId) throw new Error("Failed to create Stripe customer");
-	await sql`UPDATE users SET stripe_customer_id = ${customerId} WHERE id = ${userId}`;
+	await db
+		.updateTable("users")
+		.set({ stripeCustomerId: customerId })
+		.where("id", "=", userId)
+		.execute();
 	const session = await stripe.checkout.sessions.create({
 		customer: customerId,
 		mode: "subscription",
@@ -148,29 +155,17 @@ export interface TitlePriceInfo {
 	name: string;
 	price: number;
 	currency: string;
-	stripeProductId: string;
+	stripeProductId: string | null;
 }
 
 export const getTitlePriceInfo = async (
 	titleId: number,
 ): Promise<TitlePriceInfo | null> => {
-	try {
-		const titles = await sql`
-			SELECT id, name, price, currency, stripe_product_id FROM titles WHERE id = ${titleId}
-		`;
-		if (titles.length === 0) return null;
-		const title = titles[0];
-		return {
-			id: title.id,
-			name: title.name,
-			price: title.price || 0,
-			currency: title.currency || "usd",
-			stripeProductId: title.stripe_product_id || "",
-		};
-	} catch (error) {
-		console.error("Error fetching title price info:", error);
-		return null;
-	}
+	return db
+		.selectFrom("titles")
+		.select(["id", "name", "price", "currency", "stripeProductId"])
+		.where("id", "=", titleId)
+		.executeTakeFirstOrThrow();
 };
 
 export const getTitleCheckoutUrl = async (userId: string, titleId: number) => {
@@ -179,12 +174,11 @@ export const getTitleCheckoutUrl = async (userId: string, titleId: number) => {
 		return null;
 	}
 
-	const users: { email: string; stripe_customer_id: string | null }[] =
-		await sql`SELECT u.email, u.stripe_customer_id FROM users u WHERE id = ${userId}`;
-	if (!users[0]) {
-		console.error("Invalid userId");
-		return null;
-	}
+	const user = await db
+		.selectFrom("users as u")
+		.select(["u.email", "u.stripeCustomerId"])
+		.where("id", "=", userId)
+		.executeTakeFirstOrThrow();
 
 	const titlePriceInfo = await getTitlePriceInfo(titleId);
 	if (!titlePriceInfo) {
@@ -195,19 +189,24 @@ export const getTitleCheckoutUrl = async (userId: string, titleId: number) => {
 	const stripe = getStripeClient();
 	if (!stripe) return null;
 
-	let customerId = users[0].stripe_customer_id;
+	let customerId = user.stripeCustomerId;
 	if (!customerId)
 		customerId = await stripe.customers
-			.search({ query: `email:"${users[0].email}"` })
+			.search({ query: `email:"${user.email}"` })
 			.then((data) => data.data[0]?.id);
 	if (!customerId) {
 		customerId = await stripe.customers
-			.create({ email: users[0].email })
+			.create({ email: user.email })
 			.then((c) => c?.id);
 	}
 	if (!customerId) throw new Error("Failed to create Stripe customer");
-	if (!users[0].stripe_customer_id) {
-		await sql`UPDATE users SET stripe_customer_id = ${customerId} WHERE id = ${userId}`;
+
+	if (!user.stripeCustomerId) {
+		await db
+			.updateTable("users")
+			.set({ stripeCustomerId: customerId })
+			.where("id", "=", userId)
+			.execute();
 	}
 
 	const session = await stripe.checkout.sessions.create({
@@ -272,12 +271,14 @@ export const handleTitlePurchaseWebhookEvent = async (event: Stripe.Event) => {
 					? session.payment_intent
 					: session.payment_intent?.id;
 			if (paymentIntentId) {
-				await sql`
-					UPDATE title_purchases SET
-						status = 'complete',
-						stripe_payment_intent_id = ${paymentIntentId}
-					WHERE stripe_checkout_session_id = ${session.id}
-				`;
+				await db
+					.updateTable("titlePurchases")
+					.set({
+						status: "complete",
+						stripePaymentIntentId: paymentIntentId,
+					})
+					.where("stripeCheckoutSessionId", "=", session.id)
+					.execute();
 			}
 			break;
 		}
@@ -290,12 +291,14 @@ export const handleTitlePurchaseWebhookEvent = async (event: Stripe.Event) => {
 
 			if (sessions.data.length > 0) {
 				const session = sessions.data[0];
-				await sql`
-					UPDATE title_purchases SET
-						status = 'failed',
-						stripe_payment_intent_id = ${paymentIntent.id}
-					WHERE stripe_checkout_session_id = ${session.id}
-				`;
+				await db
+					.updateTable("titlePurchases")
+					.set({
+						status: "failed",
+						stripePaymentIntentId: paymentIntent.id,
+					})
+					.where("stripeCheckoutSessionId", "=", session.id)
+					.execute();
 			}
 			break;
 		}

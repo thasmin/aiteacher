@@ -1,4 +1,3 @@
-import { sql } from "bun";
 import { z } from "zod";
 import { getSession } from "../auth";
 import db from "../db/db";
@@ -93,7 +92,15 @@ export default async function getAnswerFeedback(
 		throw new Error("Unable to determine question type or missing answer text");
 	}
 
-	await sql`UPDATE answers SET score = ${score}, feedback = ${feedback} WHERE id = ${answerId}`;
+	await db
+		.updateTable("answers")
+		.set({
+			score: score,
+			feedback: feedback,
+		})
+		.where("id", "=", answerId)
+		.execute();
+
 	return {
 		answerId: answerId,
 		text: answerText ?? "",
