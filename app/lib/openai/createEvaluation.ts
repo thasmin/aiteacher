@@ -1,6 +1,6 @@
-import { sql } from "bun";
 import { z } from "zod";
 import { loadSession } from "../authClient";
+import db from "../db/db";
 import { callOpenAI } from "./common";
 
 export default async function createEvaluationWithSession(evalId: number) {
@@ -10,11 +10,11 @@ export default async function createEvaluationWithSession(evalId: number) {
 }
 
 interface QuestionData {
-	question_id: number;
-	question_text: string;
+	questionId: number;
+	questionText: string;
 	type: "multiple_choice" | "short_answer";
-	answer_id: number;
-	answer_text: string;
+	answerId: number;
+	answerText: string;
 	score: number;
 	feedback: string;
 }
@@ -23,34 +23,57 @@ export async function createEvaluation(
 	session: { userId: string },
 	evalId: number,
 ) {
-	const chapters = await sql`
-    SELECT c.num chapter_num, c.name chapter_name, t.id title_id, t.name title_name, author, lo.name lo_name, lo.description lo_description
-    FROM evaluations e
-    JOIN learning_objectives lo on e.lo_id = lo.id
-    JOIN chapters c ON lo.chapter_id = c.id
-    JOIN titles t ON c.title_id = t.id
-    WHERE e.id = ${evalId} AND e.user_id = ${session.userId}`;
+	const chapters = await db
+		.selectFrom("evaluations as e")
+		.innerJoin("learningObjectives as lo", "e.loId", "lo.id")
+		.innerJoin("chapters as c", "lo.chapterId", "c.id")
+		.innerJoin("titles as t", "c.titleId", "t.id")
+		.select([
+			"c.num as chapterNum",
+			"c.name as chapterName",
+			"t.id as titleId",
+			"t.name as titleName",
+			"lo.name as loName",
+			"lo.description as loDescription",
+		])
+		.where("e.id", "=", evalId)
+		.where("e.userId", "=", session.userId)
+		.execute();
 	if (chapters.length === 0)
 		throw new Error("createEvaluation: No chapter found");
 	const chapter = chapters[0];
 
-	const answerCount: { q_count: number; a_count: number }[] = await sql`
-		SELECT COUNT(q.id) q_count, COUNT(a.id) a_count
-		FROM questions q LEFT JOIN answers a ON a.question_id = q.id
-		WHERE q.eval_id = ${evalId}
-	`;
-	if (answerCount[0].q_count !== answerCount[0].a_count)
+	const answerCount = await db
+		.selectFrom("questions as q")
+		.leftJoin("answers as a", "a.questionId", "q.id")
+		.select(({ fn }) => [
+			fn.count("q.id").as("qCount"),
+			fn.count("a.id").as("aCount"),
+		])
+		.where("q.evalId", "=", evalId)
+		.executeTakeFirst();
+	if (answerCount && answerCount.qCount !== answerCount.aCount)
 		throw new Error("createEvaluation: At least one question not answered");
 
-	const questions: QuestionData[] = await sql`
-    SELECT q.id question_id, q.text question_text, q.type,
-			a.id answer_id, a.answer_text, a.score, a.feedback
-    FROM questions q JOIN answers a ON q.id = a.question_id
-    WHERE q.eval_id = ${evalId} ORDER BY q.id`;
+	const questions = await db
+		.selectFrom("questions as q")
+		.innerJoin("answers as a", "q.id", "a.questionId")
+		.select([
+			"q.id as questionId",
+			"q.text as questionText",
+			"q.type",
+			"a.id as answerId",
+			"a.answerText",
+			"a.score",
+			"a.feedback",
+		])
+		.where("q.evalId", "=", evalId)
+		.orderBy("q.id")
+		.execute();
 
 	const answerDescription = (qd: QuestionData) => {
 		const output: string[] = [
-			`The student was asked a ${qd.type.replace("_", " ")} question "${qd.question_text}" and`,
+			`The student was asked a ${qd.type.replace("_", " ")} question "${qd.questionText}" and`,
 		];
 		if (qd.type === "multiple_choice")
 			output.push(
@@ -58,7 +81,7 @@ export async function createEvaluation(
 			);
 		else if (qd.type === "short_answer")
 			output.push(
-				`gave the answer "${qd.answer_text}", received a score of ${qd.score}, and got the feedback "${qd.feedback}"`,
+				`gave the answer "${qd.answerText}", received a score of ${qd.score}, and got the feedback "${qd.feedback}"`,
 			);
 		else throw new Error("createEvaluation: Unknown question type");
 		return output.join(" ");
@@ -66,9 +89,9 @@ export async function createEvaluation(
 	const answerDescriptions = questions.map(answerDescription);
 
 	const content = [
-		`You're teaching chapter ${chapter.chapter_num} of ${chapter.title_name} by ${chapter.author}.\n`,
-		`Your student is trying to learn the learning objective "${chapter.lo_name}"`,
-		`which is defined as "${chapter.lo_description}".\n`,
+		`You're teaching chapter ${chapter.chapterNum} of ${chapter.titleName}.\n`,
+		`Your student is trying to learn the learning objective "${chapter.loName}"`,
+		`which is defined as "${chapter.loDescription}".\n`,
 		"They were asked some questions to test their knowledge of the learning objective.",
 		...answerDescriptions,
 		"Please give an score from 60 to 100 that represents their knowledge of the learning objective.",
@@ -89,8 +112,13 @@ export async function createEvaluation(
 		userId: session.userId,
 		queryKey: ["createEvaluation", evalId],
 	});
-	await sql`
-    UPDATE evaluations
-    SET graded_at = CURRENT_TIMESTAMP, score = ${parsed.score}, lesson = ${parsed.lessonMarkdown}
-    WHERE id = ${evalId}`;
+	await db
+		.updateTable("evaluations")
+		.set({
+			gradedAt: new Date(),
+			score: parsed.score,
+			lesson: parsed.lessonMarkdown,
+		})
+		.where("id", "=", evalId)
+		.execute();
 }

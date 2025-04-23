@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
-import { sql } from "bun";
 import { z } from "zod";
 import { getSession } from "../auth";
+import db from "../db/db";
 import createEvaluation from "../openai/createEvaluation";
 import getAnswerFeedback from "../openai/getAnswerFeedback";
 
@@ -23,16 +23,27 @@ export const answerQuestions = createServerFn({ method: "POST" })
 		const session = await getSession();
 		if (!session) throw new Error("No session found");
 
-		const evalIds =
-			await sql`SELECT DISTINCT eval_id FROM questions WHERE id IN ${sql(answers.map((a) => a.questionId))}`;
+		const evalIds = await db
+			.selectFrom("questions as q")
+			.select("q.evalId")
+			.distinct()
+			.where(
+				"q.id",
+				"in",
+				answers.map((a) => a.questionId),
+			)
+			.execute();
 		if (evalIds.length !== 1)
 			throw new Error("All questions must be part of the same evaluation");
-		const evalId = evalIds[0].eval_id;
+		const evalId = evalIds[0].evalId;
 
 		const answerIds = await Promise.all(
 			answers.map(async (answer) => {
-				const questionData: QuestionData[] =
-					await sql`SELECT type, correct_option FROM questions WHERE id = ${answer.questionId}`;
+				const questionData = await db
+					.selectFrom("questions")
+					.select(["type", "correctOption"])
+					.where("id", "=", answer.questionId)
+					.execute();
 				const question = questionData[0];
 				if (!question)
 					throw new Error(`Question ${answer.questionId} not found`);
@@ -42,22 +53,26 @@ export const answerQuestions = createServerFn({ method: "POST" })
 					question.type === "multiple_choice" &&
 					answer.answer !== undefined
 				) {
-					isCorrect = +answer.answer === questionData[0].correct_option;
+					isCorrect = +answer.answer === questionData[0].correctOption;
 				}
 
-				await sql`DELETE FROM answers WHERE question_id = ${answer.questionId}`;
-				const result: { id: number }[] = await sql`
-				INSERT INTO answers(question_id, user_id, answer_text, selected_option, is_correct)
-				VALUES(
-					${answer.questionId}, 
-					${session.userId}, 
-					${question.type === "short_answer" ? answer.answer : null}, 
-					${question.type === "multiple_choice" ? +answer.answer : null}, 
-					${isCorrect}
-				)
-				RETURNING id
-			`;
-				return result[0].id;
+				await db
+					.deleteFrom("answers")
+					.where("questionId", "=", answer.questionId)
+					.execute();
+				return await db
+					.insertInto("answers")
+					.values({
+						questionId: answer.questionId,
+						userId: session.userId,
+						answerText: question.type === "short_answer" ? answer.answer : null,
+						selectedOption:
+							question.type === "multiple_choice" ? +answer.answer : null,
+						isCorrect,
+					})
+					.returning("id")
+					.executeTakeFirstOrThrow()
+					.then((r) => r.id);
 			}),
 		);
 		await Promise.all(answerIds.map(getAnswerFeedback));

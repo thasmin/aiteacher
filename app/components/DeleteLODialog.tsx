@@ -1,15 +1,19 @@
 import { useMutation } from "@tanstack/react-query";
 import { createServerFn, useServerFn } from "@tanstack/react-start";
-import { sql } from "bun";
 import { z } from "zod";
 import { loadSession } from "../lib/authClient";
+import db from "../lib/db/db";
 
 const deleteLO = createServerFn({ method: "POST" })
 	.validator(z.object({ id: z.number() }))
 	.handler(async ({ data: { id } }) => {
 		const user = await loadSession();
 		if (user?.role !== "admin") throw new Error("cannot delete lo: not admin");
-		await sql`UPDATE learning_objectives SET deleted = true WHERE id = ${id}`;
+		await db
+			.updateTable("learningObjectives")
+			.set({ deleted: true })
+			.where("id", "=", id)
+			.execute();
 	});
 
 const DeleteLODialog = ({

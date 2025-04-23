@@ -1,36 +1,47 @@
-import { sql } from "bun";
 import { z } from "zod";
 import { getSession } from "../auth";
+import db from "../db/db";
 import { callOpenAI } from "./common";
 
 interface ChapterData {
-	title_id: number;
-	title_name: string;
+	titleId: number;
+	titleName: string;
 	author: string;
-	chapter_name: string;
+	chapterName: string;
 	num: number;
-	lo_id: number | null;
-	lo_name: string | null;
-	lo_description: string | null;
+	loId: number | null;
+	loName: string | null;
+	loDescription: string | null;
 }
 
 export default async function generateLOs(chapterId: number) {
 	const user = await getSession();
 	if (user?.role !== "admin") throw new Error("cannot get los: not admin");
-	const chapters: ChapterData[] = await sql`
-		SELECT t.id title_id, t.name title, author, num, c.name chapter_name, lo.id lo_id, lo.name lo_name, lo.description lo_description
-		FROM chapters c JOIN titles t on c.title_id = t.id
-		LEFT JOIN learning_objectives lo on lo.chapter_id = c.id
-		WHERE c.id = ${chapterId}
-	`;
+
+	const chapters = await db
+		.selectFrom("chapters as c")
+		.innerJoin("titles as t", "c.titleId", "t.id")
+		.leftJoin("learningObjectives as lo", "lo.chapterId", "c.id")
+		.select([
+			"t.id as titleId",
+			"t.name as titleName",
+			"author",
+			"num",
+			"c.name as chapterName",
+			"lo.id as loId",
+			"lo.name as loName",
+			"lo.description as loDescription",
+		])
+		.where("c.id", "=", chapterId)
+		.execute();
 	if (chapters.length === 0) {
 		console.error("No chapter found");
 		return null;
 	}
 
-	const { title_name, author, chapter_name, num } = chapters[0];
+	const { titleName, author, chapterName, num } = chapters[0];
 	const content = [
-		`You're teaching chapter ${num} of ${title_name} by ${author}.`,
+		`You're teaching chapter ${num} of ${titleName} by ${author}.`,
 		"What are the learning objectives that the student should learn for this chapter?",
 		"There are many other chapters in this title, so these learning objectives should be specific to this chapter.",
 	].join("\n");
@@ -47,19 +58,32 @@ export default async function generateLOs(chapterId: number) {
 		queryKey: ["generateLOs", chapterId],
 	});
 
-	const ret: number[] = await sql.begin(async (tx) => {
-		await tx`UPDATE learning_objectives SET deleted = true WHERE chapter_id = ${chapterId}`;
-		const inserts: { id: number }[] = await Promise.all(
-			parsed.learningObjectives.map(
-				(lo) =>
-					tx`
-						INSERT INTO learning_objectives(chapter_id, name, description)
-						VALUES(${chapterId}, ${lo.name}, ${lo.description})
-						RETURNING id
-					`,
-			),
-		);
-		return inserts.map((i) => i.id);
+	const ret: number[] = await db.transaction().execute(async (trx) => {
+		await trx
+			.updateTable("learningObjectives")
+			.set({ deleted: true })
+			.where("chapterId", "=", chapterId)
+			.execute();
+
+		const insertResults: number[] = [];
+		for (let i = 0; i < parsed.learningObjectives.length; i++) {
+			const lo = parsed.learningObjectives[i];
+			const result = await trx
+				.insertInto("learningObjectives")
+				.values({
+					chapterId,
+					name: lo.name,
+					description: lo.description,
+					userId: user.id,
+					num: i,
+				})
+				.returning("id")
+				.executeTakeFirstOrThrow();
+
+			insertResults.push(result.id);
+		}
+
+		return insertResults;
 	});
 	return parsed.learningObjectives.map((lo, index) => ({
 		loId: ret[index] ?? -1,

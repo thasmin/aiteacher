@@ -1,7 +1,7 @@
-import { sql } from "bun";
+import { sql } from "kysely";
 import { z } from "zod";
 import { getSession } from "../auth";
-import { getDBQuestions } from "../db/question";
+import db from "../db/db";
 import { callOpenAI } from "./common";
 
 export interface Question {
@@ -30,48 +30,69 @@ const ShortAnswerQuestionEvent = z.object({
 
 export default async function getQuestions(loId: number): Promise<Question[]> {
 	const session = await getSession();
-	if (!session) {
-		console.error("error getting questions: no session found");
-		return [];
-	}
+	if (!session) throw new Error("error getting questions: no session found");
 
-	const dbQuestions = await getDBQuestions(loId);
-	if (!dbQuestions || dbQuestions.length === 0) {
-		console.error("Error getting questions: no learning objective found");
-		return [];
-	}
+	const dbQuestions = await db
+		.selectFrom("questions as q")
+		.leftJoin("answers as a", "q.id", "a.questionId")
+		.innerJoin("evaluations as e", "q.evalId", "e.id")
+		.innerJoin("learningObjectives as lo", "e.loId", "lo.id")
+		.where("lo.id", "=", loId)
+		.select([
+			"e.id as evalId",
+			"q.id as questionId",
+			"q.text as questionText",
+			"q.type as questionType",
+			"q.options",
+			"q.correctOption",
+			"a.score",
+			"a.feedback",
+		])
+		.execute();
 
 	const data = dbQuestions[0];
 	// The student needs to answer the question before getting a new one
-	if (data.question_id && !data.score) {
+	if (data?.questionId && !data.score) {
 		return dbQuestions
 			.filter((q) => q.score === null)
 			.map((q) => ({
-				id: q.question_id,
-				text: q.question_text,
-				type: q.question_type,
-				options: q.question_type === "multiple_choice" ? q.options : null,
+				id: q.questionId,
+				text: q.questionText,
+				type: q.questionType,
+				options:
+					q.questionType === "multiple_choice" ? (q.options as string[]) : null,
 				correctOption:
-					q.question_type === "multiple_choice" ? q.correct_option : null,
+					q.questionType === "multiple_choice" ? q.correctOption : null,
 			}));
 	}
 
-	interface LO {
-		id: number;
-		name: string;
-		description: string;
-	}
-	const lo: LO | undefined = (
-		await sql`SELECT lo.id, lo.name, lo.description FROM learning_objectives lo WHERE lo.id = ${loId}`
-	)[0];
+	const lo = await db
+		.selectFrom("learningObjectives as lo")
+		.select(["lo.id", "lo.name", "lo.description"])
+		.where("lo.id", "=", loId)
+		.executeTakeFirst();
+
 	if (!lo) throw new Error("Learning objective not found");
-	let evals =
-		await sql`SELECT id FROM evaluations WHERE lo_id = ${loId} AND user_id = ${session.userId}`;
-	if (!evals[0])
-		evals =
-			await sql`INSERT INTO evaluations(lo_id, user_id) VALUES(${loId}, ${session.userId}) RETURNING id`;
-	const evalId = evals[0].id;
-	return generateQuestions(evalId, data);
+
+	let evaluation = await db
+		.selectFrom("evaluations")
+		.select("id")
+		.where("loId", "=", loId)
+		.where("userId", "=", session.userId)
+		.executeTakeFirst();
+	if (!evaluation) {
+		evaluation = await db
+			.insertInto("evaluations")
+			.values({ loId, userId: session.userId })
+			.returning("id")
+			.executeTakeFirstOrThrow();
+	}
+
+	const evalId = evaluation.id;
+	return generateQuestions(evalId, {
+		feedback: data?.feedback,
+		score: data?.score,
+	});
 }
 
 export async function generateQuestions(
@@ -79,15 +100,23 @@ export async function generateQuestions(
 	data: {
 		score: number | null;
 		feedback: string | null;
-		chapter_num: number;
-		title_name: string;
-		author: string;
-		lo_name: string;
-		lo_description: string;
 	},
-) {
+): Promise<Question[]> {
 	const session = await getSession();
 	if (!session) throw new Error("Cannot get answer feedback: No session found");
+
+	const { titleName, loName, loDescription } = await db
+		.selectFrom("evaluations as e")
+		.innerJoin("learningObjectives as lo", "e.loId", "lo.id")
+		.innerJoin("chapters as c", "lo.chapterId", "c.id")
+		.innerJoin("titles as t", "c.titleId", "t.id")
+		.where("e.id", "=", evalId)
+		.select([
+			"t.name as titleName",
+			"lo.name as loName",
+			"lo.description as loDescription",
+		])
+		.executeTakeFirstOrThrow();
 
 	const scoreMessage =
 		data.score && data.feedback
@@ -95,9 +124,9 @@ export async function generateQuestions(
 			: "You don't know how much the student knows about this learning objective.";
 
 	const content = [
-		`You're teaching a student who is trying to pass an exam on ${data.title_name} by ${data.author}.\n`,
-		`Your student is trying to learn the learning objective "${data.lo_name}"`,
-		`which is defined as "${data.lo_description}".`,
+		`You're teaching a student who is trying to pass an exam on ${titleName}\n`,
+		`Your student is trying to learn the learning objective "${loName}"`,
+		`which is defined as "${loDescription}".`,
 		scoreMessage,
 		"Please create enough multiple choice questions for this student to test their knowledge of the learning objective.",
 		"The multiple choice questions should have 3-4 options where only one is correct.",
@@ -105,10 +134,12 @@ export async function generateQuestions(
 		"Incorrect options should be similar to the correct option except for a small detail that makes it clearly incorrect.",
 		"In addition, please create one short answer question that covers the main points of the learning objective.",
 	].join("\n");
+
 	const responseType = z.object({
 		short_answer: ShortAnswerQuestionEvent,
 		multiple_choice: z.array(MultipleChoiceQuestionEvent),
 	});
+
 	const parsed = await callOpenAI(content, responseType, {
 		userId: session.userId,
 		queryKey: ["generateQuestions", evalId],
@@ -118,21 +149,28 @@ export async function generateQuestions(
 		...parsed.multiple_choice.map((q) => q.question),
 		parsed.short_answer.question,
 	];
+
 	const newQuestions: Question[] = [];
+
 	for (const question of results) {
-		const result: { id: number }[] = await sql`
-			INSERT INTO questions(eval_id, text, type, options, correct_option)
-			VALUES(
-				${evalId}, 
-				${question.text}, 
-				${question.type}, 
-				${question.type === "multiple_choice" ? question.options : null}, 
-				${question.type === "multiple_choice" ? question.correctOption : null}
-			)
-			RETURNING id
-		`;
+		const result = await db
+			.insertInto("questions")
+			.values({
+				evalId,
+				text: question.text,
+				type: question.type,
+				options:
+					question.type === "multiple_choice"
+						? sql`(${JSON.stringify(question.options)})::jsonb`
+						: null,
+				correctOption:
+					question.type === "multiple_choice" ? question.correctOption : null,
+			})
+			.returning("id")
+			.executeTakeFirstOrThrow();
+
 		newQuestions.push({
-			id: result[0].id,
+			id: result.id,
 			text: question.text,
 			type: question.type,
 			options: question.type === "multiple_choice" ? question.options : null,
@@ -140,5 +178,6 @@ export async function generateQuestions(
 				question.type === "multiple_choice" ? question.correctOption : null,
 		});
 	}
+
 	return newQuestions;
 }

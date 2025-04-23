@@ -1,61 +1,80 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { createServerFn, useServerFn } from "@tanstack/react-start";
-import { sql } from "bun";
 import dayjs from "dayjs";
 import { marked } from "marked";
 import { z } from "zod";
 import Layout from "../../components/Layout";
 import { loadSession } from "../../lib/authClient";
+import db from "../../lib/db/db";
 import { createEvaluation } from "../../lib/openai/createEvaluation";
 import recreateQuestions from "../../lib/openai/recreateQuestions";
 
 interface EvalData {
 	id: number;
 	score: number;
-	graded_at: Date | null;
+	gradedAt: Date | null;
 	lesson: string | null;
-	lo_id: number;
-	lo_name: string;
-	chapter_id: number;
-	chapter_name: string;
-	chapter_num: number;
+	loId: number;
+	loName: string;
+	chapterId: number;
+	chapterName: string;
+	chapterNum: number;
 }
 
 interface QuestionData {
-	eval_id: number;
-	question_id: number;
+	evalId: number;
+	questionId: number;
 	text: string;
 	type: "multiple_choice" | "short_answer";
-	answer_id: number;
-	answer_text: string;
+	answerId: number;
+	answerText: string;
 	score: number;
 	feedback: string;
 	options: string[];
-	correct_option: number;
+	correctOption: number;
 }
 
 const loadUserProgress = createServerFn({ method: "GET" })
 	.validator(z.object({ userId: z.string() }))
 	.handler(async ({ data: { userId } }) => {
 		const userSql = loadSession();
-		const evaluationsSql: Promise<EvalData[]> = sql`
-			SELECT e.id, e.score, e.graded_at, e.lesson,
-				lo.id lo_id, lo.name lo_name,
-				c.id chapter_id, c.name chapter_name, c.num chapter_num
-			FROM evaluations e
-			JOIN learning_objectives lo ON e.lo_id = lo.id
-			JOIN chapters c ON lo.chapter_id = c.id
-			WHERE e.user_id = ${userId}`;
-		const questionsSql: Promise<QuestionData[]> = sql`
-			SELECT q.eval_id, q.id question_id, q.text, q.type, q.options, q.correct_option,
-			a.id answer_id, a.answer_text, a.score, a.feedback
-			FROM evaluations e
-			JOIN questions q ON q.eval_id = e.id
-			LEFT JOIN answers a ON a.question_id = q.id
-			WHERE e.user_id = ${userId}
-			ORDER BY q.id
-		`;
+		const evaluationsSql = db
+			.selectFrom("evaluations as e")
+			.innerJoin("learningObjectives as lo", "e.loId", "lo.id")
+			.innerJoin("chapters as c", "lo.chapterId", "c.id")
+			.select([
+				"e.id",
+				"e.score",
+				"e.gradedAt",
+				"e.lesson",
+				"lo.id as loId",
+				"lo.name as loName",
+				"c.id as chapterId",
+				"c.name as chapterName",
+				"c.num as chapterNum",
+			])
+			.where("e.userId", "=", userId)
+			.execute();
+		const questionsSql = db
+			.selectFrom("evaluations as e")
+			.innerJoin("questions as q", "q.evalId", "e.id")
+			.leftJoin("answers as a", "a.questionId", "q.id")
+			.select([
+				"q.evalId",
+				"q.id as questionId",
+				"q.text",
+				"q.type",
+				"q.options",
+				"q.correctOption",
+				"a.id as answerId",
+				"a.answerText",
+				"a.score",
+				"a.feedback",
+			])
+			.where("e.userId", "=", userId)
+			.orderBy("q.id")
+			.execute();
 		const [user, evaluations, questions] = await Promise.all([
 			userSql,
 			evaluationsSql,
@@ -63,29 +82,8 @@ const loadUserProgress = createServerFn({ method: "GET" })
 		]);
 		return {
 			user,
-			evaluations: evaluations.map((e) => ({
-				id: e.id,
-				score: e.score,
-				gradedAt: e.graded_at,
-				lesson: e.lesson,
-				loId: e.lo_id,
-				loName: e.lo_name,
-				chapterId: e.chapter_id,
-				chapterName: e.chapter_name,
-				chapterNum: e.chapter_num,
-			})),
-			questions: questions.map((q) => ({
-				evalId: q.eval_id,
-				questionId: q.question_id,
-				text: q.text,
-				type: q.type,
-				answerId: q.answer_id,
-				answerText: q.answer_text,
-				score: q.score,
-				feedback: q.feedback,
-				options: q.options,
-				correctOption: q.correct_option,
-			})),
+			evaluations,
+			questions,
 		};
 	});
 
@@ -200,7 +198,7 @@ function RouteComponent() {
 									{q.text}
 									{!q.score && q.type === "multiple_choice" && (
 										<ol className="list-decimal ml-5">
-											{q.options.map((o, i) => (
+											{q.options?.map((o, i) => (
 												<li key={i}>
 													{q.correctOption === i && "* "}
 													{o}

@@ -1,6 +1,7 @@
 import { sql } from "bun";
 import { z } from "zod";
 import { getSession } from "../auth";
+import db from "../db/db";
 import { callOpenAI } from "./common";
 
 export interface AnswerFeedback {
@@ -15,51 +16,65 @@ export default async function getAnswerFeedback(
 	const session = await getSession();
 	if (!session) throw new Error("Cannot get answer feedback: No session found");
 
-	const result = await sql`
-		SELECT 
-			a.id answer_id, a.answer_text, a.selected_option, a.is_correct,
-			q.id question_id, q.text question_text, q.type question_type, q.options, q.correct_option,
-			lo.id lo_id, lo.name lo_name, lo.description lo_description,
-			c.num chapter_num, c.name chapter_name, t.id title_id, t.name title_name, t.author author
-		FROM answers a
-		JOIN questions q ON a.question_id = q.id
-		JOIN evaluations e on q.eval_id = e.id
-		JOIN learning_objectives lo on e.lo_id = lo.id
-		JOIN chapters c ON lo.chapter_id = c.id
-		JOIN titles t ON c.title_id = t.id
-		WHERE a.id = ${answerId} AND a.user_id = ${session.userId}
-	`;
+	const data = await db
+		.selectFrom("answers as a")
+		.innerJoin("questions as q", "a.questionId", "q.id")
+		.innerJoin("evaluations as e", "q.evalId", "e.id")
+		.innerJoin("learningObjectives as lo", "e.loId", "lo.id")
+		.innerJoin("chapters as c", "lo.chapterId", "c.id")
+		.innerJoin("titles as t", "c.titleId", "t.id")
+		.select([
+			"a.id as answerId",
+			"a.answerText",
+			"a.selectedOption",
+			"a.isCorrect",
+			"q.id as questionId",
+			"q.text as questionText",
+			"q.type as questionType",
+			"q.options",
+			"q.correctOption",
+			"lo.id as loId",
+			"lo.name as loName",
+			"lo.description as loDescription",
+			"c.id as chapterId",
+			"c.num as chapterNum",
+			"c.name as chapterName",
+			"t.id as titleId",
+			"t.name as titleName",
+		])
+		.where("a.id", "=", answerId)
+		.where("a.userId", "=", session.userId)
+		.executeTakeFirst();
+	if (!data) throw new Error("Answer not found");
 
-	if (!result[0]) throw new Error("Answer not found");
-
-	const data = result[0];
 	let score: number | null = null;
 	let feedback: string | null = null;
-	let answerText = data.answer_text;
+	let answerText = data.answerText;
 	if (
-		data.question_type === "multiple_choice" &&
-		data.selected_option !== null
+		data.questionType === "multiple_choice" &&
+		data.options &&
+		data.selectedOption
 	) {
-		answerText = `Option ${data.selected_option + 1}: ${data.options[data.selected_option]}`;
+		answerText = `Option ${data.selectedOption + 1}: ${data.options[data.selectedOption]}`;
 	}
 
-	if (data.question_type === "multiple_choice" && data.is_correct !== null) {
-		score = data.is_correct ? 100 : 0;
-		if (data.is_correct) {
-			const selectedOption = data.options[data.selected_option];
+	if (data.questionType === "multiple_choice" && data.isCorrect !== null) {
+		score = data.isCorrect ? 100 : 0;
+		if (data.isCorrect && data.options && data.selectedOption) {
+			const selectedOption = data.options[data.selectedOption];
 			feedback = "Correct! You selected the correct answer.";
-		} else {
-			const correctOption = data.options[data.correct_option];
-			const selectedOption = data.options[data.selected_option];
+		} else if (data.options && data.correctOption && data.selectedOption) {
+			const correctOption = data.options[data.correctOption];
+			const selectedOption = data.options[data.selectedOption];
 			feedback = `Incorrect. You selected "${selectedOption}".`;
 		}
-	} else if (data.question_type === "short_answer" && data.answer_text) {
+	} else if (data.questionType === "short_answer" && data.answerText) {
 		const content = [
-			`You're teaching chapter ${data.chapter_num} of ${data.title_name} by ${data.author}.\n`,
-			`Your student is trying to learn the learning objective "${data.lo_name}"`,
-			`which is defined as "${data.lo_description}".\n`,
-			`They were asked the question "${data.question_text}"\n`,
-			`They answered "${data.answer_text}"\n`,
+			`You're teaching chapter ${data.chapterNum} of ${data.titleName}\n`,
+			`Your student is trying to learn the learning objective "${data.loName}"`,
+			`which is defined as "${data.loDescription}".\n`,
+			`They were asked the question "${data.questionText}"\n`,
+			`They answered "${data.answerText}"\n`,
 			"Please grade their answer using a score between 1 and 100, give them feedback,",
 			"and give them some next steps to improve their understanding of the learning objective.",
 			"It is important that the next steps are distinct and actionable. Giving only one next step is acceptable.",
@@ -81,7 +96,7 @@ export default async function getAnswerFeedback(
 	await sql`UPDATE answers SET score = ${score}, feedback = ${feedback} WHERE id = ${answerId}`;
 	return {
 		answerId: answerId,
-		text: answerText,
+		text: answerText ?? "",
 		score,
 		feedback,
 	};

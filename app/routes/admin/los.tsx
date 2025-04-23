@@ -6,17 +6,21 @@ import {
 } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { createServerFn, useServerFn } from "@tanstack/react-start";
-import { sql } from "bun";
 import { useState } from "react";
 import { z } from "zod";
 import DeleteLODialog from "../../components/DeleteLODialog";
 import EditLODialog from "../../components/EditLODialog";
 import Layout from "../../components/Layout";
 import { getSession } from "../../lib/auth";
+import db from "../../lib/db/db";
 import generateLOs from "../../lib/openai/generateLOs";
 
 const loadTitles = createServerFn({ method: "GET" }).handler(async () => {
-	return sql`SELECT t.id, t.name, author FROM titles t ORDER BY t.name`;
+	return db
+		.selectFrom("titles as t")
+		.select(["t.id", "t.name", "author"])
+		.orderBy("t.name")
+		.execute();
 });
 
 const titlesQueryOptions = {
@@ -24,14 +28,6 @@ const titlesQueryOptions = {
 	queryFn: () => loadTitles(),
 };
 
-interface DBChapterWithLO {
-	chapter_id: number;
-	chapter_name: string;
-	chapter_num: number;
-	lo_id: number;
-	lo_name: string;
-	lo_description: string;
-}
 interface ChapterWithLOs {
 	id: number;
 	name: string;
@@ -45,28 +41,39 @@ interface ChapterWithLOs {
 const loadChaptersWithLOs = createServerFn({ method: "GET" })
 	.validator(z.object({ titleId: z.number() }))
 	.handler(async ({ data: { titleId } }) => {
-		const chapters: DBChapterWithLO[] = await sql`
-		SELECT c.id chapter_id, c.name chapter_name, c.num chapter_num, lo.id lo_id, lo.name lo_name, lo.description lo_description
-		FROM chapters c
-    LEFT JOIN learning_objectives lo ON lo.chapter_id = c.id
-		WHERE c.title_id = ${titleId} AND (lo.id IS NULL OR NOT lo.deleted)
-		ORDER BY c.num, lo.id
-	`;
+		const chapters = await db
+			.selectFrom("chapters as c")
+			.leftJoin("learningObjectives as lo", "lo.chapterId", "c.id")
+			.select([
+				"c.id as chapterId",
+				"c.name as chapterName",
+				"c.num as chapterNum",
+				"lo.id as loId",
+				"lo.name as loName",
+				"lo.description as loDescription",
+			])
+			.where("c.titleId", "=", titleId)
+			.where((eb) =>
+				eb.or([eb("lo.id", "is", null), eb("lo.deleted", "=", false)]),
+			)
+			.orderBy("c.num")
+			.orderBy("lo.id")
+			.execute();
 		return chapters.reduce((acc, c) => {
-			if (!acc.find((a) => a.id === c.chapter_id)) {
+			if (!acc.find((a) => a.id === c.chapterId)) {
 				acc.push({
-					id: c.chapter_id,
-					name: c.chapter_name,
-					num: c.chapter_num,
+					id: c.chapterId,
+					name: c.chapterName,
+					num: c.chapterNum,
 					los: [],
 				});
 			}
-			if (c.lo_id) {
-				const chapter = acc.find((a) => a.id === c.chapter_id);
+			if (c.loId) {
+				const chapter = acc.find((a) => a.id === c.chapterId);
 				chapter?.los.push({
-					id: c.lo_id,
-					name: c.lo_name,
-					description: c.lo_description,
+					id: c.loId,
+					name: c.loName ?? "",
+					description: c.loDescription ?? "",
 				});
 			}
 			return acc;

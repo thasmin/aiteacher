@@ -1,11 +1,11 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
-import { createServerFn } from "@tanstack/react-start";
-import { sql } from "bun";
+import { createServerFn, json } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
 import Layout from "../../components/Layout";
 import { getSession } from "../../lib/auth";
 import { loadSession } from "../../lib/authClient";
+import db from "../../lib/db/db";
 import { updateUserRole } from "../../lib/serverFns";
 
 const BoxIcon: React.FC<{ name: string }> = ({ name }) => {
@@ -17,10 +17,12 @@ export const loadAllUsers = createServerFn({ method: "GET" }).handler(
 	async () => {
 		const user = await getSession();
 		if (!user || user.role !== "admin")
-			return new Response("Unauthorized", { status: 403 });
-		const users =
-			await sql`SELECT id, name, email, role FROM users ORDER BY name`;
-		return users;
+			throw json({ message: "Unauthorized" }, { status: 403 });
+		return db
+			.selectFrom("users")
+			.select(["id", "name", "email", "role"])
+			.orderBy("name")
+			.execute();
 	},
 );
 

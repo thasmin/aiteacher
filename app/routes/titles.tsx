@@ -6,10 +6,10 @@ import {
 } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { createServerFn, useServerFn } from "@tanstack/react-start";
-import { sql } from "bun";
 import { useEffect } from "react";
 import { z } from "zod";
 import Layout from "../components/Layout";
+import db from "../lib/db/db";
 import {
 	checkTitlePurchase,
 	createTitleCheckoutUrl,
@@ -20,9 +20,9 @@ interface Chapter {
 	id: number;
 	name: string;
 	author: string;
-	chapter_id: number;
-	chapter_name: string;
-	chapter_num: number;
+	chapterId: number;
+	chapterName: string;
+	chapterNum: number;
 }
 
 interface Title {
@@ -40,16 +40,25 @@ interface Title {
 
 const loadTitlesAndChapters = createServerFn({ method: "GET" }).handler(
 	async () => {
-		const chapters = (await sql`
-		SELECT t.id id, t.name name, author, c.id chapter_id, c.name chapter_name, c.num chapter_num
-		FROM titles t JOIN chapters c ON t.id = c.title_id
-		ORDER BY t.name, c.num
-	`) as Chapter[];
+		const chapters = await db
+			.selectFrom("titles as t")
+			.innerJoin("chapters as c", "t.id", "c.titleId")
+			.select([
+				"t.id as id",
+				"t.name as name",
+				"author",
+				"c.id as chapterId",
+				"c.name as chapterName",
+				"c.num as chapterNum",
+			])
+			.orderBy("t.name")
+			.orderBy("c.num")
+			.execute();
 		return chapters.reduce((acc, c) => {
 			const chapter = {
-				id: c.chapter_id,
-				name: c.chapter_name,
-				num: c.chapter_num,
+				id: c.chapterId,
+				name: c.chapterName,
+				num: c.chapterNum,
 			};
 			const title = acc.find((title) => title.id === c.id);
 			if (!title) {

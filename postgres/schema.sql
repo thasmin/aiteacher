@@ -56,6 +56,7 @@ CREATE TABLE evaluations(
 );
 CREATE TABLE questions(
   id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  eval_id integer NOT NULL REFERENCES evaluations(id),
   lo_id integer NOT NULL REFERENCES learning_objectives(id),
   text text NOT NULL,
   num INTEGER,
@@ -176,7 +177,7 @@ CREATE TABLE llm_apicall_log(
 CREATE INDEX IF NOT EXISTS idx_llm_apicall_log_user_id ON llm_apicall_log(user_id);
 
 CREATE VIEW chapter_scores AS
-SELECT lo.chapter_id, lo.user_id, ROUND(AVG(COALESCE(e.score, ca.score))) score
+SELECT lo.chapter_id, lo.user_id, ROUND(AVG(COALESCE(e.score, ca.score))::numeric score
 	FROM learning_objectives lo 
 	LEFT JOIN (SELECT *, ROW_NUMBER() OVER (PARTITION BY lo_id, user_id ORDER BY graded_at DESC) row_num FROM evaluations) e ON lo.id = e.lo_id AND lo.user_id = e.user_id AND e.row_num = 1
   LEFT JOIN (SELECT *, ROW_NUMBER() OVER (PARTITION BY chapter_id, user_id ORDER BY id DESC) row_num FROM chapter_assessments) ca ON lo.chapter_id = ca.chapter_id AND lo.user_id = ca.user_id AND ca.row_num = 1

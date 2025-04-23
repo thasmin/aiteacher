@@ -1,22 +1,22 @@
-import { sql } from "bun";
 import { z } from "zod";
 import { getSession } from "../auth";
+import db from "../db/db";
 import { callOpenAI } from "./common";
 
 interface Chapter {
-	chapter_num: number;
-	chapter_name: string;
+	chapterNum: number;
+	chapterName: string;
 	question: string;
-	title_id: number;
-	title_name: string;
+	titleId: number;
+	titleName: string;
 	author: string;
 }
 
 interface QuestionData {
-	chapter_id: number;
+	chapterId: number;
 	question: string;
-	answer_id: number;
-	answer_text: string;
+	answerId: number;
+	answerText: string;
 	score: number;
 	feedback: string;
 }
@@ -27,17 +27,26 @@ export default async function createChapterAssessment(
 ) {
 	const session = await getSession();
 	if (!session) throw new Error("createChapterAssessment: No session found");
-	const chapters: Chapter[] = await sql`
-    SELECT c.num chapter_num, c.name chapter_name, c.question, c.title_id, t.name title_name, author
-    FROM chapters c JOIN titles t ON c.title_id = t.id
-    WHERE c.id = ${chapterId}`;
+	const chapters = await db
+		.selectFrom("chapters as c")
+		.innerJoin("titles as t", "c.titleId", "t.id")
+		.select([
+			"c.num as chapterNum",
+			"c.name as chapterName",
+			"c.question",
+			"c.titleId",
+			"t.name as titleName",
+			"author",
+		])
+		.where("c.id", "=", chapterId)
+		.execute();
 	if (chapters.length === 0)
 		throw new Error("createChapterAssessment: No chapter found");
 	const chapter = chapters[0];
 
 	const content = [
-		`A student is studying from a book to take a final exam on ${chapter.title_name} by ${chapter.author}.`,
-		`They are studying chapter ${chapter.chapter_num} called ${chapter.chapter_name}.`,
+		`A student is studying from a book to take a final exam on ${chapter.titleName} by ${chapter.author}.`,
+		`They are studying chapter ${chapter.chapterNum} called ${chapter.chapterName}.`,
 		`To gauge how much they know about this chapter, they are asked the question: "${chapter.question}".`,
 		`Their answer is: ${answer}`,
 		"Please grade their answer using a score between 60 and 100, and identify learning objectives for their future studies.",
@@ -66,19 +75,40 @@ export default async function createChapterAssessment(
 		userId: session.userId,
 		queryKey: ["createChapterAssessment", chapterId],
 	});
-	await sql.begin(async (tx) => {
-		await tx`DELETE FROM chapter_assessments WHERE chapter_id = ${chapterId} AND user_id = ${session.userId}`;
-		await tx`
-    INSERT INTO chapter_assessments(chapter_id, user_id, answer, score)
-    VALUES(${chapterId}, ${session.userId}, ${answer}, ${parsed.score})
-    RETURNING id`;
-		await Promise.all(
-			parsed.learningObjectives.map(
-				(lo, ndx) => sql`
-  INSERT INTO learning_objectives(chapter_id, user_id, num, name, description, initial_lesson)
-  VALUES(${chapterId}, ${session.userId}, ${ndx}, ${lo.name}, ${lo.description}, ${lo.initialLesson})
-  `,
-			),
-		);
+	// Use a transaction
+	await db.transaction().execute(async (trx) => {
+		// Delete existing chapter assessments
+		await trx
+			.deleteFrom("chapterAssessments")
+			.where("chapterId", "=", chapterId)
+			.where("userId", "=", session.userId)
+			.execute();
+
+		// Insert new chapter assessment
+		await trx
+			.insertInto("chapterAssessments")
+			.values({
+				chapterId,
+				userId: session.userId,
+				answer,
+				score: parsed.score,
+			})
+			.execute();
+
+		// Insert learning objectives
+		for (let i = 0; i < parsed.learningObjectives.length; i++) {
+			const lo = parsed.learningObjectives[i];
+			await trx
+				.insertInto("learningObjectives")
+				.values({
+					chapterId,
+					userId: session.userId,
+					num: i,
+					name: lo.name,
+					description: lo.description,
+					initialLesson: lo.initialLesson,
+				})
+				.execute();
+		}
 	});
 }

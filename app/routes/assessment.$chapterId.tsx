@@ -5,46 +5,61 @@ import {
 } from "@tanstack/react-query";
 import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
 import { createServerFn, useServerFn } from "@tanstack/react-start";
-import { sql } from "bun";
 import { Suspense, useState } from "react";
 import { z } from "zod";
 import Layout from "../components/Layout";
 import Paywall from "../components/Paywall";
 import { getSession } from "../lib/auth";
+import db from "../lib/db/db";
 import createChapterAssessment from "../lib/openai/generateChapterAssessment";
 import { chapterQueryOptions } from "../lib/queries";
 
 interface AssessmentData {
-	chapter_id: number;
-	chapter_name: string;
-	chapter_num: number;
+	chapterId: number;
+	chapterName: string;
+	chapterNum: number;
 	question: string;
-	ca_id: number;
+	caId: number;
 	answer: string;
 	score: number;
-	has_access: boolean;
+	hasAccess: boolean;
 }
 const loadAssessments = createServerFn({ method: "GET" })
 	.validator(z.object({ chapterId: z.number() }))
 	.handler(async ({ data: { chapterId } }) => {
 		const session = await getSession();
 		if (!session) return { status: "no_session" };
-		const assessments: AssessmentData[] = await sql`
-		SELECT c.id chapter_id, c.name chapter_name, c.num chapter_num, c.question question,
-			ca.id ca_id, ca.answer answer, ca.score score, ha.has_access
-		FROM chapters c LEFT JOIN chapter_assessments ca ON ca.chapter_id = c.id
-		JOIN has_access ha ON ha.chapter_id = c.id AND ha.user_id = ${session.userId}
-		WHERE c.id = ${chapterId} ORDER BY c.num
-	`;
+
+		const assessments = await db
+			.selectFrom("chapters as c")
+			.leftJoin("chapterAssessments as ca", "ca.chapterId", "c.id")
+			.innerJoin("hasAccess as ha", (join) =>
+				join
+					.onRef("ha.chapterId", "=", "c.id")
+					.on("ha.userId", "=", session.userId),
+			)
+			.select([
+				"c.id as chapterId",
+				"c.name as chapterName",
+				"c.num as chapterNum",
+				"c.question",
+				"ca.id as caId",
+				"ca.answer",
+				"ca.score",
+				"ha.hasAccess",
+			])
+			.where("c.id", "=", chapterId)
+			.orderBy("c.num")
+			.execute();
 		if (!assessments[0]) return { status: "no_chapter" };
-		if (!assessments[0].has_access) return { status: "no_access" };
+		if (!assessments[0].hasAccess) return { status: "no_access" };
 		return {
 			status: "success",
-			chapterId: assessments[0].chapter_id,
-			chapterName: assessments[0].chapter_name,
-			chapterNum: assessments[0].chapter_num,
+			chapterId: assessments[0].chapterId,
+			chapterName: assessments[0].chapterName,
+			chapterNum: assessments[0].chapterNum,
 			question: assessments[0].question,
-			caId: assessments[0].ca_id,
+			caId: assessments[0].caId,
 			score: assessments[0].score,
 		};
 	});

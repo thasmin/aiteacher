@@ -11,8 +11,9 @@ export const Route = createFileRoute("/feedback/$loId")({
 	params: z.object({ loId: z.string().regex(/^\d+$/).transform(Number) }),
 	loader: async ({ context: { queryClient, session }, params: { loId } }) => {
 		if (!session) throw redirect({ href: "/login" });
+		const titleId = session.titleId ?? 1;
 		await Promise.all([
-			queryClient.ensureQueryData(titleQueryOptions(session.titleId)),
+			queryClient.ensureQueryData(titleQueryOptions(titleId)),
 			queryClient.ensureQueryData(loAnswersQueryOptions(loId)),
 		]);
 		return { session };
@@ -26,7 +27,7 @@ export const loAnswersQueryOptions = (loId: number) => ({
 
 function RouteComponent() {
 	const { session } = Route.useLoaderData();
-	const titleQuery = useSuspenseQuery(titleQueryOptions(session?.titleId));
+	const titleQuery = useSuspenseQuery(titleQueryOptions(session?.titleId ?? 1));
 	const { loId } = Route.useParams();
 	const loQuery = useSuspenseQuery(loAnswersQueryOptions(loId));
 	return (

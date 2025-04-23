@@ -1,9 +1,9 @@
 import { useMutation } from "@tanstack/react-query";
 import { createServerFn, useServerFn } from "@tanstack/react-start";
-import { sql } from "bun";
 import { useState } from "react";
 import { z } from "zod";
 import { getSession } from "../lib/auth";
+import db from "../lib/db/db";
 
 const addLOArgs = z.object({
 	chapterId: z.number(),
@@ -15,10 +15,19 @@ const addLO = createServerFn({ method: "POST" })
 	.handler(async ({ data: { chapterId, name, description } }) => {
 		const user = await getSession();
 		if (user?.role !== "admin") throw new Error("cannot add lo: not admin");
-		await sql`
-      INSERT INTO learning_objectives(chapter_id, name, description)
-      VALUES(${chapterId}, ${name}, ${description})
-      RETURNING id`;
+		await db
+			.insertInto("learningObjectives")
+			.values({
+				chapterId,
+				name,
+				description,
+				deleted: false,
+				userId: user.userId,
+				num: 0, // You might need to set this to a proper value
+				initialLesson: "", // You might need to set this to a proper value
+			})
+			.returning("id")
+			.execute();
 	});
 
 const editLOArgs = z.object({
@@ -32,7 +41,11 @@ const editLO = createServerFn({ method: "POST" })
 		const user = await getSession();
 		if (!user) throw new Error("Not logged in");
 		if (user.role !== "admin") throw new Error("Not admin");
-		await sql`UPDATE learning_objectives SET name = ${name}, description = ${description} WHERE id = ${id}`;
+		await db
+			.updateTable("learningObjectives")
+			.set({ name, description })
+			.where("id", "=", id)
+			.execute();
 	});
 
 interface Props {

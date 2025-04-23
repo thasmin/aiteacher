@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
-import { sql } from "bun";
 import { getSession } from "../auth";
+import db from "../db/db";
 
 interface EvalData {
 	lo_id: number;
@@ -29,47 +29,59 @@ const loadLOAnswers = createServerFn({ method: "GET" })
 	.handler(async ({ data: loId }) => {
 		const session = await getSession();
 		if (!session) throw new Error("No session found");
-		const evalData: EvalData[] = await sql`
-			SELECT lo.id lo_id, lo.name lo_name, e.id eval_id, e.lesson
-			FROM learning_objectives lo JOIN evaluations e on lo.id = e.lo_id
-			WHERE lo.id = ${loId} and e.user_id = ${session.userId}
-      ORDER BY e.id DESC LIMIT 1
-		`;
-		const evl = evalData[0];
-		if (!evl)
-			throw new Error(
-				"loadLOAnswers: Learning objective or evaluation not found",
-			);
-		const qData: QuestionData[] = await sql`
-			SELECT 
-				q.id question_id, q.text question_text, q.type, q.options, q.correct_option,
-				a.id answer_id, a.answer_text, a.selected_option, a.is_correct, a.score, a.feedback
-			FROM evaluations e
-			JOIN questions q ON e.id = q.eval_id
-			JOIN answers a ON q.id = a.question_id
-			WHERE e.id = ${evl.eval_id} and e.user_id = ${session.userId}
-			ORDER BY q.id ASC
-		`;
-		if (!qData[0])
-			throw new Error("loadLOQuestions: Learning objective not found");
+		const evl = await db
+			.selectFrom("learningObjectives as lo")
+			.innerJoin("evaluations as e", "lo.id", "e.loId")
+			.select([
+				"lo.id as loId",
+				"lo.name as loName",
+				"e.id as evalId",
+				"e.lesson",
+			])
+			.where("lo.id", "=", loId)
+			.where("e.userId", "=", session.userId)
+			.orderBy("e.id", "desc")
+			.limit(1)
+			.executeTakeFirstOrThrow();
+		const qData = await db
+			.selectFrom("evaluations as e")
+			.innerJoin("questions as q", "e.id", "q.evalId")
+			.innerJoin("answers as a", "q.id", "a.questionId")
+			.select([
+				"q.id as questionId",
+				"q.text as questionText",
+				"q.type",
+				"q.options",
+				"q.correctOption",
+				"a.id as answerId",
+				"a.answerText",
+				"a.selectedOption",
+				"a.isCorrect",
+				"a.score",
+				"a.feedback",
+			])
+			.where("e.id", "=", evl.evalId)
+			.where("e.userId", "=", session.userId)
+			.orderBy("q.id", "asc")
+			.execute();
 		const lo = {
-			id: evl.lo_id,
-			name: evl.lo_name,
+			id: evl.loId,
+			name: evl.loName,
 			lesson: evl.lesson,
 		};
 		const questions = qData.map((d) => ({
-			id: d.question_id ?? -1,
-			text: d.question_text,
+			id: d.questionId ?? -1,
+			text: d.questionText,
 			type: d.type,
 			options: d.options,
-			correctOption: d.correct_option,
-			answerId: d.answer_id,
+			correctOption: d.correctOption,
+			answerId: d.answerId,
 			answerText:
 				d.type === "short_answer"
-					? d.answer_text
-					: (d.options?.[d.selected_option ?? 0] ?? ""),
-			selectedOption: d.selected_option,
-			isCorrect: d.is_correct,
+					? d.answerText
+					: (d.options?.[d.selectedOption ?? 0] ?? ""),
+			selectedOption: d.selectedOption,
+			isCorrect: d.isCorrect,
 			score: d.score,
 			feedback: d.feedback,
 		}));

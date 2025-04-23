@@ -1,7 +1,6 @@
 import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
 import { createServerFn, useServerFn } from "@tanstack/react-start";
-import { sql } from "bun";
 import { marked } from "marked";
 import { useState } from "react";
 import { z } from "zod";
@@ -9,6 +8,7 @@ import AskQuestion from "../components/AskQuestion";
 import Layout from "../components/Layout";
 import { getSession } from "../lib/auth";
 import { loadSession } from "../lib/authClient";
+import db from "../lib/db/db";
 import getQuestions from "../lib/openai/getQuestion";
 import { loQueryOptions } from "../lib/queries";
 import answerQuestions from "../lib/serverFns/answerQuestions";
@@ -18,92 +18,110 @@ interface LOData {
 	name: string;
 	description: string;
 	lesson: string;
-	chapter_name: string;
-	chapter_num: number;
-	title_name: string;
+	chapterName: string;
+	chapterNum: number;
+	titleName: string;
+	hasGradedEvaluation?: boolean;
 }
 
 interface LOQuestion {
-	question_id: number | null;
-	question_text: string;
+	questionId: number | null;
+	questionText: string;
 	type: "short_answer" | "multiple_choice";
 	options: string[] | null;
-	correct_option: number | null;
-	answer_id: number | null;
-	answer_text: string | null;
-	selected_option: number | null;
-	is_correct: boolean | null;
+	correctOption: number | null;
+	answerId: number | null;
+	answerText: string | null;
+	selectedOption: number | null;
+	isCorrect: boolean | null;
 	score: number | null;
 	feedback: string | null;
 }
+
+const getLO = async (loId: number) => {
+	const evalLessonSubquery = db
+		.selectFrom("evaluations")
+		.select(["id", "loId", "lesson"])
+		.where("loId", "=", loId)
+		.where("gradedAt", "is not", null)
+		.orderBy("gradedAt", "desc")
+		.limit(1);
+
+	const loRows = await db
+		.selectFrom("learningObjectives as lo")
+		.leftJoin(evalLessonSubquery.as("l"), "lo.id", "l.loId")
+		.innerJoin("chapters as c", "lo.chapterId", "c.id")
+		.innerJoin("titles as t", "c.titleId", "t.id")
+		.select((eb) => [
+			"lo.id",
+			"lo.name",
+			"lo.description",
+			eb.fn.coalesce("l.lesson", "lo.initialLesson").as("lesson"),
+			"c.name as chapterName",
+			"c.num as chapterNum",
+			"t.name as titleName",
+			eb("l.id", "is not", null).as("hasGradedEvaluation"),
+		])
+		.where("lo.id", "=", loId)
+		.executeTakeFirst();
+
+	if (!loRows) throw new Error("loadLOQuestions: Learning objective not found");
+
+	return {
+		id: loRows.id,
+		chapterName: loRows.chapterName,
+		chapterNum: loRows.chapterNum,
+		titleName: loRows.titleName,
+		name: loRows.name,
+		description: loRows.description,
+		lesson: loRows.lesson,
+		hasGradedEvaluation: loRows.hasGradedEvaluation,
+	};
+};
+
 export const loadLOQuestions = createServerFn({ method: "GET" })
 	.validator((data: { loId: number }) => data.loId)
 	.handler(async ({ data: loId }) => {
 		const session = await getSession();
 		if (!session) throw new Error("No session found");
 
-		const loRows: LOData = await sql`
-		WITH eval_lesson AS (
-			SELECT id, lo_id, lesson FROM evaluations
-			WHERE lo_id = ${loId} AND lesson IS NOT NULL ORDER BY graded_at desc LIMIT 1
-		)
-		SELECT 
-			lo.id, name, description, COALESCE(l.lesson, initial_lesson) lesson,
-			c.name chapter_name, c.num chapter_num, t.name title_name	
-		FROM learning_objectives lo LEFT JOIN eval_lesson l ON lo.id = l.lo_id
-		JOIN chapters c ON lo.chapter_id = c.id
-		JOIN titles t ON c.title_id = t.id
-		WHERE lo.id = ${loId}`;
-		const data: LOQuestion[] = await sql`
-			WITH eval AS (SELECT MAX(id) id FROM evaluations WHERE lo_id = ${loId} AND user_id = ${session.userId})
-			SELECT 
-				q.id question_id, q.text question_text, q.type, q.options, q.correct_option,
-				a.id answer_id, a.answer_text, a.selected_option, a.is_correct, a.score, a.feedback
-			FROM questions q
-			JOIN evaluations e on q.eval_id = e.id AND e.id IN (SELECT id FROM eval)
-			LEFT JOIN answers a ON q.id = a.question_id
-			ORDER BY q.id ASC;
-		`;
+		const lo = await getLO(loId);
 
-		if (!data[0])
-			throw new Error("loadLOQuestions: Learning objective not found");
-		const lo = {
-			id: loRows[0].id,
-			chapterName: loRows[0].chapter_name,
-			chapterNum: loRows[0].chapter_num,
-			titleName: loRows[0].title_name,
-			name: loRows[0].name,
-			description: loRows[0].description,
-			lesson: loRows[0].lesson,
-			hasGradedEvaluation: loRows[0].has_graded_evaluation,
-		};
-		const questions = data[0].question_id
-			? data.map((d) => ({
-					id: d.question_id ?? -1,
-					text: d.question_text,
+		const evalSubquery = db
+			.selectFrom("evaluations")
+			.select(db.fn.max<number>("id").as("id"))
+			.where("loId", "=", loId)
+			.where("userId", "=", session.userId);
+
+		const data = await db
+			.selectFrom("questions as q")
+			.innerJoin("evaluations as e", (join) =>
+				join.onRef("q.evalId", "=", "e.id").on("e.id", "in", evalSubquery),
+			)
+			.select([
+				"q.id as questionId",
+				"q.text as questionText",
+				"q.type",
+				"q.options",
+				"q.correctOption",
+			])
+			.orderBy("q.id")
+			.execute();
+
+		if (data.length > 0 && data[0].questionId) {
+			return {
+				lo,
+				questions: data.map((d) => ({
+					id: d.questionId ?? -1,
+					text: d.questionText,
 					type: d.type,
 					options: d.options,
-					correctOption: d.correct_option,
-					answerId: d.answer_id,
-					answerText:
-						d.type === "short_answer"
-							? d.answer_text
-							: d.options?.[d.selected_option ?? 0],
-					selectedOption: d.selected_option,
-					isCorrect: d.is_correct,
-					score: d.score,
-					feedback: d.feedback,
-				}))
-			: (await getQuestions(loId)).map((q) => ({
-					...q,
-					answerId: null,
-					answerText: null,
-					selectedOption: null,
-					isCorrect: null,
-					score: null,
-					feedback: null,
-				}));
-		return { questions, lo };
+					correctOption: d.correctOption,
+				})),
+			};
+		}
+
+		return { lo, questions: await getQuestions(loId) };
 	});
 
 const loQuestionsQueryOptions = (loId: number) => ({

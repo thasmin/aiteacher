@@ -21,6 +21,7 @@
 		"dompurify": "^3.2.5",
 		"jsdom": "^26.1.0",
 		"kysely": "^0.28.1",
+		"kysely-codegen": "^0.18.3",
 		"marked": "^15.0.8",
 		"nodemailer": "^6.10.1",
 		"openai": "^4.95.0",

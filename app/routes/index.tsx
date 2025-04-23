@@ -2,43 +2,43 @@ import * as Progress from "@radix-ui/react-progress";
 import { useQuery } from "@tanstack/react-query";
 import { Link, createFileRoute, redirect } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
-import { sql } from "bun";
 import clsx from "clsx";
 import { useState } from "react";
 import Layout from "../components/Layout";
 import Paywall from "../components/Paywall";
 import { getSession } from "../lib/auth";
 import { loadSession } from "../lib/authClient";
+import db from "../lib/db/db";
 import { titleQueryOptions } from "../lib/queries";
 
-interface AssessmentData {
-	chapter_id: number;
-	chapter_name: string;
-	chapter_num: number;
-	score: number;
-	has_access: boolean;
-}
 const loadIndexAssessments = createServerFn({ method: "GET" }).handler(
 	async () => {
 		const session = await getSession();
 		if (!session) return [];
 		// TODO: properly choose a title id
 		const titleId = session.titleId ?? 1;
-		const assessments: AssessmentData[] = await sql`
-		SELECT c.id chapter_id, c.name chapter_name, c.num chapter_num, cs.score, acc.has_access
-		FROM chapters c
-			LEFT JOIN chapter_scores cs ON c.id = cs.chapter_id AND cs.user_id = ${session.userId}
-			JOIN has_access acc ON acc.chapter_id = c.id AND acc.user_id = ${session.userId}
-		WHERE c.title_id = ${titleId}
-	  ORDER BY c.num
-	`;
-		return assessments.map((a) => ({
-			chapterId: a.chapter_id,
-			chapterName: a.chapter_name,
-			chapterNum: a.chapter_num,
-			score: a.score ? +a.score : null,
-			hasAccess: a.has_access,
-		}));
+		return db
+			.selectFrom("chapters as c")
+			.leftJoin("chapterScores as cs", (join) =>
+				join
+					.onRef("c.id", "=", "cs.chapterId")
+					.on("cs.userId", "=", session.userId),
+			)
+			.innerJoin("hasAccess as acc", (join) =>
+				join
+					.onRef("c.id", "=", "acc.chapterId")
+					.on("acc.userId", "=", session.userId),
+			)
+			.select((fn) => [
+				"id as chapterId",
+				"name as chapterName",
+				"num as chapterNum",
+				"score",
+				"hasAccess",
+			])
+			.where("titleId", "=", titleId)
+			.orderBy("c.num")
+			.execute();
 	},
 );
 
@@ -62,14 +62,14 @@ export const Route = createFileRoute("/")({
 
 function Home() {
 	const { session } = Route.useLoaderData();
-	const titleQuery = useQuery(titleQueryOptions(session?.titleId));
+	const titleQuery = useQuery(titleQueryOptions(session?.titleId ?? 1));
 	const assessmentsQuery = useQuery(assessemntsQueryOptions(session?.titleId));
 
 	const [showPaywall, setShowPaywall] = useState(false);
 
 	const progressMax = (assessmentsQuery.data?.length ?? 0) * 100;
 	const progressValue = (assessmentsQuery.data ?? [])
-		.map((a) => a.score ?? 0)
+		.map((a) => (a.score ? +a.score : 0))
 		.reduce((a, b) => a + b, 0);
 
 	if (!session) return null;
@@ -105,13 +105,14 @@ function Home() {
 
 			<div className="flex flex-col gap-2">
 				{assessmentsQuery.data?.map((chapter) => {
-					const color = !chapter.score
+					const score = chapter.score ? +chapter.score : null;
+					const color = !score
 						? "gray"
-						: chapter.score >= 90
+						: score >= 90
 							? "green"
-							: chapter.score >= 80
+							: score >= 80
 								? "blue"
-								: chapter.score >= 70
+								: score >= 70
 									? "amber"
 									: "orange";
 					return (
@@ -143,7 +144,7 @@ function Home() {
 									</span>
 									<div className="grow">
 										<Progress.Root
-											value={chapter.score}
+											value={+chapter.score}
 											className="bg-gray-200 h-4 rounded-full overflow-hidden"
 										>
 											<Progress.Indicator
@@ -156,7 +157,7 @@ function Home() {
 													color === "gray" && "bg-gray-300",
 												)}
 												style={{
-													transform: `translateX(-${100 - chapter.score}%)`,
+													transform: `translateX(-${100 - +chapter.score}%)`,
 												}}
 											/>
 										</Progress.Root>

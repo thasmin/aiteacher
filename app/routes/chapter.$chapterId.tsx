@@ -1,47 +1,69 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { Navigate, createFileRoute, redirect } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
-import { sql } from "bun";
 import { Suspense } from "react";
 import { z } from "zod";
 import Layout from "../components/Layout";
 import LoList from "../components/loList";
 import { getSession } from "../lib/auth";
+import db from "../lib/db/db";
 import { chapterQueryOptions } from "../lib/queries";
 
 interface IndexData {
-	lo_id: number;
-	lo_name: string;
-	lo_description: string;
+	loId: number;
+	loName: string;
+	loDescription: string;
 	score: number | null;
-	has_access: boolean;
+	hasAccess: boolean;
 }
 const loadLOs = createServerFn({ method: "GET" })
 	.validator(z.object({ chapterId: z.number() }))
 	.handler(async (ctx) => {
 		const session = await getSession();
 		if (!session) return { status: "no-session", los: [] };
-		const data: IndexData[] = await sql`
-	WITH evals AS (
-		SELECT DISTINCT ON (lo_id) id, lo_id, score
-		FROM evaluations WHERE user_id = ${session.userId} ORDER BY lo_id, id DESC
-	)
-  SELECT lo.id lo_id, lo.name lo_name, lo.description lo_description, e.score, ha.has_access
-    FROM chapters c
-    JOIN learning_objectives lo on lo.chapter_id = c.id AND lo.user_id = ${session.userId}
-		JOIN has_access ha ON ha.chapter_id = c.id AND ha.user_id = ${session.userId}
-		LEFT JOIN evals e ON e.lo_id = lo.id
-    WHERE c.id = ${ctx.data.chapterId}
-    ORDER BY lo.id, e.id DESC`;
+
+		// First get the most recent evaluations for each learning objective
+		const evalsSubquery = db
+			.selectFrom("evaluations")
+			.select(["id", "loId", "score"])
+			.where("userId", "=", session.userId)
+			.orderBy("loId")
+			.orderBy("id", "desc")
+			.distinctOn("loId");
+
+		const data = await db
+			.selectFrom("chapters as c")
+			.innerJoin("learningObjectives as lo", (join) =>
+				join
+					.onRef("lo.chapterId", "=", "c.id")
+					.on("lo.userId", "=", session.userId),
+			)
+			.innerJoin("hasAccess as ha", (join) =>
+				join
+					.onRef("ha.chapterId", "=", "c.id")
+					.on("ha.userId", "=", session.userId),
+			)
+			.leftJoin(evalsSubquery.as("e"), "e.loId", "lo.id")
+			.select([
+				"lo.id as loId",
+				"lo.name as loName",
+				"lo.description as loDescription",
+				"e.score",
+				"ha.hasAccess",
+			])
+			.where("c.id", "=", ctx.data.chapterId)
+			.orderBy("lo.id")
+			.orderBy("e.id", "desc")
+			.execute();
 		if (!data[0]) return { status: "needs-assessment" };
-		if (!data[0].has_access) return { status: "no-access" };
+		if (!data[0].hasAccess) return { status: "no-access" };
 		return {
 			status: "success",
 			los: data.map((d) => ({
-				id: d.lo_id,
+				id: d.loId,
 				chapterId: ctx.data.chapterId,
-				name: d.lo_name,
-				description: d.lo_description,
+				name: d.loName,
+				description: d.loDescription,
 				score: d.score,
 			})),
 		};

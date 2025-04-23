@@ -2,11 +2,9 @@ import { getHeaders } from "@tanstack/react-start/server";
 import { betterAuth } from "better-auth";
 import { magicLink } from "better-auth/plugins";
 import { reactStartCookies } from "better-auth/react-start";
-import { sql } from "bun";
-import { PostgresDialect } from "kysely";
 import nodemailer from "nodemailer";
 import type SMTPConnection from "nodemailer/lib/smtp-connection";
-import { Pool } from "pg";
+import db, { dialect } from "./db/db";
 import { isUserSubscribed, syncUserSubscriptions } from "./stripe";
 
 const transporter = nodemailer.createTransport({
@@ -31,12 +29,7 @@ const facebook =
 
 export const auth = betterAuth({
 	appName: "AI Teacher",
-	database: {
-		type: "postgres",
-		dialect: new PostgresDialect({
-			pool: new Pool({ connectionString: process.env.POSTGRES_URL }),
-		}),
-	},
+	database: { type: "postgres", dialect },
 	session: {
 		modelName: "sessions",
 		additionalFields: {
@@ -70,18 +63,19 @@ export const auth = betterAuth({
 		}),
 		reactStartCookies(),
 	],
-	socialProviders: {
-		google,
-		facebook,
-	},
+	socialProviders: { google, facebook },
 	databaseHooks: {
 		session: {
 			create: {
 				after: async (session) => {
-					const user: { stripe_customer_id: string | null }[] =
-						await sql`SELECT stripe_customer_id FROM users WHERE id = ${session.userId}`;
-					if (!user[0]?.stripe_customer_id) return;
-					syncUserSubscriptions(session.userId, user[0].stripe_customer_id);
+					const stripeCustomerId = await db
+						.selectFrom("users")
+						.select("stripeCustomerId")
+						.where("id", "=", session.userId)
+						.executeTakeFirst()
+						.then((r) => r?.stripeCustomerId);
+					if (!stripeCustomerId) return;
+					syncUserSubscriptions(session.userId, stripeCustomerId);
 				},
 			},
 		},
@@ -107,5 +101,3 @@ export const getSession = async () => {
 	const headers = getHeaders() as unknown as Headers;
 	return toUser(await auth.api.getSession({ headers }));
 };
-
-export const getUserId = () => getSession().then((session) => session?.userId);

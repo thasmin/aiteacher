@@ -1,5 +1,5 @@
-import { sql } from "bun";
 import { getSession } from "../auth";
+import db from "./db";
 
 export interface GetFlashcards {
 	flashcardId: number;
@@ -9,13 +9,20 @@ export interface GetFlashcards {
 }
 
 export async function getDBFlashcards(answerId: number) {
-	const result: GetFlashcards[] = await sql`
-		SELECT a.id answer_id, f.id flashcard_id, f.answer_id, f.front, f.back
-		FROM answers a
-		JOIN flashcards f ON a.id = f.answer_id
-		WHERE a.id = ${answerId}
-	`;
-	return result;
+	const result = await db
+		.selectFrom("answers as a")
+		.innerJoin("flashcards as f", "a.id", "f.answerId")
+		.select([
+			"a.id as answerId",
+			"f.id as flashcardId",
+			"f.answerId",
+			"f.front",
+			"f.back",
+		])
+		.where("a.id", "=", answerId)
+		.execute();
+
+	return result as unknown as GetFlashcards[];
 }
 
 export async function updateDBFlashcards(
@@ -27,12 +34,25 @@ export async function updateDBFlashcards(
 		console.error("cannot get flashcards: No session found");
 		return { answer: null, flashcards: [] };
 	}
-	await sql.begin(async (tx) => {
-		await tx`DELETE FROM flashcards WHERE answer_id = ${answerId}`;
-		for (const flashcard of flashcards) {
-			await tx`
-				INSERT INTO flashcards(answer_id, user_id, front, back)
-				VALUES(${answerId}, ${session.userId}, ${flashcard.front}, ${flashcard.back})`;
+
+	await db.transaction().execute(async (trx) => {
+		await trx
+			.deleteFrom("flashcards")
+			.where("answerId", "=", answerId)
+			.execute();
+
+		if (flashcards.length > 0) {
+			await trx
+				.insertInto("flashcards")
+				.values(
+					flashcards.map((flashcard) => ({
+						answerId,
+						userId: session.userId,
+						front: flashcard.front,
+						back: flashcard.back,
+					})),
+				)
+				.execute();
 		}
 	});
 }

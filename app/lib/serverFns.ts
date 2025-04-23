@@ -2,23 +2,18 @@ import { createServerFn, json } from "@tanstack/react-start";
 import { sql } from "bun";
 import { z } from "zod";
 import { getSession } from "./auth";
+import db from "./db/db";
 import getFlashcards from "./openai/getFlashcards";
 import getQuestions, { type Question } from "./openai/getQuestion";
-
-interface TitleData {
-	id: number;
-	name: string;
-}
 
 export const loadTitle = createServerFn({ method: "GET" })
 	.validator((titleId: number) => titleId)
 	.handler(async (ctx) => {
-		const titleData: TitleData[] = await sql`
-		SELECT t.id id, t.name name FROM titles t WHERE c.id = ${ctx.data}
-		`;
-		if (!titleData[0])
-			throw new Error("error loading title: No title data found");
-		return titleData[0];
+		return db
+			.selectFrom("titles")
+			.select(["id", "name"])
+			.where("id", "=", ctx.data)
+			.executeTakeFirstOrThrow();
 	});
 
 interface ChapterData {
