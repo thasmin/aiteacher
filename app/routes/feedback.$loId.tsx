@@ -2,13 +2,14 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { Link, createFileRoute, redirect } from "@tanstack/react-router";
 import { z } from "zod";
 import Layout from "../components/Layout";
+import { numericIdSchema } from "../lib/apiHelpers";
 import { titleQueryOptions } from "../lib/queries";
 import loadLOAnswers from "../lib/serverFns/loadLOAnswers";
 
 const qsSchema = z.object({ loId: z.number() });
 export const Route = createFileRoute("/feedback/$loId")({
 	component: RouteComponent,
-	params: z.object({ loId: z.string().regex(/^\d+$/).transform(Number) }),
+	params: z.object({ loId: numericIdSchema }),
 	loader: async ({ context: { queryClient, session }, params: { loId } }) => {
 		if (!session) throw redirect({ href: "/login" });
 		const titleId = session.titleId ?? 1;

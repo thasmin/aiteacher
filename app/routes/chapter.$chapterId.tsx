@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { z } from "zod";
 import Layout from "../components/Layout";
 import LoList from "../components/loList";
+import { numericIdSchema } from "../lib/apiHelpers";
 import { getSession } from "../lib/auth";
 import db from "../lib/db/db";
 import { chapterQueryOptions } from "../lib/queries";
@@ -77,7 +78,7 @@ const losQueryOptions = (chapterId?: number) => ({
 
 export const Route = createFileRoute("/chapter/$chapterId")({
 	component: RouteComponent,
-	params: z.object({ chapterId: z.string().regex(/^\d+$/).transform(Number) }),
+	params: z.object({ chapterId: numericIdSchema }),
 	loader: async ({
 		context: { queryClient, session },
 		params: { chapterId },

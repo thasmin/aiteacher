@@ -9,6 +9,7 @@ import { Suspense, useState } from "react";
 import { z } from "zod";
 import Layout from "../components/Layout";
 import Paywall from "../components/Paywall";
+import { numericIdSchema } from "../lib/apiHelpers";
 import { getSession } from "../lib/auth";
 import db from "../lib/db/db";
 import createChapterAssessment from "../lib/openai/generateChapterAssessment";
@@ -78,7 +79,7 @@ const gradeAnswerFn = createServerFn({ method: "POST" })
 
 export const Route = createFileRoute("/assessment/$chapterId")({
 	component: RouteComponent,
-	params: z.object({ chapterId: z.string().regex(/^\d+$/).transform(Number) }),
+	params: z.object({ chapterId: numericIdSchema }),
 	loader: async ({
 		context: { queryClient, session },
 		params: { chapterId },

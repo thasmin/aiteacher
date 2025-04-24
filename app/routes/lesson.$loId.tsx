@@ -6,6 +6,7 @@ import { useState } from "react";
 import { z } from "zod";
 import AskQuestion from "../components/AskQuestion";
 import Layout from "../components/Layout";
+import { numericIdSchema } from "../lib/apiHelpers";
 import { getSession } from "../lib/auth";
 import { loadSession } from "../lib/authClient";
 import db from "../lib/db/db";
@@ -131,7 +132,7 @@ const loQuestionsQueryOptions = (loId: number) => ({
 
 export const Route = createFileRoute("/lesson/$loId")({
 	component: RouteComponent,
-	params: z.object({ loId: z.string().regex(/^\d+$/).transform(Number) }),
+	params: z.object({ loId: numericIdSchema }),
 	loader: async ({ context: { queryClient }, params: { loId } }) => {
 		if (!loadSession()) throw redirect({ href: "/login" });
 		await queryClient.ensureQueryData(loQueryOptions(loId));

@@ -5,6 +5,11 @@ type JsonReturnType<T> = ReturnType<typeof json>;
 type Success<T> = { success: true; error: never; data: T };
 type Error = { success: never; error: string };
 
+export const numericIdSchema = z.string().regex(/^\d+$/).transform(Number);
+export function idSchema<T extends string>(key: T) {
+	return z.object({ [key]: z.string().regex(/^\d+$/).transform(Number) });
+}
+
 export async function handleApiGet<
 	T extends ZodTypeAny,
 	U extends Success<unknown> | Error,
