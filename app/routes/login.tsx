@@ -58,8 +58,6 @@ function RouteComponent() {
 			>
 				Login with Email
 			</button>
-
-			<pre>{JSON.stringify(sessionQuery.data, null, 2)}</pre>
 		</Layout>
 	);
 }
