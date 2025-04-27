@@ -1,3 +1,4 @@
+import { expo } from "@better-auth/expo";
 import { getHeaders } from "@tanstack/react-start/server";
 import { betterAuth } from "better-auth";
 import { magicLink } from "better-auth/plugins";
@@ -50,6 +51,7 @@ export const auth = betterAuth({
 		},
 	},
 	plugins: [
+		expo(),
 		magicLink({
 			sendMagicLink: async ({ email, url, token }) => {
 				await transporter.sendMail({
@@ -63,6 +65,7 @@ export const auth = betterAuth({
 		}),
 		reactStartCookies(),
 	],
+	trustedOrigins: ["aiteacher://", "localhost:7334"],
 	socialProviders: { google, facebook },
 	databaseHooks: {
 		session: {
