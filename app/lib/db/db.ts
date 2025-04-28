@@ -1,9 +1,9 @@
 import { CamelCasePlugin, Kysely, PostgresDialect } from "kysely";
-import { Pool } from "pg";
+import pg from "pg";
 import type { DB } from "./types";
 
 export const dialect = new PostgresDialect({
-	pool: new Pool({ connectionString: process.env.POSTGRES_URL }),
+	pool: new pg.Pool({ connectionString: process.env.POSTGRES_URL }),
 });
 
 export default new Kysely<DB>({

@@ -5,7 +5,6 @@ import { authClient, useSessionQuery } from "../lib/authClient";
 
 export const Route = createFileRoute("/login")({
 	component: RouteComponent,
-	beforeLoad: () => {},
 	loader: async ({ context: { session } }) => {
 		if (session) throw redirect({ href: "/" });
 	},
