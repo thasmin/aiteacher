@@ -8,8 +8,8 @@ import Layout from "../components/Layout";
 import Paywall from "../components/Paywall";
 import { getSession } from "../lib/auth";
 import { loadSession } from "../lib/authClient";
-import db from "../lib/db/db";
 import { titleQueryOptions } from "../lib/queries";
+import { getTitleAssessments } from "../lib/shared/titles";
 
 const loadIndexAssessments = createServerFn({ method: "GET" }).handler(
 	async () => {
@@ -17,28 +17,7 @@ const loadIndexAssessments = createServerFn({ method: "GET" }).handler(
 		if (!session) return [];
 		// TODO: properly choose a title id
 		const titleId = session.titleId ?? 1;
-		return db
-			.selectFrom("chapters as c")
-			.leftJoin("chapterScores as cs", (join) =>
-				join
-					.onRef("c.id", "=", "cs.chapterId")
-					.on("cs.userId", "=", session.userId),
-			)
-			.innerJoin("hasAccess as acc", (join) =>
-				join
-					.onRef("c.id", "=", "acc.chapterId")
-					.on("acc.userId", "=", session.userId),
-			)
-			.select((fn) => [
-				"id as chapterId",
-				"name as chapterName",
-				"num as chapterNum",
-				"score",
-				"hasAccess",
-			])
-			.where("titleId", "=", titleId)
-			.orderBy("c.num")
-			.execute();
+		return getTitleAssessments(titleId);
 	},
 );
 
