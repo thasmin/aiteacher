@@ -65,7 +65,11 @@ export const auth = betterAuth({
 		}),
 		reactStartCookies(),
 	],
-	trustedOrigins: ["aiteacher://", "http://localhost:7334"],
+	trustedOrigins: [
+		"aiteacher://",
+		"http://localhost:7334",
+		"exp://192.168.4.188:8081",
+	],
 	socialProviders: { google, facebook },
 	databaseHooks: {
 		session: {
