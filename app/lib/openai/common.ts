@@ -1,6 +1,7 @@
 import OpenAI from "openai";
 import { zodResponseFormat } from "openai/helpers/zod.mjs";
 import type { z } from "zod";
+import { getSession } from "../auth";
 import db from "../db/db";
 
 if (!process.env.REQUESTY_API_KEY) throw new Error("Missing REQUESTY_API_KEY");
@@ -27,13 +28,22 @@ export async function callOpenAI<T>(
 ) {
 	if (!provider)
 		throw new Error("Missing LLM provider in environment variables");
+	const session = await getSession();
 	const start = new Date();
-	const completion = await provider.chat.completions.create({
-		model,
-		messages: [{ role: "user", content: prompt }],
-		response_format: zodResponseFormat(responseType, "x"),
-		temperature: 0.5,
-	});
+	const completion = await provider.chat.completions.create(
+		{
+			model,
+			messages: [{ role: "user", content: prompt }],
+			response_format: zodResponseFormat(responseType, "x"),
+			temperature: 0.5,
+		},
+		{
+			headers: {
+				"Helicone-Session-Id": session?.id,
+				"Helicone-Session-Path": context.queryKey.join("/"),
+			},
+		},
+	);
 	const message = completion.choices[0].message;
 	const end = new Date();
 
@@ -59,12 +69,21 @@ export async function callOpenAI<T>(
 export async function callOpenAIUnparsed<T>(prompt: string, context: Context) {
 	if (!provider)
 		throw new Error("Missing LLM provider in environment variables");
+	const session = await getSession();
 	const start = new Date();
-	const completion = await provider.chat.completions.create({
-		model: "gpt-4.1-mini",
-		messages: [{ role: "user", content: prompt }],
-		temperature: 0.5,
-	});
+	const completion = await provider.chat.completions.create(
+		{
+			model: "gpt-4.1-mini",
+			messages: [{ role: "user", content: prompt }],
+			temperature: 0.5,
+		},
+		{
+			headers: {
+				"Helicone-Session-Id": session?.id,
+				"Helicone-Session-Path": context.queryKey.join("/"),
+			},
+		},
+	);
 	const message = completion.choices[0].message;
 	const end = new Date();
 
