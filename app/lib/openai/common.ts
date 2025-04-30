@@ -3,35 +3,17 @@ import { zodResponseFormat } from "openai/helpers/zod.mjs";
 import type { z } from "zod";
 import db from "../db/db";
 
-const llmProvider = process.env.LLM_PROVIDER;
-if (!llmProvider)
-	throw new Error("Missing LLM provider in environment variables");
-if (llmProvider !== "requesty" && llmProvider !== "openai") {
-	throw new Error("LLM provider must be either 'requesty' or 'openai'");
-}
-
-let provider: OpenAI | null = null;
-let model = "";
-if (llmProvider === "openai") {
-	if (!process.env.OPENAI_API_KEY) throw new Error("Missing OpenAI API Key");
-	if (!process.env.OPENAI_PROJECT) throw new Error("Missing OpenAI project");
-	provider = new OpenAI({
-		project: process.env.OPENAI_PROJECT,
-		apiKey: process.env.OPENAI_API_KEY,
-	});
-	model = process.env.OPENAI_MODEL || "gpt-4.1-mini";
-}
-if (llmProvider === "requesty") {
-	if (!process.env.REQUESTY_API_KEY)
-		throw new Error("Missing Requesty API Key");
-	provider = new OpenAI({
-		apiKey: process.env.REQUESTY_API_KEY,
-		baseURL: "https://router.requesty.ai/v1",
-		defaultHeaders: { Authorization: `Bearer ${process.env.REQUESTY_API_KEY}` },
-	});
-	model = process.env.REQUESTY_MODEL || "gpt-4.1-mini";
-}
-if (!provider) throw new Error("Missing LLM provider in environment variables");
+if (!process.env.REQUESTY_API_KEY) throw new Error("Missing REQUESTY_API_KEY");
+if (!process.env.HELICONE_API_KEY) throw new Error("Missing HELICONE_API_KEY");
+const provider = new OpenAI({
+	apiKey: process.env.REQUESTY_API_KEY,
+	baseURL: "https://gateway.helicone.ai/v1",
+	defaultHeaders: {
+		"Helicone-Auth": `Bearer ${process.env.HELICONE_API_KEY}`,
+		"Helicone-Target-Url": "https://router.requesty.ai/v1",
+	},
+});
+const model = process.env.LLM_MODEL || "gpt-4.1-mini";
 
 interface Context {
 	userId: string;
@@ -89,7 +71,7 @@ export async function callOpenAIUnparsed<T>(prompt: string, context: Context) {
 	await db
 		.insertInto("llmApicallLog")
 		.values({
-			provider: llmProvider ?? "unknown",
+			provider: process.env.LLM_MODEL ?? "unknown",
 			model,
 			startAt: start,
 			endAt: end,
