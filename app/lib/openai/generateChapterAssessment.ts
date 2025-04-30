@@ -1,25 +1,28 @@
+import { Latitude } from "@latitude-data/sdk";
 import { z } from "zod";
+import { numericIdSchema } from "../apiHelpers";
 import { getSession } from "../auth";
 import db from "../db/db";
-import { callOpenAI } from "./common";
 
-interface Chapter {
-	chapterNum: number;
-	chapterName: string;
-	question: string;
-	titleId: number;
-	titleName: string;
-	author: string;
-}
-
-interface QuestionData {
-	chapterId: number;
-	question: string;
-	answerId: number;
-	answerText: string;
+interface Response {
 	score: number;
-	feedback: string;
+	learningObjectives: {
+		name: string;
+		description: string;
+		score: number;
+		initialLesson: string;
+	}[];
 }
+
+const env = z
+	.object({
+		LATITUDE_API_KEY: z.string(),
+		LATITUDE_PROJECT_ID: numericIdSchema,
+	})
+	.parse(process.env);
+const latitude = new Latitude(env.LATITUDE_API_KEY, {
+	projectId: env.LATITUDE_PROJECT_ID,
+});
 
 export default async function createChapterAssessment(
 	chapterId: number,
@@ -43,48 +46,27 @@ export default async function createChapterAssessment(
 	if (chapters.length === 0)
 		throw new Error("createChapterAssessment: No chapter found");
 	const chapter = chapters[0];
-
-	const content = [
-		`A student is studying from a book to take a final exam on ${chapter.titleName} by ${chapter.author}.`,
-		`They are studying chapter ${chapter.chapterNum} called ${chapter.chapterName}.`,
-		`To gauge how much they know about this chapter, they are asked the question: "${chapter.question}".`,
-		`Their answer is: ${answer}`,
-		"Please grade their answer using a score between 60 and 100, and identify learning objectives for their future studies.",
-		"The learning objectives should be distinct and actionable. They should be specific to the chapter and the student's knowledge.",
-		"Each learning objective should be given a score from 60 to 100 indicating how much the student already understands based on their answer.",
-		"When the student masters all of the learning objectives, they should be able to get all of the final exam questions on this chapter's topic correctly.",
-		"Assume the student will be motivated to master the learning objectives, and be respectful of their time by minimizing the number of learning objectives and the amount of content they cover.",
-		"For each learning objective, please create a lesson with the information that the student needs to master the learning objective.",
-		"Please start the lesson by identifying what the student got wrong ",
-		"and proceed with the information necessary for the fully learn the learning objective.",
-		"The student can only read markdown-formatted text. Do not include next steps in the lesson.",
-	].join("\n");
-
-	const responseType = z.object({
-		score: z.number(),
-		learningObjectives: z.array(
-			z.object({
-				name: z.string(),
-				description: z.string(),
-				score: z.number(),
-				initialLesson: z.string(),
-			}),
-		),
+	const result = await latitude.prompts.run("create-chapter-assessment", {
+		parameters: {
+			titleName: chapter.titleName,
+			chapterName: chapter.chapterName,
+			question: chapter.question,
+			answer: answer,
+		},
 	});
-	const parsed = await callOpenAI(content, responseType, {
-		userId: session.userId,
-		queryKey: ["createChapterAssessment", chapterId],
-	});
-	// Use a transaction
+
+	const parsed =
+		result?.response.streamType === "object"
+			? (result.response.object as Response)
+			: null;
+	if (!parsed)
+		throw new Error("createChapterAssessment: No response from Latitude");
 	await db.transaction().execute(async (trx) => {
-		// Delete existing chapter assessments
 		await trx
 			.deleteFrom("chapterAssessments")
 			.where("chapterId", "=", chapterId)
 			.where("userId", "=", session.userId)
 			.execute();
-
-		// Insert new chapter assessment
 		await trx
 			.insertInto("chapterAssessments")
 			.values({
@@ -94,8 +76,11 @@ export default async function createChapterAssessment(
 				score: parsed.score,
 			})
 			.execute();
-
-		// Insert learning objectives
+		await trx
+			.deleteFrom("learningObjectives")
+			.where("chapterId", "=", chapterId)
+			.where("userId", "=", session.userId)
+			.execute();
 		for (let i = 0; i < parsed.learningObjectives.length; i++) {
 			const lo = parsed.learningObjectives[i];
 			await trx
