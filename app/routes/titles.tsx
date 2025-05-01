@@ -1,13 +1,14 @@
 import {
 	useMutation,
-	useQuery,
 	useQueryClient,
 	useSuspenseQuery,
 } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute } from "@tanstack/react-router";
 import { createServerFn, useServerFn } from "@tanstack/react-start";
-import { useEffect } from "react";
+import clsx from "clsx";
+import { useEffect, useState } from "react";
 import { z } from "zod";
+import Folder from "../components/Folder";
 import Layout from "../components/Layout";
 import db from "../lib/db/db";
 import {
@@ -140,82 +141,64 @@ function RouteComponent() {
 		}).format(price);
 	};
 
+	const [hoveredCard, setHoveredCard] = useState(-1);
+	// these need to be literals so tailwindcss can pick them up
+	const translateClassNames = [
+		"translate-x-2",
+		"translate-x-4",
+		"translate-x-6",
+		"translate-x-8",
+		"translate-x-10",
+		"translate-x-12",
+		"translate-x-14",
+		"translate-x-16",
+	];
+
 	return (
 		<Layout>
-			<h1 className="text-2xl font-bold mb-6">Available Titles</h1>
-			<div className="space-y-8">
-				{titlesQuery.data.map((title) => {
-					const { data: purchaseStatus } = useQuery({
-						queryKey: ["titlePurchase", title.id],
-						queryFn: async () => {
-							if (!session) return { purchased: false };
-
-							const [purchaseCheck, priceDetails] = await Promise.all([
-								checkPurchaseServerFn({ data: { titleId: title.id } }),
-								getTitlePurchaseDetailsServerFn({
-									data: { titleId: title.id },
-								}),
-							]);
-
-							return {
-								purchased: purchaseCheck.purchased,
-								subscription: purchaseCheck.subscription,
-								price: priceDetails.title?.price,
-								currency: priceDetails.title?.currency,
-							};
-						},
-						enabled: !!session,
-					});
-
-					return (
-						<div key={title.id} className="border rounded-lg p-4 shadow-sm">
-							<div className="flex justify-between items-start mb-4 gap-6">
-								<h2 className="text-xl font-semibold">{title.name}</h2>
-								<div>
-									{!purchaseStatus ? (
-										<span className="text-gray-500">Loading...</span>
-									) : purchaseStatus.purchased ? (
-										<span className="bg-green-100 text-green-800 px-2 py-1 rounded text-sm">
-											{purchaseStatus.subscription
-												? "Included in Subscription"
-												: "Purchased"}
-										</span>
-									) : (
-										<div className="flex flex-col items-end">
-											<span className="font-medium mb-1">
-												{formatPrice(
-													purchaseStatus.price,
-													purchaseStatus.currency,
-												)}
-											</span>
-											<button
-												type="button"
-												className="bg-blue-500 hover:bg-blue-600 text-white px-3 py-1 rounded text-sm"
-												onClick={() => purchaseTitle(title.id)}
-												disabled={isPurchasing}
-											>
-												{isPurchasing ? "Processing..." : "Purchase"}
-											</button>
-										</div>
-									)}
+			<div className="w-dvw lg:w-4xl">
+				<h1 className="text-2xl font-bold mb-6">Available Titles</h1>
+				<div className="flex flex-wrap gap-4 mb-10">
+					{titlesQuery.data.map((title) => (
+						<Link
+							to="/title/$titleId"
+							params={{ titleId: title.id }}
+							key={title.id}
+							className="w-[200px] h-[300px] relative flex flex-col justify-end isolate"
+							onMouseEnter={() => setHoveredCard(title.id)}
+							onMouseLeave={() => setHoveredCard(-1)}
+							viewTransition
+						>
+							<div className="absolute inset-2">
+								<div className="relative w-full h-full isolate">
+									{title.chapters.map((_, index) => (
+										<div
+											key={index}
+											className={clsx(
+												"absolute rounded-2xl bg-white w-full h-full transition-all",
+												{
+													[translateClassNames[index < 8 ? index : 7]]:
+														hoveredCard === title.id,
+													"shadow-folderpaper": hoveredCard === title.id,
+												},
+											)}
+											style={{
+												zIndex: 10 - index,
+												viewTransitionName: `chapter-${index}`,
+											}}
+										/>
+									))}
 								</div>
 							</div>
-							<p className="text-gray-600 mb-2">Author: {title.author}</p>
-							<div className="mt-4">
-								<h3 className="font-medium mb-2">Chapters:</h3>
-								<ul className="ml-5 space-y-2">
-									{title.chapters.map((chapter) => (
-										<li key={chapter.id} className="flex gap-2 items-center">
-											<span className="text-gray-700">
-												{chapter.num}. {chapter.name}
-											</span>
-										</li>
-									))}
-								</ul>
-							</div>
-						</div>
-					);
-				})}
+							<Folder
+								viewTransitionName="folder"
+								colorClassName="fill-[#F0FFD1]"
+								label={title.name}
+								tag="Category tag"
+							/>
+						</Link>
+					))}
+				</div>
 			</div>
 		</Layout>
 	);

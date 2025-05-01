@@ -83,13 +83,13 @@ interface Props {
 }
 const Layout = ({ children }: Props) => {
 	return (
-		<div className="flex flex-col min-h-screen">
+		<div className="flex flex-col min-h-screen bg-[#D9D9D9]">
 			<header className="flex items-center justify-between p-4">
 				<Link to="/">
 					<h1 className="text-3xl font-bold">AI Teacher</h1>
 				</Link>
 				<nav className="flex items-center gap-4">
-					<Link to="/titles" className="border rounded p-1">
+					<Link to="/titles" className="border rounded p-1" viewTransition>
 						Titles
 					</Link>
 					<Suspense fallback={<div>Loading...</div>}>
@@ -97,7 +97,7 @@ const Layout = ({ children }: Props) => {
 					</Suspense>
 				</nav>
 			</header>
-			<main className="p-4 flex-1 max-w-4xl mx-auto">{children}</main>
+			<main className="p-4 flex-1 max-w-6xl mx-auto">{children}</main>
 			<footer className="p-4">
 				<p>Copyright © 2025 Axelby</p>
 			</footer>
