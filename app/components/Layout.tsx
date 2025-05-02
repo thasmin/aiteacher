@@ -2,7 +2,11 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { Suspense } from "react";
-import { authClient, useSessionSuspenseQuery } from "../lib/authClient";
+import {
+	authClient,
+	useSessionQuery,
+	useSessionSuspenseQuery,
+} from "../lib/authClient";
 import {
 	createBillingPortalUrl,
 	loadSubscriptionUrl,
@@ -82,10 +86,15 @@ interface Props {
 	children: React.ReactNode;
 }
 const Layout = ({ children }: Props) => {
+	const session = useSessionQuery();
 	return (
 		<div className="flex flex-col min-h-screen bg-[#D9D9D9]">
 			<header className="flex items-center justify-between p-4">
-				<Link to="/">
+				<Link
+					to="/title/$titleId"
+					params={{ titleId: session.data?.titleId ?? 1 }}
+					viewTransition
+				>
 					<h1 className="text-3xl font-bold">AI Teacher</h1>
 				</Link>
 				<nav className="flex items-center gap-4">

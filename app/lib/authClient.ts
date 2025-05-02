@@ -14,7 +14,7 @@ export const authClient = createAuthClient({
 });
 
 interface ClientSession {
-	session: { id: string };
+	session: { id: string; titleId: number | null };
 	user: {
 		id: string;
 		name: string;
@@ -32,6 +32,7 @@ const toUser = async (session: ClientSession) => {
 		stripeCustomerId: session.user.stripe_customer_id,
 		role: session.user.role,
 		isSubscribed: await isSubscribed(),
+		titleId: session.session.titleId ?? 1,
 	};
 };
 

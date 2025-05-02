@@ -1,8 +1,10 @@
+import * as Dialog from "@radix-ui/react-dialog";
 import * as Progress from "@radix-ui/react-progress";
 import { useQuery } from "@tanstack/react-query";
 import { Link, createFileRoute, redirect } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import clsx from "clsx";
+import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
 import { z } from "zod";
 import Folder from "../components/Folder";
@@ -52,6 +54,15 @@ function RouteComponent() {
 		.map((a) => (a.score ? +a.score : 0))
 		.reduce((a, b) => a + b, 0);
 
+	const [selectedChapterId, setSelectedChapterId] = useState<number>(-1);
+	const [chapterRect, setChapterRect] = useState<DOMRect | null>(null);
+	const handleSelectChapter = (chapterId: number) => {
+		setSelectedChapterId(chapterId);
+		const el = document.getElementById(`chapter-${chapterId}`);
+		if (!el) return;
+		setChapterRect(el.getBoundingClientRect());
+	};
+
 	if (!session) return null;
 
 	return (
@@ -70,20 +81,149 @@ function RouteComponent() {
 					label={titleQuery.data?.name}
 				/>
 				{assessmentsQuery.data?.map((chapter, index) => (
-					<div
+					<Dialog.Root
 						key={chapter.chapterId}
-						style={{ viewTransitionName: `chapter-${index}` }}
-						className="w-[200px] h-[300px] px-6 py-10 bg-white rounded-[2rem] flex flex-col gap-2 relative"
+						onOpenChange={(open) => {
+							if (!open) {
+								setSelectedChapterId(-1);
+								setChapterRect(null);
+							}
+						}}
 					>
-						{chapter.score && (
-							<div className="absolute top-1 right-1 w-11 h-11 rounded-full text-2xl bg-[#EEFFCB] flex items-center justify-center">
-								{scoreToGrade(+chapter.score)}
-							</div>
-						)}
-						<div className="text-xs">Chapter {index + 1}</div>
-						<div className="font-semibold text-sm">{chapter.chapterName}</div>
-						<div className="mt-2 text-sm">chapter description</div>
-					</div>
+						<Dialog.Trigger asChild>
+							<button
+								type="button"
+								onClick={() => handleSelectChapter(chapter.chapterId)}
+								id={`chapter-${chapter.chapterId}`}
+								style={{ viewTransitionName: `chapter-${index}` }}
+								className={clsx(
+									"text-left w-[200px] h-[300px] px-6 py-10 bg-white rounded-[2rem] flex flex-col gap-2 relative transition-all",
+									{ "opacity-0": selectedChapterId === chapter.chapterId },
+								)}
+							>
+								{chapter.score && (
+									<div className="absolute top-1 right-1 w-11 h-11 rounded-full text-2xl bg-[#EEFFCB] flex items-center justify-center">
+										{scoreToGrade(+chapter.score)}
+									</div>
+								)}
+								<div className="text-xs">Chapter {index + 1}</div>
+								<div className="font-semibold text-sm">
+									{chapter.chapterName}
+								</div>
+								<div className="mt-2 text-sm">chapter description</div>
+							</button>
+						</Dialog.Trigger>
+						<Dialog.Portal>
+							<Dialog.Overlay className="fixed inset-0 bg-black/10 backdrop-blur" />
+							<Dialog.Content>
+								<AnimatePresence>
+									<div className="relative">
+										<motion.div
+											className="bg-[#FFFD84] fixed p-3 rotate-6 w-[250px] h-[250px] z-40 flex flex-col gap-3 tracking-tight rounded-xl"
+											initial={{
+												top: "60%",
+												left: "30%",
+											}}
+											animate={{
+												top: "35%",
+												left: "52%",
+											}}
+										>
+											<strong>To do:</strong>
+											<div>Assess your knowledge</div>
+											<div>Take a practice test</div>
+											<div>Fix your knowledge</div>
+											<div>The other thing</div>
+											{chapter.hasAccess && (
+												<Link
+													className="absolute -bottom-5 left-0 right-0 py-1 mx-15 text-white bg-black rounded-full text-center text-xl flex gap-2 items-center justify-center"
+													to={
+														chapter.score
+															? "/chapter/$chapterId"
+															: "/assessment/$chapterId"
+													}
+													params={{ chapterId: chapter.chapterId }}
+												>
+													Start
+													<svg
+														className="w-6 h-6 fill-none"
+														viewBox="0 0 25 26"
+													>
+														<title>arrow</title>
+														<path
+															d="M14.1128 6.30966L20.5311 13.5381M20.5311 13.5381L13.6242 20.3011M20.5311 13.5381L4.54086 12.9797"
+															stroke="white"
+															strokeWidth="2"
+															strokeLinecap="round"
+															strokeLinejoin="round"
+														/>
+													</svg>
+												</Link>
+											)}
+											{!chapter.hasAccess && (
+												<Dialog.Close
+													type="button"
+													onClick={() => setShowPaywall(true)}
+													className="absolute -bottom-5 left-0 right-0 py-1 mx-15 text-white bg-black rounded-full text-center text-xl flex gap-2 items-center justify-center"
+												>
+													Unlock
+												</Dialog.Close>
+											)}
+										</motion.div>
+									</div>
+
+									{chapterRect && (
+										<motion.div
+											key={chapter.chapterId}
+											className="fixed bg-white pointer-events-none z-30 px-10 py-20 overflow-hidden"
+											initial={{
+												top: chapterRect.top,
+												left: chapterRect.left,
+												width: chapterRect.width,
+												height: "50%",
+												borderRadius: "2rem",
+											}}
+											animate={{
+												top: "12.5%",
+												left: "30%",
+												width:
+													(window.innerHeight * 0.75 * chapterRect.width) /
+													chapterRect.height,
+												height: "75%",
+												rotate: -5,
+												borderRadius: "3rem",
+											}}
+											exit={{
+												top: chapterRect.top,
+												left: chapterRect.left,
+												width: chapterRect.width,
+												height: `${chapterRect.height / window.innerHeight}%`,
+												borderRadius: "2rem",
+												opacity: 0,
+											}}
+										>
+											<div
+												style={{
+													width: `calc(${(window.innerHeight * 0.6 * chapterRect.width) / chapterRect.height}px - 1.25rem)`,
+												}}
+											>
+												{chapter.score && (
+													<div className="absolute top-2 right-2 w-20 h-20 rounded-full text-4xl bg-[#EEFFCB] flex items-center justify-center">
+														{scoreToGrade(+chapter.score)}
+													</div>
+												)}
+												<div className="text">Chapter {chapter.chapterNum}</div>
+												<div className="font-semibold text-lg">
+													{chapter.chapterName}
+												</div>
+												<div className="mt-4 text">chapter description</div>
+											</div>
+										</motion.div>
+									)}
+								</AnimatePresence>
+							</Dialog.Content>
+						</Dialog.Portal>
+					</Dialog.Root>
 				))}
 			</div>
 
