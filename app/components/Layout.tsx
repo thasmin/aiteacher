@@ -83,9 +83,10 @@ const UserSection: React.FC = () => {
 };
 
 interface Props {
+	title?: React.ReactNode;
 	children: React.ReactNode;
 }
-const Layout = ({ children }: Props) => {
+const Layout = ({ title, children }: Props) => {
 	const session = useSessionQuery();
 	return (
 		<div className="flex flex-col min-h-screen bg-[#D9D9D9]">
@@ -97,6 +98,7 @@ const Layout = ({ children }: Props) => {
 				>
 					<h1 className="text-3xl font-bold">AI Teacher</h1>
 				</Link>
+				{title}
 				<nav className="flex items-center gap-4">
 					<Link to="/titles" className="border rounded p-1" viewTransition>
 						Titles

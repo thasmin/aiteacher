@@ -1,11 +1,7 @@
-import {
-	useMutation,
-	useQueryClient,
-	useSuspenseQuery,
-} from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
 import { createServerFn, useServerFn } from "@tanstack/react-start";
-import { Suspense, useState } from "react";
+import { useState } from "react";
 import { z } from "zod";
 import Layout from "../components/Layout";
 import Paywall from "../components/Paywall";
@@ -95,8 +91,8 @@ export const Route = createFileRoute("/assessment/$chapterId")({
 
 function RouteComponent() {
 	const { chapterId } = Route.useParams();
-	const chapterQuery = useSuspenseQuery(chapterQueryOptions(chapterId));
-	const assessmentsQuery = useSuspenseQuery(assessmentsQueryOptions(chapterId));
+	const chapterQuery = useQuery(chapterQueryOptions(chapterId));
+	const assessmentsQuery = useQuery(assessmentsQueryOptions(chapterId));
 	const assessment = assessmentsQuery.data;
 
 	const router = useRouter();
@@ -112,47 +108,56 @@ function RouteComponent() {
 	const [answer, setAnswer] = useState("");
 
 	return (
-		<Layout>
-			{chapterQuery.data?.titleName}
-			<p>Let's find out what you know and what you need to learn.</p>
-			<Suspense fallback={<div>Loading...</div>}>
-				<p>
-					Providing complete answers will help us understand your knowledge and
-					identify areas where you need to focus your study.
-				</p>
-
-				<Paywall
-					show={!!chapterQuery.data && assessment?.status === "no_access"}
-					titleName={chapterQuery.data?.titleName}
-				/>
-
-				{assessment?.status === "success" && (
-					<div>
-						<div>
-							Chapter {assessment.chapterNum}: {assessment.chapterName}
-						</div>
-						<div>{assessment.question}</div>
-						<textarea
-							className="border rounded w-2xl h-20 block"
-							value={answer ?? ""}
-							onChange={(e) => setAnswer(e.target.value)}
-						/>
-						{assessment.score && <div>Last score: {assessment.score}</div>}
-						<button
-							type="button"
-							className="border rounded p-1"
-							disabled={gradeAnswer.isPending}
-							onClick={() =>
-								gradeAnswer.mutate({
-									data: { chapterId, answer },
-								})
-							}
-						>
-							{gradeAnswer.isPending ? "Grading..." : "Grade"}
-						</button>
+		<Layout
+			title={
+				assessment ? (
+					<div className="flex gap-5 text-2xl tracking-tight">
+						<div>Chapter {assessment.chapterNum}</div>
+						<strong>{assessment.chapterName}</strong>
 					</div>
-				)}
-			</Suspense>
+				) : null
+			}
+		>
+			<Paywall
+				show={!!chapterQuery.data && assessment?.status === "no_access"}
+				titleName={chapterQuery.data?.titleName}
+			/>
+
+			{assessment?.status === "success" && (
+				<div className="relative bg-white px-20 pt-5 pb-20 flex flex-col gap-8 rounded-4xl w-[1100px] max-w-[90vw]">
+					<div className="text-2xl font-semibold">Assess your knowledge</div>
+					<div className="prose">{assessment.question}</div>
+					<textarea
+						className="grow p-6 rounded-2xl bg-[#F9F9F9] h-20 block min-h-[300px]"
+						value={answer ?? ""}
+						onChange={(e) => setAnswer(e.target.value)}
+					/>
+					<button
+						type="button"
+						className="border px-3 py-1 absolute bottom-0 translate-y-1/2 right-20 bg-black text-white rounded-full flex gap-1"
+						disabled={gradeAnswer.isPending}
+						onClick={() => gradeAnswer.mutate({ data: { chapterId, answer } })}
+					>
+						{gradeAnswer.isPending ? (
+							"Grading..."
+						) : (
+							<>
+								<span>Check answer</span>
+								<svg className="w-6 h-6 fill-none" viewBox="0 0 25 26">
+									<title>arrow</title>
+									<path
+										d="M14.1128 6.30966L20.5311 13.5381M20.5311 13.5381L13.6242 20.3011M20.5311 13.5381L4.54086 12.9797"
+										stroke="white"
+										strokeWidth="2"
+										strokeLinecap="round"
+										strokeLinejoin="round"
+									/>
+								</svg>
+							</>
+						)}
+					</button>
+				</div>
+			)}
 		</Layout>
 	);
 }
