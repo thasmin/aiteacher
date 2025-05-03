@@ -1,7 +1,7 @@
 import { expo } from "@better-auth/expo";
 import { getHeaders } from "@tanstack/react-start/server";
 import { betterAuth } from "better-auth";
-import { magicLink } from "better-auth/plugins";
+import { anonymous, magicLink } from "better-auth/plugins";
 import { reactStartCookies } from "better-auth/react-start";
 import nodemailer from "nodemailer";
 import type SMTPConnection from "nodemailer/lib/smtp-connection";
@@ -52,6 +52,12 @@ export const auth = betterAuth({
 	},
 	plugins: [
 		expo(),
+		anonymous({
+			onLinkAccount: async ({ anonymousUser, newUser }) => {
+				// TODO: move stuff from anon user to new user
+				console.log(`${anonymousUser.user.id} to ${newUser.user.id}`);
+			},
+		}),
 		magicLink({
 			sendMagicLink: async ({ email, url, token }) => {
 				await transporter.sendMail({

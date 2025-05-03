@@ -33,6 +33,7 @@ export const Route = createFileRoute("/")({
 		const session = await loadSession();
 		if (!session) throw redirect({ href: "/login" });
 		await Promise.all([
+			queryClient.ensureQueryData(titleQueryOptions(session.titleId ?? 1)),
 			queryClient.ensureQueryData(assessemntsQueryOptions(session.titleId)),
 		]);
 		return { session };

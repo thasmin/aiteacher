@@ -1,7 +1,7 @@
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { createServerFn } from "@tanstack/react-start";
 import { createAuthClient } from "better-auth/client";
-import { magicLinkClient } from "better-auth/client/plugins";
+import { anonymousClient, magicLinkClient } from "better-auth/client/plugins";
 import { getSession } from "./auth";
 import { isSubscribed } from "./stripeServerFns";
 
@@ -10,7 +10,7 @@ export const loadSession = createServerFn({ method: "GET" }).handler(async () =>
 );
 
 export const authClient = createAuthClient({
-	plugins: [magicLinkClient()],
+	plugins: [anonymousClient(), magicLinkClient()],
 });
 
 interface ClientSession {
