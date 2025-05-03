@@ -1,7 +1,6 @@
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Navigate, createFileRoute, redirect } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
-import { Suspense } from "react";
 import { z } from "zod";
 import Layout from "../components/Layout";
 import LoList from "../components/loList";
@@ -35,9 +34,7 @@ const loadLOs = createServerFn({ method: "GET" })
 		const data = await db
 			.selectFrom("chapters as c")
 			.innerJoin("learningObjectives as lo", (join) =>
-				join
-					.onRef("lo.chapterId", "=", "c.id")
-					.on("lo.userId", "=", session.userId),
+				join.onRef("lo.chapterId", "=", "c.id"),
 			)
 			.innerJoin("hasAccess as ha", (join) =>
 				join
@@ -93,8 +90,8 @@ export const Route = createFileRoute("/chapter/$chapterId")({
 
 function RouteComponent() {
 	const { chapterId } = Route.useParams();
-	const chapterQuery = useSuspenseQuery(chapterQueryOptions(chapterId));
-	const losQuery = useSuspenseQuery({ ...losQueryOptions(chapterId) });
+	const chapterQuery = useQuery(chapterQueryOptions(chapterId));
+	const losQuery = useQuery({ ...losQueryOptions(chapterId) });
 
 	if (losQuery.data?.status === "needs-assessment")
 		return (
@@ -107,13 +104,11 @@ function RouteComponent() {
 
 	return (
 		<Layout>
-			<Suspense fallback={<div>Loading...</div>}>
-				<h2>
-					Learning Objectives for Chapter {chapterQuery.data?.chapterNum}:{" "}
-					{chapterQuery.data?.chapterName}
-				</h2>
-				<LoList chapterId={chapterId} los={losQuery.data.los ?? []} />
-			</Suspense>
+			<h2>
+				Learning Objectives for Chapter {chapterQuery.data?.chapterNum}:{" "}
+				{chapterQuery.data?.chapterName}
+			</h2>
+			<LoList chapterId={chapterId} los={losQuery.data?.los ?? []} />
 		</Layout>
 	);
 }

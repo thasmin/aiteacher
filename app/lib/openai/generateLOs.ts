@@ -15,8 +15,8 @@ interface ChapterData {
 }
 
 export default async function generateLOs(chapterId: number) {
-	const user = await getSession();
-	if (user?.role !== "admin") throw new Error("cannot get los: not admin");
+	const session = await getSession();
+	if (session?.role !== "admin") throw new Error("cannot get los: not admin");
 
 	const chapters = await db
 		.selectFrom("chapters as c")
@@ -26,7 +26,7 @@ export default async function generateLOs(chapterId: number) {
 			"t.id as titleId",
 			"t.name as titleName",
 			"author",
-			"num",
+			"c.num",
 			"c.name as chapterName",
 			"lo.id as loId",
 			"lo.name as loName",
@@ -39,10 +39,14 @@ export default async function generateLOs(chapterId: number) {
 		return null;
 	}
 
-	const { titleName, author, chapterName, num } = chapters[0];
+	const { titleName, chapterName } = chapters[0];
 	const content = [
-		`You're teaching chapter ${num} of ${titleName} by ${author}.`,
-		"What are the learning objectives that the student should learn for this chapter?",
+		`You are preparing a student to take an exam on ${titleName}. You are an expert in this field.`,
+		"The content has been divided into chapters to help the student focus on one subject at a time.",
+		`Think about the chapter called ${chapterName} and what the student needs to know to pass the exam.`,
+		"Please generate a list of three to five learning objectives for this chapter.",
+		"Each learning objective should have a name and a description.",
+		"When the student has mastered the learning objectives, they should be able to correctly answer the exam questions that are related to this chapter.",
 		"There are many other chapters in this title, so these learning objectives should be specific to this chapter.",
 	].join("\n");
 	const responseType = z.object({
@@ -54,7 +58,7 @@ export default async function generateLOs(chapterId: number) {
 		),
 	});
 	const parsed = await callOpenAI(content, responseType, {
-		userId: user.id,
+		userId: session.userId,
 		queryKey: ["generateLOs", chapterId],
 	});
 
@@ -64,7 +68,6 @@ export default async function generateLOs(chapterId: number) {
 			.set({ deleted: true })
 			.where("chapterId", "=", chapterId)
 			.execute();
-
 		const insertResults: number[] = [];
 		for (let i = 0; i < parsed.learningObjectives.length; i++) {
 			const lo = parsed.learningObjectives[i];
@@ -74,7 +77,6 @@ export default async function generateLOs(chapterId: number) {
 					chapterId,
 					name: lo.name,
 					description: lo.description,
-					userId: user.id,
 					num: i,
 				})
 				.returning("id")
@@ -82,7 +84,6 @@ export default async function generateLOs(chapterId: number) {
 
 			insertResults.push(result.id);
 		}
-
 		return insertResults;
 	});
 	return parsed.learningObjectives.map((lo, index) => ({

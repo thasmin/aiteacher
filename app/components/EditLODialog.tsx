@@ -15,6 +15,11 @@ const addLO = createServerFn({ method: "POST" })
 	.handler(async ({ data: { chapterId, name, description } }) => {
 		const user = await getSession();
 		if (user?.role !== "admin") throw new Error("cannot add lo: not admin");
+		const loCount = await db
+			.selectFrom("learningObjectives")
+			.where("chapterId", "=", chapterId)
+			.select(({ fn }) => [fn.countAll().as("c")])
+			.execute();
 		await db
 			.insertInto("learningObjectives")
 			.values({
@@ -22,9 +27,7 @@ const addLO = createServerFn({ method: "POST" })
 				name,
 				description,
 				deleted: false,
-				userId: user.userId,
-				num: 0, // You might need to set this to a proper value
-				initialLesson: "", // You might need to set this to a proper value
+				num: (loCount[0]?.c as number) ?? 0,
 			})
 			.returning("id")
 			.execute();

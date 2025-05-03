@@ -8,9 +8,8 @@ interface Response {
 	score: number;
 	learningObjectives: {
 		name: string;
-		description: string;
 		score: number;
-		initialLesson: string;
+		lesson: string;
 	}[];
 }
 
@@ -46,12 +45,25 @@ export default async function createChapterAssessment(
 	if (chapters.length === 0)
 		throw new Error("createChapterAssessment: No chapter found");
 	const chapter = chapters[0];
+	const learningObjectives = await db
+		.selectFrom("learningObjectives")
+		.select(["id", "num", "name", "description"])
+		.where("chapterId", "=", chapterId)
+		.where("deleted", "=", false)
+		.orderBy("num")
+		.execute();
 	const result = await latitude.prompts.run("create-chapter-assessment", {
 		parameters: {
 			titleName: chapter.titleName,
 			chapterName: chapter.chapterName,
 			question: chapter.question,
 			answer: answer,
+			loDescriptions: learningObjectives
+				.map(
+					(lo) =>
+						`Learning objective ${lo.num + 1} is called "${lo.name}" and can be described by "${lo.description}"`,
+				)
+				.join("\n"),
 		},
 	});
 
@@ -76,24 +88,25 @@ export default async function createChapterAssessment(
 				score: parsed.score,
 			})
 			.execute();
-		await trx
-			.deleteFrom("learningObjectives")
-			.where("chapterId", "=", chapterId)
-			.where("userId", "=", session.userId)
-			.execute();
 		for (let i = 0; i < parsed.learningObjectives.length; i++) {
-			const lo = parsed.learningObjectives[i];
-			await trx
-				.insertInto("learningObjectives")
-				.values({
-					chapterId,
-					userId: session.userId,
-					num: i,
-					name: lo.name,
-					description: lo.description,
-					initialLesson: lo.initialLesson,
-				})
-				.execute();
+			const e = parsed.learningObjectives[i];
+			const lo = await trx
+				.selectFrom("learningObjectives")
+				.select(["id"])
+				.where("chapterId", "=", chapterId)
+				.where("name", "=", e.name)
+				.executeTakeFirst();
+			if (lo)
+				await trx
+					.insertInto("evaluations")
+					.values({
+						loId: lo?.id,
+						userId: session.userId,
+						lesson: e.lesson,
+						score: e.score,
+						gradedAt: new Date(),
+					})
+					.execute();
 		}
 	});
 }

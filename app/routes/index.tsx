@@ -97,7 +97,7 @@ function Home() {
 									: "orange";
 					return (
 						<div
-							key={chapter.chapterId}
+							key={chapter.id}
 							className={clsx(
 								"transition-all duration-200 border-2 rounded-xl p-3 flex flex-col gap-2",
 								color === "green" && "text-green-800 border-green-600",
@@ -107,7 +107,7 @@ function Home() {
 								color === "gray" && "text-gray-600 border-gray-400",
 							)}
 						>
-							<div className="text-xl">{chapter.chapterName}</div>
+							<div className="text-xl">{chapter.name}</div>
 							{chapter.score && (
 								<div className="flex items-center gap-2">
 									<span
@@ -148,7 +148,7 @@ function Home() {
 								{chapter.score && (
 									<Link
 										to="/chapter/$chapterId"
-										params={{ chapterId: chapter.chapterId }}
+										params={{ chapterId: chapter.id }}
 										className={clsx(
 											"text-sm font-medium text-white p-3 rounded-xl",
 											color === "green" && "bg-green-700",
@@ -164,7 +164,7 @@ function Home() {
 								{!chapter.score && chapter.hasAccess && (
 									<Link
 										to="/assessment/$chapterId"
-										params={{ chapterId: chapter.chapterId }}
+										params={{ chapterId: chapter.id }}
 										className="text-sm font-medium text-white p-3 rounded-xl bg-gray-500"
 									>
 										Get started

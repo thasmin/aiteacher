@@ -40,24 +40,16 @@ interface LOQuestion {
 }
 
 const getLO = async (loId: number) => {
-	const evalLessonSubquery = db
-		.selectFrom("evaluations")
-		.select(["id", "loId", "lesson"])
-		.where("loId", "=", loId)
-		.where("gradedAt", "is not", null)
-		.orderBy("gradedAt", "desc")
-		.limit(1);
-
 	const loRows = await db
 		.selectFrom("learningObjectives as lo")
-		.leftJoin(evalLessonSubquery.as("l"), "lo.id", "l.loId")
+		.leftJoin("latestEvaluations as l", "lo.id", "l.loId")
 		.innerJoin("chapters as c", "lo.chapterId", "c.id")
 		.innerJoin("titles as t", "c.titleId", "t.id")
 		.select((eb) => [
 			"lo.id",
 			"lo.name",
 			"lo.description",
-			eb.fn.coalesce("l.lesson", "lo.initialLesson").as("lesson"),
+			"l.lesson",
 			"c.name as chapterName",
 			"c.num as chapterNum",
 			"t.name as titleName",
@@ -234,7 +226,7 @@ function RouteComponent() {
 									<div
 										className="prose"
 										dangerouslySetInnerHTML={{
-											__html: marked(lo.lesson) as string,
+											__html: marked(lo.lesson ?? "") as string,
 										}}
 									/>
 								</div>

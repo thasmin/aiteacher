@@ -82,7 +82,7 @@ function RouteComponent() {
 				/>
 				{assessmentsQuery.data?.map((chapter, index) => (
 					<Dialog.Root
-						key={chapter.chapterId}
+						key={chapter.id}
 						onOpenChange={(open) => {
 							if (!open) {
 								setSelectedChapterId(-1);
@@ -93,12 +93,12 @@ function RouteComponent() {
 						<Dialog.Trigger asChild>
 							<button
 								type="button"
-								onClick={() => handleSelectChapter(chapter.chapterId)}
-								id={`chapter-${chapter.chapterId}`}
+								onClick={() => handleSelectChapter(chapter.id)}
+								id={`chapter-${chapter.id}`}
 								style={{ viewTransitionName: `chapter-${index}` }}
 								className={clsx(
 									"text-left w-[200px] h-[300px] px-6 py-10 bg-white rounded-[2rem] flex flex-col gap-2 relative transition-all",
-									{ "opacity-0": selectedChapterId === chapter.chapterId },
+									{ "opacity-0": selectedChapterId === chapter.id },
 								)}
 							>
 								{chapter.score && (
@@ -107,10 +107,8 @@ function RouteComponent() {
 									</div>
 								)}
 								<div className="text-xs">Chapter {index + 1}</div>
-								<div className="font-semibold text-sm">
-									{chapter.chapterName}
-								</div>
-								<div className="mt-2 text-sm">chapter description</div>
+								<div className="font-semibold text-sm">{chapter.name}</div>
+								<div className="mt-2 text-sm">{chapter.description}</div>
 							</button>
 						</Dialog.Trigger>
 						<Dialog.Portal>
@@ -126,7 +124,9 @@ function RouteComponent() {
 											}}
 											animate={{
 												top: "35%",
-												left: "52%",
+												left: `calc(50% + ${
+													(window.innerHeight * 0.75 * 200) / 300 / 4
+												}px)`,
 											}}
 										>
 											<strong>To do:</strong>
@@ -142,7 +142,7 @@ function RouteComponent() {
 															? "/chapter/$chapterId"
 															: "/assessment/$chapterId"
 													}
-													params={{ chapterId: chapter.chapterId }}
+													params={{ chapterId: chapter.id }}
 												>
 													Start
 													<svg
@@ -174,7 +174,7 @@ function RouteComponent() {
 
 									{chapterRect && (
 										<motion.div
-											key={chapter.chapterId}
+											key={chapter.id}
 											className="fixed bg-white pointer-events-none z-30 px-10 py-20 overflow-hidden"
 											initial={{
 												top: chapterRect.top,
@@ -185,7 +185,7 @@ function RouteComponent() {
 											}}
 											animate={{
 												top: "12.5%",
-												left: "30%",
+												left: `calc(50% - ${chapterRect.width}px)`,
 												width:
 													(window.innerHeight * 0.75 * chapterRect.width) /
 													chapterRect.height,
@@ -212,11 +212,11 @@ function RouteComponent() {
 														{scoreToGrade(+chapter.score)}
 													</div>
 												)}
-												<div className="text">Chapter {chapter.chapterNum}</div>
+												<div className="text">Chapter {chapter.num}</div>
 												<div className="font-semibold text-lg">
-													{chapter.chapterName}
+													{chapter.name}
 												</div>
-												<div className="mt-4 text">chapter description</div>
+												<div className="mt-4 text">{chapter.description}</div>
 											</div>
 										</motion.div>
 									)}
@@ -262,7 +262,7 @@ function RouteComponent() {
 									: "orange";
 					return (
 						<div
-							key={chapter.chapterId}
+							key={chapter.id}
 							className={clsx(
 								"transition-all duration-200 border-2 rounded-xl p-3 flex flex-col gap-2",
 								color === "green" && "text-green-800 border-green-600",
@@ -272,7 +272,7 @@ function RouteComponent() {
 								color === "gray" && "text-gray-600 border-gray-400",
 							)}
 						>
-							<div className="text-xl">{chapter.chapterName}</div>
+							<div className="text-xl">{chapter.name}</div>
 							{chapter.score && (
 								<div className="flex items-center gap-2">
 									<span
@@ -313,7 +313,7 @@ function RouteComponent() {
 								{chapter.score && (
 									<Link
 										to="/chapter/$chapterId"
-										params={{ chapterId: chapter.chapterId }}
+										params={{ chapterId: chapter.id }}
 										className={clsx(
 											"text-sm font-medium text-white p-3 rounded-xl",
 											color === "green" && "bg-green-700",
@@ -329,7 +329,7 @@ function RouteComponent() {
 								{!chapter.score && chapter.hasAccess && (
 									<Link
 										to="/assessment/$chapterId"
-										params={{ chapterId: chapter.chapterId }}
+										params={{ chapterId: chapter.id }}
 										className="text-sm font-medium text-white p-3 rounded-xl bg-gray-500"
 									>
 										Get started

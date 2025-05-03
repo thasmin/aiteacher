@@ -18,6 +18,7 @@ CREATE TABLE chapters(
   title_id integer NOT NULL,
   num integer NOT NULL,
   name text NOT NULL,
+  description text NOT NULL DEFAULT '',
   question text NOT NULL,
   FOREIGN KEY(title_id) REFERENCES titles(id)
 );
@@ -174,22 +175,71 @@ CREATE TABLE llm_apicall_log(
 );
 CREATE INDEX IF NOT EXISTS idx_llm_apicall_log_user_id ON llm_apicall_log(user_id);
 
+CREATE VIEW latest_evaluations AS
+WITH ordered AS (
+  SELECT id, ROW_NUMBER() OVER (PARTITION BY lo_id, user_id ORDER BY graded_at DESC) row_num FROM evaluations
+)
+SELECT * FROM evaluations e JOIN ordered o ON e.id = o.id AND o.row_num = 1;
+
 CREATE VIEW chapter_scores AS
-SELECT lo.chapter_id, lo.user_id, ROUND(AVG(COALESCE(e.score, ca.score)))::numeric score
-	FROM learning_objectives lo 
-	LEFT JOIN (SELECT *, ROW_NUMBER() OVER (PARTITION BY lo_id, user_id ORDER BY graded_at DESC) row_num FROM evaluations) e ON lo.id = e.lo_id AND lo.user_id = e.user_id AND e.row_num = 1
-  LEFT JOIN (SELECT *, ROW_NUMBER() OVER (PARTITION BY chapter_id, user_id ORDER BY id DESC) row_num FROM chapter_assessments) ca ON lo.chapter_id = ca.chapter_id AND lo.user_id = ca.user_id AND ca.row_num = 1
-  GROUP BY lo.chapter_id, lo.user_id
-;
+SELECT c.id chapter_id, e.user_id, AVG(e.score) score FROM chapters c
+LEFT JOIN learning_objectives o on c.id = o.chapter_id 
+LEFT JOIN latest_evaluations e on o.id = e.lo_id
+GROUP BY c.id, e.user_id;
+
 
 INSERT INTO titles(name, author, price, stripe_product_id) VALUES('AWS Certified Cloud Practitioner', 'Amazon Web Services', 2999, 'prod_S6JsYFVx76aDzz');
-INSERT INTO chapters(title_id, num, name, question) SELECT id, 1, 'Introduction to Cloud Computing and AWS', 'What is cloud computing and how does AWS exemplify this model in terms of service delivery and scalability?' FROM titles WHERE name = 'AWS Certified Cloud Practitioner';
-INSERT INTO chapters(title_id, num, name, question) SELECT id, 2, 'AWS Core Services: Compute', 'How do AWS compute services, such as EC2, enable scalable and flexible application deployments? Provide an example.' FROM titles WHERE name = 'AWS Certified Cloud Practitioner';
-INSERT INTO chapters(title_id, num, name, question) SELECT id, 3, 'AWS Core Services: Storage', 'Compare AWS storage options like S3 and EBS. In what scenarios would you choose one over the other?' FROM titles WHERE name = 'AWS Certified Cloud Practitioner';
-INSERT INTO chapters(title_id, num, name, question) SELECT id, 4, 'AWS Core Services: Databases', 'What are the key differences between AWS’s relational database services and its NoSQL offerings, and how do you decide which to use?' FROM titles WHERE name = 'AWS Certified Cloud Practitioner';
-INSERT INTO chapters(title_id, num, name, question) SELECT id, 5, 'AWS Core Services: Networking', 'How do AWS networking services like VPC and Route 53 facilitate secure and efficient network management?' FROM titles WHERE name = 'AWS Certified Cloud Practitioner';
-INSERT INTO chapters(title_id, num, name, question) SELECT id, 6, 'Security Fundamentals', 'Discuss some primary security practices in AWS that help protect data and maintain compliance.' FROM titles WHERE name = 'AWS Certified Cloud Practitioner';
-INSERT INTO chapters(title_id, num, name, question) SELECT id, 7, 'AWS Pricing and Support', 'How do AWS’s pricing models and support plans assist organizations in managing costs and resolving technical issues?' FROM titles WHERE name = 'AWS Certified Cloud Practitioner';
-INSERT INTO chapters(title_id, num, name, question) SELECT id, 8, 'Monitoring and Management', 'What role does AWS CloudWatch play in monitoring and managing cloud resources, and why is it important?' FROM titles WHERE name = 'AWS Certified Cloud Practitioner';
-INSERT INTO chapters(title_id, num, name, question) SELECT id, 9, 'Cloud Architecture Best Practices', 'Identify two best practices in designing scalable and resilient architectures on AWS and explain their benefits.' FROM titles WHERE name = 'AWS Certified Cloud Practitioner';
-INSERT INTO chapters(title_id, num, name, question) SELECT id, 10, 'Preparing for the AWS Cloud Practitioner Exam', 'What strategies would you recommend for effectively preparing for the AWS Certified Cloud Practitioner exam?' FROM titles WHERE name = 'AWS Certified Cloud Practitioner';
+INSERT INTO chapters(title_id, num, name, description, question) 
+  SELECT id, 1, 'Introduction to Cloud Computing and AWS',
+  'Learn the basics of cloud computing and get an overview of AWS and its global infrastructure.',
+  'What is cloud computing and how does AWS exemplify this model in terms of service delivery and scalability?'
+  FROM titles WHERE name = 'AWS Certified Cloud Practitioner';
+INSERT INTO chapters(title_id, num, name, description, question)
+  SELECT id, 2,
+  'AWS Core Services: Compute',
+  'Explore AWS compute services like EC2 and Lambda for running applications in the cloud.',
+  'How do AWS compute services, such as EC2, enable scalable and flexible application deployments? Provide an example.'
+  FROM titles WHERE name = 'AWS Certified Cloud Practitioner';
+INSERT INTO chapters(title_id, num, name, description, question)
+  SELECT id, 3,
+  'AWS Core Services: Storage',
+  'Understand AWS storage options such as S3 and EBS for storing and managing data.',
+  'Compare AWS storage options like S3 and EBS. In what scenarios would you choose one over the other?'
+  FROM titles WHERE name = 'AWS Certified Cloud Practitioner';
+INSERT INTO chapters(title_id, num, name, description, question)
+  SELECT id, 4,
+  'AWS Core Services: Databases',
+  'Get to know AWS database services like RDS and DynamoDB for managing data in the cloud.',
+  'What are the key differences between AWS’s relational database services and its NoSQL offerings, and how do you decide which to use?'
+  FROM titles WHERE name = 'AWS Certified Cloud Practitioner';
+INSERT INTO chapters(title_id, num, name, description, question)
+  SELECT id, 5,
+  'AWS Core Services: Networking',
+  'Learn about AWS networking tools, including VPC and Route 53, for connecting and securing resources.',
+  'How do AWS networking services like VPC and Route 53 facilitate secure and efficient network management?'
+  FROM titles WHERE name = 'AWS Certified Cloud Practitioner';
+INSERT INTO chapters(title_id, num, name, description, question)
+  SELECT id, 6,
+  'Security Fundamentals',
+  'Review key AWS security concepts, including IAM, encryption, and compliance basics.',
+  'Discuss some primary security practices in AWS that help protect data and maintain compliance.'
+  FROM titles WHERE name = 'AWS Certified Cloud Practitioner';
+INSERT INTO chapters(title_id, num, name, description, question)
+  SELECT id, 7,
+  'AWS Pricing and Support',
+  'Discover AWS pricing models, cost management tools, and available support plans.',
+  'How do AWS’s pricing models and support plans assist organizations in managing costs and resolving technical issues?'
+  FROM titles WHERE name = 'AWS Certified Cloud Practitioner';
+INSERT INTO chapters(title_id, num, name, description, question)
+  SELECT id, 8,
+  'Monitoring and Management',
+  'See how AWS tools like CloudWatch help monitor and manage your cloud resources.',
+  'What role does AWS CloudWatch play in monitoring and managing cloud resources, and why is it important?'
+  FROM titles WHERE name = 'AWS Certified Cloud Practitioner';
+INSERT INTO chapters(title_id, num, name, description, question)
+  SELECT id, 9,
+  'Cloud Architecture Best Practices',
+  'Learn best practices for designing secure, reliable, and efficient cloud solutions.',
+  'Identify two best practices in designing scalable and resilient architectures on AWS and explain their benefits.'
+  FROM titles WHERE name = 'AWS Certified Cloud Practitioner';
+

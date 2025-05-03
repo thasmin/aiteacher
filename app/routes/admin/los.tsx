@@ -101,7 +101,7 @@ export const Route = createFileRoute("/admin/los")({
 function RouteComponent() {
 	const { session } = Route.useLoaderData();
 	const titles = useSuspenseQuery(titlesQueryOptions);
-	const [titleId, setTitleId] = useState(`${session?.titleId}`);
+	const [titleId, setTitleId] = useState(`${session?.titleId ?? 1}`);
 	const queryKey = ["title", titleId, "chapters", "los"];
 	const chapters = useQuery({
 		queryKey,

@@ -59,15 +59,16 @@ export interface ChapterAssessments {
 export interface Chapters {
 	id: GeneratedAlways<number>;
 	name: string;
+	description: string;
 	num: number;
 	question: string;
 	titleId: number;
 }
 
 export interface ChapterScores {
-	chapterId: number | null;
-	score: string | null;
-	userId: string | null;
+	chapterId: number;
+	userId: string;
+	score: number | null;
 }
 
 export interface Evaluations {
@@ -99,10 +100,8 @@ export interface LearningObjectives {
 	deleted: Generated<boolean>;
 	description: string;
 	id: GeneratedAlways<number>;
-	initialLesson: Generated<string>;
 	name: string;
 	num: number;
-	userId: string;
 }
 
 export interface LlmApicallLog {
@@ -224,6 +223,7 @@ export interface DB {
 	evaluations: Evaluations;
 	flashcards: Flashcards;
 	hasAccess: HasAccess;
+	latestEvaluations: Evaluations;
 	learningObjectives: LearningObjectives;
 	llmApicallLog: LlmApicallLog;
 	llmProviders: LlmProviders;

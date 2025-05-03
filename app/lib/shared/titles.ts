@@ -45,13 +45,7 @@ export async function getTitleAssessments(titleId: number) {
 				.onRef("c.id", "=", "acc.chapterId")
 				.on("acc.userId", "=", session.userId),
 		)
-		.select([
-			"id as chapterId",
-			"name as chapterName",
-			"num as chapterNum",
-			"score",
-			"hasAccess",
-		])
+		.select(["c.id", "c.name", "c.num", "c.description", "score", "hasAccess"])
 		.where("titleId", "=", titleId)
 		.orderBy("c.num")
 		.execute();
