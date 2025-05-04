@@ -1,17 +1,12 @@
-import { z } from "zod";
 import { getSession } from "../auth";
 import db from "../db/db";
-import { callOpenAI } from "./common";
+import { latitude } from "./common";
 
-interface ChapterData {
-	titleId: number;
-	titleName: string;
-	author: string;
-	chapterName: string;
-	num: number;
-	loId: number | null;
-	loName: string | null;
-	loDescription: string | null;
+interface Response {
+	learningObjectives: {
+		name: string;
+		description: string;
+	}[];
 }
 
 export default async function generateLOs(chapterId: number) {
@@ -40,27 +35,14 @@ export default async function generateLOs(chapterId: number) {
 	}
 
 	const { titleName, chapterName } = chapters[0];
-	const content = [
-		`You are preparing a student to take an exam on ${titleName}. You are an expert in this field.`,
-		"The content has been divided into chapters to help the student focus on one subject at a time.",
-		`Think about the chapter called ${chapterName} and what the student needs to know to pass the exam.`,
-		"Please generate a list of three to five learning objectives for this chapter.",
-		"Each learning objective should have a name and a description.",
-		"When the student has mastered the learning objectives, they should be able to correctly answer the exam questions that are related to this chapter.",
-		"There are many other chapters in this title, so these learning objectives should be specific to this chapter.",
-	].join("\n");
-	const responseType = z.object({
-		learningObjectives: z.array(
-			z.object({
-				name: z.string(),
-				description: z.string(),
-			}),
-		),
+	const result = await latitude.prompts.run("generate-los", {
+		parameters: { titleName, chapterName },
 	});
-	const parsed = await callOpenAI(content, responseType, {
-		userId: session.userId,
-		queryKey: ["generateLOs", chapterId],
-	});
+	const parsed =
+		result?.response.streamType === "object"
+			? (result.response.object as Response)
+			: null;
+	if (!parsed) throw new Error("generateLOs: No response from Latitude");
 
 	const ret: number[] = await db.transaction().execute(async (trx) => {
 		await trx

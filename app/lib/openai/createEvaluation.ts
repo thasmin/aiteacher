@@ -104,8 +104,7 @@ export async function createEvaluation(
 		result?.response.streamType === "object"
 			? (result.response.object as Response)
 			: null;
-	if (!parsed)
-		throw new Error("createChapterAssessment: No response from Latitude");
+	if (!parsed) throw new Error("createEvaluation: No response from Latitude");
 	await db
 		.updateTable("evaluations")
 		.set({
