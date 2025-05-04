@@ -1,8 +1,6 @@
-import { Latitude } from "@latitude-data/sdk";
-import { z } from "zod";
-import { numericIdSchema } from "../apiHelpers";
 import { getSession } from "../auth";
 import db from "../db/db";
+import { latitude } from "./common";
 
 interface Response {
 	score: number;
@@ -12,16 +10,6 @@ interface Response {
 		lesson: string;
 	}[];
 }
-
-const env = z
-	.object({
-		LATITUDE_API_KEY: z.string(),
-		LATITUDE_PROJECT_ID: numericIdSchema,
-	})
-	.parse(process.env);
-const latitude = new Latitude(env.LATITUDE_API_KEY, {
-	projectId: env.LATITUDE_PROJECT_ID,
-});
 
 export default async function createChapterAssessment(
 	chapterId: number,

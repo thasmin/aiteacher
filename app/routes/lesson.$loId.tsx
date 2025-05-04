@@ -22,7 +22,6 @@ interface LOData {
 	chapterName: string;
 	chapterNum: number;
 	titleName: string;
-	hasGradedEvaluation?: boolean;
 }
 
 interface LOQuestion {
@@ -45,7 +44,7 @@ const getLO = async (loId: number) => {
 		.leftJoin("latestEvaluations as l", "lo.id", "l.loId")
 		.innerJoin("chapters as c", "lo.chapterId", "c.id")
 		.innerJoin("titles as t", "c.titleId", "t.id")
-		.select((eb) => [
+		.select([
 			"lo.id",
 			"lo.name",
 			"lo.description",
@@ -53,23 +52,11 @@ const getLO = async (loId: number) => {
 			"c.name as chapterName",
 			"c.num as chapterNum",
 			"t.name as titleName",
-			eb("l.id", "is not", null).as("hasGradedEvaluation"),
 		])
 		.where("lo.id", "=", loId)
 		.executeTakeFirst();
-
 	if (!loRows) throw new Error("loadLOQuestions: Learning objective not found");
-
-	return {
-		id: loRows.id,
-		chapterName: loRows.chapterName,
-		chapterNum: loRows.chapterNum,
-		titleName: loRows.titleName,
-		name: loRows.name,
-		description: loRows.description,
-		lesson: loRows.lesson,
-		hasGradedEvaluation: loRows.hasGradedEvaluation,
-	};
+	return loRows;
 };
 
 export const loadLOQuestions = createServerFn({ method: "GET" })
@@ -217,21 +204,19 @@ function RouteComponent() {
 						className="flex transition-transform duration-300 ease-in-out"
 						style={{ transform: `translateX(-${currentCardIndex * 100}%)` }}
 					>
-						{lo && !lo.hasGradedEvaluation && (
-							<div className="min-w-full px-2">
-								<div className="bg-white rounded-lg shadow-md p-6 mb-1">
-									<h3 className="text-xl font-semibold mb-4">
-										Feedback from your assessment
-									</h3>
-									<div
-										className="prose"
-										dangerouslySetInnerHTML={{
-											__html: marked(lo.lesson ?? "") as string,
-										}}
-									/>
-								</div>
+						<div className="min-w-full px-2">
+							<div className="bg-white rounded-lg shadow-md p-6 mb-1">
+								<h3 className="text-xl font-semibold mb-4">
+									Feedback from your assessment
+								</h3>
+								<div
+									className="prose"
+									dangerouslySetInnerHTML={{
+										__html: marked(lo.lesson ?? "") as string,
+									}}
+								/>
 							</div>
-						)}
+						</div>
 
 						{questions.map((q, index) => (
 							<div key={q.id} className="min-w-full px-2">

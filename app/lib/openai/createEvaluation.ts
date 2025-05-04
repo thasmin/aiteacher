@@ -1,7 +1,6 @@
-import { z } from "zod";
 import { loadSession } from "../authClient";
 import db from "../db/db";
-import { callOpenAI } from "./common";
+import { latitude } from "./common";
 
 export default async function createEvaluationWithSession(evalId: number) {
 	const session = await loadSession();
@@ -17,6 +16,11 @@ interface QuestionData {
 	answerText: string;
 	score: number;
 	feedback: string;
+}
+
+interface Response {
+	score: number;
+	lesson: string;
 }
 
 export async function createEvaluation(
@@ -86,38 +90,28 @@ export async function createEvaluation(
 		else throw new Error("createEvaluation: Unknown question type");
 		return output.join(" ");
 	};
-	const answerDescriptions = questions.map(answerDescription);
-
-	const content = [
-		`You're teaching chapter ${chapter.chapterNum} of ${chapter.titleName}.\n`,
-		`Your student is trying to learn the learning objective "${chapter.loName}"`,
-		`which is defined as "${chapter.loDescription}".\n`,
-		"They were asked some questions to test their knowledge of the learning objective.",
-		...answerDescriptions,
-		"Please give an score from 60 to 100 that represents their knowledge of the learning objective.",
-		"To create this score, each correct multiple choice question is scored as 100 and each incorrect multiple choice question is scored as 60.",
-		"Combine the scores of each multiple choice question and short answer question to create the final score.",
-		"Short answer questions should count five times towards the final score.",
-		"Please create a lesson with the information necessary to master the learning objective.",
-		"The student can only read markdown-formatted text. Do not include next steps in the lesson.",
-		"Please start the lesson by identifying what the student got wrong ",
-		"and proceed with the information necessary for the student to get the next question right.",
-		"Assume the student has read the chapter and knows the content.",
-	].join(" ");
-	const responseType = z.object({
-		score: z.number(),
-		lessonMarkdown: z.string(),
+	const answerDescriptions = questions.map(answerDescription).join("\n");
+	const result = await latitude.prompts.run("create-evaluation", {
+		parameters: {
+			titleName: chapter.titleName,
+			chapterName: chapter.chapterName,
+			loName: chapter.loName,
+			loDescription: chapter.loDescription,
+			answerDescriptions: answerDescriptions,
+		},
 	});
-	const parsed = await callOpenAI(content, responseType, {
-		userId: session.userId,
-		queryKey: ["createEvaluation", evalId],
-	});
+	const parsed =
+		result?.response.streamType === "object"
+			? (result.response.object as Response)
+			: null;
+	if (!parsed)
+		throw new Error("createChapterAssessment: No response from Latitude");
 	await db
 		.updateTable("evaluations")
 		.set({
 			gradedAt: new Date(),
 			score: parsed.score,
-			lesson: parsed.lessonMarkdown,
+			lesson: parsed.lesson,
 		})
 		.where("id", "=", evalId)
 		.execute();

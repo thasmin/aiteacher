@@ -1,6 +1,8 @@
+import { Latitude } from "@latitude-data/sdk";
 import OpenAI from "openai";
 import { zodResponseFormat } from "openai/helpers/zod.mjs";
-import type { z } from "zod";
+import { z } from "zod";
+import { numericIdSchema } from "../apiHelpers";
 import { getSession } from "../auth";
 import db from "../db/db";
 
@@ -105,3 +107,13 @@ export async function callOpenAIUnparsed<T>(prompt: string, context: Context) {
 
 	return message.content ?? "";
 }
+
+const env = z
+	.object({
+		LATITUDE_API_KEY: z.string(),
+		LATITUDE_PROJECT_ID: numericIdSchema,
+	})
+	.parse(process.env);
+export const latitude = new Latitude(env.LATITUDE_API_KEY, {
+	projectId: env.LATITUDE_PROJECT_ID,
+});
