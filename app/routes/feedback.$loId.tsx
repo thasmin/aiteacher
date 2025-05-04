@@ -6,7 +6,6 @@ import { numericIdSchema } from "../lib/apiHelpers";
 import { titleQueryOptions } from "../lib/queries";
 import loadLOAnswers from "../lib/serverFns/loadLOAnswers";
 
-const qsSchema = z.object({ loId: z.number() });
 export const Route = createFileRoute("/feedback/$loId")({
 	component: RouteComponent,
 	params: z.object({ loId: numericIdSchema }),
@@ -22,7 +21,7 @@ export const Route = createFileRoute("/feedback/$loId")({
 });
 
 export const loAnswersQueryOptions = (loId: number) => ({
-	queryKey: ["lo", loId, "questions"],
+	queryKey: ["lo", loId, "answers"],
 	queryFn: () => loadLOAnswers({ data: { loId } }),
 });
 
