@@ -85,6 +85,7 @@ export const loadLOQuestions = createServerFn({ method: "GET" })
 				"q.options",
 				"q.correctOption",
 			])
+			.orderBy("q.type", "asc")
 			.orderBy("q.id")
 			.execute();
 

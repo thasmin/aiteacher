@@ -1,8 +1,7 @@
 import { sql } from "kysely";
-import { z } from "zod";
 import { getSession } from "../auth";
 import db from "../db/db";
-import { callOpenAI } from "./common";
+import { latitude } from "./common";
 
 export interface Question {
 	id: number;
@@ -12,21 +11,16 @@ export interface Question {
 	correctOption: number | null;
 }
 
-const MultipleChoiceQuestionEvent = z.object({
-	question: z.object({
-		text: z.string(),
-		type: z.literal("multiple_choice"),
-		options: z.array(z.string()),
-		correctOption: z.number(),
-	}),
-});
-
-const ShortAnswerQuestionEvent = z.object({
-	question: z.object({
-		text: z.string(),
-		type: z.literal("short_answer"),
-	}),
-});
+interface LLMResponse {
+	shortAnswerQuestion: {
+		text: string;
+	};
+	multipleChoiceQuestions: {
+		text: string;
+		options: string[];
+		correctOption: number;
+	}[];
+}
 
 export default async function getQuestions(loId: number): Promise<Question[]> {
 	const session = await getSession();
@@ -105,7 +99,7 @@ export async function generateQuestions(
 	const session = await getSession();
 	if (!session) throw new Error("Cannot get answer feedback: No session found");
 
-	const { titleName, loName, loDescription } = await db
+	const { titleName, chapterName, loName, loDescription } = await db
 		.selectFrom("evaluations as e")
 		.innerJoin("learningObjectives as lo", "e.loId", "lo.id")
 		.innerJoin("chapters as c", "lo.chapterId", "c.id")
@@ -113,6 +107,7 @@ export async function generateQuestions(
 		.where("e.id", "=", evalId)
 		.select([
 			"t.name as titleName",
+			"c.name as chapterName",
 			"lo.name as loName",
 			"lo.description as loDescription",
 		])
@@ -122,62 +117,43 @@ export async function generateQuestions(
 		data.score && data.feedback
 			? `The student's last answer to a question for this learning objective received a score of ${data.score} and feedback of "${data.feedback}".`
 			: "You don't know how much the student knows about this learning objective.";
-
-	const content = [
-		`You're teaching a student who is trying to pass an exam on ${titleName}\n`,
-		`Your student is trying to learn the learning objective "${loName}"`,
-		`which is defined as "${loDescription}".`,
-		scoreMessage,
-		"Please create enough multiple choice questions for this student to test their knowledge of the learning objective.",
-		"The multiple choice questions should have 3-4 options where only one is correct.",
-		"The multiple choice questions should be challenging to an expert in the subject.",
-		"Incorrect options should be similar to the correct option except for a small detail that makes it clearly incorrect.",
-		"In addition, please create one short answer question that covers the main points of the learning objective.",
-	].join("\n");
-
-	const responseType = z.object({
-		short_answer: ShortAnswerQuestionEvent,
-		multiple_choice: z.array(MultipleChoiceQuestionEvent),
+	const result = await latitude.prompts.run("get-questions", {
+		versionUuid: "54f7106c-dd5d-444a-baf4-71a2984c79ef",
+		parameters: { titleName, chapterName, loName, loDescription, scoreMessage },
 	});
+	const parsed =
+		result?.response.streamType === "object"
+			? (result.response.object as LLMResponse)
+			: null;
+	if (!parsed) throw new Error("getAnswerFeedback: No response from Latitude");
 
-	const parsed = await callOpenAI(content, responseType, {
-		userId: session.userId,
-		queryKey: ["generateQuestions", evalId],
-	});
-
-	const results = [
-		...parsed.multiple_choice.map((q) => q.question),
-		parsed.short_answer.question,
-	];
-
-	const newQuestions: Question[] = [];
-
-	for (const question of results) {
-		const result = await db
+	await db
+		.insertInto("questions")
+		.values({
+			evalId,
+			text: parsed.shortAnswerQuestion.text,
+			type: "short_answer",
+		})
+		.returning("id")
+		.executeTakeFirstOrThrow();
+	for (const question of parsed.multipleChoiceQuestions) {
+		await db
 			.insertInto("questions")
 			.values({
 				evalId,
 				text: question.text,
-				type: question.type,
-				options:
-					question.type === "multiple_choice"
-						? sql`(${JSON.stringify(question.options)})::jsonb`
-						: null,
-				correctOption:
-					question.type === "multiple_choice" ? question.correctOption : null,
+				type: "multiple_choice",
+				options: sql`(${JSON.stringify(question.options)})::jsonb`,
+				correctOption: question.correctOption,
 			})
 			.returning("id")
 			.executeTakeFirstOrThrow();
-
-		newQuestions.push({
-			id: result.id,
-			text: question.text,
-			type: question.type,
-			options: question.type === "multiple_choice" ? question.options : null,
-			correctOption:
-				question.type === "multiple_choice" ? question.correctOption : null,
-		});
 	}
 
-	return newQuestions;
+	return db
+		.selectFrom("questions")
+		.where("evalId", "=", evalId)
+		.orderBy("type", "asc")
+		.selectAll()
+		.execute();
 }
