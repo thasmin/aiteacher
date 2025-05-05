@@ -1,22 +1,7 @@
 import db from "./db";
 
-interface GetAnswer {
-	titleId: number;
-	titleName: string;
-	author: string;
-	chapterId: number;
-	chapterNum: number;
-	loId: number;
-	loName: string;
-	loDescription: string;
-	questionId: number;
-	questionText: string;
-	answerId: number;
-	answerText: string;
-}
-
 export const getAnswer = async (answerId: number) => {
-	const result = await db
+	return db
 		.selectFrom("answers as a")
 		.innerJoin("questions as q", "a.questionId", "q.id")
 		.innerJoin("evaluations as e", "q.evalId", "e.loId")
@@ -32,6 +17,7 @@ export const getAnswer = async (answerId: number) => {
 			"lo.name as loName",
 			"lo.description as loDescription",
 			"c.id as chapterId",
+			"c.name as chapterName",
 			"c.num as chapterNum",
 			"t.id as titleId",
 			"t.name as titleName",
@@ -39,6 +25,4 @@ export const getAnswer = async (answerId: number) => {
 		])
 		.where("a.id", "=", answerId)
 		.executeTakeFirst();
-	if (!result) return null;
-	return result as unknown as GetAnswer;
 };

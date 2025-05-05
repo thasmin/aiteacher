@@ -1,8 +1,14 @@
-import { z } from "zod";
 import { getSession } from "../auth";
 import { getAnswer } from "../db/answer";
 import { getDBFlashcards, updateDBFlashcards } from "../db/flashcards";
-import { callOpenAI } from "./common";
+import { latitude } from "./common";
+
+interface LLMResponse {
+	flashcards: {
+		front: string;
+		back: string;
+	}[];
+}
 
 export default async function getFlashcards(answerId: number) {
 	const session = await getSession();
@@ -16,28 +22,18 @@ export default async function getFlashcards(answerId: number) {
 	const dbFlashcards = await getDBFlashcards(answerId);
 	if (dbFlashcards.length > 0) return { answer, flashcards: dbFlashcards };
 
-	const content = [
-		`You're teaching chapter ${answer.chapterNum} of ${answer.titleName} by ${answer.author}.\n`,
-		`Your student is trying to learn the learning objective "${answer.loName}"`,
-		`which is defined as "${answer.loDescription}".\n`,
-		`They were asked the question "${answer.questionText}"\n`,
-		`They answered "${answer.answerText}"\n`,
-		"To improve their knowledge, they want to look at some flashcards.\n",
-		"Please create some flashcards that will help them improve their understanding of the learning objective.",
-		"The student can only read markdown-formatted text.",
-	].join(" ");
-	const responseType = z.object({
-		flashcards: z.array(
-			z.object({
-				front: z.string(),
-				back: z.string(),
-			}),
-		),
+	// TODO: change flashcards so they are for a chapter
+	const result = await latitude.prompts.run("get-flashcards", {
+		parameters: {
+			titleName: answer.titleName,
+			chapterName: answer.chapterName,
+		},
 	});
-	const parsed = await callOpenAI(content, responseType, {
-		userId: session.userId,
-		queryKey: ["getFlashcards", answerId],
-	});
+	const parsed =
+		result?.response.streamType === "object"
+			? (result.response.object as LLMResponse)
+			: null;
+	if (!parsed) throw new Error("getFlashcards: No response from Latitude");
 	await updateDBFlashcards(answerId, parsed.flashcards);
 	return { answer, flashcards: parsed.flashcards };
 }

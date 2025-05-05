@@ -118,14 +118,13 @@ export async function generateQuestions(
 			? `The student's last answer to a question for this learning objective received a score of ${data.score} and feedback of "${data.feedback}".`
 			: "You don't know how much the student knows about this learning objective.";
 	const result = await latitude.prompts.run("get-questions", {
-		versionUuid: "54f7106c-dd5d-444a-baf4-71a2984c79ef",
 		parameters: { titleName, chapterName, loName, loDescription, scoreMessage },
 	});
 	const parsed =
 		result?.response.streamType === "object"
 			? (result.response.object as LLMResponse)
 			: null;
-	if (!parsed) throw new Error("getAnswerFeedback: No response from Latitude");
+	if (!parsed) throw new Error("getQuestions: No response from Latitude");
 
 	await db
 		.insertInto("questions")
