@@ -35,15 +35,15 @@ export async function getTitleAssessments(titleId: number) {
 	if (!session) throw new Error("Unauthorized: No session found");
 	return db
 		.selectFrom("chapters as c")
-		.leftJoin("chapterScores as cs", (join) =>
-			join
-				.onRef("c.id", "=", "cs.chapterId")
-				.on("cs.userId", "=", session.userId),
-		)
 		.innerJoin("hasAccess as acc", (join) =>
 			join
 				.onRef("c.id", "=", "acc.chapterId")
 				.on("acc.userId", "=", session.userId),
+		)
+		.leftJoin("chapterScores as cs", (join) =>
+			join
+				.onRef("c.id", "=", "cs.chapterId")
+				.on("cs.userId", "=", session.userId),
 		)
 		.select(["c.id", "c.name", "c.num", "c.description", "score", "hasAccess"])
 		.where("titleId", "=", titleId)

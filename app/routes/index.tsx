@@ -1,6 +1,11 @@
 import * as Progress from "@radix-ui/react-progress";
 import { useQuery } from "@tanstack/react-query";
-import { Link, createFileRoute, redirect } from "@tanstack/react-router";
+import {
+	Link,
+	Navigate,
+	createFileRoute,
+	redirect,
+} from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import clsx from "clsx";
 import { useState } from "react";
@@ -52,7 +57,7 @@ function Home() {
 		.map((a) => (a.score ? +a.score : 0))
 		.reduce((a, b) => a + b, 0);
 
-	if (!session) return null;
+	if (!session) return <Navigate to="/login" />;
 
 	return (
 		<Layout>

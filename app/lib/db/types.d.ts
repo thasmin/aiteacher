@@ -90,9 +90,9 @@ export interface Flashcards {
 }
 
 export interface HasAccess {
-	chapterId: number | null;
-	hasAccess: boolean | null;
-	userId: string | null;
+	chapterId: number;
+	hasAccess: boolean;
+	userId: string;
 }
 
 export interface LearningObjectives {
