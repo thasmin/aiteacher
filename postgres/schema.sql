@@ -82,13 +82,6 @@ CREATE TABLE answers(
   )
 );
 
-CREATE TABLE login_tokens(
-  id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  user_id text NOT NULL REFERENCES users(id),
-  token text NOT NULL,
-  expires timestamptz NOT NULL
-);
-
 CREATE TABLE flashcards(
   id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   answer_id integer NOT NULL REFERENCES answers(id),
@@ -138,42 +131,6 @@ CREATE VIEW has_access AS (
 	LEFT JOIN subscriptions s ON s.user_id = u.id
   GROUP BY u.id, c.id, has_access
 );
-
-CREATE TABLE llm_providers(
-  id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  provider text NOT NULL,
-  model text NOT NULL,
-  start_at timestamptz NOT NULL,
-  end_at timestamptz NOT NULL DEFAULT '2100-01-01',
-  input_token_cost decimal(10, 8) NOT NULL,
-  output_token_cost decimal(10, 8) NOT NULL
-);
-CREATE INDEX IF NOT EXISTS idx_llm_providers_start ON llm_providers(start_at);
-INSERT INTO llm_providers(provider, model, start_at, end_at, input_token_cost, output_token_cost)
-  VALUES('openai', 'gpt-4.1', '2025-04-17', '2100-01-01', 2000 / 1000000, 800 / 1000000);
-INSERT INTO llm_providers(provider, model, start_at, end_at, input_token_cost, output_token_cost)
-  VALUES('openai', 'gpt-4.1-mini', '2025-04-17', '2100-01-01', 40 / 1000000, 160 / 1000000);
-INSERT INTO llm_providers(provider, model, start_at, end_at, input_token_cost, output_token_cost)
-  VALUES('openai', 'gpt-4.1-nano', '2025-04-17', '2100-01-01', 10 / 1000000, 40 / 1000000);
-INSERT INTO llm_providers(provider, model, start_at, end_at, input_token_cost, output_token_cost)
-  VALUES('openai', 'o3-mini', '2025-04-17', '2100-01-01', 110 / 1000000, 440 / 1000000);
-INSERT INTO llm_providers(provider, model, start_at, end_at, input_token_cost, output_token_cost)
-  VALUES('openai', 'o4-mini', '2025-04-17', '2100-01-01', 110 / 1000000, 440 / 1000000);
-
-CREATE TABLE llm_apicall_log(
-  id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  provider text NOT NULL,
-  model text NOT NULL,
-  start_at timestamptz NOT NULL,
-  end_at timestamptz NOT NULL,
-  user_id text NOT NULL REFERENCES users(id),
-  query_key jsonb NOT NULL,
-  input_tokens integer,
-  output_tokens integer,
-  prompt text NOT NULL,
-  response text NOT NULL
-);
-CREATE INDEX IF NOT EXISTS idx_llm_apicall_log_user_id ON llm_apicall_log(user_id);
 
 CREATE VIEW latest_evaluations AS
 WITH ordered AS (
