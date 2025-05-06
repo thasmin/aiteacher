@@ -16,6 +16,7 @@ import { Route as NewQuestionImport } from './routes/new-question'
 import { Route as LogoutImport } from './routes/logout'
 import { Route as LoginImport } from './routes/login'
 import { Route as FlashcardsImport } from './routes/flashcards'
+import { Route as AccountImport } from './routes/account'
 import { Route as IndexImport } from './routes/index'
 import { Route as AdminIndexImport } from './routes/admin/index'
 import { Route as TitleTitleIdImport } from './routes/title.$titleId'
@@ -56,6 +57,12 @@ const LoginRoute = LoginImport.update({
 const FlashcardsRoute = FlashcardsImport.update({
   id: '/flashcards',
   path: '/flashcards',
+  getParentRoute: () => rootRoute,
+} as any)
+
+const AccountRoute = AccountImport.update({
+  id: '/account',
+  path: '/account',
   getParentRoute: () => rootRoute,
 } as any)
 
@@ -128,6 +135,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexImport
+      parentRoute: typeof rootRoute
+    }
+    '/account': {
+      id: '/account'
+      path: '/account'
+      fullPath: '/account'
+      preLoaderRoute: typeof AccountImport
       parentRoute: typeof rootRoute
     }
     '/flashcards': {
@@ -235,6 +249,7 @@ declare module '@tanstack/react-router' {
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/account': typeof AccountRoute
   '/flashcards': typeof FlashcardsRoute
   '/login': typeof LoginRoute
   '/logout': typeof LogoutRoute
@@ -253,6 +268,7 @@ export interface FileRoutesByFullPath {
 
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/account': typeof AccountRoute
   '/flashcards': typeof FlashcardsRoute
   '/login': typeof LoginRoute
   '/logout': typeof LogoutRoute
@@ -272,6 +288,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRoute
   '/': typeof IndexRoute
+  '/account': typeof AccountRoute
   '/flashcards': typeof FlashcardsRoute
   '/login': typeof LoginRoute
   '/logout': typeof LogoutRoute
@@ -292,6 +309,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/account'
     | '/flashcards'
     | '/login'
     | '/logout'
@@ -309,6 +327,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/account'
     | '/flashcards'
     | '/login'
     | '/logout'
@@ -326,6 +345,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/account'
     | '/flashcards'
     | '/login'
     | '/logout'
@@ -345,6 +365,7 @@ export interface FileRouteTypes {
 
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AccountRoute: typeof AccountRoute
   FlashcardsRoute: typeof FlashcardsRoute
   LoginRoute: typeof LoginRoute
   LogoutRoute: typeof LogoutRoute
@@ -363,6 +384,7 @@ export interface RootRouteChildren {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AccountRoute: AccountRoute,
   FlashcardsRoute: FlashcardsRoute,
   LoginRoute: LoginRoute,
   LogoutRoute: LogoutRoute,
@@ -390,6 +412,7 @@ export const routeTree = rootRoute
       "filePath": "__root.tsx",
       "children": [
         "/",
+        "/account",
         "/flashcards",
         "/login",
         "/logout",
@@ -408,6 +431,9 @@ export const routeTree = rootRoute
     },
     "/": {
       "filePath": "index.tsx"
+    },
+    "/account": {
+      "filePath": "account.tsx"
     },
     "/flashcards": {
       "filePath": "flashcards.tsx"

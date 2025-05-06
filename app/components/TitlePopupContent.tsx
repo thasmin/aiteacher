@@ -2,8 +2,8 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { Link } from "@tanstack/react-router";
 import { AnimatePresence, motion } from "framer-motion";
 import type React from "react";
-import { scoreToGrade } from "../clientUtils";
-import { CheckIcon, LockIcon, NoCheckIcon } from "../icons";
+import { scoreToGrade } from "../lib/clientUtils";
+import { CheckIcon, LockIcon, NoCheckIcon } from "../lib/icons";
 
 interface Props {
 	chapter: {

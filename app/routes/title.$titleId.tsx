@@ -8,10 +8,10 @@ import { z } from "zod";
 import Folder from "../components/Folder";
 import Layout from "../components/Layout";
 import Paywall from "../components/Paywall";
+import TitlePopupContent from "../components/TitlePopupContent";
 import { getSession } from "../lib/auth";
 import { loadSession } from "../lib/authClient";
 import { scoreToGrade } from "../lib/clientUtils";
-import TitlePopupContent from "../lib/components/TitlePopupContent";
 import { titleQueryOptions } from "../lib/queries";
 import { getTitleAssessments } from "../lib/shared/titles";
 

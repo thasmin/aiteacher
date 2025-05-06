@@ -1,0 +1,78 @@
+import {
+	Link,
+	Navigate,
+	createFileRoute,
+	redirect,
+} from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import Layout from "../components/Layout";
+import {
+	createBillingPortalUrl,
+	loadSubscriptionUrl,
+} from "../lib/stripeServerFns";
+
+export const Route = createFileRoute("/account")({
+	component: RouteComponent,
+	loader: async ({ context: { session } }) => {
+		if (!session) throw redirect({ href: "/login" });
+		return { session };
+	},
+});
+
+function RouteComponent() {
+	const { session } = Route.useLoaderData();
+	if (!session) return <Navigate to="/login" />;
+
+	const handleSubscribe = async () => {
+		const url = await loadSubscriptionUrl();
+		if (!url) {
+			console.error("No subscription url");
+			return;
+		}
+		window.location.href = url;
+	};
+	const getBillingPortalUrl = useServerFn(createBillingPortalUrl);
+	const handleManageSubscription = async () => {
+		const result = await getBillingPortalUrl();
+		if (result.success && result.url) {
+			window.open(result.url, "_blank");
+		} else {
+			alert(`Error: ${result.error || "Could not create billing portal URL"}`);
+		}
+	};
+
+	return (
+		<Layout>
+			<div className="w-4xl max-w-6xl flex flex-col gap-4 items-start p-4">
+				<div>{session.name}</div>
+
+				{session.isSubscribed ? (
+					<button
+						type="button"
+						onClick={handleManageSubscription}
+						className="border rounded p-1"
+					>
+						Manage subscription
+					</button>
+				) : (
+					<div>
+						<div>You are not subscribed</div>
+						<button
+							type="button"
+							className="border rounded p-1"
+							onClick={handleSubscribe}
+						>
+							Subscribe
+						</button>
+					</div>
+				)}
+
+				{session.role === "admin" && (
+					<Link to="/admin" className="border rounded p-1">
+						Admin
+					</Link>
+				)}
+			</div>
+		</Layout>
+	);
+}
