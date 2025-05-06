@@ -1,19 +1,17 @@
 import { Link } from "@tanstack/react-router";
-import { useSessionQuery } from "../lib/authClient";
 
 interface Props {
 	title?: React.ReactNode;
 	children: React.ReactNode;
 }
 const Layout = ({ title, children }: Props) => {
-	const session = useSessionQuery();
 	return (
 		<div className="flex flex-col min-h-screen bg-[#D9D9D9]">
 			<header className="flex items-center justify-between p-4">
 				<div className="flex gap-1 bg-white p-1 rounded-xl">
 					<Link
-						to="/title/$titleId"
-						params={{ titleId: 1 }}
+						to="/title/$slug"
+						params={{ slug: "aws-certified-cloud-practitioner" }}
 						viewTransition
 						className="rounded-lg bg-[#F1F1F1] w-9 h-9 flex justify-center items-center"
 					>
@@ -33,7 +31,7 @@ const Layout = ({ title, children }: Props) => {
 						<div className="rounded-full w-2 h-2 bg-[#8B9296]" />
 					</Link>
 				</div>
-				{title}
+				<div className="text-2xl font-semibold tracking-tight">{title}</div>
 				<div className="flex gap-1 bg-white p-1 rounded-xl">
 					<div className="rounded-lg bg-[#F1F1F1] w-9 h-9 flex justify-center items-center">
 						<div className="rounded-full w-2 h-2 bg-[#8B9296]" />

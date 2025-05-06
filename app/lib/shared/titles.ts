@@ -6,16 +6,16 @@ export async function getAllTitles() {
 	if (!session) throw new Error("Unauthorized: No session found");
 	return db
 		.selectFrom("titles")
-		.select(["id", "name", "author"])
+		.select(["id", "name"])
 		.orderBy("name")
 		.execute();
 }
 
-export async function getTitle(titleId: number) {
+export async function getTitle(slug: string) {
 	return db
 		.selectFrom("titles")
 		.select(["id", "name"])
-		.where("id", "=", titleId)
+		.where("slug", "=", slug)
 		.executeTakeFirstOrThrow();
 }
 
@@ -30,11 +30,12 @@ export async function getChaptersByTitle(titleId: number) {
 		.execute();
 }
 
-export async function getTitleAssessments(titleId: number) {
+export async function getTitleAssessments(titleSlug: string) {
 	const session = await getSession();
 	if (!session) throw new Error("Unauthorized: No session found");
 	return db
 		.selectFrom("chapters as c")
+		.innerJoin("titles as t", "c.titleId", "t.id")
 		.innerJoin("hasAccess as acc", (join) =>
 			join
 				.onRef("c.id", "=", "acc.chapterId")
@@ -46,7 +47,7 @@ export async function getTitleAssessments(titleId: number) {
 				.on("cs.userId", "=", session.userId),
 		)
 		.select(["c.id", "c.name", "c.num", "c.description", "score", "hasAccess"])
-		.where("titleId", "=", titleId)
+		.where("t.slug", "=", titleSlug)
 		.orderBy("c.num")
 		.execute();
 }

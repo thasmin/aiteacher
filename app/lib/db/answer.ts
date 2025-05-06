@@ -21,7 +21,6 @@ export const getAnswer = async (answerId: number) => {
 			"c.num as chapterNum",
 			"t.id as titleId",
 			"t.name as titleName",
-			"author",
 		])
 		.where("a.id", "=", answerId)
 		.executeTakeFirst();

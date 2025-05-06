@@ -17,19 +17,10 @@ import {
 	getTitlePurchaseDetails,
 } from "../lib/stripeServerFns";
 
-interface Chapter {
-	id: number;
-	name: string;
-	author: string;
-	chapterId: number;
-	chapterName: string;
-	chapterNum: number;
-}
-
 interface Title {
 	id: number;
+	slug: string;
 	name: string;
-	author: string;
 	chapters: { id: number; name: string; num: number }[];
 	purchaseStatus?: {
 		purchased: boolean;
@@ -45,9 +36,9 @@ const loadTitlesAndChapters = createServerFn({ method: "GET" }).handler(
 			.selectFrom("titles as t")
 			.innerJoin("chapters as c", "t.id", "c.titleId")
 			.select([
-				"t.id as id",
-				"t.name as name",
-				"author",
+				"t.id",
+				"t.slug",
+				"t.name",
 				"c.id as chapterId",
 				"c.name as chapterName",
 				"c.num as chapterNum",
@@ -65,8 +56,8 @@ const loadTitlesAndChapters = createServerFn({ method: "GET" }).handler(
 			if (!title) {
 				acc.push({
 					id: c.id,
+					slug: c.slug,
 					name: c.name,
-					author: c.author,
 					chapters: [chapter],
 				});
 			} else {
@@ -155,50 +146,47 @@ function RouteComponent() {
 	];
 
 	return (
-		<Layout>
-			<div className="w-dvw lg:w-4xl">
-				<h1 className="text-2xl font-bold mb-6">Available Titles</h1>
-				<div className="flex flex-wrap gap-4 mb-10">
-					{titlesQuery.data.map((title) => (
-						<Link
-							to="/title/$titleId"
-							params={{ titleId: title.id }}
-							key={title.id}
-							className="w-[200px] h-[300px] relative flex flex-col justify-end isolate"
-							onMouseEnter={() => setHoveredCard(title.id)}
-							onMouseLeave={() => setHoveredCard(-1)}
-							viewTransition
-						>
-							<div className="absolute inset-2">
-								<div className="relative w-full h-full isolate">
-									{title.chapters.map((_, index) => (
-										<div
-											key={index}
-											className={clsx(
-												"absolute rounded-2xl bg-white w-full h-full transition-all",
-												{
-													[translateClassNames[index < 8 ? index : 7]]:
-														hoveredCard === title.id,
-													"shadow-folderpaper": hoveredCard === title.id,
-												},
-											)}
-											style={{
-												zIndex: 10 - index,
-												viewTransitionName: `chapter-${index}`,
-											}}
-										/>
-									))}
-								</div>
+		<Layout title="Available Courses">
+			<div className="w-dvw lg:w-4xl flex flex-wrap gap-4 mb-10">
+				{titlesQuery.data.map((title) => (
+					<Link
+						to="/title/$slug"
+						params={{ slug: title.slug }}
+						key={title.id}
+						className="w-[200px] h-[300px] relative flex flex-col justify-end isolate"
+						onMouseEnter={() => setHoveredCard(title.id)}
+						onMouseLeave={() => setHoveredCard(-1)}
+						viewTransition
+					>
+						<div className="absolute inset-2">
+							<div className="relative w-full h-full isolate">
+								{title.chapters.map((_, index) => (
+									<div
+										key={index}
+										className={clsx(
+											"absolute rounded-2xl bg-white w-full h-full transition-all",
+											{
+												[translateClassNames[index < 8 ? index : 7]]:
+													hoveredCard === title.id,
+												"shadow-folderpaper": hoveredCard === title.id,
+											},
+										)}
+										style={{
+											zIndex: 10 - index,
+											viewTransitionName: `chapter-${index}`,
+										}}
+									/>
+								))}
 							</div>
-							<Folder
-								viewTransitionName="folder"
-								colorClassName="fill-[#F0FFD1]"
-								label={title.name}
-								tag="Category tag"
-							/>
-						</Link>
-					))}
-				</div>
+						</div>
+						<Folder
+							viewTransitionName="folder"
+							colorClassName="fill-[#F0FFD1]"
+							label={title.name}
+							tag="Category tag"
+						/>
+					</Link>
+				))}
 			</div>
 		</Layout>
 	);

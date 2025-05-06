@@ -1,8 +1,8 @@
 import { loadChapter, loadFlashcards, loadLO, loadTitle } from "./serverFns";
 
-export const titleQueryOptions = (titleId: number) => ({
-	queryKey: ["title", titleId],
-	queryFn: () => loadTitle({ data: titleId }),
+export const titleQueryOptions = (slug: string) => ({
+	queryKey: ["title", slug],
+	queryFn: () => loadTitle({ data: slug }),
 });
 
 export const chapterQueryOptions = (chapterId?: number) => ({

@@ -12,30 +12,47 @@ import TitlePopupContent from "../components/TitlePopupContent";
 import { getSession } from "../lib/auth";
 import { loadSession } from "../lib/authClient";
 import { scoreToGrade } from "../lib/clientUtils";
+import db from "../lib/db/db";
 import { titleQueryOptions } from "../lib/queries";
 import { getTitleAssessments } from "../lib/shared/titles";
 
 const loadIndexAssessments = createServerFn({ method: "GET" })
-	.validator((titleId: number) => titleId)
-	.handler(async ({ data: titleId }) => {
+	.validator((slug: string) => slug)
+	.handler(async ({ data: slug }) => {
 		const session = await getSession();
 		if (!session) return [];
-		return getTitleAssessments(titleId);
+		return getTitleAssessments(slug);
 	});
 
-const assessemntsQueryOptions = (titleId: number) => ({
-	queryKey: ["title", titleId, "assessments"],
-	queryFn: () => loadIndexAssessments({ data: titleId }),
-	enabled: !!titleId,
+const assessmentsQueryOptions = (slug: string) => ({
+	queryKey: ["title", slug, "assessments"],
+	queryFn: () => loadIndexAssessments({ data: slug }),
+	enabled: !!slug,
 });
 
-export const Route = createFileRoute("/title/$titleId")({
+const getTitleIdFromSlug = createServerFn({ method: "GET" })
+	.validator(z.string())
+	.handler(async ({ data: slug }) => {
+		const session = await getSession();
+		if (!session) throw new Error("Unauthorized: No session found");
+		const title = await db
+			.selectFrom("titles")
+			.select(["id"])
+			.where("slug", "=", slug)
+			.executeTakeFirstOrThrow();
+		return title.id;
+	});
+
+export const Route = createFileRoute("/title/$slug")({
 	component: RouteComponent,
-	params: z.object({ titleId: z.coerce.number() }),
+	params: z.object({ slug: z.string() }),
 	loader: async ({ context: { queryClient }, params }) => {
 		const session = await loadSession();
 		if (!session) throw redirect({ href: "/login" });
-		await queryClient.ensureQueryData(assessemntsQueryOptions(params.titleId));
+		await Promise.all([
+			queryClient.ensureQueryData(titleQueryOptions(params.slug)),
+			queryClient.ensureQueryData(assessmentsQueryOptions(params.slug)),
+		]);
 		return { session };
 	},
 });
@@ -43,8 +60,8 @@ export const Route = createFileRoute("/title/$titleId")({
 function RouteComponent() {
 	const params = Route.useParams();
 	const { session } = Route.useLoaderData();
-	const titleQuery = useQuery(titleQueryOptions(params.titleId));
-	const assessmentsQuery = useQuery(assessemntsQueryOptions(params.titleId));
+	const titleQuery = useQuery(titleQueryOptions(params.slug));
+	const assessmentsQuery = useQuery(assessmentsQueryOptions(params.slug));
 
 	const [showPaywall, setShowPaywall] = useState(false);
 
@@ -65,13 +82,7 @@ function RouteComponent() {
 	if (!session) return null;
 
 	return (
-		<Layout>
-			<h1 className="text-2xl">{titleQuery.data?.name} Progress</h1>
-			<p>
-				Each chapter starts with a question for you to show what you know. We'll
-				create lessons to round out your knowledge.
-			</p>
-
+		<Layout title={titleQuery.data?.name}>
 			<div className="flex flex-wrap gap-7 isolate">
 				<Folder
 					className="z-10"

@@ -184,11 +184,11 @@ export interface TitlePurchases {
 }
 
 export interface Titles {
-	author: string;
 	currency: string;
 	id: GeneratedAlways<number>;
 	name: string;
 	price: number;
+	slug: string;
 	stripeProductId: string | null;
 }
 

@@ -23,7 +23,6 @@ export default async function recreateQuestions(evalId: number) {
 			"c.name as chapterName",
 			"t.id as titleId",
 			"t.name as titleName",
-			"t.author",
 		])
 		.where("e.id", "=", evalId)
 		.executeTakeFirst();

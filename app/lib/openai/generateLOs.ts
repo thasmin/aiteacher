@@ -20,7 +20,6 @@ export default async function generateLOs(chapterId: number) {
 		.select([
 			"t.id as titleId",
 			"t.name as titleName",
-			"author",
 			"c.num",
 			"c.name as chapterName",
 			"lo.id as loId",

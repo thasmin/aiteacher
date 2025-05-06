@@ -26,7 +26,6 @@ export default async function createChapterAssessment(
 			"c.question",
 			"c.titleId",
 			"t.name as titleName",
-			"author",
 		])
 		.where("c.id", "=", chapterId)
 		.execute();

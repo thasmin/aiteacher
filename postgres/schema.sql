@@ -8,7 +8,7 @@ create table "verification" ("id" text not null primary key, "identifier" text n
 CREATE TABLE titles(
   id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   name text NOT NULL,
-  author text NOT NULL,
+  slug text NOT NULL,
   price INTEGER NOT NULL,
   currency TEXT NOT NULL DEFAULT 'usd',
   stripe_product_id TEXT
@@ -145,7 +145,11 @@ LEFT JOIN latest_evaluations e on o.id = e.lo_id
 GROUP BY c.id, e.user_id;
 
 
-INSERT INTO titles(name, author, price, stripe_product_id) VALUES('AWS Certified Cloud Practitioner', 'Amazon Web Services', 2999, 'prod_S6JsYFVx76aDzz');
+INSERT INTO titles(name, slug, price, stripe_product_id) VALUES(
+  'AWS Certified Cloud Practitioner',
+  'aws-certified-cloud-practitioner',
+  2999,
+  'prod_S6JsYFVx76aDzz');
 INSERT INTO chapters(title_id, num, name, description, question) 
   SELECT id, 1, 'Introduction to Cloud Computing and AWS',
   'Learn the basics of cloud computing and get an overview of AWS and its global infrastructure.',

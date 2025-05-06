@@ -11,7 +11,7 @@ import {
 import { updateUserRole as updateUserRoleShared } from "./shared/users";
 
 export const loadTitle = createServerFn({ method: "GET" })
-	.validator((titleId: number) => titleId)
+	.validator((slug: string) => slug)
 	.handler(async (ctx) => getTitle(ctx.data));
 
 export const loadChapter = createServerFn({ method: "GET" })

@@ -18,7 +18,7 @@ import generateLOs from "../../lib/openai/generateLOs";
 const loadTitles = createServerFn({ method: "GET" }).handler(async () => {
 	return db
 		.selectFrom("titles as t")
-		.select(["t.id", "t.name", "author"])
+		.select(["t.id", "t.name"])
 		.orderBy("t.name")
 		.execute();
 });

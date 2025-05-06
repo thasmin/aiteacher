@@ -7,7 +7,6 @@ export async function getChapter(chapterId: number) {
 		.select([
 			"t.id as titleId",
 			"t.name as titleName",
-			"author",
 			"c.id as chapterId",
 			"c.num as chapterNum",
 			"c.name as chapterName",

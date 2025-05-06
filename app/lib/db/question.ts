@@ -29,7 +29,6 @@ export async function getDBQuestions(loId: number) {
 			"c.name as chapterName",
 			"t.id as titleId",
 			"t.name as titleName",
-			"t.author as author",
 		])
 		.where("lo.id", "=", loId)
 		.orderBy("q.id", "desc")
