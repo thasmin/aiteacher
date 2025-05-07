@@ -59,6 +59,7 @@ export interface ChapterAssessments {
 export interface Chapters {
 	id: GeneratedAlways<number>;
 	name: string;
+	slug: string;
 	description: string;
 	num: number;
 	question: string;

@@ -9,27 +9,11 @@ import { getSession } from "../lib/auth";
 import db from "../lib/db/db";
 import { chapterQueryOptions } from "../lib/queries";
 
-interface IndexData {
-	loId: number;
-	loName: string;
-	loDescription: string;
-	score: number | null;
-	hasAccess: boolean;
-}
 const loadLOs = createServerFn({ method: "GET" })
 	.validator(z.object({ chapterId: z.number() }))
 	.handler(async (ctx) => {
 		const session = await getSession();
 		if (!session) return { status: "no-session", los: [] };
-
-		// First get the most recent evaluations for each learning objective
-		const evalsSubquery = db
-			.selectFrom("evaluations")
-			.select(["id", "loId", "score"])
-			.where("userId", "=", session.userId)
-			.orderBy("loId")
-			.orderBy("id", "desc")
-			.distinctOn("loId");
 
 		const data = await db
 			.selectFrom("chapters as c")
@@ -41,7 +25,7 @@ const loadLOs = createServerFn({ method: "GET" })
 					.onRef("ha.chapterId", "=", "c.id")
 					.on("ha.userId", "=", session.userId),
 			)
-			.leftJoin(evalsSubquery.as("e"), "e.loId", "lo.id")
+			.leftJoin("latestEvaluations as e", "e.loId", "lo.id")
 			.select([
 				"lo.id as loId",
 				"lo.name as loName",

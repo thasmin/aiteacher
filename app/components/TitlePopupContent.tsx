@@ -9,8 +9,10 @@ interface Props {
 	chapter: {
 		id: number;
 		num: number;
+		slug: string;
 		name: string;
 		description: string;
+		titleSlug: string;
 		score: number | null;
 		hasAccess: boolean;
 	};
@@ -61,9 +63,15 @@ const TitlePopupContent: React.FC<Props> = ({
 						<Link
 							className="absolute -bottom-5 left-0 right-0 py-1 mx-15 text-white bg-black rounded-full text-center text-xl flex gap-2 items-center justify-center"
 							to={
-								chapter.score ? "/chapter/$chapterId" : "/assessment/$chapterId"
+								chapter.score
+									? "/title/$titleSlug/chapter/$chapterSlug"
+									: "/assessment/$chapterId"
 							}
-							params={{ chapterId: chapter.id }}
+							params={{
+								chapterId: chapter.id,
+								titleSlug: chapter.titleSlug,
+								chapterSlug: chapter.slug,
+							}}
 						>
 							Start
 							<svg className="w-6 h-6 fill-none" viewBox="0 0 25 26">
