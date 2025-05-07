@@ -35,3 +35,16 @@ export const LockIcon = () => (
 		</svg>
 	</div>
 );
+
+export const ArrowIcon = () => (
+	<svg className="w-6 h-6 fill-none" viewBox="0 0 25 26">
+		<title>arrow</title>
+		<path
+			d="M14.1128 6.30966L20.5311 13.5381M20.5311 13.5381L13.6242 20.3011M20.5311 13.5381L4.54086 12.9797"
+			stroke="white"
+			strokeWidth="2"
+			strokeLinecap="round"
+			strokeLinejoin="round"
+		/>
+	</svg>
+);

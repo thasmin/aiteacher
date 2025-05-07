@@ -15,8 +15,8 @@ export const loadTitle = createServerFn({ method: "GET" })
 	.handler(async (ctx) => getTitle(ctx.data));
 
 export const loadChapter = createServerFn({ method: "GET" })
-	.validator((chapterId: number) => chapterId)
-	.handler(async (ctx) => getChapter(ctx.data));
+	.validator(z.object({ titleSlug: z.string(), chapterSlug: z.string() }))
+	.handler(async (ctx) => getChapter(ctx.data.titleSlug, ctx.data.chapterSlug));
 
 export const loadLO = createServerFn({ method: "GET" })
 	.validator((data: { loId: number }) => data.loId)

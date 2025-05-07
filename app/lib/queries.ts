@@ -5,10 +5,12 @@ export const titleQueryOptions = (slug: string) => ({
 	queryFn: () => loadTitle({ data: slug }),
 });
 
-export const chapterQueryOptions = (chapterId?: number) => ({
-	queryKey: ["chapter", chapterId],
-	queryFn: () => loadChapter({ data: chapterId ?? -1 }),
-	enabled: !!chapterId,
+export const chapterQueryOptions = (
+	titleSlug: string,
+	chapterSlug: string,
+) => ({
+	queryKey: ["title", titleSlug, "chapter", chapterSlug],
+	queryFn: () => loadChapter({ data: { titleSlug, chapterSlug } }),
 });
 
 export const loQueryOptions = (loId: number) => ({

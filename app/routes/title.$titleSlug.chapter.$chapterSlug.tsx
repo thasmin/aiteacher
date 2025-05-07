@@ -1,7 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
-import { Navigate, createFileRoute, redirect } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import AssessmentLayout from "../components/AssessmentLayout";
 import Layout from "../components/Layout";
 import LoList from "../components/loList";
 import { getSession } from "../lib/auth";
@@ -51,7 +52,7 @@ const loadLOs = createServerFn({ method: "GET" })
 	});
 
 const losQueryOptions = (chapterId?: number) => ({
-	queryKey: ["los", chapterId],
+	queryKey: ["chapter", chapterId, "los"],
 	queryFn: () => loadLOs({ data: { chapterId: chapterId ?? -1 } }),
 	enabled: !!chapterId,
 });
@@ -86,7 +87,7 @@ export const Route = createFileRoute("/title/$titleSlug/chapter/$chapterSlug")({
 		if (!session) throw redirect({ href: "/login" });
 		const chapterId = await getChapterId({ data: { titleSlug, chapterSlug } });
 		await Promise.all([
-			queryClient.ensureQueryData(chapterQueryOptions(chapterId)),
+			queryClient.ensureQueryData(chapterQueryOptions(titleSlug, chapterSlug)),
 			queryClient.ensureQueryData(losQueryOptions(chapterId)),
 		]);
 		return { chapterId };
@@ -95,26 +96,26 @@ export const Route = createFileRoute("/title/$titleSlug/chapter/$chapterSlug")({
 });
 
 function RouteComponent() {
+	const { titleSlug, chapterSlug } = Route.useParams();
 	const { chapterId } = Route.useLoaderData();
-	const chapterQuery = useQuery(chapterQueryOptions(chapterId));
+	const chapterQuery = useQuery(chapterQueryOptions(titleSlug, chapterSlug));
 	const losQuery = useQuery(losQueryOptions(chapterId));
 
-	if (losQuery.data?.status === "needs-assessment")
+	const chapter = chapterQuery.data;
+
+	if (!chapter)
 		return (
-			<Navigate
-				to="/assessment/$chapterId"
-				params={{ chapterId: chapterId }}
-				replace={true}
-			/>
+			<Layout>
+				<div className="animate-spin">loading...</div>
+			</Layout>
 		);
 
 	return (
-		<Layout>
-			<h2>
-				Learning Objectives for Chapter {chapterQuery.data?.chapterNum}:{" "}
-				{chapterQuery.data?.chapterName}
-			</h2>
-			<LoList chapterId={chapterId} los={losQuery.data?.los ?? []} />
+		<Layout title={`Chapter ${chapter.chapterNum}: ${chapter.chapterName}`}>
+			{!chapter.score && <AssessmentLayout chapter={chapter} />}
+			{chapter.score && (
+				<LoList chapterId={chapterId} los={losQuery.data?.los ?? []} />
+			)}
 		</Layout>
 	);
 }

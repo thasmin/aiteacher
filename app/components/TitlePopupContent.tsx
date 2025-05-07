@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { AnimatePresence, motion } from "framer-motion";
 import type React from "react";
 import { scoreToGrade } from "../lib/clientUtils";
-import { CheckIcon, LockIcon, NoCheckIcon } from "../lib/icons";
+import { ArrowIcon, CheckIcon, LockIcon, NoCheckIcon } from "../lib/icons";
 
 interface Props {
 	chapter: {
@@ -62,28 +62,14 @@ const TitlePopupContent: React.FC<Props> = ({
 					{chapter.hasAccess && (
 						<Link
 							className="absolute -bottom-5 left-0 right-0 py-1 mx-15 text-white bg-black rounded-full text-center text-xl flex gap-2 items-center justify-center"
-							to={
-								chapter.score
-									? "/title/$titleSlug/chapter/$chapterSlug"
-									: "/assessment/$chapterId"
-							}
+							to={"/title/$titleSlug/chapter/$chapterSlug"}
 							params={{
-								chapterId: chapter.id,
 								titleSlug: chapter.titleSlug,
 								chapterSlug: chapter.slug,
 							}}
 						>
 							Start
-							<svg className="w-6 h-6 fill-none" viewBox="0 0 25 26">
-								<title>arrow</title>
-								<path
-									d="M14.1128 6.30966L20.5311 13.5381M20.5311 13.5381L13.6242 20.3011M20.5311 13.5381L4.54086 12.9797"
-									stroke="white"
-									strokeWidth="2"
-									strokeLinecap="round"
-									strokeLinejoin="round"
-								/>
-							</svg>
+							<ArrowIcon />
 						</Link>
 					)}
 					{!chapter.hasAccess && (

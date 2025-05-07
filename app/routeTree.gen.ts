@@ -22,8 +22,6 @@ import { Route as AdminIndexImport } from './routes/admin/index'
 import { Route as TitleSlugImport } from './routes/title.$slug'
 import { Route as LessonLoIdImport } from './routes/lesson.$loId'
 import { Route as FeedbackLoIdImport } from './routes/feedback.$loId'
-import { Route as ChapterChapterIdImport } from './routes/chapter.$chapterId'
-import { Route as AssessmentChapterIdImport } from './routes/assessment.$chapterId'
 import { Route as AdminUsersImport } from './routes/admin/users'
 import { Route as AdminLosImport } from './routes/admin/los'
 import { Route as TitleTitleSlugChapterChapterSlugImport } from './routes/title.$titleSlug.chapter.$chapterSlug'
@@ -94,18 +92,6 @@ const LessonLoIdRoute = LessonLoIdImport.update({
 const FeedbackLoIdRoute = FeedbackLoIdImport.update({
   id: '/feedback/$loId',
   path: '/feedback/$loId',
-  getParentRoute: () => rootRoute,
-} as any)
-
-const ChapterChapterIdRoute = ChapterChapterIdImport.update({
-  id: '/chapter/$chapterId',
-  path: '/chapter/$chapterId',
-  getParentRoute: () => rootRoute,
-} as any)
-
-const AssessmentChapterIdRoute = AssessmentChapterIdImport.update({
-  id: '/assessment/$chapterId',
-  path: '/assessment/$chapterId',
   getParentRoute: () => rootRoute,
 } as any)
 
@@ -201,20 +187,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminUsersImport
       parentRoute: typeof rootRoute
     }
-    '/assessment/$chapterId': {
-      id: '/assessment/$chapterId'
-      path: '/assessment/$chapterId'
-      fullPath: '/assessment/$chapterId'
-      preLoaderRoute: typeof AssessmentChapterIdImport
-      parentRoute: typeof rootRoute
-    }
-    '/chapter/$chapterId': {
-      id: '/chapter/$chapterId'
-      path: '/chapter/$chapterId'
-      fullPath: '/chapter/$chapterId'
-      preLoaderRoute: typeof ChapterChapterIdImport
-      parentRoute: typeof rootRoute
-    }
     '/feedback/$loId': {
       id: '/feedback/$loId'
       path: '/feedback/$loId'
@@ -272,8 +244,6 @@ export interface FileRoutesByFullPath {
   '/titles': typeof TitlesRoute
   '/admin/los': typeof AdminLosRoute
   '/admin/users': typeof AdminUsersRoute
-  '/assessment/$chapterId': typeof AssessmentChapterIdRoute
-  '/chapter/$chapterId': typeof ChapterChapterIdRoute
   '/feedback/$loId': typeof FeedbackLoIdRoute
   '/lesson/$loId': typeof LessonLoIdRoute
   '/title/$slug': typeof TitleSlugRoute
@@ -292,8 +262,6 @@ export interface FileRoutesByTo {
   '/titles': typeof TitlesRoute
   '/admin/los': typeof AdminLosRoute
   '/admin/users': typeof AdminUsersRoute
-  '/assessment/$chapterId': typeof AssessmentChapterIdRoute
-  '/chapter/$chapterId': typeof ChapterChapterIdRoute
   '/feedback/$loId': typeof FeedbackLoIdRoute
   '/lesson/$loId': typeof LessonLoIdRoute
   '/title/$slug': typeof TitleSlugRoute
@@ -313,8 +281,6 @@ export interface FileRoutesById {
   '/titles': typeof TitlesRoute
   '/admin/los': typeof AdminLosRoute
   '/admin/users': typeof AdminUsersRoute
-  '/assessment/$chapterId': typeof AssessmentChapterIdRoute
-  '/chapter/$chapterId': typeof ChapterChapterIdRoute
   '/feedback/$loId': typeof FeedbackLoIdRoute
   '/lesson/$loId': typeof LessonLoIdRoute
   '/title/$slug': typeof TitleSlugRoute
@@ -335,8 +301,6 @@ export interface FileRouteTypes {
     | '/titles'
     | '/admin/los'
     | '/admin/users'
-    | '/assessment/$chapterId'
-    | '/chapter/$chapterId'
     | '/feedback/$loId'
     | '/lesson/$loId'
     | '/title/$slug'
@@ -354,8 +318,6 @@ export interface FileRouteTypes {
     | '/titles'
     | '/admin/los'
     | '/admin/users'
-    | '/assessment/$chapterId'
-    | '/chapter/$chapterId'
     | '/feedback/$loId'
     | '/lesson/$loId'
     | '/title/$slug'
@@ -373,8 +335,6 @@ export interface FileRouteTypes {
     | '/titles'
     | '/admin/los'
     | '/admin/users'
-    | '/assessment/$chapterId'
-    | '/chapter/$chapterId'
     | '/feedback/$loId'
     | '/lesson/$loId'
     | '/title/$slug'
@@ -394,8 +354,6 @@ export interface RootRouteChildren {
   TitlesRoute: typeof TitlesRoute
   AdminLosRoute: typeof AdminLosRoute
   AdminUsersRoute: typeof AdminUsersRoute
-  AssessmentChapterIdRoute: typeof AssessmentChapterIdRoute
-  ChapterChapterIdRoute: typeof ChapterChapterIdRoute
   FeedbackLoIdRoute: typeof FeedbackLoIdRoute
   LessonLoIdRoute: typeof LessonLoIdRoute
   TitleSlugRoute: typeof TitleSlugRoute
@@ -414,8 +372,6 @@ const rootRouteChildren: RootRouteChildren = {
   TitlesRoute: TitlesRoute,
   AdminLosRoute: AdminLosRoute,
   AdminUsersRoute: AdminUsersRoute,
-  AssessmentChapterIdRoute: AssessmentChapterIdRoute,
-  ChapterChapterIdRoute: ChapterChapterIdRoute,
   FeedbackLoIdRoute: FeedbackLoIdRoute,
   LessonLoIdRoute: LessonLoIdRoute,
   TitleSlugRoute: TitleSlugRoute,
@@ -443,8 +399,6 @@ export const routeTree = rootRoute
         "/titles",
         "/admin/los",
         "/admin/users",
-        "/assessment/$chapterId",
-        "/chapter/$chapterId",
         "/feedback/$loId",
         "/lesson/$loId",
         "/title/$slug",
@@ -479,12 +433,6 @@ export const routeTree = rootRoute
     },
     "/admin/users": {
       "filePath": "admin/users.tsx"
-    },
-    "/assessment/$chapterId": {
-      "filePath": "assessment.$chapterId.tsx"
-    },
-    "/chapter/$chapterId": {
-      "filePath": "chapter.$chapterId.tsx"
     },
     "/feedback/$loId": {
       "filePath": "feedback.$loId.tsx"
