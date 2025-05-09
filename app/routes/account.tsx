@@ -44,7 +44,7 @@ function RouteComponent() {
 	return (
 		<Layout>
 			<div className="w-4xl max-w-6xl flex flex-col gap-4 items-start p-4">
-				<div>{session.name}</div>
+				<div className="text-xl font-bold">{session.name}</div>
 
 				{session.isSubscribed ? (
 					<button
@@ -68,9 +68,15 @@ function RouteComponent() {
 				)}
 
 				{session.role === "admin" && (
-					<Link to="/admin" className="border rounded p-1">
-						Admin
-					</Link>
+					<div className="flex flex-col gap-4 items-start">
+						<div className="text-xl font-bold">Admin</div>
+						<Link to="/admin/los" className="border rounded p-2">
+							Learning Objectives
+						</Link>
+						<Link to="/admin/users" className="border rounded p-2">
+							Users
+						</Link>
+					</div>
 				)}
 			</div>
 		</Layout>

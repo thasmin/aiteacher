@@ -19,11 +19,11 @@ const Folder: React.FC<Props> = ({
 		<div
 			className={clsx(
 				className,
-				"w-[200px] h-[300px] isolate relative flex flex-col justify-end",
+				"w-[160px] md:w-[200px] h-[240px] md:h-[300px] isolate relative flex flex-col justify-end",
 			)}
 		>
 			<svg
-				className="absolute w-[200px] h-[300px] fill-none"
+				className="absolute w-[160px] md:w-[200px] h-[240px] md:h-[300px] fill-none"
 				style={{
 					filter: "drop-shadow(0px 0px 10px rgba(0, 0, 0, 0.1))",
 					viewTransitionName,

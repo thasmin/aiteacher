@@ -83,7 +83,7 @@ function RouteComponent() {
 
 	return (
 		<Layout title={titleQuery.data?.name}>
-			<div className="flex flex-wrap gap-7 isolate">
+			<div className="flex flex-wrap gap-5 md:gap-7 isolate justify-center">
 				<Folder
 					className="z-10"
 					viewTransitionName="folder"
@@ -107,7 +107,9 @@ function RouteComponent() {
 								id={`chapter-${chapter.id}`}
 								style={{ viewTransitionName: `chapter-${index}` }}
 								className={clsx(
-									"text-left w-[200px] h-[300px] px-6 py-10 bg-white rounded-[2rem] flex flex-col gap-2 relative transition-all",
+									"w-[160px] md:w-[200px] h-[240px] md:h-[300px]",
+									"px-3 md:px-6 py-5 md:py-10",
+									"text-left bg-white rounded-[2rem] flex flex-col gap-2 relative transition-all",
 									{ "opacity-0": selectedChapterId === chapter.id },
 								)}
 							>
