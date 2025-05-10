@@ -153,7 +153,7 @@ function RouteComponent() {
 						to="/title/$slug"
 						params={{ slug: title.slug }}
 						key={title.id}
-						className="w-[200px] h-[300px] relative flex flex-col justify-end isolate"
+						className="w-[160px] md:w-[200px] h-[240px] md:h-[300px] relative flex flex-col justify-end isolate"
 						onMouseEnter={() => setHoveredCard(title.id)}
 						onMouseLeave={() => setHoveredCard(-1)}
 						viewTransition

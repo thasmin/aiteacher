@@ -10,6 +10,7 @@ import { numericIdSchema } from "../lib/apiHelpers";
 import { getSession } from "../lib/auth";
 import { loadSession } from "../lib/authClient";
 import db from "../lib/db/db";
+import { ArrowIcon } from "../lib/icons";
 import getQuestions from "../lib/openai/getQuestion";
 import { loQueryOptions } from "../lib/queries";
 import answerQuestions from "../lib/serverFns/answerQuestions";
@@ -154,64 +155,20 @@ function RouteComponent() {
 	};
 
 	return (
-		<Layout>
-			<h1>{loQuery.data?.lo.titleName}</h1>
-			<h2>
-				Chapter {loQuery.data?.lo.chapterNum}: {loQuery.data?.lo.chapterName}
-			</h2>
-			<div>Learning Objective: {lo.name}</div>
-			<div className="text-sm text-gray-600">{lo.description}</div>
-
-			<div className="mt-6 text-center flex gap-4 items-center justify-center">
-				<div>
-					Answered {answers.filter((a) => a !== "").length} of{" "}
-					{questions.length} questions
-				</div>
-				<button
-					type="button"
-					className="rounded border bg-blue-500 text-white py-2 px-6 disabled:opacity-50"
-					disabled={answers.filter((a) => a !== "").length !== questions.length}
-					onClick={handleCheckAnswers}
-				>
-					Check Answers
-				</button>
-			</div>
-
-			<div className="relative mt-6">
-				<div className="flex justify-between items-center mb-4">
-					<button
-						type="button"
-						className="rounded border bg-gray-200 py-1 px-3 hover:bg-gray-300 disabled:opacity-50"
-						onClick={handlePrevCard}
-						disabled={currentCardIndex === 0}
-					>
-						Previous
-					</button>
-					<div className="text-sm text-gray-500">
-						{currentCardIndex + 1} of {totalCards}
-					</div>
-					<button
-						type="button"
-						className="rounded border bg-gray-200 py-1 px-3 hover:bg-gray-300 disabled:opacity-50"
-						onClick={handleNextCard}
-						disabled={currentCardIndex === totalCards - 1}
-					>
-						Next
-					</button>
-				</div>
-
-				<div className="overflow-hidden">
+		<Layout title={lo.name}>
+			<div className="h-full flex flex-col gap-4">
+				<div className="rounded-4xl overflow-hidden flex-1 bg-white">
 					<div
-						className="flex transition-transform duration-300 ease-in-out"
+						className="flex transition-transform duration-300 ease-in-out h-full"
 						style={{ transform: `translateX(-${currentCardIndex * 100}%)` }}
 					>
-						<div className="min-w-full px-2">
-							<div className="bg-white rounded-lg shadow-md p-6 mb-1">
-								<h3 className="text-xl font-semibold mb-4">
-									Feedback from your assessment
+						<div className="min-w-full h-full overflow-scroll">
+							<div className="px-20 pt-3 pb-6">
+								<h3 className="text-xl font-bold mb-4">
+									Assess your knowledge
 								</h3>
 								<div
-									className="prose"
+									className="prose max-w-full"
 									dangerouslySetInnerHTML={{
 										__html: marked(lo.lesson ?? "") as string,
 									}}
@@ -220,9 +177,12 @@ function RouteComponent() {
 						</div>
 
 						{questions.map((q, index) => (
-							<div key={q.id} className="min-w-full px-2">
-								<div className="bg-white rounded-lg shadow-md p-6 mb-1">
-									<h3 className="text-xl font-semibold mb-4">
+							<div key={q.id} className="min-w-full h-full overflow-scroll">
+								<div className="px-20 pt-3 pb-6">
+									<h2 className="text-xl font-bold mb-4">
+										Take a practice test
+									</h2>
+									<h3 className="text-xl font-semibold py-6">
 										Question {index + 1}
 									</h3>
 									<AskQuestion
@@ -237,6 +197,21 @@ function RouteComponent() {
 								</div>
 							</div>
 						))}
+					</div>
+				</div>
+				<div className="flex justify-center">
+					<div className="flex items-center gap-1 px-2 py-1 bg-black rounded-full text-white tracking-tighter">
+						<button
+							type="button"
+							onClick={handlePrevCard}
+							className="rotate-180"
+						>
+							<ArrowIcon />
+						</button>
+						{currentCardIndex + 1} of {totalCards}
+						<button type="button" onClick={handleNextCard}>
+							<ArrowIcon />
+						</button>
 					</div>
 				</div>
 			</div>

@@ -42,15 +42,6 @@ export default function LoList({ chapterId, los }: Props) {
 								>
 									Test
 								</Link>
-								{lo.score !== null && (
-									<Link
-										className="border rounded p-1"
-										to="/feedback/$loId"
-										params={{ loId: lo.id }}
-									>
-										Review
-									</Link>
-								)}
 							</td>
 						</tr>
 					))}

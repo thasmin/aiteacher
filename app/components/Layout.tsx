@@ -6,7 +6,7 @@ interface Props {
 }
 const Layout = ({ title, children }: Props) => {
 	return (
-		<div className="flex flex-col min-h-screen">
+		<div className="flex flex-col h-screen overflow-hidden">
 			<header className="relative">
 				<div className="p-4 mt-18 md:mt-0 text-2xl font-semibold tracking-tight text-center">
 					{title}
@@ -42,10 +42,9 @@ const Layout = ({ title, children }: Props) => {
 					</div>
 				</div>
 			</header>
-			<main className="p-2 md:p-4 flex-1 max-w-6xl mx-auto">{children}</main>
-			<footer className="p-2 md:p-4">
-				<p>Copyright © 2025 Axelby</p>
-			</footer>
+			<main className="p-2 md:p-4 flex-1 max-w-full md:max-w-6xl mx-auto h-0">
+				{children}
+			</main>
 		</div>
 	);
 };

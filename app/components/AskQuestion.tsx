@@ -18,7 +18,6 @@ interface Props {
 export default function AskQuestion({ question, answer, onAnswer }: Props) {
 	return (
 		<div>
-			<hr className="my-3" />
 			{question.correctOption !== null && (
 				<input
 					type="hidden"
@@ -33,7 +32,7 @@ export default function AskQuestion({ question, answer, onAnswer }: Props) {
 					{question.options.map((option, index) => (
 						<label
 							key={index}
-							className="flex items-center gap-2 cursor-pointer p-2 rounded hover:bg-gray-100"
+							className="flex items-center gap-2 p-2 rounded-lg bg-[#F9F9F9]"
 						>
 							<input
 								type="radio"
