@@ -8,7 +8,6 @@ import Layout from "../../components/Layout";
 import { loadSession } from "../../lib/authClient";
 import db from "../../lib/db/db";
 import { createEvaluation } from "../../lib/openai/createEvaluation";
-import recreateQuestions from "../../lib/openai/recreateQuestions";
 
 interface EvalData {
 	id: number;
@@ -87,10 +86,6 @@ const loadUserProgress = createServerFn({ method: "GET" })
 		};
 	});
 
-const recalcQs = createServerFn({ method: "POST" })
-	.validator(z.object({ evalId: z.number() }))
-	.handler(async ({ data: { evalId } }) => recreateQuestions(evalId));
-
 const recalcEvaluation = createServerFn({ method: "POST" })
 	.validator(z.object({ userId: z.string(), evalId: z.number() }))
 	.handler(async ({ data: { userId, evalId } }) => {
@@ -127,12 +122,6 @@ function RouteComponent() {
 	};
 
 	const queryClient = useQueryClient();
-	const recalcQuestions = useMutation({
-		mutationFn: useServerFn(recalcQs),
-		onSuccess: () => {
-			queryClient.invalidateQueries({ queryKey });
-		},
-	});
 	const recalcEval = useMutation({
 		mutationFn: useServerFn(recalcEvaluation),
 		onSuccess: () => {
@@ -159,15 +148,6 @@ function RouteComponent() {
 							{e.gradedAt ? `on ${dayjs(e.gradedAt).format("MMMM d")}` : ""}
 						</div>
 						<div className="flex gap-2 justify-center">
-							<button
-								type="button"
-								className="p-1 rounded border"
-								onClick={() =>
-									recalcQuestions.mutate({ data: { evalId: e.id } })
-								}
-							>
-								Recreate Questions {recalcQuestions.isPending && <div>...</div>}
-							</button>
 							<button
 								type="button"
 								className="p-1 rounded border"

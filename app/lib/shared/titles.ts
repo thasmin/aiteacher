@@ -33,7 +33,7 @@ export async function getChaptersByTitle(titleId: number) {
 export async function getTitleAssessments(titleSlug: string) {
 	const session = await getSession();
 	if (!session) throw new Error("Unauthorized: No session found");
-	return db
+	const chaptersQuery = db
 		.selectFrom("chapters as c")
 		.innerJoin("titles as t", "c.titleId", "t.id")
 		.innerJoin("hasAccess as acc", (join) =>
@@ -59,4 +59,29 @@ export async function getTitleAssessments(titleSlug: string) {
 		.where("t.slug", "=", titleSlug)
 		.orderBy("c.num")
 		.execute();
+	const losQuery = db
+		.selectFrom("learningObjectives as lo")
+		.innerJoin("chapters as c", "lo.chapterId", "c.id")
+		.innerJoin("titles as t", "c.titleId", "t.id")
+		.where("t.slug", "=", titleSlug)
+		.select(({ exists, selectFrom }) => [
+			"lo.id",
+			"lo.name",
+			"lo.chapterId",
+			exists(
+				selectFrom("latestEvaluations as le")
+					.whereRef("le.loId", "=", "lo.id")
+					.where("le.userId", "=", session.userId)
+					.select("id"),
+			).as("hasEvaluation"),
+		])
+		.orderBy("lo.num")
+		.execute();
+	const [chapters, los] = await Promise.all([chaptersQuery, losQuery]);
+	return chapters.map((c) => ({
+		...c,
+		los: los
+			.filter((lo) => lo.chapterId === c.id)
+			.map((lo) => ({ ...lo, hasEvaluation: !!lo.hasEvaluation })),
+	}));
 }

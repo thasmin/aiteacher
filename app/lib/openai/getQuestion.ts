@@ -12,6 +12,7 @@ export interface Question {
 }
 
 interface LLMResponse {
+	lesson: string;
 	shortAnswerQuestion: {
 		text: string;
 	};
@@ -60,51 +61,18 @@ export default async function getQuestions(loId: number): Promise<Question[]> {
 			}));
 	}
 
-	const lo = await db
-		.selectFrom("learningObjectives as lo")
-		.select(["lo.id", "lo.name", "lo.description"])
-		.where("lo.id", "=", loId)
-		.executeTakeFirst();
-
-	if (!lo) throw new Error("Learning objective not found");
-
-	let evaluation = await db
-		.selectFrom("evaluations")
-		.select("id")
-		.where("loId", "=", loId)
-		.where("userId", "=", session.userId)
-		.executeTakeFirst();
-	if (!evaluation) {
-		evaluation = await db
-			.insertInto("evaluations")
-			.values({ loId, userId: session.userId })
-			.returning("id")
-			.executeTakeFirstOrThrow();
-	}
-
-	const evalId = evaluation.id;
-	return generateQuestions(evalId, {
-		feedback: data?.feedback,
-		score: data?.score,
-	});
+	return generateQuestions(loId);
 }
 
-export async function generateQuestions(
-	evalId: number,
-	data: {
-		score: number | null;
-		feedback: string | null;
-	},
-): Promise<Question[]> {
+export async function generateQuestions(loId: number): Promise<Question[]> {
 	const session = await getSession();
 	if (!session) throw new Error("Cannot get answer feedback: No session found");
 
 	const { titleName, chapterName, loName, loDescription } = await db
-		.selectFrom("evaluations as e")
-		.innerJoin("learningObjectives as lo", "e.loId", "lo.id")
+		.selectFrom("learningObjectives as lo")
 		.innerJoin("chapters as c", "lo.chapterId", "c.id")
 		.innerJoin("titles as t", "c.titleId", "t.id")
-		.where("e.id", "=", evalId)
+		.where("lo.id", "=", loId)
 		.select([
 			"t.name as titleName",
 			"c.name as chapterName",
@@ -113,10 +81,60 @@ export async function generateQuestions(
 		])
 		.executeTakeFirstOrThrow();
 
-	const scoreMessage =
-		data.score && data.feedback
-			? `The student's last answer to a question for this learning objective received a score of ${data.score} and feedback of "${data.feedback}".`
-			: "You don't know how much the student knows about this learning objective.";
+	const latestEval = await db
+		.selectFrom("latestEvaluations")
+		.select(["id", "score"])
+		.where("loId", "=", loId)
+		.where("userId", "=", session.userId)
+		.executeTakeFirst();
+	if (latestEval && !latestEval.score) {
+		return db
+			.selectFrom("questions")
+			.where("evalId", "=", latestEval.id)
+			.orderBy("type", "asc")
+			.selectAll()
+			.execute();
+	}
+	let scoreMessage = "";
+	if (latestEval) {
+		const questions = await db
+			.selectFrom("questions as q")
+			.leftJoin("answers as a", "q.id", "a.questionId")
+			.where("evalId", "=", latestEval.id)
+			.orderBy("type", "asc")
+			.select([
+				"q.text",
+				"q.type",
+				"q.options",
+				"q.correctOption",
+				"a.answerText",
+			])
+			.execute();
+		scoreMessage = [
+			"The student previously answered questions for this learning objective.",
+			...questions.map((q) => {
+				if (q.type === "multiple_choice")
+					return `Question: ${q.text}\nAnswer: ${q.answerText}\nOptions: ${q.options?.join(", ")}\nCorrect answer: ${q.options?.[q.correctOption ?? 0]}`;
+
+				return `Question: ${q.text}\nAnswer: ${q.answerText}`;
+			}),
+		].join("\n");
+	} else {
+		const assessment = await db
+			.selectFrom("chapterAssessments as ca")
+			.innerJoin("chapters as c", "ca.chapterId", "c.id")
+			.innerJoin("learningObjectives as lo", "ca.chapterId", "lo.chapterId")
+			.where("ca.userId", "=", session.userId)
+			.where("lo.id", "=", loId)
+			.select(["c.question", "ca.answer"])
+			.executeTakeFirstOrThrow();
+		scoreMessage = [
+			"The student previously answered a question for the chapter that contains this learning objective.",
+			`Question: ${assessment.question}`,
+			`Answer: ${assessment.answer}`,
+		].join("\n");
+	}
+
 	const result = await latitude.prompts.run("get-questions", {
 		parameters: { titleName, chapterName, loName, loDescription, scoreMessage },
 	});
@@ -126,28 +144,36 @@ export async function generateQuestions(
 			: null;
 	if (!parsed) throw new Error("getQuestions: No response from Latitude");
 
-	await db
-		.insertInto("questions")
-		.values({
-			evalId,
-			text: parsed.shortAnswerQuestion.text,
-			type: "short_answer",
-		})
-		.returning("id")
-		.executeTakeFirstOrThrow();
-	for (const question of parsed.multipleChoiceQuestions) {
-		await db
+	const evalId = await db.transaction().execute(async (trx) => {
+		const { id: evalId } = await trx
+			.insertInto("evaluations")
+			.values({ loId, userId: session.userId, lesson: parsed.lesson })
+			.returning("id")
+			.executeTakeFirstOrThrow();
+		for (const question of parsed.multipleChoiceQuestions) {
+			await trx
+				.insertInto("questions")
+				.values({
+					evalId,
+					text: question.text,
+					type: "multiple_choice",
+					options: sql`(${JSON.stringify(question.options)})::jsonb`,
+					correctOption: question.correctOption,
+				})
+				.returning("id")
+				.executeTakeFirstOrThrow();
+		}
+		await trx
 			.insertInto("questions")
 			.values({
 				evalId,
-				text: question.text,
-				type: "multiple_choice",
-				options: sql`(${JSON.stringify(question.options)})::jsonb`,
-				correctOption: question.correctOption,
+				text: parsed.shortAnswerQuestion.text,
+				type: "short_answer",
 			})
 			.returning("id")
 			.executeTakeFirstOrThrow();
-	}
+		return evalId;
+	});
 
 	return db
 		.selectFrom("questions")

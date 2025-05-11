@@ -75,25 +75,5 @@ export default async function createChapterAssessment(
 				score: parsed.score,
 			})
 			.execute();
-		for (let i = 0; i < parsed.learningObjectives.length; i++) {
-			const e = parsed.learningObjectives[i];
-			const lo = await trx
-				.selectFrom("learningObjectives")
-				.select(["id"])
-				.where("chapterId", "=", chapterId)
-				.where("name", "=", e.name)
-				.executeTakeFirst();
-			if (lo)
-				await trx
-					.insertInto("evaluations")
-					.values({
-						loId: lo?.id,
-						userId: session.userId,
-						lesson: e.lesson,
-						score: e.score,
-						gradedAt: new Date(),
-					})
-					.execute();
-		}
 	});
 }

@@ -15,6 +15,11 @@ interface Props {
 		titleSlug: string;
 		score: number | null;
 		hasAccess: boolean;
+		los: {
+			id: number;
+			name: string;
+			hasEvaluation: boolean;
+		}[];
 	};
 	sourceRect: DOMRect | null;
 	onShowPaywall: () => void;
@@ -127,6 +132,17 @@ const TitlePopupContent: React.FC<Props> = ({
 						<div className="text">Chapter {chapter.num}</div>
 						<div className="font-semibold text-lg">{chapter.name}</div>
 						<div className="mt-4 text">{chapter.description}</div>
+						<div className="flex flex-col gap-3 mt-8">
+							{chapter.los.map((lo) => (
+								<div
+									key={lo.id}
+									className="flex gap-1 justify-between items-center text-sm"
+								>
+									<div>{lo.name}</div>
+									{lo.hasEvaluation && <CheckIcon />}
+								</div>
+							))}
+						</div>
 					</div>
 				</motion.div>
 			)}

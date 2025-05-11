@@ -15,32 +15,8 @@ import getQuestions from "../lib/openai/getQuestion";
 import { loQueryOptions } from "../lib/queries";
 import answerQuestions from "../lib/serverFns/answerQuestions";
 
-interface LOData {
-	id: number;
-	name: string;
-	description: string;
-	lesson: string;
-	chapterName: string;
-	chapterNum: number;
-	titleName: string;
-}
-
-interface LOQuestion {
-	questionId: number | null;
-	questionText: string;
-	type: "short_answer" | "multiple_choice";
-	options: string[] | null;
-	correctOption: number | null;
-	answerId: number | null;
-	answerText: string | null;
-	selectedOption: number | null;
-	isCorrect: boolean | null;
-	score: number | null;
-	feedback: string | null;
-}
-
 const getLO = async (loId: number) => {
-	const loRows = await db
+	return db
 		.selectFrom("learningObjectives as lo")
 		.leftJoin("latestEvaluations as l", "lo.id", "l.loId")
 		.innerJoin("chapters as c", "lo.chapterId", "c.id")
@@ -55,9 +31,7 @@ const getLO = async (loId: number) => {
 			"t.name as titleName",
 		])
 		.where("lo.id", "=", loId)
-		.executeTakeFirst();
-	if (!loRows) throw new Error("loadLOQuestions: Learning objective not found");
-	return loRows;
+		.executeTakeFirstOrThrow();
 };
 
 export const loadLOQuestions = createServerFn({ method: "GET" })

@@ -12,7 +12,6 @@ import TitlePopupContent from "../components/TitlePopupContent";
 import { getSession } from "../lib/auth";
 import { loadSession } from "../lib/authClient";
 import { scoreToGrade } from "../lib/clientUtils";
-import db from "../lib/db/db";
 import { titleQueryOptions } from "../lib/queries";
 import { getTitleAssessments } from "../lib/shared/titles";
 
@@ -29,19 +28,6 @@ const assessmentsQueryOptions = (slug: string) => ({
 	queryFn: () => loadIndexAssessments({ data: slug }),
 	enabled: !!slug,
 });
-
-const getTitleIdFromSlug = createServerFn({ method: "GET" })
-	.validator(z.string())
-	.handler(async ({ data: slug }) => {
-		const session = await getSession();
-		if (!session) throw new Error("Unauthorized: No session found");
-		const title = await db
-			.selectFrom("titles")
-			.select(["id"])
-			.where("slug", "=", slug)
-			.executeTakeFirstOrThrow();
-		return title.id;
-	});
 
 export const Route = createFileRoute("/title/$slug")({
 	component: RouteComponent,
@@ -64,11 +50,6 @@ function RouteComponent() {
 	const assessmentsQuery = useQuery(assessmentsQueryOptions(params.slug));
 
 	const [showPaywall, setShowPaywall] = useState(false);
-
-	const progressMax = (assessmentsQuery.data?.length ?? 0) * 100;
-	const progressValue = (assessmentsQuery.data ?? [])
-		.map((a) => (a.score ? +a.score : 0))
-		.reduce((a, b) => a + b, 0);
 
 	const [selectedChapterId, setSelectedChapterId] = useState<number>(-1);
 	const [chapterRect, setChapterRect] = useState<DOMRect | null>(null);
