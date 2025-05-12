@@ -1,4 +1,4 @@
-import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
 import { createServerFn, useServerFn } from "@tanstack/react-start";
 import { marked } from "marked";
@@ -96,9 +96,9 @@ export const Route = createFileRoute("/lesson/$loId")({
 
 function RouteComponent() {
 	const { loId } = Route.useParams();
-	const loQuery = useSuspenseQuery(loQuestionsQueryOptions(loId));
-	const lo = loQuery.data.lo;
-	const questions = loQuery.data.questions;
+	const loQuery = useQuery(loQuestionsQueryOptions(loId));
+	const lo = loQuery.data?.lo;
+	const questions = loQuery.data?.questions;
 
 	const [answers, setAnswers] = useState<string[]>([]);
 
@@ -109,6 +109,7 @@ function RouteComponent() {
 			router.navigate({ to: "/feedback/$loId", params: { loId } }),
 	});
 	const handleCheckAnswers = async () => {
+		if (!questions) return;
 		answerMutation.mutate({
 			data: answers.map((answer, index) => ({
 				questionId: questions[index].id,
@@ -128,6 +129,13 @@ function RouteComponent() {
 		setCurrentCardIndex((prev) => Math.min(totalCards - 1, prev + 1));
 	};
 
+	if (!lo || !questions)
+		return (
+			<Layout>
+				<div className="animate-spin">loading...</div>
+			</Layout>
+		);
+
 	return (
 		<Layout title={lo.name}>
 			<div className="h-full flex flex-col gap-4">
@@ -137,39 +145,29 @@ function RouteComponent() {
 						style={{ transform: `translateX(-${currentCardIndex * 100}%)` }}
 					>
 						<div className="min-w-full h-full overflow-scroll">
-							<div className="px-20 pt-3 pb-6">
-								<h3 className="text-xl font-bold mb-4">
-									Assess your knowledge
-								</h3>
-								<div
-									className="prose max-w-full"
-									dangerouslySetInnerHTML={{
-										__html: marked(lo.lesson ?? "") as string,
-									}}
-								/>
-							</div>
+							<h3 className="text-xl font-bold px-20 py-4 border-b border-[#F1F0EC]">
+								Assess your knowledge
+							</h3>
+							<div
+								className="prose max-w-full px-20 py-4 prose-hr:my-8"
+								dangerouslySetInnerHTML={{
+									__html: marked(lo.lesson ?? "") as string,
+								}}
+							/>
 						</div>
 
 						{questions.map((q, index) => (
-							<div key={q.id} className="min-w-full h-full overflow-scroll">
-								<div className="px-20 pt-3 pb-6">
-									<h2 className="text-xl font-bold mb-4">
-										Take a practice test
-									</h2>
-									<h3 className="text-xl font-semibold py-6">
-										Question {index + 1}
-									</h3>
-									<AskQuestion
-										question={q}
-										answer={answers[index]}
-										onAnswer={(a) => {
-											const update = [...answers];
-											update[index] = a;
-											setAnswers(update);
-										}}
-									/>
-								</div>
-							</div>
+							<AskQuestion
+								key={q.id}
+								index={index}
+								question={q}
+								answer={answers[index]}
+								onAnswer={(a) => {
+									const update = [...answers];
+									update[index] = a;
+									setAnswers(update);
+								}}
+							/>
 						))}
 					</div>
 				</div>
@@ -182,10 +180,25 @@ function RouteComponent() {
 						>
 							<ArrowIcon />
 						</button>
-						{currentCardIndex + 1} of {totalCards}
-						<button type="button" onClick={handleNextCard}>
-							<ArrowIcon />
+						<button
+							type="button"
+							onClick={handleCheckAnswers}
+							disabled={
+								answers.filter((a) => a !== "").length !== questions.length
+							}
+							className={
+								currentCardIndex >= totalCards - 1 ? "disabled:opacity-50" : ""
+							}
+						>
+							{currentCardIndex < totalCards - 1
+								? `${currentCardIndex + 1} of ${totalCards}`
+								: "Check answers"}
 						</button>
+						{currentCardIndex < totalCards - 1 && (
+							<button type="button" onClick={handleNextCard}>
+								<ArrowIcon />
+							</button>
+						)}
 					</div>
 				</div>
 			</div>

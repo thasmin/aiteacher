@@ -56,7 +56,9 @@ export default async function generateLOs(chapterId: number) {
 				.insertInto("learningObjectives")
 				.values({
 					chapterId,
-					name: lo.name,
+					name: lo.name.endsWith(".")
+						? lo.name.substring(0, lo.name.length - 1)
+						: lo.name,
 					description: lo.description,
 					num: i,
 				})

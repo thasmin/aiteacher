@@ -1,10 +1,28 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { Link, createFileRoute, redirect } from "@tanstack/react-router";
+import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import Layout from "../components/Layout";
 import { numericIdSchema } from "../lib/apiHelpers";
+import { getSession } from "../lib/auth";
+import db from "../lib/db/db";
 import { titleQueryOptions } from "../lib/queries";
 import loadLOAnswers from "../lib/serverFns/loadLOAnswers";
+
+const getTitleSlug = createServerFn({ method: "GET" })
+	.validator(z.object({ loId: z.number() }))
+	.handler(async ({ data: { loId } }) => {
+		const session = await getSession();
+		if (!session) throw new Error("No session found");
+		return db
+			.selectFrom("learningObjectives as lo")
+			.innerJoin("chapters as c", "lo.chapterId", "c.id")
+			.innerJoin("titles as t", "c.titleId", "t.id")
+			.select(["t.slug"])
+			.where("lo.id", "=", loId)
+			.executeTakeFirstOrThrow()
+			.then((t) => t.slug);
+	});
 
 export const Route = createFileRoute("/feedback/$loId")({
 	component: RouteComponent,
@@ -12,11 +30,12 @@ export const Route = createFileRoute("/feedback/$loId")({
 	loader: async ({ context: { queryClient, session }, params: { loId } }) => {
 		if (!session) throw redirect({ href: "/login" });
 		const titleId = session.titleId ?? 1;
+		const titleSlug = await getTitleSlug({ data: { loId } });
 		await Promise.all([
-			queryClient.ensureQueryData(titleQueryOptions(titleId)),
+			queryClient.ensureQueryData(titleQueryOptions(titleSlug)),
 			queryClient.ensureQueryData(loAnswersQueryOptions(loId)),
 		]);
-		return { session };
+		return { session, titleSlug };
 	},
 });
 
@@ -26,8 +45,8 @@ export const loAnswersQueryOptions = (loId: number) => ({
 });
 
 function RouteComponent() {
-	const { session } = Route.useLoaderData();
-	const titleQuery = useSuspenseQuery(titleQueryOptions(session?.titleId ?? 1));
+	const { session, titleSlug } = Route.useLoaderData();
+	const titleQuery = useSuspenseQuery(titleQueryOptions(titleSlug));
 	const { loId } = Route.useParams();
 	const loQuery = useSuspenseQuery(loAnswersQueryOptions(loId));
 	return (

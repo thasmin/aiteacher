@@ -163,6 +163,8 @@ export async function generateQuestions(loId: number): Promise<Question[]> {
 				.returning("id")
 				.executeTakeFirstOrThrow();
 		}
+		// testing not using the short answer question
+		/*
 		await trx
 			.insertInto("questions")
 			.values({
@@ -172,6 +174,7 @@ export async function generateQuestions(loId: number): Promise<Question[]> {
 			})
 			.returning("id")
 			.executeTakeFirstOrThrow();
+		*/
 		return evalId;
 	});
 
