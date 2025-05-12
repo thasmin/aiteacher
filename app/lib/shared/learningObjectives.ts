@@ -117,7 +117,8 @@ export async function getLearningObjectiveAnswers(loId: number) {
 		.innerJoin("evaluations as e", "lo.id", "e.loId")
 		.select([
 			"lo.id as loId",
-			"lo.name as loName",
+			"lo.name",
+			"lo.description",
 			"e.id as evalId",
 			"e.lesson",
 		])
@@ -151,7 +152,8 @@ export async function getLearningObjectiveAnswers(loId: number) {
 
 	const lo = {
 		id: evl.loId,
-		name: evl.loName,
+		name: evl.name,
+		description: evl.description,
 		lesson: evl.lesson,
 	};
 

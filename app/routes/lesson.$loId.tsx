@@ -145,9 +145,9 @@ function RouteComponent() {
 						style={{ transform: `translateX(-${currentCardIndex * 100}%)` }}
 					>
 						<div className="min-w-full h-full overflow-scroll">
-							<h3 className="text-xl font-bold px-20 py-4 border-b border-[#F1F0EC]">
+							<h2 className="text-xl font-bold px-20 py-4 border-b border-[#F1F0EC]">
 								Assess your knowledge
-							</h3>
+							</h2>
 							<div
 								className="prose max-w-full px-20 py-4 prose-hr:my-8"
 								dangerouslySetInnerHTML={{
