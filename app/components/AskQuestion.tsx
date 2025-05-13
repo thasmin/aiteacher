@@ -24,14 +24,14 @@ export default function AskQuestion({
 }: Props) {
 	return (
 		<div className="min-w-full h-full overflow-scroll">
-			<h2 className="text-xl font-bold px-20 py-4 border-b border-[#F1F0EC]">
+			<h2 className="text-xl font-bold px-10 md:px-20 py-4 border-b border-[#F1F0EC]">
 				Take a practice test
 			</h2>
-			<div className="flex flex-col gap-6 px-20 py-6 border-b border-[#F1F0EC]">
+			<div className="flex flex-col gap-6 px-10 md:px-20 py-6 border-b border-[#F1F0EC]">
 				<h3 className="text-3xl font-semibold">Question {index + 1}</h3>
 				<div className="text-2xl">{question.text}</div>
 			</div>
-			<div className="px-20 py-6">
+			<div className="px-10 md:px-20 py-6">
 				{question.correctOption !== null && (
 					<input
 						type="hidden"

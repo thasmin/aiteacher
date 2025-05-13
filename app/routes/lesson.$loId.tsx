@@ -1,6 +1,7 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
 import { createServerFn, useServerFn } from "@tanstack/react-start";
+import { AnimatePresence, motion } from "framer-motion";
 import { marked } from "marked";
 import { useState } from "react";
 import { z } from "zod";
@@ -123,10 +124,18 @@ function RouteComponent() {
 
 	const handlePrevCard = () => {
 		setCurrentCardIndex((prev) => Math.max(0, prev - 1));
+		document.querySelector("#content")?.scrollIntoView({
+			behavior: "smooth",
+			block: "start",
+		});
 	};
 
 	const handleNextCard = () => {
 		setCurrentCardIndex((prev) => Math.min(totalCards - 1, prev + 1));
+		document.querySelector("#content")?.scrollIntoView({
+			behavior: "smooth",
+			block: "start",
+		});
 	};
 
 	if (!lo || !questions)
@@ -138,39 +147,53 @@ function RouteComponent() {
 
 	return (
 		<Layout title={lo.name}>
-			<div className="h-full flex flex-col gap-4">
-				<div className="rounded-4xl overflow-hidden flex-1 bg-white">
-					<div
-						className="flex transition-transform duration-300 ease-in-out h-full"
-						style={{ transform: `translateX(-${currentCardIndex * 100}%)` }}
-					>
-						<div className="min-w-full h-full overflow-scroll">
-							<h2 className="text-xl font-bold px-20 py-4 border-b border-[#F1F0EC]">
-								Assess your knowledge
-							</h2>
-							<div
-								className="prose max-w-full px-20 py-4 prose-hr:my-8"
-								dangerouslySetInnerHTML={{
-									__html: marked(lo.lesson ?? "") as string,
-								}}
-							/>
-						</div>
-
-						{questions.map((q, index) => (
-							<AskQuestion
-								key={q.id}
-								index={index}
-								question={q}
-								answer={answers[index]}
-								onAnswer={(a) => {
-									const update = [...answers];
-									update[index] = a;
-									setAnswers(update);
-								}}
-							/>
-						))}
-					</div>
-				</div>
+			<div id="content" className="h-full flex flex-col gap-4">
+				<ul className="flex">
+					<AnimatePresence mode="popLayout">
+						{currentCardIndex === 0 && (
+							<motion.li
+								initial={{ opacity: 0, x: 200 }}
+								animate={{ opacity: 1, x: 0 }}
+								exit={{ x: -200, opacity: 0 }}
+								transition={{ duration: 0.3 }}
+								className="rounded-4xl overflow-hidden flex-1 bg-white w-full"
+							>
+								<div className="min-w-full h-full overflow-scroll">
+									<h2 className="text-xl font-bold px-10 md:px-20 py-4 border-b border-[#F1F0EC]">
+										Assess your knowledge
+									</h2>
+									<div
+										className="prose max-w-full px-10 md:px-20 py-4 prose-hr:my-8"
+										dangerouslySetInnerHTML={{
+											__html: marked(lo.lesson ?? "") as string,
+										}}
+									/>
+								</div>
+							</motion.li>
+						)}
+						{currentCardIndex > 0 && (
+							<motion.li
+								key={currentCardIndex}
+								initial={{ opacity: 0, x: 200 }}
+								animate={{ opacity: 1, x: 0 }}
+								exit={{ x: -200, opacity: 0 }}
+								transition={{ duration: 0.3 }}
+								className="rounded-4xl overflow-hidden flex-1 bg-white w-full"
+							>
+								<AskQuestion
+									index={currentCardIndex - 1}
+									question={questions[currentCardIndex - 1]}
+									answer={answers[currentCardIndex - 1] ?? ""}
+									onAnswer={(a) => {
+										const update = [...answers];
+										update[currentCardIndex - 1] = a;
+										setAnswers(update);
+									}}
+								/>
+							</motion.li>
+						)}
+					</AnimatePresence>
+				</ul>
 				<div className="flex justify-center">
 					<div className="flex items-center gap-1 px-2 py-1 bg-black rounded-full text-white tracking-tighter">
 						<button

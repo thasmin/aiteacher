@@ -61,22 +61,26 @@ function RouteComponent() {
 	return (
 		<Layout
 			title={
-				<div className="flex gap-4 justify-center">
-					<div>Chapter {titleQuery.data.chapterNum}</div>
-					<div className="font-semibold">{titleQuery.data.chapterName}</div>
+				<div className="text-center">
+					Chapter {titleQuery.data.chapterNum}
+					<span className="inline-block w-2 md:w-4" />
+					<span className="font-semibold">{titleQuery.data.chapterName}</span>
 				</div>
 			}
 		>
-			<div className="relative rounded-4xl overflow-scroll h-[95%] flex-1 bg-white">
-				<h2 className="px-20 text-xl font-semibold py-4 border-b border-[#F1F0EC]">
+			<div className="relative rounded-4xl flex-1 bg-white pb-10">
+				<h2 className="px-10 md:px-20 text-xl font-semibold py-4 border-b border-[#F1F0EC]">
 					Assess your knowledge
 				</h2>
-				<div className="px-20 py-6 flex flex-col gap-6 border-b border-[#F1F0EC]">
+				<div className="px-10 md:px-20 py-6 flex flex-col gap-6 border-b border-[#F1F0EC]">
 					<div className="text-3xl">{loQuery.data.lo.name}</div>
 					<div>{loQuery.data.lo.description}</div>
 				</div>
 				{loQuery.data.questions.map((q, index) => (
-					<div key={q.id} className="px-20 py-4 border-b border-[#F1F0EC]">
+					<div
+						key={q.id}
+						className="px-10 md:px-20 py-4 [&:not(:last-child)]:border-b border-[#F1F0EC]"
+					>
 						<div className="text-3xl font-semibold">Question {index + 1}</div>
 						<div className="text-xl mt-2">{q.text}</div>
 						<div className="mt-6">
@@ -118,7 +122,7 @@ function RouteComponent() {
 				))}
 			</div>
 
-			<div className="absolute bottom-7 right-12 z-10">
+			<div className="flex justify-center mt-5">
 				<Link
 					className="flex gap-1 px-2 py-1 bg-black rounded-full text-white"
 					to="/lesson/$loId"

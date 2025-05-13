@@ -6,8 +6,8 @@ interface Props {
 }
 const Layout = ({ title, children }: Props) => {
 	return (
-		<div className="flex flex-col h-screen overflow-hidden">
-			<header className="relative">
+		<div>
+			<header>
 				{typeof title === "string" ? (
 					<div className="p-4 mt-18 md:mt-0 text-2xl font-semibold tracking-tight text-center">
 						{title}
@@ -46,7 +46,7 @@ const Layout = ({ title, children }: Props) => {
 					</div>
 				</div>
 			</header>
-			<main className="relative p-2 md:p-4 flex-1 max-w-full md:max-w-6xl mx-auto h-0">
+			<main className="relative p-2 md:p-4 flex-1 max-w-full md:max-w-6xl mx-auto">
 				{children}
 			</main>
 		</div>
