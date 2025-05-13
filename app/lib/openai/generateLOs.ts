@@ -16,26 +16,27 @@ export default async function generateLOs(chapterId: number) {
 	const chapters = await db
 		.selectFrom("chapters as c")
 		.innerJoin("titles as t", "c.titleId", "t.id")
-		.leftJoin("learningObjectives as lo", "lo.chapterId", "c.id")
 		.select([
 			"t.id as titleId",
 			"t.name as titleName",
-			"c.num",
+			"c.id as chapterId",
 			"c.name as chapterName",
-			"lo.id as loId",
-			"lo.name as loName",
-			"lo.description as loDescription",
 		])
-		.where("c.id", "=", chapterId)
+		.whereRef("t.id", "=", ({ selectFrom }) =>
+			selectFrom("chapters").select("titleId").where("id", "=", chapterId),
+		)
 		.execute();
 	if (chapters.length === 0) {
 		console.error("No chapter found");
 		return null;
 	}
 
-	const { titleName, chapterName } = chapters[0];
 	const result = await latitude.prompts.run("generate-los", {
-		parameters: { titleName, chapterName },
+		parameters: {
+			titleName: chapters[0].titleName,
+			chapterNameList: chapters.map((c) => c.chapterName).join(", "),
+			chapterName: chapters.find((c) => c.chapterId === chapterId)?.chapterName,
+		},
 	});
 	const parsed =
 		result?.response.streamType === "object"
