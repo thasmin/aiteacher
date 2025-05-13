@@ -2,12 +2,12 @@ import { getSession } from "../auth";
 import db from "../db/db";
 import { latitude } from "./common";
 
-interface Response {
+interface LLMResponse {
 	score: number;
 	learningObjectives: {
 		name: string;
 		score: number;
-		lesson: string;
+		shouldNotStudy: boolean;
 	}[];
 }
 
@@ -56,7 +56,7 @@ export default async function createChapterAssessment(
 
 	const parsed =
 		result?.response.streamType === "object"
-			? (result.response.object as Response)
+			? (result.response.object as LLMResponse)
 			: null;
 	if (!parsed)
 		throw new Error("createChapterAssessment: No response from Latitude");
@@ -75,5 +75,26 @@ export default async function createChapterAssessment(
 				score: parsed.score,
 			})
 			.execute();
+		await Promise.all(
+			parsed.learningObjectives
+				.filter((lo) => lo.shouldNotStudy)
+				.map((lo) => ({
+					...lo,
+					loId: learningObjectives.find((l) => l.name === lo.name)?.id,
+				}))
+				// TODO: Handle the unlikely case where the lo is not found
+				.filter((lo) => !!lo.loId)
+				.map((lo) =>
+					trx
+						.insertInto("evaluations")
+						.values({
+							loId: lo.loId ?? 0,
+							userId: session.userId,
+							gradedAt: new Date(),
+							score: lo.score,
+						})
+						.execute(),
+				),
+		);
 	});
 }
