@@ -210,7 +210,9 @@ function RouteComponent() {
 								answers.filter((a) => a !== "").length !== questions.length
 							}
 							className={
-								currentCardIndex >= totalCards - 1 ? "disabled:opacity-50" : ""
+								currentCardIndex >= totalCards - 1
+									? "px-1 disabled:opacity-50"
+									: "px-1 "
 							}
 						>
 							{currentCardIndex < totalCards - 1

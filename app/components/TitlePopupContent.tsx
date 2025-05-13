@@ -92,7 +92,7 @@ const TitlePopupContent: React.FC<Props> = ({
 			{sourceRect && (
 				<motion.div
 					key={chapter.id}
-					className="fixed bg-white pointer-events-none z-30 px-10 py-20 overflow-hidden"
+					className="fixed bg-white pointer-events-none z-30 px-10 py-10 overflow-hidden"
 					initial={{
 						top: sourceRect.top,
 						left: sourceRect.left,
