@@ -50,6 +50,7 @@ export interface Answers {
 
 export interface ChapterAssessments {
 	answer: string | null;
+	createdAt: GeneratedAlways<Timestamp>;
 	chapterId: number;
 	id: GeneratedAlways<number>;
 	score: number | null;

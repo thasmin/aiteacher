@@ -25,6 +25,7 @@ CREATE TABLE chapters(
 
 CREATE TABLE chapter_assessments(
   id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
   chapter_id integer NOT NULL REFERENCES chapters(id),
   user_id text NOT NULL REFERENCES users(id),
   answer text,

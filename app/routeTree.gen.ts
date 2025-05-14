@@ -24,6 +24,7 @@ import { Route as LessonLoIdImport } from './routes/lesson.$loId'
 import { Route as FeedbackLoIdImport } from './routes/feedback.$loId'
 import { Route as AdminUsersImport } from './routes/admin/users'
 import { Route as AdminLosImport } from './routes/admin/los'
+import { Route as TitleTitleSlugProgressImport } from './routes/title.$titleSlug.progress'
 import { Route as TitleTitleSlugChapterChapterSlugImport } from './routes/title.$titleSlug.chapter.$chapterSlug'
 import { Route as AdminUsersUserIdProgressImport } from './routes/admin/users_.$userId.progress'
 
@@ -104,6 +105,12 @@ const AdminUsersRoute = AdminUsersImport.update({
 const AdminLosRoute = AdminLosImport.update({
   id: '/admin/los',
   path: '/admin/los',
+  getParentRoute: () => rootRoute,
+} as any)
+
+const TitleTitleSlugProgressRoute = TitleTitleSlugProgressImport.update({
+  id: '/title/$titleSlug/progress',
+  path: '/title/$titleSlug/progress',
   getParentRoute: () => rootRoute,
 } as any)
 
@@ -215,6 +222,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminIndexImport
       parentRoute: typeof rootRoute
     }
+    '/title/$titleSlug/progress': {
+      id: '/title/$titleSlug/progress'
+      path: '/title/$titleSlug/progress'
+      fullPath: '/title/$titleSlug/progress'
+      preLoaderRoute: typeof TitleTitleSlugProgressImport
+      parentRoute: typeof rootRoute
+    }
     '/admin/users_/$userId/progress': {
       id: '/admin/users_/$userId/progress'
       path: '/admin/users/$userId/progress'
@@ -248,6 +262,7 @@ export interface FileRoutesByFullPath {
   '/lesson/$loId': typeof LessonLoIdRoute
   '/title/$slug': typeof TitleSlugRoute
   '/admin': typeof AdminIndexRoute
+  '/title/$titleSlug/progress': typeof TitleTitleSlugProgressRoute
   '/admin/users/$userId/progress': typeof AdminUsersUserIdProgressRoute
   '/title/$titleSlug/chapter/$chapterSlug': typeof TitleTitleSlugChapterChapterSlugRoute
 }
@@ -266,6 +281,7 @@ export interface FileRoutesByTo {
   '/lesson/$loId': typeof LessonLoIdRoute
   '/title/$slug': typeof TitleSlugRoute
   '/admin': typeof AdminIndexRoute
+  '/title/$titleSlug/progress': typeof TitleTitleSlugProgressRoute
   '/admin/users/$userId/progress': typeof AdminUsersUserIdProgressRoute
   '/title/$titleSlug/chapter/$chapterSlug': typeof TitleTitleSlugChapterChapterSlugRoute
 }
@@ -285,6 +301,7 @@ export interface FileRoutesById {
   '/lesson/$loId': typeof LessonLoIdRoute
   '/title/$slug': typeof TitleSlugRoute
   '/admin/': typeof AdminIndexRoute
+  '/title/$titleSlug/progress': typeof TitleTitleSlugProgressRoute
   '/admin/users_/$userId/progress': typeof AdminUsersUserIdProgressRoute
   '/title/$titleSlug/chapter/$chapterSlug': typeof TitleTitleSlugChapterChapterSlugRoute
 }
@@ -305,6 +322,7 @@ export interface FileRouteTypes {
     | '/lesson/$loId'
     | '/title/$slug'
     | '/admin'
+    | '/title/$titleSlug/progress'
     | '/admin/users/$userId/progress'
     | '/title/$titleSlug/chapter/$chapterSlug'
   fileRoutesByTo: FileRoutesByTo
@@ -322,6 +340,7 @@ export interface FileRouteTypes {
     | '/lesson/$loId'
     | '/title/$slug'
     | '/admin'
+    | '/title/$titleSlug/progress'
     | '/admin/users/$userId/progress'
     | '/title/$titleSlug/chapter/$chapterSlug'
   id:
@@ -339,6 +358,7 @@ export interface FileRouteTypes {
     | '/lesson/$loId'
     | '/title/$slug'
     | '/admin/'
+    | '/title/$titleSlug/progress'
     | '/admin/users_/$userId/progress'
     | '/title/$titleSlug/chapter/$chapterSlug'
   fileRoutesById: FileRoutesById
@@ -358,6 +378,7 @@ export interface RootRouteChildren {
   LessonLoIdRoute: typeof LessonLoIdRoute
   TitleSlugRoute: typeof TitleSlugRoute
   AdminIndexRoute: typeof AdminIndexRoute
+  TitleTitleSlugProgressRoute: typeof TitleTitleSlugProgressRoute
   AdminUsersUserIdProgressRoute: typeof AdminUsersUserIdProgressRoute
   TitleTitleSlugChapterChapterSlugRoute: typeof TitleTitleSlugChapterChapterSlugRoute
 }
@@ -376,6 +397,7 @@ const rootRouteChildren: RootRouteChildren = {
   LessonLoIdRoute: LessonLoIdRoute,
   TitleSlugRoute: TitleSlugRoute,
   AdminIndexRoute: AdminIndexRoute,
+  TitleTitleSlugProgressRoute: TitleTitleSlugProgressRoute,
   AdminUsersUserIdProgressRoute: AdminUsersUserIdProgressRoute,
   TitleTitleSlugChapterChapterSlugRoute: TitleTitleSlugChapterChapterSlugRoute,
 }
@@ -403,6 +425,7 @@ export const routeTree = rootRoute
         "/lesson/$loId",
         "/title/$slug",
         "/admin/",
+        "/title/$titleSlug/progress",
         "/admin/users_/$userId/progress",
         "/title/$titleSlug/chapter/$chapterSlug"
       ]
@@ -445,6 +468,9 @@ export const routeTree = rootRoute
     },
     "/admin/": {
       "filePath": "admin/index.tsx"
+    },
+    "/title/$titleSlug/progress": {
+      "filePath": "title.$titleSlug.progress.tsx"
     },
     "/admin/users_/$userId/progress": {
       "filePath": "admin/users_.$userId.progress.tsx"
