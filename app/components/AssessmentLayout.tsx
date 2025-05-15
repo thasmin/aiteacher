@@ -5,7 +5,7 @@ import { useState } from "react";
 import { z } from "zod";
 import { ArrowIcon } from "../lib/icons";
 import createChapterAssessment from "../lib/openai/generateChapterAssessment";
-import { chapterQueryOptions } from "../lib/queries";
+import { chapterQueryOptions, progressQueryOptions } from "../lib/queries";
 import GradingModal from "./GradingModal";
 
 const gradeAnswerFn = createServerFn({ method: "POST" })
@@ -37,6 +37,7 @@ const AssessmentLayout: React.FC<Props> = ({ chapter }) => {
 			queryClient.refetchQueries(
 				chapterQueryOptions(chapter.titleSlug, chapter.chapterSlug),
 			);
+			queryClient.refetchQueries(progressQueryOptions(chapter.titleSlug));
 			navigate({
 				to: "/title/$slug/progress",
 				params: { slug: chapter.titleSlug },

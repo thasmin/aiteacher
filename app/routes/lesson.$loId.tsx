@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
 import { createServerFn, useServerFn } from "@tanstack/react-start";
 import { AnimatePresence, motion } from "framer-motion";
@@ -13,7 +13,7 @@ import { loadSession } from "../lib/authClient";
 import db from "../lib/db/db";
 import { ArrowIcon } from "../lib/icons";
 import getQuestions from "../lib/openai/getQuestion";
-import { loQueryOptions } from "../lib/queries";
+import { loQueryOptions, progressQueryOptions } from "../lib/queries";
 import answerQuestions from "../lib/serverFns/answerQuestions";
 
 const getLO = async (loId: number) => {
@@ -30,6 +30,7 @@ const getLO = async (loId: number) => {
 			"c.name as chapterName",
 			"c.num as chapterNum",
 			"t.name as titleName",
+			"t.slug as titleSlug",
 		])
 		.where("lo.id", "=", loId)
 		.executeTakeFirstOrThrow();
@@ -104,10 +105,13 @@ function RouteComponent() {
 	const [answers, setAnswers] = useState<string[]>([]);
 
 	const router = useRouter();
+	const queryClient = useQueryClient();
 	const answerMutation = useMutation({
 		mutationFn: useServerFn(answerQuestions),
-		onSuccess: () =>
-			router.navigate({ to: "/feedback/$loId", params: { loId } }),
+		onSuccess: () => {
+			queryClient.invalidateQueries(progressQueryOptions(lo?.titleSlug ?? ""));
+			router.navigate({ to: "/feedback/$loId", params: { loId } });
+		},
 	});
 	const handleCheckAnswers = async () => {
 		if (!questions) return;
