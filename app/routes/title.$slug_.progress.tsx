@@ -125,13 +125,13 @@ const loadProgress = createServerFn({ method: "GET" })
 		// find lo inside same chapter that has low score
 		const lowScoreLOs = await db
 			.selectFrom("learningObjectives as lo")
-			.innerJoin("latestEvaluations as e", "e.loId", "lo.id")
+			.leftJoin("latestEvaluations as e", (eb) =>
+				eb.onRef("e.loId", "=", "lo.id").on("e.userId", "=", session.userId),
+			)
 			.innerJoin("chapters as c", "c.id", "lo.chapterId")
 			.where("lo.chapterId", "=", chapterId)
-			.where("e.userId", "=", session.userId)
-			.where("e.score", "<", 90)
-			.where("c.titleId", "=", titleId)
-			.orderBy("e.score", "asc")
+			.where((eb) => eb.or([eb("e.score", "<", 90), eb("e.score", "is", null)]))
+			.orderBy((eb) => eb.fn.coalesce("e.score", eb.lit(0)), "asc")
 			.select([
 				"lo.id as loId",
 				"lo.name as loName",
@@ -259,7 +259,7 @@ function RouteComponent() {
 								<Link to="/lesson/$loId" params={{ loId: lo.id }}>
 									{lo.name}
 								</Link>
-								{lo.score && lo.score > 90 && (
+								{lo.score && lo.score >= 90 && (
 									<svg width="18" height="17" viewBox="0 0 18 17" fill="none">
 										<title>check</title>
 										<path
@@ -329,7 +329,7 @@ function RouteComponent() {
 						</div>
 					) : data.sameChapter ? (
 						<div>
-							Great job! The next learning objective is
+							Great job! The next learning objective is{" "}
 							<Link to="/lesson/$loId" params={{ loId: data.loId }}>
 								{data.loName}
 							</Link>

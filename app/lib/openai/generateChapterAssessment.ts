@@ -66,15 +66,6 @@ export default async function createChapterAssessment(
 			.where("chapterId", "=", chapterId)
 			.where("userId", "=", session.userId)
 			.execute();
-		await trx
-			.insertInto("chapterAssessments")
-			.values({
-				chapterId,
-				userId: session.userId,
-				answer,
-				score: parsed.score,
-			})
-			.execute();
 		await Promise.all(
 			parsed.learningObjectives
 				.filter((lo) => lo.shouldNotStudy)
@@ -90,11 +81,21 @@ export default async function createChapterAssessment(
 						.values({
 							loId: lo.loId ?? 0,
 							userId: session.userId,
-							gradedAt: new Date(),
+							// make sure assessment is more recent activity
+							gradedAt: new Date(Date.now() - 1000 * 60),
 							score: lo.score,
 						})
 						.execute(),
 				),
 		);
+		await trx
+			.insertInto("chapterAssessments")
+			.values({
+				chapterId,
+				userId: session.userId,
+				answer,
+				score: parsed.score,
+			})
+			.execute();
 	});
 }

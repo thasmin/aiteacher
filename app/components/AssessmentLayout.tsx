@@ -6,6 +6,7 @@ import { z } from "zod";
 import { ArrowIcon } from "../lib/icons";
 import createChapterAssessment from "../lib/openai/generateChapterAssessment";
 import { chapterQueryOptions } from "../lib/queries";
+import GradingModal from "./GradingModal";
 
 const gradeAnswerFn = createServerFn({ method: "POST" })
 	.validator(z.object({ chapterId: z.number(), answer: z.string() }))
@@ -26,6 +27,7 @@ interface Props {
 const AssessmentLayout: React.FC<Props> = ({ chapter }) => {
 	const [answer, setAnswer] = useState("");
 
+	const [showGradingModal, setShowGradingModal] = useState(false);
 	const navigate = useNavigate();
 	const queryClient = useQueryClient();
 	const gradeAnswer = useMutation({
@@ -41,9 +43,16 @@ const AssessmentLayout: React.FC<Props> = ({ chapter }) => {
 			});
 		},
 	});
+	const handleCheckAnswer = () => {
+		setShowGradingModal(true);
+		gradeAnswer.mutate({
+			data: { chapterId: chapter.chapterId, answer },
+		});
+	};
 
 	return (
 		<div className="rounded-4xl bg-white flex flex-col p-20 pt-5 gap-6 relative">
+			<GradingModal show={showGradingModal} />
 			<div className="text-xl font-bold tracking-tight">
 				Assess your knowledge
 			</div>
@@ -58,11 +67,7 @@ const AssessmentLayout: React.FC<Props> = ({ chapter }) => {
 				type="button"
 				className="absolute -bottom-5 right-10 px-5 py-1 mx-15 text-white bg-black rounded-full text-center text-xl flex gap-2 items-center justify-center"
 				disabled={gradeAnswer.isPending}
-				onClick={() =>
-					gradeAnswer.mutate({
-						data: { chapterId: chapter.chapterId, answer },
-					})
-				}
+				onClick={handleCheckAnswer}
 			>
 				Check Answer
 				<ArrowIcon />

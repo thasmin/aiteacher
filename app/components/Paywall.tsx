@@ -1,10 +1,6 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { Link } from "@tanstack/react-router";
-import type { titleQueryOptions } from "../lib/queries";
 
-type TitleData = NonNullable<
-	Awaited<ReturnType<ReturnType<typeof titleQueryOptions>["queryFn"]>>
->;
 interface Props {
 	show: boolean;
 	onClose?: () => void;
