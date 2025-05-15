@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
 import { createServerFn, useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { z } from "zod";
@@ -25,6 +26,7 @@ interface Props {
 const AssessmentLayout: React.FC<Props> = ({ chapter }) => {
 	const [answer, setAnswer] = useState("");
 
+	const navigate = useNavigate();
 	const queryClient = useQueryClient();
 	const gradeAnswer = useMutation({
 		mutationFn: useServerFn(gradeAnswerFn),
@@ -33,6 +35,10 @@ const AssessmentLayout: React.FC<Props> = ({ chapter }) => {
 			queryClient.refetchQueries(
 				chapterQueryOptions(chapter.titleSlug, chapter.chapterSlug),
 			);
+			navigate({
+				to: "/title/$slug/progress",
+				params: { slug: chapter.titleSlug },
+			});
 		},
 	});
 

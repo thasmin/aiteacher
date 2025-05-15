@@ -12,14 +12,14 @@ import { getSession } from "../lib/auth";
 import db from "../lib/db/db";
 
 const loadProgress = createServerFn({ method: "GET" })
-	.validator(z.object({ titleSlug: z.string() }))
-	.handler(async ({ data: { titleSlug } }) => {
+	.validator(z.object({ slug: z.string() }))
+	.handler(async ({ data: { slug } }) => {
 		const session = await getSession();
 		if (!session) return { status: "no-session" };
 
 		const { titleId, titleName } = await db
 			.selectFrom("titles")
-			.where("slug", "=", titleSlug)
+			.where("slug", "=", slug)
 			.select(["id as titleId", "name as titleName"])
 			.executeTakeFirstOrThrow();
 
@@ -192,24 +192,21 @@ const loadProgress = createServerFn({ method: "GET" })
 		return { status: "all-done", common };
 	});
 
-const progressQueryOptions = (titleSlug: string) => ({
-	queryKey: ["title", titleSlug, "progress"],
-	queryFn: () => loadProgress({ data: { titleSlug } }),
+const progressQueryOptions = (slug: string) => ({
+	queryKey: ["title", slug, "progress"],
+	queryFn: () => loadProgress({ data: { slug } }),
 });
-export const Route = createFileRoute("/title/$titleSlug/progress")({
+export const Route = createFileRoute("/title/$slug/progress")({
 	component: RouteComponent,
-	loader: async ({
-		context: { queryClient, session },
-		params: { titleSlug },
-	}) => {
+	loader: async ({ context: { queryClient, session }, params: { slug } }) => {
 		if (!session) throw redirect({ href: "/login" });
-		await queryClient.ensureQueryData(progressQueryOptions(titleSlug));
+		await queryClient.ensureQueryData(progressQueryOptions(slug));
 	},
 });
 
 function RouteComponent() {
-	const { titleSlug } = Route.useParams();
-	const query = useQuery(progressQueryOptions(titleSlug));
+	const { slug } = Route.useParams();
+	const query = useQuery(progressQueryOptions(slug));
 	if (query.isLoading)
 		return (
 			<Layout>
@@ -227,7 +224,7 @@ function RouteComponent() {
 	}
 	if (data.status === "no-session") return <Navigate to="/login" />;
 	if (data.status === "no-chapter")
-		return <Navigate to="/title/$slug" params={{ slug: titleSlug }} />;
+		return <Navigate to="/title/$slug" params={{ slug }} />;
 
 	return (
 		<Layout title={data.common?.titleName}>
@@ -240,7 +237,7 @@ function RouteComponent() {
 			{data.status === "needs-assessment" && (
 				<Link
 					to="/title/$titleSlug/chapter/$chapterSlug"
-					params={{ titleSlug, chapterSlug: data.chapterSlug }}
+					params={{ titleSlug: slug, chapterSlug: data.chapterSlug }}
 				>
 					You should begin by assessing your knowledge about {data.chapterName}.
 				</Link>
@@ -263,7 +260,7 @@ function RouteComponent() {
 						The next chapter to work on is{" "}
 						<Link
 							to="/title/$titleSlug/chapter/$chapterSlug"
-							params={{ titleSlug, chapterSlug: data.chapterSlug }}
+							params={{ titleSlug: slug, chapterSlug: data.chapterSlug }}
 						>
 							{data.chapterName}
 						</Link>

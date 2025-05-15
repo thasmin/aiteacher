@@ -1,6 +1,7 @@
 import { json } from "@tanstack/react-start";
 import { createAPIFileRoute } from "@tanstack/react-start/api";
-import { handleApiGet, idSchema } from "../../lib/apiHelpers";
+import { z } from "zod";
+import { handleApiGet } from "../../lib/apiHelpers";
 import { getTitle } from "../../lib/shared/titles";
 
 export const APIRoute = createAPIFileRoute("/api/title/$titleId")({
@@ -8,7 +9,7 @@ export const APIRoute = createAPIFileRoute("/api/title/$titleId")({
 		handleApiGet(
 			"get title",
 			params,
-			idSchema("titleId"),
-			async ({ titleId }) => json({ title: await getTitle(titleId) }),
+			z.object({ titleSlug: z.string() }),
+			async ({ titleSlug }) => json({ title: await getTitle(titleSlug) }),
 		),
 });

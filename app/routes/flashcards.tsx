@@ -14,7 +14,9 @@ export const Route = createFileRoute("/flashcards")({
 	loader: async ({ context: { queryClient, session }, deps: { answerId } }) => {
 		if (!session) throw redirect({ href: "/login" });
 		await Promise.all([
-			queryClient.ensureQueryData(titleQueryOptions(session.titleId ?? 1)),
+			queryClient.ensureQueryData(
+				titleQueryOptions("aws-certified-cloud-practitioner"),
+			),
 			queryClient.ensureQueryData(flashcardsQueryOptions(answerId)),
 		]);
 		return { session };
@@ -23,7 +25,9 @@ export const Route = createFileRoute("/flashcards")({
 
 function RouteComponent() {
 	const { session } = Route.useLoaderData();
-	const titleQuery = useSuspenseQuery(titleQueryOptions(session.titleId ?? 1));
+	const titleQuery = useSuspenseQuery(
+		titleQueryOptions("aws-certified-cloud-practitioner"),
+	);
 	const { answerId } = Route.useSearch();
 	const flashcardsQuery = useSuspenseQuery(flashcardsQueryOptions(answerId));
 

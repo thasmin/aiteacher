@@ -125,8 +125,8 @@ function RouteComponent() {
 			<div className="flex justify-center mt-5">
 				<Link
 					className="flex gap-1 px-2 py-1 bg-black rounded-full text-white"
-					to="/lesson/$loId"
-					params={{ loId }}
+					to="/title/$slug/progress"
+					params={{ slug: titleSlug }}
 				>
 					Next Up
 					<ArrowIcon />
