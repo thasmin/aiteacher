@@ -105,7 +105,22 @@ const loadProgress = createServerFn({ method: "GET" })
 			return { status: "no-chapter" };
 		}
 
-		const common = { lastActivity, lastScore, lastChapterName, titleName };
+		const lastChapterLOs = await db
+			.selectFrom("learningObjectives as lo")
+			.leftJoin("latestEvaluations as e", "e.loId", "lo.id")
+			.where("lo.chapterId", "=", chapterId)
+			.select(["lo.id", "lo.name", "e.score as score"])
+			.execute();
+		const common = {
+			lastActivity,
+			lastScore,
+			titleName,
+			lastChapter: {
+				id: chapterId,
+				name: lastChapterName,
+				los: lastChapterLOs,
+			},
+		};
 
 		// find lo inside same chapter that has low score
 		const lowScoreLOs = await db
@@ -196,7 +211,7 @@ const progressQueryOptions = (slug: string) => ({
 	queryKey: ["title", slug, "progress"],
 	queryFn: () => loadProgress({ data: { slug } }),
 });
-export const Route = createFileRoute("/title/$slug/progress")({
+export const Route = createFileRoute("/title/$slug_/progress")({
 	component: RouteComponent,
 	loader: async ({ context: { queryClient, session }, params: { slug } }) => {
 		if (!session) throw redirect({ href: "/login" });
@@ -227,11 +242,41 @@ function RouteComponent() {
 		return <Navigate to="/title/$slug" params={{ slug }} />;
 
 	return (
-		<Layout title={data.common?.titleName}>
+		<Layout title={data.common ? `${data.common.titleName} Progress` : ""}>
 			{data.common && (
-				<div>
-					Congrats on finishing that {data.common.lastActivity}! Your score was{" "}
-					{data.common.lastScore}.
+				<div className="my-5">
+					<div>
+						Congrats on finishing that {data.common.lastActivity}! Your score
+						was {data.common.lastScore}.
+					</div>
+					<div>
+						Here's how your progress on the {data.common.lastChapter.name}{" "}
+						chapter is shaping up:
+					</div>
+					<ol>
+						{data.common.lastChapter.los.map((lo) => (
+							<li key={lo.id} className="flex items-center">
+								<Link to="/lesson/$loId" params={{ loId: lo.id }}>
+									{lo.name}
+								</Link>
+								{lo.score && lo.score > 90 && (
+									<svg width="18" height="17" viewBox="0 0 18 17" fill="none">
+										<title>check</title>
+										<path
+											d="M4.04654 8.30516L7.48577 12.1362L14.5975 5.24812"
+											stroke="black"
+											strokeWidth="1.33"
+											strokeLinecap="round"
+											strokeLinejoin="round"
+										/>
+									</svg>
+								)}
+								{lo.score && lo.score < 90 && (
+									<div className="text-red-700">x</div>
+								)}
+							</li>
+						))}
+					</ol>
 				</div>
 			)}
 			{data.status === "needs-assessment" && (
@@ -247,13 +292,13 @@ function RouteComponent() {
 					{data.common.lastActivity === "assessment" && (
 						<div>
 							It looks like you already understand the learning objectives in
-							chapter {data.common.lastChapterName}.
+							chapter.
 						</div>
 					)}
 					{data.common.lastActivity === "evaluation" && (
 						<div>
 							It looks you've learned all about the learning objectives in
-							chapter {data.common.lastChapterName}.
+							chapter.
 						</div>
 					)}
 					<div>
@@ -293,14 +338,11 @@ function RouteComponent() {
 					) : (
 						<div>
 							Great job! You've learned what you need to for the{" "}
-							{data.common.lastChapterName} chapter. Let's go back to the{" "}
-							{data.chapterName} chapter and redo{" "}
+							{data.common.lastChapter.name} chapter. Let's go back to the{" "}
+							{data.chapterName} chapter and work on{" "}
 							<Link to="/lesson/$loId" params={{ loId: data.loId }}>
 								{data.loName}
 							</Link>
-							{data.prevScore && (
-								<div> where your score was {data.prevScore}</div>
-							)}
 							.
 						</div>
 					)}
