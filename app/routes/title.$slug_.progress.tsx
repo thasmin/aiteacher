@@ -53,7 +53,11 @@ function RouteComponent() {
 					<ol>
 						{data.common.lastChapter.los.map((lo) => (
 							<li key={lo.id} className="flex items-center">
-								<Link to="/lesson/$loId" params={{ loId: lo.id }}>
+								<Link
+									to="/lesson/$loId"
+									params={{ loId: lo.id }}
+									className="text-blue-600 underline"
+								>
 									{lo.name}
 								</Link>
 								{lo.score && lo.score >= 90 && (
@@ -78,6 +82,7 @@ function RouteComponent() {
 			)}
 			{data.status === "needs-assessment" && (
 				<Link
+					className="text-blue-600 underline"
 					to="/title/$titleSlug/chapter/$chapterSlug"
 					params={{ titleSlug: slug, chapterSlug: data.chapterSlug }}
 				>
@@ -101,6 +106,7 @@ function RouteComponent() {
 					<div>
 						The next chapter to work on is{" "}
 						<Link
+							className="text-blue-600 underline"
 							to="/title/$titleSlug/chapter/$chapterSlug"
 							params={{ titleSlug: slug, chapterSlug: data.chapterSlug }}
 						>
@@ -119,7 +125,11 @@ function RouteComponent() {
 						<div>
 							Your score on that last evaluation wasn't great. You should
 							probably{" "}
-							<Link to="/lesson/$loId" params={{ loId: data.loId }}>
+							<Link
+								to="/lesson/$loId"
+								params={{ loId: data.loId }}
+								className="text-blue-600 underline"
+							>
 								try it again.
 							</Link>
 							.
@@ -127,7 +137,11 @@ function RouteComponent() {
 					) : data.sameChapter ? (
 						<div>
 							Great job! The next learning objective is{" "}
-							<Link to="/lesson/$loId" params={{ loId: data.loId }}>
+							<Link
+								to="/lesson/$loId"
+								params={{ loId: data.loId }}
+								className="text-blue-600 underline"
+							>
 								{data.loName}
 							</Link>
 							.
@@ -137,7 +151,11 @@ function RouteComponent() {
 							Great job! You've learned what you need to for the{" "}
 							{data.common.lastChapter.name} chapter. Let's go back to the{" "}
 							{data.chapterName} chapter and work on{" "}
-							<Link to="/lesson/$loId" params={{ loId: data.loId }}>
+							<Link
+								to="/lesson/$loId"
+								params={{ loId: data.loId }}
+								className="text-blue-600 underline"
+							>
 								{data.loName}
 							</Link>
 							.
