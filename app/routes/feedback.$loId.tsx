@@ -83,32 +83,35 @@ function RouteComponent() {
 					>
 						<div className="text-3xl font-semibold">Question {index + 1}</div>
 						<div className="text-xl mt-2">{q.text}</div>
-						<div className="mt-6">
+						<div className="text-2xl font-semibold mt-6">You answered</div>
+						<div className="mt-2 mb-1 text-xl">{q.answerText}</div>
+						<div>
 							{q.type === "multiple_choice" && q.score === 100 && (
-								<div className="flex gap-2 items-center">
-									<div className="text-3xl font-semibold">Correct!</div>
-									<svg className="w-8 h-8 fill-none mt-2" viewBox="0 0 32 32">
+								<div className="flex gap-2.5 items-center">
+									<svg className="w-8 h-8 fill-none" viewBox="0 0 32 32">
 										<title>check</title>
 										<path
 											d="M5.62207 15.5636L12.7637 22.9809L26.4977 8.7168"
-											stroke="black"
+											stroke="#828282"
 											strokeWidth="2.66"
 											strokeLinecap="round"
 											strokeLinejoin="round"
 										/>
 									</svg>
+
+									<div className="text-xl text-[#828282]">{q.feedback}</div>
 								</div>
 							)}
 							{q.type === "multiple_choice" && q.score === 0 && (
-								<div className="flex gap-2 items-center text-red-700">
-									<svg className="w-4 h-4" viewBox="0 0 200 200">
+								<div className="flex gap-2 items-center">
+									<svg className="w-8 h-8" viewBox="0 0 200 200">
 										<title>x</title>
 										<path
-											className="fill-current"
+											className="fill-red-700/50"
 											d="M114,100l49-49a9.9,9.9,0,0,0-14-14L100,86,51,37A9.9,9.9,0,0,0,37,51l49,49L37,149a9.9,9.9,0,0,0,14,14l49-49,49,49a9.9,9.9,0,0,0,14-14Z"
 										/>
 									</svg>
-									Incorrect.
+									<div className="text-xl text-[#828282]">{q.feedback}</div>
 								</div>
 							)}
 							{q.type === "short_answer" && (
@@ -116,7 +119,6 @@ function RouteComponent() {
 									Your score is {q.score}. {q.feedback}
 								</div>
 							)}
-							<div className="mt-2 text-xl">{q.answerText}</div>
 						</div>
 					</div>
 				))}

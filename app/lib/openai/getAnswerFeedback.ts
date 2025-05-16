@@ -56,26 +56,27 @@ export default async function getAnswerFeedback(
 		answerText = `Option ${data.selectedOption + 1}: ${data.options[data.selectedOption]}`;
 	}
 
+	const parameters = {
+		titleName: data.titleName,
+		chapterName: data.chapterName,
+		loName: data.loName,
+		loDescription: data.loDescription,
+		questionText: data.questionText,
+		options: data.options?.join("\n"),
+		answerText:
+			data.questionType === "multiple_choice"
+				? data.options?.[data.selectedOption ?? 0]
+				: data.answerText,
+	};
 	if (data.questionType === "multiple_choice" && data.isCorrect !== null) {
+		const result = await latitude.prompts.run("get-mc-question-feedback", {
+			parameters,
+		});
 		score = data.isCorrect ? 100 : 0;
-		if (data.isCorrect && data.options && data.selectedOption) {
-			const selectedOption = data.options[data.selectedOption];
-			feedback = `Correct! You selected ${selectedOption}.`;
-		} else if (data.options && data.correctOption && data.selectedOption) {
-			const correctOption = data.options[data.correctOption];
-			const selectedOption = data.options[data.selectedOption];
-			feedback = `Incorrect. You selected "${selectedOption}". The correct answer is "${correctOption}".`;
-		}
+		feedback = result?.response.text ?? "";
 	} else if (data.questionType === "short_answer" && data.answerText) {
 		const result = await latitude.prompts.run("get-answer-feedback", {
-			parameters: {
-				titleName: data.titleName,
-				chapterName: data.chapterName,
-				loName: data.loName,
-				loDescription: data.loDescription,
-				questionText: data.questionText,
-				answerText: data.answerText,
-			},
+			parameters,
 		});
 		const parsed =
 			result?.response.streamType === "object"

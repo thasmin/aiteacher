@@ -3,7 +3,7 @@ import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
 import { createServerFn, useServerFn } from "@tanstack/react-start";
 import { AnimatePresence, motion } from "framer-motion";
 import { marked } from "marked";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { z } from "zod";
 import AskQuestion from "../components/AskQuestion";
 import Layout from "../components/Layout";
@@ -96,6 +96,7 @@ export const Route = createFileRoute("/lesson/$loId")({
 	},
 });
 
+const answersSchema = z.array(z.string());
 function RouteComponent() {
 	const { loId } = Route.useParams();
 	const loQuery = useQuery(loQuestionsQueryOptions(loId));
@@ -103,6 +104,17 @@ function RouteComponent() {
 	const questions = loQuery.data?.questions;
 
 	const [answers, setAnswers] = useState<string[]>([]);
+	useEffect(() => {
+		try {
+			const answersStr = window.sessionStorage.getItem(`answers-${loId}`);
+			if (!answersStr) return;
+			const answers = answersSchema.safeParse(JSON.parse(answersStr));
+			if (!answers.success) return;
+			setAnswers(answers.data);
+		} catch (error) {
+			console.error("Error parsing answers from session storage:", error);
+		}
+	}, [loId]);
 
 	const router = useRouter();
 	const queryClient = useQueryClient();
@@ -115,6 +127,7 @@ function RouteComponent() {
 	});
 	const handleCheckAnswers = async () => {
 		if (!questions) return;
+		window.sessionStorage.removeItem(`answers-${loId}`);
 		answerMutation.mutate({
 			data: answers.map((answer, index) => ({
 				questionId: questions[index].id,
@@ -148,6 +161,13 @@ function RouteComponent() {
 				<div className="animate-spin">loading...</div>
 			</Layout>
 		);
+
+	const handleAnswer = (index: number, answer: string) => {
+		const update = [...answers];
+		update[index] = answer;
+		setAnswers(update);
+		window.sessionStorage.setItem(`answers-${loId}`, JSON.stringify(update));
+	};
 
 	return (
 		<Layout title={lo.name}>
@@ -188,11 +208,7 @@ function RouteComponent() {
 									index={currentCardIndex - 1}
 									question={questions[currentCardIndex - 1]}
 									answer={answers[currentCardIndex - 1] ?? ""}
-									onAnswer={(a) => {
-										const update = [...answers];
-										update[currentCardIndex - 1] = a;
-										setAnswers(update);
-									}}
+									onAnswer={(a) => handleAnswer(currentCardIndex - 1, a)}
 								/>
 							</motion.li>
 						)}
