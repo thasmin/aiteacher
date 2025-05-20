@@ -6,6 +6,10 @@ import { reactStartCookies } from "better-auth/react-start";
 import nodemailer from "nodemailer";
 import type SMTPConnection from "nodemailer/lib/smtp-connection";
 import db, { dialect } from "./db/db";
+import {
+	generateMagicLinkEmail,
+	generateMagicLinkEmailText,
+} from "./emailTemplates";
 import { isUserSubscribed, syncUserSubscriptions } from "./stripe";
 
 const transporter = nodemailer.createTransport({
@@ -59,13 +63,13 @@ export const auth = betterAuth({
 			},
 		}),
 		magicLink({
-			sendMagicLink: async ({ email, url, token }) => {
+			sendMagicLink: async ({ email, url }) => {
 				await transporter.sendMail({
 					from: '"AI Teacher" <dan@axelby.com>',
 					to: email,
 					subject: "Your AI Teacher Sign-in Link",
-					text: `Click here to sign in: ${url}. Token: ${token}`,
-					html: `<p><a href="${url}">Click here to sign in</a><p><p>Token: ${token}</p>`,
+					text: generateMagicLinkEmailText(url),
+					html: generateMagicLinkEmail(url),
 				});
 			},
 		}),
