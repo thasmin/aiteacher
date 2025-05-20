@@ -1,3 +1,4 @@
+import * as Toast from "@radix-ui/react-toast";
 import type { QueryClient } from "@tanstack/react-query";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import {
@@ -61,7 +62,10 @@ function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
 				<HeadContent />
 			</head>
 			<body className="bg-[#D9D9D9]">
-				{children}
+				<Toast.Provider>
+					<Toast.Viewport className="fixed left-1/2 -translate-x-1/2 z-50 top-[20px]" />
+					{children}
+				</Toast.Provider>
 				<TanStackRouterDevtools position="bottom-right" />
 				<ReactQueryDevtools buttonPosition="bottom-right" />
 				<Scripts />

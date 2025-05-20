@@ -1,6 +1,7 @@
 import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Layout from "../components/Layout";
+import Toast, { type ToastHandle } from "../components/Toast";
 import { authClient } from "../lib/authClient";
 
 export const Route = createFileRoute("/login")({
@@ -62,8 +63,23 @@ function RouteComponent() {
 	const router = useRouter();
 	const [email, setEmail] = useState("");
 
+	const handleMagicLink = async () => {
+		const response = await authClient.signIn.magicLink({
+			email,
+			callbackURL: "/",
+		});
+		if (response.error)
+			toastRef.current?.show(
+				"There was an error sending the magic link email.",
+			);
+		else toastRef.current?.show("Magic link sent! Check your email.");
+	};
+
+	const toastRef = useRef<ToastHandle>(null);
+
 	return (
 		<Layout title="Sign In">
+			<Toast ref={toastRef} />
 			<div className="flex justify-center items-center min-h-[60vh]">
 				<div className="bg-white p-8 rounded-lg shadow-lg w-full max-w-md">
 					<h2 className="text-2xl font-bold mb-6 text-center">Welcome Back</h2>
@@ -124,11 +140,7 @@ function RouteComponent() {
 										value={email}
 										onChange={(e) => setEmail(e.target.value)}
 										onKeyDown={(e) => {
-											if (e.key === "Enter")
-												authClient.signIn.magicLink({
-													email,
-													callbackURL: "/",
-												});
+											if (e.key === "Enter") handleMagicLink();
 										}}
 									/>
 								</div>
@@ -137,9 +149,7 @@ function RouteComponent() {
 							<button
 								type="button"
 								className="flex items-center justify-center w-full py-2.5 px-4 rounded-lg bg-blue-600 text-white font-medium transition-colors hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-opacity-50"
-								onClick={() =>
-									authClient.signIn.magicLink({ email, callbackURL: "/" })
-								}
+								onClick={handleMagicLink}
 							>
 								<EmailIcon />
 								Login with Magic Link
