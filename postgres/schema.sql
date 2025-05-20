@@ -36,7 +36,6 @@ CREATE TABLE learning_objectives(
   id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   num integer NOT NULL,
   chapter_id integer NOT NULL REFERENCES chapters(id),
-  user_id text NOT NULL REFERENCES users(id),
   name text NOT NULL,
   description text NOT NULL,
   deleted boolean NOT NULL DEFAULT false,

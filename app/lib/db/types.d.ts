@@ -106,37 +106,6 @@ export interface LearningObjectives {
 	num: number;
 }
 
-export interface LlmApicallLog {
-	endAt: Timestamp;
-	id: GeneratedAlways<number>;
-	inputTokens: number | null;
-	model: string;
-	outputTokens: number | null;
-	prompt: string;
-	provider: string;
-	queryKey: Json;
-	response: string;
-	startAt: Timestamp;
-	userId: string;
-}
-
-export interface LlmProviders {
-	endAt: Timestamp;
-	id: GeneratedAlways<number>;
-	inputTokenCost: number;
-	model: string;
-	outputTokenCost: number;
-	provider: string;
-	startAt: Timestamp;
-}
-
-export interface LoginTokens {
-	expires: Timestamp;
-	id: GeneratedAlways<number>;
-	token: string;
-	userId: string;
-}
-
 export interface Questions {
 	correctOption: number | null;
 	id: GeneratedAlways<number>;
@@ -227,9 +196,6 @@ export interface DB {
 	hasAccess: HasAccess;
 	latestEvaluations: Evaluations;
 	learningObjectives: LearningObjectives;
-	llmApicallLog: LlmApicallLog;
-	llmProviders: LlmProviders;
-	loginTokens: LoginTokens;
 	questions: Questions;
 	sessions: Sessions;
 	subscriptions: Subscriptions;

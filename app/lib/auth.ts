@@ -58,8 +58,40 @@ export const auth = betterAuth({
 		expo(),
 		anonymous({
 			onLinkAccount: async ({ anonymousUser, newUser }) => {
-				// TODO: move stuff from anon user to new user
-				console.log(`${anonymousUser.user.id} to ${newUser.user.id}`);
+				const anonymousUserId = anonymousUser.user.id;
+				const newUserId = newUser.user.id;
+				await db.transaction().execute(async (trx) => {
+					await trx
+						.updateTable("answers")
+						.set({ userId: newUserId })
+						.where("userId", "=", anonymousUserId)
+						.execute();
+					await trx
+						.updateTable("chapterAssessments")
+						.set({ userId: newUserId })
+						.where("userId", "=", anonymousUserId)
+						.execute();
+					await trx
+						.updateTable("evaluations")
+						.set({ userId: newUserId })
+						.where("userId", "=", anonymousUserId)
+						.execute();
+					await trx
+						.updateTable("flashcards")
+						.set({ userId: newUserId })
+						.where("userId", "=", anonymousUserId)
+						.execute();
+					await trx
+						.updateTable("subscriptions")
+						.set({ userId: newUserId })
+						.where("userId", "=", anonymousUserId)
+						.execute();
+					await trx
+						.updateTable("titlePurchases")
+						.set({ userId: newUserId })
+						.where("userId", "=", anonymousUserId)
+						.execute();
+				});
 			},
 		}),
 		magicLink({
