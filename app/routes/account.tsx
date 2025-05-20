@@ -1,11 +1,14 @@
+import { useQueryClient } from "@tanstack/react-query";
 import {
 	Link,
 	Navigate,
 	createFileRoute,
 	redirect,
+	useNavigate,
 } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import Layout from "../components/Layout";
+import { authClient } from "../lib/authClient";
 import {
 	createBillingPortalUrl,
 	loadSubscriptionUrl,
@@ -41,10 +44,26 @@ function RouteComponent() {
 		}
 	};
 
+	const navigate = useNavigate();
+	const queryClient = useQueryClient();
+	const handleLogout = async () => {
+		await authClient.signOut();
+		queryClient.clear();
+		navigate({ to: "/" });
+	};
+
 	return (
 		<Layout>
 			<div className="w-4xl max-w-6xl flex flex-col gap-4 items-start p-4">
 				<div className="text-xl font-bold">{session.name}</div>
+
+				<button
+					type="button"
+					onClick={handleLogout}
+					className="border rounded p-1"
+				>
+					Logout
+				</button>
 
 				{session.isSubscribed ? (
 					<button

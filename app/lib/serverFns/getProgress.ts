@@ -19,8 +19,13 @@ const loadProgress = createServerFn({ method: "GET" })
 		const lastAssessment = await db
 			.selectFrom("chapterAssessments as ca")
 			.innerJoin("chapters as c", "c.id", "ca.chapterId")
+			.innerJoin("hasAccess as ha", (eb) =>
+				eb
+					.onRef("ha.chapterId", "=", "c.id")
+					.on("ha.userId", "=", session.userId),
+			)
 			.where("c.titleId", "=", titleId)
-			.where("userId", "=", session.userId)
+			.where("ca.userId", "=", session.userId)
 			.orderBy("createdAt", "desc")
 			.limit(1)
 			.select([
@@ -29,14 +34,21 @@ const loadProgress = createServerFn({ method: "GET" })
 				"c.id as chapterId",
 				"c.name as chapterName",
 				"ca.score",
+				"ha.hasAccess",
 			])
 			.executeTakeFirst();
 		const lastEvaluation = await db
 			.selectFrom("latestEvaluations as e")
 			.innerJoin("learningObjectives as lo", "lo.id", "e.loId")
 			.innerJoin("chapters as c", "c.id", "lo.chapterId")
+			.innerJoin("hasAccess as ha", (eb) =>
+				eb
+					.onRef("ha.chapterId", "=", "c.id")
+					.on("ha.userId", "=", session.userId),
+			)
 			.where("c.titleId", "=", titleId)
-			.where("userId", "=", session.userId)
+			.where("e.userId", "=", session.userId)
+			.where("e.score", "is not", null)
 			.orderBy("createdAt", "desc")
 			.limit(1)
 			.select([
@@ -46,11 +58,13 @@ const loadProgress = createServerFn({ method: "GET" })
 				"c.id as chapterId",
 				"c.name as chapterName",
 				"e.score",
+				"ha.hasAccess",
 			])
 			.executeTakeFirst();
 
 		let lastActivity: "assessment" | "evaluation" | undefined;
 		let lastScore: number | null = null;
+		let lastChapterHasAccess = false;
 		let lastChapterName: string | undefined;
 		let chapterId: number | undefined;
 		let loId: number | undefined;
@@ -59,12 +73,14 @@ const loadProgress = createServerFn({ method: "GET" })
 			lastScore = lastAssessment.score;
 			chapterId = lastAssessment.chapterId;
 			lastChapterName = lastAssessment.chapterName;
+			lastChapterHasAccess = lastAssessment.hasAccess;
 		}
 		if (!lastAssessment && lastEvaluation) {
 			lastActivity = "evaluation";
 			lastScore = lastEvaluation.score;
 			chapterId = lastEvaluation.chapterId;
 			lastChapterName = lastEvaluation.chapterName;
+			lastChapterHasAccess = lastEvaluation.hasAccess;
 			loId = lastEvaluation.loId;
 		}
 		if (lastAssessment && lastEvaluation) {
@@ -73,12 +89,14 @@ const loadProgress = createServerFn({ method: "GET" })
 				lastScore = lastAssessment.score;
 				chapterId = lastAssessment.chapterId;
 				lastChapterName = lastAssessment.chapterName;
+				lastChapterHasAccess = lastAssessment.hasAccess;
 			} else {
 				lastActivity = "evaluation";
 				lastScore = lastEvaluation.score;
 				chapterId = lastEvaluation.chapterId;
 				loId = lastEvaluation.loId;
 				lastChapterName = lastEvaluation.chapterName;
+				lastChapterHasAccess = lastEvaluation.hasAccess;
 			}
 		}
 		if (
@@ -99,7 +117,9 @@ const loadProgress = createServerFn({ method: "GET" })
 
 		const lastChapterLOs = await db
 			.selectFrom("learningObjectives as lo")
-			.leftJoin("latestEvaluations as e", "e.loId", "lo.id")
+			.leftJoin("latestEvaluations as e", (eb) =>
+				eb.onRef("e.loId", "=", "lo.id").on("e.userId", "=", session.userId),
+			)
 			.where("lo.chapterId", "=", chapterId)
 			.select(["lo.id", "lo.name", "e.score as score"])
 			.execute();
@@ -110,6 +130,7 @@ const loadProgress = createServerFn({ method: "GET" })
 			lastChapter: {
 				id: chapterId,
 				name: lastChapterName,
+				hasAccess: lastChapterHasAccess,
 				los: lastChapterLOs,
 			},
 		};
@@ -121,6 +142,11 @@ const loadProgress = createServerFn({ method: "GET" })
 				eb.onRef("e.loId", "=", "lo.id").on("e.userId", "=", session.userId),
 			)
 			.innerJoin("chapters as c", "c.id", "lo.chapterId")
+			.innerJoin("hasAccess as ha", (eb) =>
+				eb
+					.onRef("ha.chapterId", "=", "c.id")
+					.on("ha.userId", "=", session.userId),
+			)
 			.where("lo.chapterId", "=", chapterId)
 			.where((eb) => eb.or([eb("e.score", "<", 90), eb("e.score", "is", null)]))
 			.orderBy((eb) => eb.fn.coalesce("e.score", eb.lit(0)), "asc")
@@ -130,6 +156,7 @@ const loadProgress = createServerFn({ method: "GET" })
 				"e.score as prevScore",
 				"c.id as chapterId",
 				"c.name as chapterName",
+				"ha.hasAccess",
 			])
 			.execute();
 		const redoLO = lowScoreLOs.find((lo) => lo.loId === loId);
@@ -156,6 +183,11 @@ const loadProgress = createServerFn({ method: "GET" })
 			.selectFrom("learningObjectives as lo")
 			.innerJoin("latestEvaluations as e", "e.loId", "lo.id")
 			.innerJoin("chapters as c", "c.id", "lo.chapterId")
+			.innerJoin("hasAccess as ha", (eb) =>
+				eb
+					.onRef("ha.chapterId", "=", "c.id")
+					.on("ha.userId", "=", session.userId),
+			)
 			.where("lo.chapterId", "=", chapterId)
 			.where("e.userId", "=", session.userId)
 			.where("e.score", "<", 90)
@@ -168,6 +200,7 @@ const loadProgress = createServerFn({ method: "GET" })
 				"e.score as prevScore",
 				"c.id as chapterId",
 				"c.name as chapterName",
+				"ha.hasAccess",
 			])
 			.executeTakeFirst();
 		if (nextLO)

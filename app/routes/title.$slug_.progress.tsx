@@ -5,8 +5,36 @@ import {
 	createFileRoute,
 	redirect,
 } from "@tanstack/react-router";
+import { useState } from "react";
 import Layout from "../components/Layout";
+import Paywall from "../components/Paywall";
 import { progressQueryOptions } from "../lib/queries";
+
+interface LOLinkProps {
+	id: number;
+	hasAccess: boolean;
+	className: string;
+	onShowPaywall: () => void;
+}
+const LOLink: React.FC<React.PropsWithChildren<LOLinkProps>> = ({
+	id,
+	hasAccess,
+	className,
+	onShowPaywall,
+	children,
+}) => {
+	if (hasAccess)
+		return (
+			<Link to="/lesson/$loId" params={{ loId: id }} className={className}>
+				{children}
+			</Link>
+		);
+	return (
+		<button type="button" className={className} onClick={onShowPaywall}>
+			{children}
+		</button>
+	);
+};
 
 export const Route = createFileRoute("/title/$slug_/progress")({
 	component: RouteComponent,
@@ -17,8 +45,11 @@ export const Route = createFileRoute("/title/$slug_/progress")({
 });
 
 function RouteComponent() {
+	const [showPaywall, setShowPaywall] = useState(false);
+
 	const { slug } = Route.useParams();
 	const query = useQuery(progressQueryOptions(slug));
+
 	if (query.isLoading)
 		return (
 			<Layout>
@@ -40,6 +71,8 @@ function RouteComponent() {
 
 	return (
 		<Layout title={data.common ? `${data.common.titleName} Progress` : ""}>
+			<Paywall show={showPaywall} onClose={() => setShowPaywall(false)} />
+
 			{data.common && (
 				<div className="max-w-3xl mx-auto">
 					<div className="rounded-3xl bg-white p-6 mb-6 shadow-md">
@@ -102,13 +135,14 @@ function RouteComponent() {
 											</div>
 										)}
 									</div>
-									<Link
-										to="/lesson/$loId"
-										params={{ loId: lo.id }}
+									<LOLink
+										id={lo.id}
+										hasAccess={data.common.lastChapter.hasAccess}
 										className="font-medium hover:underline"
+										onShowPaywall={() => setShowPaywall(true)}
 									>
 										{lo.name}
-									</Link>
+									</LOLink>
 								</li>
 							))}
 						</ul>
@@ -209,10 +243,11 @@ function RouteComponent() {
 									</div>
 								</div>
 
-								<Link
-									to="/lesson/$loId"
-									params={{ loId: data.loId }}
+								<LOLink
+									id={data.loId}
+									hasAccess={data.hasAccess}
 									className="px-5 py-3 bg-black text-white rounded-full inline-flex items-center gap-2"
+									onShowPaywall={() => setShowPaywall(true)}
 								>
 									Try Again
 									<svg className="w-5 h-5 fill-none" viewBox="0 0 25 26">
@@ -225,7 +260,7 @@ function RouteComponent() {
 											strokeLinejoin="round"
 										/>
 									</svg>
-								</Link>
+								</LOLink>
 							</div>
 						) : data.sameChapter ? (
 							<div className="mb-6">
@@ -235,13 +270,21 @@ function RouteComponent() {
 
 								<div className="p-4 bg-[#F9F9F9] rounded-xl mb-4">
 									<div className="text-lg mb-2">Next learning objective:</div>
-									<div className="text-xl font-medium">{data.loName}</div>
+									<LOLink
+										id={data.loId}
+										hasAccess={data.hasAccess}
+										className="text-xl font-medium"
+										onShowPaywall={() => setShowPaywall(true)}
+									>
+										{data.loName}
+									</LOLink>
 								</div>
 
-								<Link
-									to="/lesson/$loId"
-									params={{ loId: data.loId }}
+								<LOLink
+									id={data.loId}
+									hasAccess={data.hasAccess}
 									className="px-5 py-3 bg-black text-white rounded-full inline-flex items-center gap-2"
+									onShowPaywall={() => setShowPaywall(true)}
 								>
 									Start Learning
 									<svg className="w-5 h-5 fill-none" viewBox="0 0 25 26">
@@ -254,7 +297,7 @@ function RouteComponent() {
 											strokeLinejoin="round"
 										/>
 									</svg>
-								</Link>
+								</LOLink>
 							</div>
 						) : (
 							<div className="mb-6">
@@ -270,10 +313,11 @@ function RouteComponent() {
 									<div className="text-xl font-medium">{data.loName}</div>
 								</div>
 
-								<Link
-									to="/lesson/$loId"
-									params={{ loId: data.loId }}
+								<LOLink
+									id={data.loId}
+									hasAccess={data.hasAccess}
 									className="px-5 py-3 bg-black text-white rounded-full inline-flex items-center gap-2"
+									onShowPaywall={() => setShowPaywall(true)}
 								>
 									Continue Learning
 									<svg className="w-5 h-5 fill-none" viewBox="0 0 25 26">
@@ -286,7 +330,7 @@ function RouteComponent() {
 											strokeLinejoin="round"
 										/>
 									</svg>
-								</Link>
+								</LOLink>
 							</div>
 						)}
 					</div>
