@@ -29,64 +29,72 @@ const TitlePopupContent: React.FC<Props> = ({
 	sourceRect,
 	onShowPaywall,
 }) => {
+	const noteLeft = `calc(50% + ${
+		(window.innerHeight * 0.75 * 200) / 300 / 4
+	}px)`;
 	return (
-		<AnimatePresence>
+		<>
 			<div className="relative">
-				<motion.div
-					className="bg-[#FFFD84] fixed p-3 rotate-6 w-[250px] h-[250px] z-40 flex flex-col gap-3 tracking-tight rounded-xl"
-					initial={{
-						top: "30%",
-						left: "50%",
-						scale: 0.5,
-					}}
-					animate={{
-						top: "35%",
-						left: `calc(50% + ${
-							(window.innerHeight * 0.75 * 200) / 300 / 4
-						}px)`,
-						scale: 1,
-					}}
-				>
-					<strong>To do:</strong>
-					<div className="flex gap-1 items-center">
-						{chapter.score ? <CheckIcon /> : <NoCheckIcon />}
-						<div>Assess your knowledge</div>
-					</div>
-					<div className="flex gap-1 items-center">
-						<NoCheckIcon />
-						<div>Take a practice test</div>
-					</div>
-					<div className="flex gap-1 items-center">
-						{chapter.hasAccess ? <NoCheckIcon /> : <LockIcon />}
-						<div>Fix your knowledge</div>
-					</div>
-					<div className="flex gap-1 items-center">
-						{chapter.hasAccess ? <NoCheckIcon /> : <LockIcon />}
-						<div>The other thing</div>
-					</div>
-					{chapter.hasAccess && (
-						<Link
-							className="absolute -bottom-5 left-0 right-0 py-1 mx-15 text-white bg-black rounded-full text-center text-xl flex gap-2 items-center justify-center"
-							to={"/title/$titleSlug/chapter/$chapterSlug"}
-							params={{
-								titleSlug: chapter.titleSlug,
-								chapterSlug: chapter.slug,
-							}}
-						>
-							Start
-							<ArrowIcon />
-						</Link>
-					)}
-					{!chapter.hasAccess && (
-						<Dialog.Close
-							type="button"
-							onClick={onShowPaywall}
-							className="absolute -bottom-5 left-0 right-0 py-1 mx-15 text-white bg-black rounded-full text-center text-xl flex gap-2 items-center justify-center"
-						>
-							Unlock
-						</Dialog.Close>
-					)}
-				</motion.div>
+				<AnimatePresence>
+					<motion.div
+						className="bg-[#FFFD84] fixed p-3 rotate-6 w-[250px] h-[250px] z-40 flex flex-col gap-3 tracking-tight rounded-xl"
+						initial={{
+							top: "100%",
+							left: noteLeft,
+							scale: 0.5,
+						}}
+						animate={{
+							top: "35%",
+							left: noteLeft,
+							scale: 1,
+						}}
+						exit={{
+							top: "100%",
+							left: noteLeft,
+							scale: 0.5,
+						}}
+					>
+						<strong>To do:</strong>
+						<div className="flex gap-1 items-center">
+							{chapter.score ? <CheckIcon /> : <NoCheckIcon />}
+							<div>Assess your knowledge</div>
+						</div>
+						<div className="flex gap-1 items-center">
+							<NoCheckIcon />
+							<div>Take a practice test</div>
+						</div>
+						<div className="flex gap-1 items-center">
+							{chapter.hasAccess ? <NoCheckIcon /> : <LockIcon />}
+							<div>Fix your knowledge</div>
+						</div>
+						<div className="flex gap-1 items-center">
+							{chapter.hasAccess ? <NoCheckIcon /> : <LockIcon />}
+							<div>The other thing</div>
+						</div>
+						{chapter.hasAccess && (
+							<Link
+								className="absolute -bottom-5 left-0 right-0 py-1 mx-15 text-white bg-black rounded-full text-center text-xl flex gap-2 items-center justify-center"
+								to={"/title/$titleSlug/chapter/$chapterSlug"}
+								params={{
+									titleSlug: chapter.titleSlug,
+									chapterSlug: chapter.slug,
+								}}
+							>
+								Start
+								<ArrowIcon />
+							</Link>
+						)}
+						{!chapter.hasAccess && (
+							<Dialog.Close
+								type="button"
+								onClick={onShowPaywall}
+								className="absolute -bottom-5 left-0 right-0 py-1 mx-15 text-white bg-black rounded-full text-center text-xl flex gap-2 items-center justify-center"
+							>
+								Unlock
+							</Dialog.Close>
+						)}
+					</motion.div>
+				</AnimatePresence>
 			</div>
 
 			{sourceRect && (
@@ -146,7 +154,7 @@ const TitlePopupContent: React.FC<Props> = ({
 					</div>
 				</motion.div>
 			)}
-		</AnimatePresence>
+		</>
 	);
 };
 
