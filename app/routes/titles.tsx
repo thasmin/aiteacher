@@ -146,7 +146,7 @@ function RouteComponent() {
 	];
 
 	return (
-		<Layout title="Available Courses">
+		<Layout title="Available Courses" icons="titles">
 			<div className="w-dvw lg:w-4xl flex flex-wrap gap-4 mb-10">
 				{titlesQuery.data.map((title) => (
 					<Link
