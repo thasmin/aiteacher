@@ -2,8 +2,20 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { Link } from "@tanstack/react-router";
 import { AnimatePresence, motion } from "framer-motion";
 import type React from "react";
+import { useEffect, useState } from "react";
 import { scoreToGrade } from "../lib/clientUtils";
 import { ArrowIcon, CheckIcon, LockIcon, NoCheckIcon } from "../lib/icons";
+
+const useIsMobile = () => {
+	const [isMobile, setIsMobile] = useState<boolean>(false);
+	useEffect(() => {
+		const handleResize = () => setIsMobile(window.innerWidth < 768);
+		handleResize();
+		window.addEventListener("resize", handleResize);
+		return () => window.removeEventListener("resize", handleResize);
+	}, []);
+	return isMobile;
+};
 
 interface Props {
 	chapter: {
@@ -29,30 +41,89 @@ const TitlePopupContent: React.FC<Props> = ({
 	sourceRect,
 	onShowPaywall,
 }) => {
-	const noteLeft = `calc(50% + ${
+	const isMobile = useIsMobile();
+
+	const noteLeftFull = `calc(50% + ${
 		(window.innerHeight * 0.75 * 200) / 300 / 4
 	}px)`;
+	const postIt = isMobile
+		? {
+				initial: {
+					top: "100%",
+					left: "10%",
+					scale: 0.5,
+				},
+				animate: {
+					top: "calc(100% - 250px - 2rem)",
+					left: "calc(50% - 125px)",
+					scale: 1,
+					rotate: 2,
+				},
+			}
+		: {
+				initial: {
+					top: "100%",
+					left: noteLeftFull,
+					scale: 0.5,
+				},
+				animate: {
+					top: "35%",
+					left: noteLeftFull,
+					scale: 1,
+					rotate: 6,
+				},
+			};
+
+	const cardInitial = sourceRect
+		? {
+				top: sourceRect.top,
+				left: sourceRect.left,
+				width: sourceRect.width,
+				height: "50%",
+				borderRadius: "2rem",
+			}
+		: {};
+	const cardWidth = !sourceRect
+		? 0
+		: isMobile
+			? window.innerWidth - 4 * 16 - 80 // 100% - 4rem - fudge for rotation
+			: (window.innerHeight * 0.75 * sourceRect.width) / sourceRect.height;
+	const card = !sourceRect
+		? {
+				initial: cardInitial,
+				animate: {},
+			}
+		: isMobile
+			? {
+					initial: cardInitial,
+					animate: {
+						top: "6rem",
+						left: "2rem",
+						width: window.innerWidth - 4 * 16, // 100% - 4rem
+						height: "60%",
+						rotate: -2,
+						borderRadius: "3rem",
+					},
+				}
+			: {
+					initial: cardInitial,
+					animate: {
+						top: "12.5%",
+						left: `calc(50% - ${sourceRect.width}px)`,
+						width: cardWidth,
+						height: "75%",
+						rotate: -5,
+						borderRadius: "3rem",
+					},
+				};
 	return (
 		<>
 			<div className="relative">
 				<AnimatePresence>
 					<motion.div
-						className="bg-[#FFFD84] fixed p-3 rotate-6 w-[250px] h-[250px] z-40 flex flex-col gap-3 tracking-tight rounded-xl"
-						initial={{
-							top: "100%",
-							left: noteLeft,
-							scale: 0.5,
-						}}
-						animate={{
-							top: "35%",
-							left: noteLeft,
-							scale: 1,
-						}}
-						exit={{
-							top: "100%",
-							left: noteLeft,
-							scale: 0.5,
-						}}
+						className="bg-[#FFFD84] fixed p-3 w-[250px] h-[250px] z-40 flex flex-col gap-3 tracking-tight rounded-xl"
+						initial={postIt.initial}
+						animate={postIt.animate}
 					>
 						<strong>To do:</strong>
 						<div className="flex gap-1 items-center">
@@ -101,37 +172,11 @@ const TitlePopupContent: React.FC<Props> = ({
 				<motion.div
 					key={chapter.id}
 					className="fixed bg-white pointer-events-none z-30 px-10 py-10 overflow-hidden"
-					initial={{
-						top: sourceRect.top,
-						left: sourceRect.left,
-						width: sourceRect.width,
-						height: "50%",
-						borderRadius: "2rem",
-					}}
-					animate={{
-						top: "12.5%",
-						left: `calc(50% - ${sourceRect.width}px)`,
-						width:
-							(window.innerHeight * 0.75 * sourceRect.width) /
-							sourceRect.height,
-						height: "75%",
-						rotate: -5,
-						borderRadius: "3rem",
-					}}
-					exit={{
-						top: sourceRect.top,
-						left: sourceRect.left,
-						width: sourceRect.width,
-						height: `${sourceRect.height / window.innerHeight}%`,
-						borderRadius: "2rem",
-						opacity: 0,
-					}}
+					initial={card.initial}
+					animate={card.animate}
+					id="tmp"
 				>
-					<div
-						style={{
-							width: `calc(${(window.innerHeight * 0.6 * sourceRect.width) / sourceRect.height}px - 1.25rem)`,
-						}}
-					>
+					<div style={{ width: cardWidth }}>
 						{chapter.score && (
 							<div className="absolute top-2 right-2 w-20 h-20 rounded-full text-4xl bg-[#EEFFCB] flex items-center justify-center">
 								{scoreToGrade(+chapter.score)}

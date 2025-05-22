@@ -107,6 +107,7 @@ function RouteComponent() {
 						<Dialog.Portal>
 							<Dialog.Overlay className="fixed inset-0 bg-black/10 backdrop-blur" />
 							<Dialog.Content>
+								<Dialog.Title className="sr-only">Title details</Dialog.Title>
 								<TitlePopupContent
 									chapter={chapter}
 									sourceRect={chapterRect}
