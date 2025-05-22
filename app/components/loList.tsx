@@ -3,6 +3,7 @@ import { scoreToGrade } from "../lib/clientUtils";
 
 interface LO {
 	id: number;
+	slug: string;
 	chapterId: number;
 	name: string;
 	description: string;
@@ -10,10 +11,11 @@ interface LO {
 }
 
 interface Props {
-	chapterId: number;
+	titleSlug: string;
+	chapterSlug: string;
 	los: LO[];
 }
-export default function LoList({ chapterId, los }: Props) {
+export default function LoList({ titleSlug, chapterSlug, los }: Props) {
 	return (
 		<div>
 			<table className="border [&_td]:p-1 [&_th]:p-1">
@@ -37,8 +39,8 @@ export default function LoList({ chapterId, los }: Props) {
 							<td className="gap-2 align-middle">
 								<Link
 									className="border rounded p-1"
-									to="/lesson/$loId"
-									params={{ loId: lo.id }}
+									to="/title/$titleSlug/chapter/$chapterSlug/lesson/$loSlug"
+									params={{ titleSlug, chapterSlug, loSlug: lo.slug }}
 								>
 									Test
 								</Link>

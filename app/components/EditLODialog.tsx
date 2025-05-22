@@ -25,6 +25,7 @@ const addLO = createServerFn({ method: "POST" })
 			.values({
 				chapterId,
 				name,
+				slug: name.replaceAll(" ", "-").toLowerCase(),
 				description,
 				deleted: false,
 				num: (loCount[0]?.c as number) ?? 0,

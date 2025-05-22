@@ -4,19 +4,44 @@ import { createServerFn, useServerFn } from "@tanstack/react-start";
 import { AnimatePresence, motion } from "framer-motion";
 import { marked } from "marked";
 import { useEffect, useState } from "react";
-import { z } from "zod";
+import z from "zod";
 import AskQuestion from "../components/AskQuestion";
 import Layout from "../components/Layout";
-import { numericIdSchema } from "../lib/apiHelpers";
 import { getSession } from "../lib/auth";
 import { loadSession } from "../lib/authClient";
 import db from "../lib/db/db";
 import { ArrowIcon } from "../lib/icons";
 import getQuestions from "../lib/openai/getQuestion";
-import { loQueryOptions, progressQueryOptions } from "../lib/queries";
-import answerQuestions from "../lib/serverFns/answerQuestions";
+import { progressQueryOptions } from "../lib/queries";
+import { getLearningObjective } from "../lib/shared/learningObjectives";
+import { answerQuestions } from "../lib/shared/questions";
 
-const getLO = async (loId: number) => {
+const loadLO = createServerFn({ method: "GET" })
+	.validator(
+		z.object({
+			titleSlug: z.string(),
+			chapterSlug: z.string(),
+			loSlug: z.string(),
+		}),
+	)
+	.handler(async ({ data: { titleSlug, chapterSlug, loSlug } }) =>
+		getLearningObjective(titleSlug, chapterSlug, loSlug),
+	);
+
+const loQueryOptions = (
+	titleSlug: string,
+	chapterSlug: string,
+	loSlug: string,
+) => ({
+	queryKey: ["title", titleSlug, "chapter", chapterSlug, "lo", loSlug],
+	queryFn: () => loadLO({ data: { titleSlug, chapterSlug, loSlug } }),
+});
+
+const getLO = async (
+	titleSlug: string,
+	chapterSlug: string,
+	loSlug: string,
+) => {
 	return db
 		.selectFrom("learningObjectives as lo")
 		.leftJoin("latestEvaluations as l", "lo.id", "l.loId")
@@ -30,24 +55,31 @@ const getLO = async (loId: number) => {
 			"c.name as chapterName",
 			"c.num as chapterNum",
 			"t.name as titleName",
-			"t.slug as titleSlug",
 		])
-		.where("lo.id", "=", loId)
+		.where("lo.slug", "=", loSlug)
+		.where("c.slug", "=", chapterSlug)
+		.where("t.slug", "=", titleSlug)
 		.executeTakeFirstOrThrow();
 };
 
 export const loadLOQuestions = createServerFn({ method: "GET" })
-	.validator((data: { loId: number }) => data.loId)
-	.handler(async ({ data: loId }) => {
+	.validator(
+		z.object({
+			titleSlug: z.string(),
+			chapterSlug: z.string(),
+			loSlug: z.string(),
+		}),
+	)
+	.handler(async ({ data: { titleSlug, chapterSlug, loSlug } }) => {
 		const session = await getSession();
 		if (!session) throw new Error("No session found");
 
-		const lo = await getLO(loId);
+		const lo = await getLO(titleSlug, chapterSlug, loSlug);
 
 		const evalSubquery = db
 			.selectFrom("evaluations")
 			.select(db.fn.max<number>("id").as("id"))
-			.where("loId", "=", loId)
+			.where("loId", "=", lo.id)
 			.where("userId", "=", session.userId);
 
 		const data = await db
@@ -79,34 +111,77 @@ export const loadLOQuestions = createServerFn({ method: "GET" })
 			};
 		}
 
-		return { lo, questions: await getQuestions(loId) };
+		return { lo, questions: await getQuestions(lo.id) };
 	});
 
-const loQuestionsQueryOptions = (loId: number) => ({
-	queryKey: ["lo", loId, "questions"],
-	queryFn: () => loadLOQuestions({ data: { loId } }),
+const loQuestionsQueryOptions = (
+	titleSlug: string,
+	chapterSlug: string,
+	loSlug: string,
+) => ({
+	queryKey: [
+		"title",
+		titleSlug,
+		"chapter",
+		chapterSlug,
+		"lo",
+		loSlug,
+		"questions",
+	],
+	queryFn: () => loadLOQuestions({ data: { titleSlug, chapterSlug, loSlug } }),
 });
 
-export const Route = createFileRoute("/lesson/$loId")({
+export const Route = createFileRoute(
+	"/title/$titleSlug/chapter/$chapterSlug_/lesson/$loSlug",
+)({
 	component: RouteComponent,
-	params: z.object({ loId: numericIdSchema }),
-	loader: async ({ context: { queryClient }, params: { loId } }) => {
+	params: z.object({
+		titleSlug: z.string(),
+		chapterSlug: z.string(),
+		loSlug: z.string(),
+	}),
+	loader: async ({
+		context: { queryClient },
+		params: { titleSlug, chapterSlug, loSlug },
+	}) => {
 		if (!loadSession()) throw redirect({ href: "/login" });
-		await queryClient.ensureQueryData(loQueryOptions(loId));
+		await queryClient.ensureQueryData(
+			loQueryOptions(titleSlug, chapterSlug, loSlug),
+		);
 	},
 });
 
+// hash function from https://stackoverflow.com/a/52171480
+const cyrb53 = (str: string, seed = 0) => {
+	let h1 = 0xdeadbeef ^ seed;
+	let h2 = 0x41c6ce57 ^ seed;
+	for (let i = 0, ch: number; i < str.length; i++) {
+		ch = str.charCodeAt(i);
+		h1 = Math.imul(h1 ^ ch, 2654435761);
+		h2 = Math.imul(h2 ^ ch, 1597334677);
+	}
+	h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507);
+	h1 ^= Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+	h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507);
+	h2 ^= Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+	return 4294967296 * (2097151 & h2) + (h1 >>> 0);
+};
+
 const answersSchema = z.array(z.string());
+
 function RouteComponent() {
-	const { loId } = Route.useParams();
-	const loQuery = useQuery(loQuestionsQueryOptions(loId));
+	const { titleSlug, chapterSlug, loSlug } = Route.useParams();
+	const loQuery = useQuery(
+		loQuestionsQueryOptions(titleSlug, chapterSlug, loSlug),
+	);
 	const lo = loQuery.data?.lo;
 	const questions = loQuery.data?.questions;
 
+	const storageKey = `answers-${cyrb53(`${titleSlug}-${chapterSlug}-${loSlug}`)}`;
 	const [answers, setAnswers] = useState<string[]>([]);
 	useEffect(() => {
 		try {
-			const answersStr = window.sessionStorage.getItem(`answers-${loId}`);
+			const answersStr = window.sessionStorage.getItem(storageKey);
 			if (!answersStr) return;
 			const answers = answersSchema.safeParse(JSON.parse(answersStr));
 			if (!answers.success) return;
@@ -114,26 +189,29 @@ function RouteComponent() {
 		} catch (error) {
 			console.error("Error parsing answers from session storage:", error);
 		}
-	}, [loId]);
+	}, [storageKey]);
 
 	const router = useRouter();
 	const queryClient = useQueryClient();
 	const answerMutation = useMutation({
 		mutationFn: useServerFn(answerQuestions),
 		onSuccess: () => {
-			queryClient.invalidateQueries(progressQueryOptions(lo?.titleSlug ?? ""));
-			router.navigate({ to: "/feedback/$loId", params: { loId } });
+			queryClient.invalidateQueries(progressQueryOptions(titleSlug));
+			router.navigate({
+				to: "/title/$titleSlug/chapter/$chapterSlug/feedback/$loSlug",
+				params: { titleSlug, chapterSlug, loSlug },
+			});
 		},
 	});
 	const handleCheckAnswers = async () => {
 		if (!questions) return;
-		window.sessionStorage.removeItem(`answers-${loId}`);
-		answerMutation.mutate({
-			data: answers.map((answer, index) => ({
+		window.sessionStorage.removeItem(storageKey);
+		answerMutation.mutate(
+			answers.map((answer, index) => ({
 				questionId: questions[index].id,
 				answer,
 			})),
-		});
+		);
 	};
 
 	const [currentCardIndex, setCurrentCardIndex] = useState(0);
@@ -166,7 +244,7 @@ function RouteComponent() {
 		const update = [...answers];
 		update[index] = answer;
 		setAnswers(update);
-		window.sessionStorage.setItem(`answers-${loId}`, JSON.stringify(update));
+		window.sessionStorage.setItem(storageKey, JSON.stringify(update));
 	};
 
 	return (

@@ -53,13 +53,15 @@ export default async function generateLOs(chapterId: number) {
 		const insertResults: number[] = [];
 		for (let i = 0; i < parsed.learningObjectives.length; i++) {
 			const lo = parsed.learningObjectives[i];
+			const name = lo.name.endsWith(".")
+				? lo.name.substring(0, lo.name.length - 1)
+				: lo.name;
 			const result = await trx
 				.insertInto("learningObjectives")
 				.values({
 					chapterId,
-					name: lo.name.endsWith(".")
-						? lo.name.substring(0, lo.name.length - 1)
-						: lo.name,
+					name,
+					slug: name.replaceAll(" ", "-").toLowerCase(),
 					description: lo.description,
 					num: i,
 				})

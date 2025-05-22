@@ -2,7 +2,6 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { getChapter } from "./shared/chapters";
 import { getFlashcards } from "./shared/flashcards";
-import { getLearningObjective } from "./shared/learningObjectives";
 import {
 	getAllTitles,
 	getChaptersByTitle as getChaptersByTitleShared,
@@ -17,10 +16,6 @@ export const loadTitle = createServerFn({ method: "GET" })
 export const loadChapter = createServerFn({ method: "GET" })
 	.validator(z.object({ titleSlug: z.string(), chapterSlug: z.string() }))
 	.handler(async (ctx) => getChapter(ctx.data.titleSlug, ctx.data.chapterSlug));
-
-export const loadLO = createServerFn({ method: "GET" })
-	.validator((data: { loId: number }) => data.loId)
-	.handler(async ({ data: loId }) => getLearningObjective(loId));
 
 export const loadFlashcards = createServerFn({ method: "GET" })
 	.validator((data: unknown) => z.object({ answerId: z.number() }).parse(data))

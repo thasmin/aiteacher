@@ -1,56 +1,60 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { Link, createFileRoute, redirect } from "@tanstack/react-router";
-import { createServerFn } from "@tanstack/react-start";
-import { z } from "zod";
+import z from "zod";
 import Layout from "../components/Layout";
-import { numericIdSchema } from "../lib/apiHelpers";
-import { getSession } from "../lib/auth";
-import db from "../lib/db/db";
 import { ArrowIcon } from "../lib/icons";
 import { chapterQueryOptions } from "../lib/queries";
 import loadLOAnswers from "../lib/serverFns/loadLOAnswers";
 
-const getChapterSlug = createServerFn({ method: "GET" })
-	.validator(z.object({ loId: z.number() }))
-	.handler(async ({ data: { loId } }) => {
-		const session = await getSession();
-		if (!session) throw new Error("No session found");
-		return db
-			.selectFrom("learningObjectives as lo")
-			.innerJoin("chapters as c", "lo.chapterId", "c.id")
-			.innerJoin("titles as t", "c.titleId", "t.id")
-			.select(["t.slug as titleSlug", "c.slug as chapterSlug"])
-			.where("lo.id", "=", loId)
-			.executeTakeFirstOrThrow()
-			.then((t) => ({ titleSlug: t.titleSlug, chapterSlug: t.chapterSlug }));
-	});
+export const loAnswersQueryOptions = (
+	titleSlug: string,
+	chapterSlug: string,
+	loSlug: string,
+) => ({
+	queryKey: [
+		"title",
+		titleSlug,
+		"chapter",
+		chapterSlug,
+		"lo",
+		loSlug,
+		"answers",
+	],
+	queryFn: () => loadLOAnswers({ data: { titleSlug, chapterSlug, loSlug } }),
+});
 
-export const Route = createFileRoute("/feedback/$loId")({
+export const Route = createFileRoute(
+	"/title/$titleSlug/chapter/$chapterSlug_/feedback/$loSlug",
+)({
 	component: RouteComponent,
-	params: z.object({ loId: numericIdSchema }),
-	loader: async ({ context: { queryClient, session }, params: { loId } }) => {
+	params: z.object({
+		titleSlug: z.string(),
+		chapterSlug: z.string(),
+		loSlug: z.string(),
+	}),
+	loader: async ({
+		context: { queryClient, session },
+		params: { titleSlug, chapterSlug, loSlug },
+	}) => {
 		if (!session) throw redirect({ href: "/login" });
-		const { titleSlug, chapterSlug } = await getChapterSlug({ data: { loId } });
 		await Promise.all([
 			queryClient.ensureQueryData(chapterQueryOptions(titleSlug, chapterSlug)),
-			queryClient.ensureQueryData(loAnswersQueryOptions(loId)),
+			queryClient.ensureQueryData(
+				loAnswersQueryOptions(titleSlug, chapterSlug, loSlug),
+			),
 		]);
 		return { session, titleSlug, chapterSlug };
 	},
 });
 
-export const loAnswersQueryOptions = (loId: number) => ({
-	queryKey: ["lo", loId, "answers"],
-	queryFn: () => loadLOAnswers({ data: { loId } }),
-});
-
 function RouteComponent() {
-	const { titleSlug, chapterSlug } = Route.useLoaderData();
+	const { titleSlug, chapterSlug, loSlug } = Route.useParams();
 	const titleQuery = useSuspenseQuery(
 		chapterQueryOptions(titleSlug, chapterSlug),
 	);
-	const { loId } = Route.useParams();
-	const loQuery = useSuspenseQuery(loAnswersQueryOptions(loId));
+	const loQuery = useSuspenseQuery(
+		loAnswersQueryOptions(titleSlug, chapterSlug, loSlug),
+	);
 	if (!loQuery.data)
 		return (
 			<Layout>

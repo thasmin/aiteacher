@@ -34,6 +34,7 @@ CREATE TABLE chapter_assessments(
 );
 CREATE TABLE learning_objectives(
   id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  slug text NOT NULL,
   num integer NOT NULL,
   chapter_id integer NOT NULL REFERENCES chapters(id),
   name text NOT NULL,

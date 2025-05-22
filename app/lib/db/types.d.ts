@@ -99,6 +99,7 @@ export interface HasAccess {
 
 export interface LearningObjectives {
 	chapterId: number;
+	slug: string;
 	deleted: Generated<boolean>;
 	description: string;
 	id: GeneratedAlways<number>;

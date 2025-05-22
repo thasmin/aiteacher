@@ -1,4 +1,4 @@
-import { loadChapter, loadFlashcards, loadLO, loadTitle } from "./serverFns";
+import { loadChapter, loadFlashcards, loadTitle } from "./serverFns";
 import loadProgress from "./serverFns/getProgress";
 
 export const titleQueryOptions = (slug: string) => ({
@@ -12,11 +12,6 @@ export const chapterQueryOptions = (
 ) => ({
 	queryKey: ["title", titleSlug, "chapter", chapterSlug],
 	queryFn: () => loadChapter({ data: { titleSlug, chapterSlug } }),
-});
-
-export const loQueryOptions = (loId: number) => ({
-	queryKey: ["lo", loId],
-	queryFn: () => loadLO({ data: { loId } }),
 });
 
 export const flashcardsQueryOptions = (answerId: number) => ({

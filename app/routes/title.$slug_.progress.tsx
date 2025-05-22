@@ -11,13 +11,17 @@ import Paywall from "../components/Paywall";
 import { progressQueryOptions } from "../lib/queries";
 
 interface LOLinkProps {
-	id: number;
+	titleSlug: string;
+	chapterSlug: string;
+	loSlug: string;
 	hasAccess: boolean;
 	className: string;
 	onShowPaywall: () => void;
 }
 const LOLink: React.FC<React.PropsWithChildren<LOLinkProps>> = ({
-	id,
+	titleSlug,
+	chapterSlug,
+	loSlug,
 	hasAccess,
 	className,
 	onShowPaywall,
@@ -25,7 +29,11 @@ const LOLink: React.FC<React.PropsWithChildren<LOLinkProps>> = ({
 }) => {
 	if (hasAccess)
 		return (
-			<Link to="/lesson/$loId" params={{ loId: id }} className={className}>
+			<Link
+				to="/title/$titleSlug/chapter/$chapterSlug/lesson/$loSlug"
+				params={{ titleSlug, chapterSlug, loSlug }}
+				className={className}
+			>
 				{children}
 			</Link>
 		);
@@ -136,7 +144,9 @@ function RouteComponent() {
 										)}
 									</div>
 									<LOLink
-										id={lo.id}
+										titleSlug={slug}
+										chapterSlug={data.common.lastChapter.slug}
+										loSlug={lo.slug}
 										hasAccess={data.common.lastChapter.hasAccess}
 										className="font-medium hover:underline"
 										onShowPaywall={() => setShowPaywall(true)}
@@ -244,7 +254,9 @@ function RouteComponent() {
 								</div>
 
 								<LOLink
-									id={data.loId}
+									titleSlug={slug}
+									chapterSlug={data.chapterSlug}
+									loSlug={data.loSlug}
 									hasAccess={data.hasAccess}
 									className="px-5 py-3 bg-black text-white rounded-full inline-flex items-center gap-2"
 									onShowPaywall={() => setShowPaywall(true)}
@@ -271,7 +283,9 @@ function RouteComponent() {
 								<div className="p-4 bg-[#F9F9F9] rounded-xl mb-4">
 									<div className="text-lg mb-2">Next learning objective:</div>
 									<LOLink
-										id={data.loId}
+										titleSlug={slug}
+										chapterSlug={data.chapterSlug}
+										loSlug={data.loSlug}
 										hasAccess={data.hasAccess}
 										className="text-xl font-medium"
 										onShowPaywall={() => setShowPaywall(true)}
@@ -281,7 +295,9 @@ function RouteComponent() {
 								</div>
 
 								<LOLink
-									id={data.loId}
+									titleSlug={slug}
+									chapterSlug={data.chapterSlug}
+									loSlug={data.loSlug}
 									hasAccess={data.hasAccess}
 									className="px-5 py-3 bg-black text-white rounded-full inline-flex items-center gap-2"
 									onShowPaywall={() => setShowPaywall(true)}
@@ -314,7 +330,9 @@ function RouteComponent() {
 								</div>
 
 								<LOLink
-									id={data.loId}
+									titleSlug={slug}
+									chapterSlug={data.chapterSlug}
+									loSlug={data.loSlug}
 									hasAccess={data.hasAccess}
 									className="px-5 py-3 bg-black text-white rounded-full inline-flex items-center gap-2"
 									onShowPaywall={() => setShowPaywall(true)}

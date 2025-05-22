@@ -16,7 +16,9 @@ export interface LO {
 }
 
 export async function getLearningObjective(
-	loId: number,
+	titleSlug: string,
+	chapterSlug: string,
+	loSlug: string,
 ): Promise<{ question: Question | null; lo: LO | null }> {
 	const loData = await db
 		.selectFrom("learningObjectives as lo")
@@ -41,7 +43,9 @@ export async function getLearningObjective(
 			"a.id as answerId",
 			"a.score",
 		])
-		.where("lo.id", "=", loId)
+		.where("lo.slug", "=", loSlug)
+		.where("c.slug", "=", chapterSlug)
+		.where("t.slug", "=", titleSlug)
 		.orderBy("q.id", "desc")
 		.orderBy("a.id", "desc")
 		.executeTakeFirstOrThrow();
@@ -78,7 +82,7 @@ export async function getLearningObjective(
 			};
 		}
 	} else {
-		const newQuestions = await getQuestions(loId);
+		const newQuestions = await getQuestions(loData.loId);
 		if (newQuestions.length === 0) return { question: null, lo: null };
 
 		const newQuestion = newQuestions[0];
@@ -108,12 +112,18 @@ export async function getLearningObjective(
 	return { question, lo };
 }
 
-export async function getLearningObjectiveAnswers(loId: number) {
+export async function getLearningObjectiveAnswers(
+	titleSlug: string,
+	chapterSlug: string,
+	loSlug: string,
+) {
 	const session = await getSession();
 	if (!session) throw json({ error: "No session found" }, { status: 401 });
 
 	const evl = await db
 		.selectFrom("learningObjectives as lo")
+		.innerJoin("chapters as c", "lo.chapterId", "c.id")
+		.innerJoin("titles as t", "c.titleId", "t.id")
 		.innerJoin("evaluations as e", "lo.id", "e.loId")
 		.select([
 			"lo.id as loId",
@@ -122,7 +132,9 @@ export async function getLearningObjectiveAnswers(loId: number) {
 			"e.id as evalId",
 			"e.lesson",
 		])
-		.where("lo.id", "=", loId)
+		.where("lo.slug", "=", loSlug)
+		.where("c.slug", "=", chapterSlug)
+		.where("t.slug", "=", titleSlug)
 		.where("e.userId", "=", session.userId)
 		.orderBy("e.id", "desc")
 		.limit(1)

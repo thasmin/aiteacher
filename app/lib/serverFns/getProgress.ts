@@ -33,6 +33,7 @@ const loadProgress = createServerFn({ method: "GET" })
 				"ca.createdAt as lastActivity",
 				"c.id as chapterId",
 				"c.name as chapterName",
+				"c.slug as chapterSlug",
 				"ca.score",
 				"ha.hasAccess",
 			])
@@ -54,8 +55,10 @@ const loadProgress = createServerFn({ method: "GET" })
 			.select([
 				"e.id as evaluationId",
 				"lo.id as loId",
+				"lo.slug as loSlug",
 				"e.createdAt as lastActivity",
 				"c.id as chapterId",
+				"c.slug as chapterSlug",
 				"c.name as chapterName",
 				"e.score",
 				"ha.hasAccess",
@@ -66,6 +69,7 @@ const loadProgress = createServerFn({ method: "GET" })
 		let lastScore: number | null = null;
 		let lastChapterHasAccess = false;
 		let lastChapterName: string | undefined;
+		let lastChapterSlug: string | undefined;
 		let chapterId: number | undefined;
 		let loId: number | undefined;
 		if (lastAssessment && !lastEvaluation) {
@@ -73,6 +77,7 @@ const loadProgress = createServerFn({ method: "GET" })
 			lastScore = lastAssessment.score;
 			chapterId = lastAssessment.chapterId;
 			lastChapterName = lastAssessment.chapterName;
+			lastChapterSlug = lastAssessment.chapterSlug;
 			lastChapterHasAccess = lastAssessment.hasAccess;
 		}
 		if (!lastAssessment && lastEvaluation) {
@@ -80,6 +85,7 @@ const loadProgress = createServerFn({ method: "GET" })
 			lastScore = lastEvaluation.score;
 			chapterId = lastEvaluation.chapterId;
 			lastChapterName = lastEvaluation.chapterName;
+			lastChapterSlug = lastEvaluation.chapterSlug;
 			lastChapterHasAccess = lastEvaluation.hasAccess;
 			loId = lastEvaluation.loId;
 		}
@@ -89,6 +95,7 @@ const loadProgress = createServerFn({ method: "GET" })
 				lastScore = lastAssessment.score;
 				chapterId = lastAssessment.chapterId;
 				lastChapterName = lastAssessment.chapterName;
+				lastChapterSlug = lastEvaluation.chapterSlug;
 				lastChapterHasAccess = lastAssessment.hasAccess;
 			} else {
 				lastActivity = "evaluation";
@@ -96,6 +103,7 @@ const loadProgress = createServerFn({ method: "GET" })
 				chapterId = lastEvaluation.chapterId;
 				loId = lastEvaluation.loId;
 				lastChapterName = lastEvaluation.chapterName;
+				lastChapterSlug = lastEvaluation.chapterSlug;
 				lastChapterHasAccess = lastEvaluation.hasAccess;
 			}
 		}
@@ -103,7 +111,8 @@ const loadProgress = createServerFn({ method: "GET" })
 			chapterId === undefined ||
 			!lastActivity ||
 			!lastScore ||
-			!lastChapterName
+			!lastChapterName ||
+			!lastChapterSlug
 		) {
 			const chapter = await db
 				.selectFrom("chapters")
@@ -121,7 +130,7 @@ const loadProgress = createServerFn({ method: "GET" })
 				eb.onRef("e.loId", "=", "lo.id").on("e.userId", "=", session.userId),
 			)
 			.where("lo.chapterId", "=", chapterId)
-			.select(["lo.id", "lo.name", "e.score as score"])
+			.select(["lo.id", "lo.name", "lo.slug", "e.score as score"])
 			.execute();
 		const common = {
 			lastActivity,
@@ -130,6 +139,7 @@ const loadProgress = createServerFn({ method: "GET" })
 			lastChapter: {
 				id: chapterId,
 				name: lastChapterName,
+				slug: lastChapterSlug,
 				hasAccess: lastChapterHasAccess,
 				los: lastChapterLOs,
 			},
@@ -153,9 +163,11 @@ const loadProgress = createServerFn({ method: "GET" })
 			.select([
 				"lo.id as loId",
 				"lo.name as loName",
+				"lo.slug as loSlug",
 				"e.score as prevScore",
 				"c.id as chapterId",
 				"c.name as chapterName",
+				"c.slug as chapterSlug",
 				"ha.hasAccess",
 			])
 			.execute();
@@ -197,9 +209,11 @@ const loadProgress = createServerFn({ method: "GET" })
 			.select([
 				"lo.id as loId",
 				"lo.name as loName",
+				"lo.slug as loSlug",
 				"e.score as prevScore",
 				"c.id as chapterId",
 				"c.name as chapterName",
+				"c.slug as chapterSlug",
 				"ha.hasAccess",
 			])
 			.executeTakeFirst();

@@ -1,5 +1,5 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { Link, createFileRoute, redirect } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 import { Suspense } from "react";
 import { z } from "zod";
 import Layout from "../components/Layout";
@@ -60,6 +60,7 @@ function RouteComponent() {
 				</div>
 				{flashcardsQuery.data?.answer?.loId && (
 					<div className="mt-3">
+						{/*
 						<Link
 							to="/new-question"
 							search={{ loId: flashcardsQuery.data.answer.loId }}
@@ -67,6 +68,7 @@ function RouteComponent() {
 						>
 							I'm ready for another quiz
 						</Link>
+						*/}
 					</div>
 				)}
 			</Suspense>

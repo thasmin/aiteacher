@@ -10,13 +10,14 @@ import db from "../lib/db/db";
 import { chapterQueryOptions } from "../lib/queries";
 
 const loadLOs = createServerFn({ method: "GET" })
-	.validator(z.object({ chapterId: z.number() }))
-	.handler(async (ctx) => {
+	.validator(z.object({ titleSlug: z.string(), chapterSlug: z.string() }))
+	.handler(async ({ data: { titleSlug, chapterSlug } }) => {
 		const session = await getSession();
 		if (!session) return { status: "no-session", los: [] };
 
 		const data = await db
 			.selectFrom("chapters as c")
+			.innerJoin("titles as t", "t.id", "c.titleId")
 			.innerJoin("learningObjectives as lo", (join) =>
 				join.onRef("lo.chapterId", "=", "c.id"),
 			)
@@ -27,13 +28,16 @@ const loadLOs = createServerFn({ method: "GET" })
 			)
 			.leftJoin("latestEvaluations as e", "e.loId", "lo.id")
 			.select([
+				"c.id as chapterId",
 				"lo.id as loId",
+				"lo.slug as loSlug",
 				"lo.name as loName",
 				"lo.description as loDescription",
 				"e.score",
 				"ha.hasAccess",
 			])
-			.where("c.id", "=", ctx.data.chapterId)
+			.where("c.slug", "=", chapterSlug)
+			.where("t.slug", "=", titleSlug)
 			.orderBy("lo.id")
 			.orderBy("e.id", "desc")
 			.execute();
@@ -43,7 +47,8 @@ const loadLOs = createServerFn({ method: "GET" })
 			status: "success",
 			los: data.map((d) => ({
 				id: d.loId,
-				chapterId: ctx.data.chapterId,
+				slug: d.loSlug,
+				chapterId: d.chapterId,
 				name: d.loName,
 				description: d.loDescription,
 				score: d.score,
@@ -51,10 +56,9 @@ const loadLOs = createServerFn({ method: "GET" })
 		};
 	});
 
-const losQueryOptions = (chapterId?: number) => ({
-	queryKey: ["chapter", chapterId, "los"],
-	queryFn: () => loadLOs({ data: { chapterId: chapterId ?? -1 } }),
-	enabled: !!chapterId,
+const losQueryOptions = (titleSlug: string, chapterSlug: string) => ({
+	queryKey: ["title", titleSlug, "chapter", chapterSlug, "los"],
+	queryFn: () => loadLOs({ data: { titleSlug, chapterSlug } }),
 });
 
 const getChapterId = createServerFn({ method: "GET" })
@@ -85,21 +89,18 @@ export const Route = createFileRoute("/title/$titleSlug/chapter/$chapterSlug")({
 		params: { titleSlug, chapterSlug },
 	}) => {
 		if (!session) throw redirect({ href: "/login" });
-		const chapterId = await getChapterId({ data: { titleSlug, chapterSlug } });
 		await Promise.all([
 			queryClient.ensureQueryData(chapterQueryOptions(titleSlug, chapterSlug)),
-			queryClient.ensureQueryData(losQueryOptions(chapterId)),
+			queryClient.ensureQueryData(losQueryOptions(titleSlug, chapterSlug)),
 		]);
-		return { chapterId };
 	},
 	component: RouteComponent,
 });
 
 function RouteComponent() {
 	const { titleSlug, chapterSlug } = Route.useParams();
-	const { chapterId } = Route.useLoaderData();
 	const chapterQuery = useQuery(chapterQueryOptions(titleSlug, chapterSlug));
-	const losQuery = useQuery(losQueryOptions(chapterId));
+	const losQuery = useQuery(losQueryOptions(titleSlug, chapterSlug));
 
 	const chapter = chapterQuery.data;
 
@@ -114,7 +115,11 @@ function RouteComponent() {
 		<Layout title={`Chapter ${chapter.chapterNum}: ${chapter.chapterName}`}>
 			{!chapter.score && <AssessmentLayout chapter={chapter} />}
 			{chapter.score && (
-				<LoList chapterId={chapterId} los={losQuery.data?.los ?? []} />
+				<LoList
+					titleSlug={titleSlug}
+					chapterSlug={chapterSlug}
+					los={losQuery.data?.los ?? []}
+				/>
 			)}
 		</Layout>
 	);
