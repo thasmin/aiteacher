@@ -70,7 +70,7 @@ const TitlePopupContent: React.FC<Props> = ({
 					top: "35%",
 					left: noteLeftFull,
 					scale: 1,
-					rotate: 6,
+					rotate: 2,
 				},
 			};
 
@@ -109,10 +109,10 @@ const TitlePopupContent: React.FC<Props> = ({
 					initial: cardInitial,
 					animate: {
 						top: "12.5%",
-						left: `calc(50% - ${sourceRect.width}px)`,
+						left: `calc(50% - ${sourceRect.width * 1.5}px)`,
 						width: cardWidth,
 						height: "75%",
-						rotate: -5,
+						rotate: -2,
 						borderRadius: "3rem",
 					},
 				};
@@ -176,14 +176,14 @@ const TitlePopupContent: React.FC<Props> = ({
 					animate={card.animate}
 					id="tmp"
 				>
-					<div style={{ width: cardWidth }}>
+					<div style={{ width: cardWidth }} className="max-w-full">
 						{chapter.score && (
 							<div className="absolute top-2 right-2 w-20 h-20 rounded-full text-4xl bg-[#EEFFCB] flex items-center justify-center">
 								{scoreToGrade(+chapter.score)}
 							</div>
 						)}
 						<div className="text">Chapter {chapter.num}</div>
-						<div className="font-semibold text-lg">{chapter.name}</div>
+						<div className="font-semibold text-2xl">{chapter.name}</div>
 						<div className="mt-4 text">{chapter.description}</div>
 						<div className="flex flex-col gap-3 mt-8">
 							{chapter.los.map((lo) => (
@@ -192,7 +192,9 @@ const TitlePopupContent: React.FC<Props> = ({
 									className="flex gap-1 justify-between items-center text-sm"
 								>
 									<div>{lo.name}</div>
-									{lo.hasEvaluation && <CheckIcon />}
+									<div className="w-8 h-8">
+										{lo.hasEvaluation && <CheckIcon />}
+									</div>
 								</div>
 							))}
 						</div>

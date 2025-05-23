@@ -64,7 +64,7 @@ function RouteComponent() {
 
 	return (
 		<Layout title={titleQuery.data?.name}>
-			<div className="flex flex-wrap gap-5 md:gap-7 isolate justify-center">
+			<div className="flex flex-wrap gap-5 md:gap-7 isolate justify-center md:justify-start">
 				<Folder
 					className="z-10"
 					viewTransitionName="folder"
