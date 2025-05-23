@@ -13,8 +13,8 @@ import db from "../lib/db/db";
 import { ArrowIcon } from "../lib/icons";
 import getQuestions from "../lib/openai/getQuestion";
 import { progressQueryOptions } from "../lib/queries";
+import answerQuestions from "../lib/serverFns/answerQuestions";
 import { getLearningObjective } from "../lib/shared/learningObjectives";
-import { answerQuestions } from "../lib/shared/questions";
 
 const loadLO = createServerFn({ method: "GET" })
 	.validator(
@@ -206,12 +206,12 @@ function RouteComponent() {
 	const handleCheckAnswers = async () => {
 		if (!questions) return;
 		window.sessionStorage.removeItem(storageKey);
-		answerMutation.mutate(
-			answers.map((answer, index) => ({
+		answerMutation.mutate({
+			data: answers.map((answer, index) => ({
 				questionId: questions[index].id,
 				answer,
 			})),
-		);
+		});
 	};
 
 	const [currentCardIndex, setCurrentCardIndex] = useState(0);
