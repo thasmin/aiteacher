@@ -94,8 +94,21 @@ function RouteComponent() {
 									{ "opacity-0": selectedChapterId === chapter.id },
 								)}
 							>
-								{chapter.score && (
-									<div className="absolute top-1 right-1 w-11 h-11 rounded-full text-2xl bg-[#EEFFCB] flex items-center justify-center">
+								{!chapter.hasAccess && (
+									<div className="absolute top-2 right-2 w-11 h-11 rounded-full text-2xl bg-[#F1F1F1] flex items-center justify-center">
+										<svg className="w-5 h-5 fill-none" viewBox="0 0 20 21">
+											<title>lock icon</title>
+											<path
+												d="M5.5 7.83315V7.07124C5.5 4.53882 7.50714 2.49982 10 2.49982C12.4929 2.49982 14.5 4.53882 14.5 7.07124V7.83315M5.5 7.83315C4.675 7.83315 4 8.51886 4 9.35696V16.976C4 17.8141 4.675 18.4998 5.5 18.4998H14.5C15.325 18.4998 16 17.8141 16 16.976V9.35696C16 8.51886 15.325 7.83315 14.5 7.83315M5.5 7.83315H14.5M10 13.9998V11.9998"
+												stroke="#262626"
+												strokeWidth="1.66667"
+												strokeLinecap="round"
+											/>
+										</svg>
+									</div>
+								)}
+								{chapter.hasAccess && chapter.score && (
+									<div className="absolute top-2 right-2 w-11 h-11 rounded-full text-2xl bg-[#EEFFCB] flex items-center justify-center">
 										{scoreToGrade(+chapter.score)}
 									</div>
 								)}
