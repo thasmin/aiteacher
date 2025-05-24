@@ -1,5 +1,70 @@
+import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { Link } from "@tanstack/react-router";
 import clsx from "clsx";
+import { useRef } from "react";
+
+const TodoMenuItem = ({ className }: { className?: string }) => (
+	<div
+		className={clsx(
+			"w-30 flex justify-between items-center px-2 py-1",
+			className,
+		)}
+	>
+		<div className="text-xl font-light">To-do</div>
+		<svg className="w-4 h-4 fill-none" viewBox="0 0 16 16">
+			<title>todo icon</title>
+			<path
+				d="M6.86665 14.4001H3.66664C2.78299 14.4001 2.06664 13.6837 2.06665 12.8001L2.06671 3.20009C2.06672 2.31644 2.78306 1.6001 3.66671 1.6001H10.8669C11.7505 1.6001 12.4669 2.31644 12.4669 3.2001V7.6001M9.2669 12.1334L10.7336 13.6001L13.9336 10.4M4.8669 4.8001H9.6669M4.8669 7.2001H9.6669M4.8669 9.6001H7.2669"
+				stroke="currentColor"
+				strokeWidth="1.33333"
+				strokeLinecap="round"
+				strokeLinejoin="round"
+			/>
+		</svg>
+	</div>
+);
+
+const CoursesMenuItem = ({ className }: { className?: string }) => (
+	<div
+		className={clsx(
+			"w-30 flex justify-between items-center px-2 py-1",
+			className,
+		)}
+	>
+		<div className="text-xl font-light">Courses</div>
+		<svg className="w-4 h-4 fill-none" viewBox="0 0 16 16">
+			<title>courses icon</title>
+			<path
+				d="M7.68012 4.15985V6.07985C7.68012 6.43332 7.96666 6.71985 8.32012 6.71985H10.2401M11.5201 1.59985H7.03997C6.33305 1.59985 5.75998 2.17293 5.75997 2.87985V4.15985M11.5201 1.59985H11.8772C12.0574 1.59985 12.2289 1.67577 12.3531 1.8064C12.5397 2.00272 12.8353 2.305 13.1201 2.55985C13.3434 2.7596 13.6941 3.11807 13.9041 3.33592C14.0177 3.45374 14.0801 3.61105 14.0801 3.7747L14.0801 4.15985M11.5201 1.59985V3.51985C11.5201 3.87332 11.8067 4.15985 12.1601 4.15985H14.0801M14.0801 4.15985L14.0799 10.5599C14.0799 11.2668 13.5069 11.8399 12.7999 11.8399H10.2399M9.28012 5.11985C8.99528 4.865 8.69971 4.56272 8.51311 4.3664C8.38894 4.23577 8.21738 4.15985 8.03715 4.15985H3.19997C2.49305 4.15985 1.91998 4.73293 1.91997 5.43985L1.91992 13.1198C1.91992 13.8267 2.49299 14.3998 3.19992 14.3998L8.95994 14.3999C9.66686 14.3999 10.2399 13.8268 10.2399 13.1199L10.2401 6.3347C10.2401 6.17105 10.1777 6.01374 10.0641 5.89593C9.85409 5.67807 9.50336 5.3196 9.28012 5.11985Z"
+				stroke="currentColor"
+				strokeWidth="1.33333"
+				strokeLinecap="round"
+				strokeLinejoin="round"
+			/>
+		</svg>
+	</div>
+);
+
+const AccountMenuItem = ({ className }: { className?: string }) => (
+	<div
+		className={clsx(
+			"w-30 flex justify-between items-center px-2 py-1",
+			className,
+		)}
+	>
+		<div className="text-xl font-light">Account</div>
+		<svg className="w-4 h-4 fill-none" viewBox="0 0 16 16">
+			<title>account icon</title>
+			<path
+				d="M13.5997 14.4L13.5999 12.0002C13.6001 10.6746 12.5255 9.59997 11.1999 9.59997H4.80042C3.47504 9.59997 2.40057 10.6743 2.40042 11.9997L2.40015 14.4M10.4001 3.99998C10.4001 5.32546 9.32563 6.39997 8.00015 6.39997C6.67466 6.39997 5.60015 5.32546 5.60015 3.99998C5.60015 2.67449 6.67466 1.59998 8.00015 1.59998C9.32563 1.59998 10.4001 2.67449 10.4001 3.99998Z"
+				stroke="currentColor"
+				strokeWidth="1.33333"
+				strokeLinecap="round"
+				strokeLinejoin="round"
+			/>
+		</svg>
+	</div>
+);
 
 interface Props {
 	title?: React.ReactNode;
@@ -7,6 +72,13 @@ interface Props {
 	children: React.ReactNode;
 }
 const Layout = ({ title, icons = "title", children }: Props) => {
+	// prevent menu from immediately closing on pointer up
+	const allowMenuPointerUp = useRef(true);
+	const handlePointerUp = (event: React.PointerEvent<HTMLDivElement>) => {
+		if (!allowMenuPointerUp.current) event.preventDefault();
+		allowMenuPointerUp.current = true;
+	};
+
 	return (
 		<div>
 			<header>
@@ -18,73 +90,54 @@ const Layout = ({ title, icons = "title", children }: Props) => {
 					<div className="p-4 mt-18 md:mt-0 text-2xl">{title}</div>
 				)}
 				<div className="absolute top-0 left-0 right-0 flex justify-between p-4">
-					<div className="flex gap-1 bg-white p-1 rounded-xl">
-						{icons === "title" && (
-							<Link
-								to="/title/$slug"
-								params={{ slug: "aws-certified-cloud-practitioner" }}
-								viewTransition
-								className="rounded-lg bg-[#F1F1F1] w-9 h-9 flex justify-center items-center"
+					<DropdownMenu.Root
+						onOpenChange={(open) => {
+							if (open) allowMenuPointerUp.current = false;
+						}}
+					>
+						<DropdownMenu.Trigger className="rounded-xl text-black bg-white p-1">
+							{icons === "title" && <TodoMenuItem />}
+							{icons === "titles" && <CoursesMenuItem />}
+							{icons === "account" && <AccountMenuItem />}
+						</DropdownMenu.Trigger>
+						<DropdownMenu.Portal>
+							<DropdownMenu.Content
+								className="rounded-xl bg-white p-1"
+								side="bottom"
+								sideOffset={-44}
 							>
-								<svg
-									style={{ viewTransitionName: "layout-title-icon" }}
-									className="w-6 h-6 fill-none stroke-black"
-									viewBox="0 0 24 24"
+								<DropdownMenu.Item
+									className="group focus:bg-[#F1F1F1] hover:bg-[#F1F1F1] rounded-lg"
+									onPointerUp={handlePointerUp}
 								>
-									<title>title icon</title>
-									<path
-										d="M10.2998 21.6H5.49978C4.1743 21.6 3.09978 20.5254 3.09979 19.2L3.09989 4.80001C3.09989 3.47453 4.17441 2.40002 5.49989 2.40002H16.3002C17.6256 2.40002 18.7002 3.47454 18.7002 4.80002V11.4M13.9002 18.2L16.1002 20.4L20.9002 15.5998M7.30017 7.20002H14.5002M7.30017 10.8H14.5002M7.30017 14.4H10.9002"
-										strokeWidth="2"
-										strokeLinecap="round"
-									/>
-								</svg>
-							</Link>
-						)}
-						<Link
-							to="/titles"
-							viewTransition
-							className={clsx(
-								"rounded-lg w-9 h-9 flex justify-center items-center",
-								icons === "titles" && "bg-[#F1F1F1]",
-							)}
-						>
-							<svg
-								style={{ viewTransitionName: "layout-titles-icon" }}
-								className={clsx(
-									"w-6 h-6 fill-none",
-									icons === "title" ? "stroke-[#8c9296]" : "stroke-black",
-								)}
-								viewBox="0 0 24 24"
-							>
-								<title>titles icon</title>
-								<path
-									d="M11.5202 6.23999V9.12C11.5202 9.65019 11.95 10.08 12.4802 10.08H15.3602M17.2802 2.39999H10.56C9.49958 2.39999 8.63997 3.2596 8.63996 4.31998V6.23999M17.2802 2.39999H17.8157C18.0861 2.39999 18.3434 2.51386 18.5297 2.70982C18.8096 3.0043 19.2529 3.45771 19.6802 3.83999C20.015 4.13961 20.5411 4.67731 20.8562 5.0041C21.0265 5.18082 21.1202 5.41679 21.1202 5.66226L21.1202 6.23999M17.2802 2.39999V5.27999C17.2802 5.81019 17.71 6.23999 18.2402 6.23999H21.1202M21.1202 6.23999L21.1199 15.84C21.1199 16.9004 20.2603 17.76 19.1999 17.76H15.3599M13.9202 7.67999C13.4929 7.29771 13.0496 6.8443 12.7697 6.54982C12.5834 6.35386 12.3261 6.23999 12.0557 6.23999H4.79996C3.73958 6.23999 2.87996 7.0996 2.87996 8.15998L2.87988 19.6799C2.87988 20.7403 3.73949 21.6 4.79988 21.6L13.4399 21.6C14.5003 21.6 15.3599 20.7404 15.3599 19.68L15.3602 9.50226C15.3602 9.25679 15.2665 9.02082 15.0962 8.8441C14.7811 8.51731 14.255 7.97961 13.9202 7.67999Z"
-									strokeWidth="2"
-									strokeLinecap="round"
-								/>
-							</svg>
-						</Link>
-						<Link
-							to="/account"
-							className={clsx(
-								"rounded-lg w-9 h-9 flex justify-center items-center",
-								icons === "account" && "bg-[#F1F1F1]",
-							)}
-						>
-							<svg
-								style={{ viewTransitionName: "layout-account-icon" }}
-								className="w-6 h-6 fill-none stroke-[#8C9296]"
-								viewBox="0 0 24 24"
-							>
-								<title>account icon</title>
-								<path
-									d="M20.3995 21.6L20.3998 18.0003C20.4 16.012 18.7882 14.4 16.7998 14.4H7.20056C5.2125 14.4 3.60079 16.0115 3.60056 17.9996L3.60016 21.6M15.6002 5.99999C15.6002 7.98822 13.9884 9.59999 12.0002 9.59999C10.0119 9.59999 8.40016 7.98822 8.40016 5.99999C8.40016 4.01177 10.0119 2.39999 12.0002 2.39999C13.9884 2.39999 15.6002 4.01177 15.6002 5.99999Z"
-									strokeWidth="2"
-									strokeLinecap="round"
-								/>
-							</svg>
-						</Link>
-					</div>
+									<Link
+										to="/title/$slug"
+										viewTransition
+										params={{ slug: "aws-certified-cloud-practitioner" }}
+									>
+										<TodoMenuItem className="text-[#8C9296] group-focus:text-black group-hover:text-black" />
+									</Link>
+								</DropdownMenu.Item>
+								<DropdownMenu.Item
+									className="group focus:bg-[#F1F1F1] hover:bg-[#F1F1F1] rounded-lg"
+									onPointerUp={handlePointerUp}
+								>
+									<Link to="/titles" viewTransition>
+										<CoursesMenuItem className="text-[#8C9296] group-focus:text-black group-hover:text-black" />
+									</Link>
+								</DropdownMenu.Item>
+								<DropdownMenu.Item
+									className="group focus:bg-[#F1F1F1] hover:bg-[#F1F1F1] rounded-lg"
+									onPointerUp={handlePointerUp}
+								>
+									<Link to="/account" viewTransition>
+										<AccountMenuItem className="text-[#8C9296] group-focus:text-black group-hover:text-black" />
+									</Link>
+								</DropdownMenu.Item>
+							</DropdownMenu.Content>
+						</DropdownMenu.Portal>
+					</DropdownMenu.Root>
+
 					<div className="flex gap-1 bg-white p-1 rounded-xl">
 						<div
 							className={clsx(
