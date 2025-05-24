@@ -1,10 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute, redirect } from "@tanstack/react-router";
+import {
+	Link,
+	Navigate,
+	createFileRoute,
+	redirect,
+} from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import AssessmentLayout from "../components/AssessmentLayout";
 import Layout from "../components/Layout";
-import LoList from "../components/loList";
 import { getSession } from "../lib/auth";
 import db from "../lib/db/db";
 import { chapterQueryOptions } from "../lib/queries";
@@ -41,7 +45,7 @@ const loadLOs = createServerFn({ method: "GET" })
 			.orderBy("lo.id")
 			.orderBy("e.id", "desc")
 			.execute();
-		if (!data[0]) return { status: "needs-assessment" };
+		if (!data[0] || !data[0].score) return { status: "needs-assessment" };
 		if (!data[0].hasAccess) return { status: "no-access" };
 		return {
 			status: "success",
@@ -60,24 +64,6 @@ const losQueryOptions = (titleSlug: string, chapterSlug: string) => ({
 	queryKey: ["title", titleSlug, "chapter", chapterSlug, "los"],
 	queryFn: () => loadLOs({ data: { titleSlug, chapterSlug } }),
 });
-
-const getChapterId = createServerFn({ method: "GET" })
-	.validator(
-		z.object({
-			titleSlug: z.string(),
-			chapterSlug: z.string(),
-		}),
-	)
-	.handler(async ({ data }) => {
-		return db
-			.selectFrom("chapters as c")
-			.innerJoin("titles as t", "t.id", "c.titleId")
-			.where("t.slug", "=", data.titleSlug)
-			.where("c.slug", "=", data.chapterSlug)
-			.select(["c.id"])
-			.executeTakeFirstOrThrow()
-			.then((c) => c.id);
-	});
 
 export const Route = createFileRoute("/title/$titleSlug/chapter/$chapterSlug")({
 	params: z.object({
@@ -103,6 +89,7 @@ function RouteComponent() {
 	const losQuery = useQuery(losQueryOptions(titleSlug, chapterSlug));
 
 	const chapter = chapterQuery.data;
+	const { status, los } = losQuery.data ?? { status: "no-session", los: [] };
 
 	if (!chapter)
 		return (
@@ -111,16 +98,57 @@ function RouteComponent() {
 			</Layout>
 		);
 
-	return (
-		<Layout title={`Chapter ${chapter.chapterNum}: ${chapter.chapterName}`}>
-			{!chapter.score && <AssessmentLayout chapter={chapter} />}
-			{chapter.score && (
-				<LoList
-					titleSlug={titleSlug}
-					chapterSlug={chapterSlug}
-					los={losQuery.data?.los ?? []}
-				/>
-			)}
-		</Layout>
-	);
+	const pageTitle = `Chapter ${chapter.chapterNum}: ${chapter.chapterName}`;
+
+	if (status === "no-session") return <Navigate to="/login" />;
+
+	if (status === "no-access")
+		return (
+			<Layout title={pageTitle}>
+				<div className="text-center">
+					<h1 className="text-2xl font-bold">No Access</h1>
+					<p>You do not have access to this chapter.</p>
+					<p>
+						Please{" "}
+						<Link to="/title/$slug" params={{ slug: titleSlug }}>
+							go back
+						</Link>{" "}
+						and try again.
+					</p>
+				</div>
+			</Layout>
+		);
+
+	if (status === "needs-assessment")
+		return (
+			<Layout title={`Chapter ${chapter.chapterNum}: ${chapter.chapterName}`}>
+				<AssessmentLayout chapter={chapter} />
+			</Layout>
+		);
+
+	if (status === "success") {
+		const loSlug = los.find((lo) => lo.score === null || lo.score < 90)?.slug;
+		if (!loSlug)
+			return (
+				<Layout title={pageTitle}>
+					<div className="text-center">
+						<h1 className="text-2xl font-bold">Already finished.</h1>
+						<p>You've already learned everything in this chapter</p>
+						<p>
+							Please{" "}
+							<Link to="/title/$slug" params={{ slug: titleSlug }}>
+								go back
+							</Link>{" "}
+							and choose another chapter to study.
+						</p>
+					</div>
+				</Layout>
+			);
+		return (
+			<Navigate
+				to="/title/$titleSlug/chapter/$chapterSlug/lesson/$loSlug"
+				params={{ titleSlug, chapterSlug, loSlug }}
+			/>
+		);
+	}
 }
