@@ -127,7 +127,9 @@ const TitlePopupContent: React.FC<Props> = ({
 					>
 						<strong>To do:</strong>
 						<div className="flex gap-1 items-center">
-							{chapter.score ? <CheckIcon /> : <NoCheckIcon />}
+							<div className="bg-white rounded w-5 h-5 flex items-center justify-center">
+								{chapter.score ? <CheckIcon /> : <NoCheckIcon />}
+							</div>
 							<div>Assess your knowledge</div>
 						</div>
 						<div className="flex gap-1 items-center">
@@ -192,7 +194,7 @@ const TitlePopupContent: React.FC<Props> = ({
 									className="flex gap-1 justify-between items-center text-sm"
 								>
 									<div>{lo.name}</div>
-									<div className="w-8 h-8">
+									<div className="bg-white rounded w-8 h-8 flex items-center justify-center">
 										{lo.hasEvaluation && <CheckIcon />}
 									</div>
 								</div>

@@ -1,6 +1,5 @@
 import * as Dialog from "@radix-ui/react-dialog";
-import { Link } from "@tanstack/react-router";
-import { ArrowIcon, CheckIcon, LockIcon } from "../lib/icons";
+import { CheckIcon } from "../lib/icons";
 
 interface Props {
 	show: boolean;
@@ -15,64 +14,83 @@ const Paywall: React.FC<Props> = ({ show, onClose, titleName }) => {
 		<Dialog.Root open={show} onOpenChange={(open) => !open && onClose?.()}>
 			<Dialog.Portal>
 				<Dialog.Overlay className="fixed inset-0 bg-black/60 backdrop-blur-sm transition-all duration-200" />
-				<Dialog.Content className="fixed inset-0 z-10 flex items-center justify-center max-h-10/12 mt-[5vh]">
-					<div className="flex flex-col max-w-md w-full max-h-full overflow-auto mx-4 bg-white p-6 rounded-2xl shadow-[0_8px_30px_rgb(0,0,0,0.12)]">
-						<div className="flex items-center gap-3 mb-4">
-							<div className="bg-yellow-100 p-2 rounded-full">
-								<LockIcon />
-							</div>
-							<div>
-								<Dialog.Title className="text-2xl font-bold text-gray-900">
-									Unlock {titleName}
-								</Dialog.Title>
-								<Dialog.Description className="text-gray-500 text-sm">
-									Get unlimited access to all content
-								</Dialog.Description>
-							</div>
+				<Dialog.Content className="fixed inset-0 z-10 flex items-center justify-center my-[5vh]">
+					<div className="relative flex flex-col gap-8 w-full lg:w-[750px] max-h-full overflow-auto bg-white m-4 p-10 rounded-[3rem] shadow-[0_8px_30px_rgb(0,0,0,0.12)]">
+						<Dialog.Close className="absolute top-8 right-8">
+							<svg
+								className="w-6 h-6 fill-none stroke-black stroke-2"
+								viewBox="0 0 24 24"
+								strokeLinecap="round"
+							>
+								<title>close</title>
+								<path d="M18 6L6 18M6 6l12 12" />
+							</svg>
+						</Dialog.Close>
+
+						<div className="flex flex-col gap-2">
+							<Dialog.Title className="text-2xl font-semibold text-gray-900">
+								Unlock {titleName}
+							</Dialog.Title>
+							<Dialog.Description className="font-light">
+								Get unlimited access to all content
+							</Dialog.Description>
 						</div>
 
-						<div className="grid grid-cols-1 gap-4 my-4">
-							<div className="border-2 border-blue-500 rounded-xl p-4 bg-blue-50">
+						<div className="grid grid-cols-1 lg:flex gap-4">
+							<div className="p-5 rounded-3xl flex-1 bg-[#F7F7F7] border-2 border-[#165DFB]">
 								<div className="flex justify-between items-center mb-2">
-									<h3 className="font-bold text-lg">Monthly Subscription</h3>
-									<span className="text-xl font-bold text-blue-600">$9.99</span>
+									<h3 className="font-semibold text-xl">Monthly</h3>
+									<span className="text-lg font-semibold">$9.99</span>
 								</div>
 								<p className="text-sm text-gray-600 mb-3">
 									Full access to all courses and features
 								</p>
 								<button
 									type="button"
-									className="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-4 rounded-lg transition-colors flex items-center justify-center gap-2"
+									className="w-full bg-[#165DFB] text-white p-2.5 mt-6 rounded-full flex items-center justify-center gap-1"
 									onClick={() => console.log("TODO: purchase subscription")}
 								>
-									Subscribe Now
-									<span className="w-5 h-5">
-										<ArrowIcon />
-									</span>
+									<div className="font-light">Subscribe Now</div>
+									<svg className="w-4 h-6 fill-none" viewBox="0 0 17 17">
+										<title>right arrow</title>
+										<path
+											d="M9.13824 3.55555L13.5827 8.22221M13.5827 8.22221L9.13824 12.8889M13.5827 8.22221L2.91602 8.22221"
+											stroke="white"
+											strokeWidth="1.33333"
+											strokeLinecap="round"
+										/>
+									</svg>
 								</button>
 							</div>
 
-							<div className="border-2 border-gray-200 rounded-xl p-4">
+							<div className="p-5 rounded-3xl flex-1 bg-[#F7F7F7]">
 								<div className="flex justify-between items-center mb-2">
-									<h3 className="font-bold text-lg">Single Course</h3>
-									<span className="text-xl font-bold text-gray-900">
-										$19.99
-									</span>
+									<h3 className="font-semibold text-xl">Single Course</h3>
+									<span className="text-lg font-semibold">$19.99</span>
 								</div>
 								<p className="text-sm text-gray-600 mb-3">
-									Lifetime access to {titleName}
+									Full access to all courses and features
 								</p>
 								<button
 									type="button"
-									className="w-full bg-gray-800 hover:bg-gray-900 text-white font-medium py-2 px-4 rounded-lg transition-colors"
+									className="w-full bg-gray-800 text-white font-medium p-2.5 mt-6 rounded-full flex items-center justify-center gap-1"
 									onClick={() => console.log("TODO: purchase course")}
 								>
-									Purchase Course
+									<div className="text-base font-light">Purchase Course</div>
+									<svg className="w-4 h-6 fill-none" viewBox="0 0 17 17">
+										<title>right arrow</title>
+										<path
+											d="M9.13824 3.55555L13.5827 8.22221M13.5827 8.22221L9.13824 12.8889M13.5827 8.22221L2.91602 8.22221"
+											stroke="white"
+											strokeWidth="1.33333"
+											strokeLinecap="round"
+										/>
+									</svg>
 								</button>
 							</div>
 						</div>
 
-						<div className="my-4 bg-gray-50 p-4 rounded-xl">
+						<div className="bg-gray-50 p-4 rounded-xl">
 							<h4 className="font-medium text-gray-700 mb-2">
 								What you'll get:
 							</h4>
@@ -96,26 +114,6 @@ const Paywall: React.FC<Props> = ({ show, onClose, titleName }) => {
 									</span>
 								</li>
 							</ul>
-						</div>
-
-						<div className="flex justify-center gap-4 mt-2">
-							{!onClose && (
-								<Link
-									to="/"
-									className="text-gray-600 hover:text-gray-900 text-sm font-medium"
-								>
-									Go back to home
-								</Link>
-							)}
-							{onClose && (
-								<button
-									type="button"
-									className="text-gray-600 hover:text-gray-900 text-sm font-medium"
-									onClick={onClose}
-								>
-									Close
-								</button>
-							)}
 						</div>
 					</div>
 				</Dialog.Content>
