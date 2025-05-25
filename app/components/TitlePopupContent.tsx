@@ -43,9 +43,15 @@ const TitlePopupContent: React.FC<Props> = ({
 }) => {
 	const isMobile = useIsMobile();
 
-	const noteLeftFull = `calc(50% + ${
-		(window.innerHeight * 0.75 * 200) / 300 / 4
-	}px)`;
+	const cardWidth = !sourceRect
+		? 0
+		: isMobile
+			? window.innerWidth - 4 * 16 - 80 // 100% - 4rem - fudge for rotation
+			: (window.innerHeight * 0.75 * sourceRect.width) / sourceRect.height;
+	// note left is card right - 25px for overlap and rotation fudge
+	const noteLeftFull = sourceRect
+		? `calc(50% - ${sourceRect.width * 1.5}px + ${cardWidth}px - 25px)`
+		: "";
 	const postIt = isMobile
 		? {
 				initial: {
@@ -83,11 +89,6 @@ const TitlePopupContent: React.FC<Props> = ({
 				borderRadius: "2rem",
 			}
 		: {};
-	const cardWidth = !sourceRect
-		? 0
-		: isMobile
-			? window.innerWidth - 4 * 16 - 80 // 100% - 4rem - fudge for rotation
-			: (window.innerHeight * 0.75 * sourceRect.width) / sourceRect.height;
 	const card = !sourceRect
 		? {
 				initial: cardInitial,
