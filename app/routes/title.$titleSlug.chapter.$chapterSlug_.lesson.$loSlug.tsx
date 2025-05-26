@@ -10,7 +10,6 @@ import Layout from "../components/Layout";
 import { getSession } from "../lib/auth";
 import { loadSession } from "../lib/authClient";
 import db from "../lib/db/db";
-import { ArrowIcon } from "../lib/icons";
 import getQuestions from "../lib/openai/getQuestion";
 import { progressQueryOptions } from "../lib/queries";
 import answerQuestions from "../lib/serverFns/answerQuestions";
@@ -297,9 +296,22 @@ function RouteComponent() {
 						<button
 							type="button"
 							onClick={handlePrevCard}
-							className="rotate-180"
+							disabled={currentCardIndex <= 0}
+							className="disabled:opacity-50"
 						>
-							<ArrowIcon />
+							<svg
+								className="w-6 h-6 fill-none -scale-x-100"
+								viewBox="0 0 25 26"
+							>
+								<title>left arrow</title>
+								<path
+									d="M14.1128 6.30966L20.5311 13.5381M20.5311 13.5381L13.6242 20.3011M20.5311 13.5381L4.54086 12.9797"
+									stroke="white"
+									strokeWidth="2"
+									strokeLinecap="round"
+									strokeLinejoin="round"
+								/>
+							</svg>
 						</button>
 						<button
 							type="button"
@@ -317,11 +329,23 @@ function RouteComponent() {
 								? `${currentCardIndex + 1} of ${totalCards}`
 								: "Check answers"}
 						</button>
-						{currentCardIndex < totalCards - 1 && (
-							<button type="button" onClick={handleNextCard}>
-								<ArrowIcon />
-							</button>
-						)}
+						<button
+							type="button"
+							onClick={handleNextCard}
+							disabled={currentCardIndex >= totalCards - 1}
+							className="disabled:opacity-50"
+						>
+							<svg className="w-6 h-6 fill-none" viewBox="0 0 25 26">
+								<title>right arrow</title>
+								<path
+									d="M14.1128 6.30966L20.5311 13.5381M20.5311 13.5381L13.6242 20.3011M20.5311 13.5381L4.54086 12.9797"
+									stroke="white"
+									strokeWidth="2"
+									strokeLinecap="round"
+									strokeLinejoin="round"
+								/>
+							</svg>
+						</button>
 					</div>
 				</div>
 			</div>
