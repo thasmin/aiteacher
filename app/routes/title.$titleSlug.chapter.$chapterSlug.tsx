@@ -19,6 +19,20 @@ const loadLOs = createServerFn({ method: "GET" })
 		const session = await getSession();
 		if (!session) return { status: "no-session", los: [] };
 
+		const assessmentData = await db
+			.selectFrom("chapters as c")
+			.innerJoin("titles as t", "t.id", "c.titleId")
+			.innerJoin("chapterAssessments as ca", (join) =>
+				join
+					.onRef("ca.chapterId", "=", "c.id")
+					.on("ca.userId", "=", session.userId),
+			)
+			.select(["c.id as chapterId"])
+			.where("c.slug", "=", chapterSlug)
+			.where("t.slug", "=", titleSlug)
+			.execute();
+		if (!assessmentData[0]) return { status: "needs-assessment" };
+
 		const data = await db
 			.selectFrom("chapters as c")
 			.innerJoin("titles as t", "t.id", "c.titleId")
@@ -30,7 +44,9 @@ const loadLOs = createServerFn({ method: "GET" })
 					.onRef("ha.chapterId", "=", "c.id")
 					.on("ha.userId", "=", session.userId),
 			)
-			.leftJoin("latestEvaluations as e", "e.loId", "lo.id")
+			.leftJoin("latestEvaluations as e", (join) =>
+				join.onRef("e.loId", "=", "lo.id").on("e.userId", "=", session.userId),
+			)
 			.select([
 				"c.id as chapterId",
 				"lo.id as loId",
@@ -45,7 +61,6 @@ const loadLOs = createServerFn({ method: "GET" })
 			.orderBy("lo.id")
 			.orderBy("e.id", "desc")
 			.execute();
-		if (!data[0] || !data[0].score) return { status: "needs-assessment" };
 		if (!data[0].hasAccess) return { status: "no-access" };
 		return {
 			status: "success",

@@ -88,12 +88,13 @@ export async function generateQuestions(loId: number): Promise<Question[]> {
 		.where("userId", "=", session.userId)
 		.executeTakeFirst();
 	if (latestEval && !latestEval.score) {
-		return db
+		const existingQuestions = await db
 			.selectFrom("questions")
 			.where("evalId", "=", latestEval.id)
 			.orderBy("type", "asc")
 			.selectAll()
 			.execute();
+		if (existingQuestions.length > 0) return existingQuestions;
 	}
 	let scoreMessage = "";
 	if (latestEval) {

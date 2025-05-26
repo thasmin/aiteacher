@@ -294,13 +294,15 @@ function RouteComponent() {
 				</ul>
 				<div className="flex justify-center">
 					<div className="flex items-center gap-1 px-2 py-1 bg-black rounded-full text-white tracking-tighter">
-						<button
-							type="button"
-							onClick={handlePrevCard}
-							className="rotate-180"
-						>
-							<ArrowIcon />
-						</button>
+						{currentCardIndex < totalCards - 1 && (
+							<button
+								type="button"
+								onClick={handlePrevCard}
+								className="rotate-180"
+							>
+								<ArrowIcon />
+							</button>
+						)}
 						<button
 							type="button"
 							onClick={handleCheckAnswers}
