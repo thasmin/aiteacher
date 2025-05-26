@@ -32,12 +32,7 @@ function Home() {
 							className="px-8 py-3 bg-black text-white rounded-full font-medium text-lg flex items-center gap-2 hover:bg-gray-800 transition-colors"
 						>
 							Get Started
-							<svg
-								className="w-5 h-5"
-								viewBox="0 0 20 20"
-								fill="none"
-								xmlns="http://www.w3.org/2000/svg"
-							>
+							<svg className="w-5 h-5" viewBox="0 0 20 20" fill="none">
 								<title>Right arrow</title>
 								<path
 									d="M4 10H16M16 10L10 4M16 10L10 16"
@@ -190,12 +185,7 @@ function Home() {
 						className="px-8 py-3 bg-white text-blue-600 rounded-full font-medium text-lg hover:bg-gray-100 transition-colors inline-flex items-center gap-2"
 					>
 						Explore Courses
-						<svg
-							className="w-5 h-5"
-							viewBox="0 0 20 20"
-							fill="none"
-							xmlns="http://www.w3.org/2000/svg"
-						>
+						<svg className="w-5 h-5" viewBox="0 0 20 20" fill="none">
 							<title>Right arrow</title>
 							<path
 								d="M4 10H16M16 10L10 4M16 10L10 16"
