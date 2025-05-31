@@ -22,10 +22,10 @@ import { Route as TitleSlugImport } from './routes/title.$slug'
 import { Route as AdminUsersImport } from './routes/admin/users'
 import { Route as AdminLosImport } from './routes/admin/los'
 import { Route as TitleSlugProgressImport } from './routes/title.$slug_.progress'
-import { Route as TitleTitleSlugChapterChapterSlugImport } from './routes/title.$titleSlug.chapter.$chapterSlug'
 import { Route as AdminUsersUserIdProgressImport } from './routes/admin/users_.$userId.progress'
-import { Route as TitleTitleSlugChapterChapterSlugLessonLoSlugImport } from './routes/title.$titleSlug.chapter.$chapterSlug_.lesson.$loSlug'
-import { Route as TitleTitleSlugChapterChapterSlugFeedbackLoSlugImport } from './routes/title.$titleSlug.chapter.$chapterSlug_.feedback.$loSlug'
+import { Route as TitleTitleSlugChapterChapterSlugIndexImport } from './routes/title.$titleSlug.chapter.$chapterSlug_/index'
+import { Route as TitleTitleSlugChapterChapterSlugLessonLoSlugImport } from './routes/title.$titleSlug.chapter.$chapterSlug_/lesson.$loSlug'
+import { Route as TitleTitleSlugChapterChapterSlugFeedbackLoSlugImport } from './routes/title.$titleSlug.chapter.$chapterSlug_/feedback.$loSlug'
 
 // Create/Update Routes
 
@@ -95,18 +95,18 @@ const TitleSlugProgressRoute = TitleSlugProgressImport.update({
   getParentRoute: () => rootRoute,
 } as any)
 
-const TitleTitleSlugChapterChapterSlugRoute =
-  TitleTitleSlugChapterChapterSlugImport.update({
-    id: '/title/$titleSlug/chapter/$chapterSlug',
-    path: '/title/$titleSlug/chapter/$chapterSlug',
-    getParentRoute: () => rootRoute,
-  } as any)
-
 const AdminUsersUserIdProgressRoute = AdminUsersUserIdProgressImport.update({
   id: '/admin/users_/$userId/progress',
   path: '/admin/users/$userId/progress',
   getParentRoute: () => rootRoute,
 } as any)
+
+const TitleTitleSlugChapterChapterSlugIndexRoute =
+  TitleTitleSlugChapterChapterSlugIndexImport.update({
+    id: '/title/$titleSlug/chapter/$chapterSlug_/',
+    path: '/title/$titleSlug/chapter/$chapterSlug/',
+    getParentRoute: () => rootRoute,
+  } as any)
 
 const TitleTitleSlugChapterChapterSlugLessonLoSlugRoute =
   TitleTitleSlugChapterChapterSlugLessonLoSlugImport.update({
@@ -210,11 +210,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminUsersUserIdProgressImport
       parentRoute: typeof rootRoute
     }
-    '/title/$titleSlug/chapter/$chapterSlug': {
-      id: '/title/$titleSlug/chapter/$chapterSlug'
+    '/title/$titleSlug/chapter/$chapterSlug_/': {
+      id: '/title/$titleSlug/chapter/$chapterSlug_/'
       path: '/title/$titleSlug/chapter/$chapterSlug'
       fullPath: '/title/$titleSlug/chapter/$chapterSlug'
-      preLoaderRoute: typeof TitleTitleSlugChapterChapterSlugImport
+      preLoaderRoute: typeof TitleTitleSlugChapterChapterSlugIndexImport
       parentRoute: typeof rootRoute
     }
     '/title/$titleSlug/chapter/$chapterSlug_/feedback/$loSlug': {
@@ -249,7 +249,7 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AdminIndexRoute
   '/title/$slug/progress': typeof TitleSlugProgressRoute
   '/admin/users/$userId/progress': typeof AdminUsersUserIdProgressRoute
-  '/title/$titleSlug/chapter/$chapterSlug': typeof TitleTitleSlugChapterChapterSlugRoute
+  '/title/$titleSlug/chapter/$chapterSlug': typeof TitleTitleSlugChapterChapterSlugIndexRoute
   '/title/$titleSlug/chapter/$chapterSlug/feedback/$loSlug': typeof TitleTitleSlugChapterChapterSlugFeedbackLoSlugRoute
   '/title/$titleSlug/chapter/$chapterSlug/lesson/$loSlug': typeof TitleTitleSlugChapterChapterSlugLessonLoSlugRoute
 }
@@ -267,7 +267,7 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminIndexRoute
   '/title/$slug/progress': typeof TitleSlugProgressRoute
   '/admin/users/$userId/progress': typeof AdminUsersUserIdProgressRoute
-  '/title/$titleSlug/chapter/$chapterSlug': typeof TitleTitleSlugChapterChapterSlugRoute
+  '/title/$titleSlug/chapter/$chapterSlug': typeof TitleTitleSlugChapterChapterSlugIndexRoute
   '/title/$titleSlug/chapter/$chapterSlug/feedback/$loSlug': typeof TitleTitleSlugChapterChapterSlugFeedbackLoSlugRoute
   '/title/$titleSlug/chapter/$chapterSlug/lesson/$loSlug': typeof TitleTitleSlugChapterChapterSlugLessonLoSlugRoute
 }
@@ -286,7 +286,7 @@ export interface FileRoutesById {
   '/admin/': typeof AdminIndexRoute
   '/title/$slug_/progress': typeof TitleSlugProgressRoute
   '/admin/users_/$userId/progress': typeof AdminUsersUserIdProgressRoute
-  '/title/$titleSlug/chapter/$chapterSlug': typeof TitleTitleSlugChapterChapterSlugRoute
+  '/title/$titleSlug/chapter/$chapterSlug_/': typeof TitleTitleSlugChapterChapterSlugIndexRoute
   '/title/$titleSlug/chapter/$chapterSlug_/feedback/$loSlug': typeof TitleTitleSlugChapterChapterSlugFeedbackLoSlugRoute
   '/title/$titleSlug/chapter/$chapterSlug_/lesson/$loSlug': typeof TitleTitleSlugChapterChapterSlugLessonLoSlugRoute
 }
@@ -340,7 +340,7 @@ export interface FileRouteTypes {
     | '/admin/'
     | '/title/$slug_/progress'
     | '/admin/users_/$userId/progress'
-    | '/title/$titleSlug/chapter/$chapterSlug'
+    | '/title/$titleSlug/chapter/$chapterSlug_/'
     | '/title/$titleSlug/chapter/$chapterSlug_/feedback/$loSlug'
     | '/title/$titleSlug/chapter/$chapterSlug_/lesson/$loSlug'
   fileRoutesById: FileRoutesById
@@ -359,7 +359,7 @@ export interface RootRouteChildren {
   AdminIndexRoute: typeof AdminIndexRoute
   TitleSlugProgressRoute: typeof TitleSlugProgressRoute
   AdminUsersUserIdProgressRoute: typeof AdminUsersUserIdProgressRoute
-  TitleTitleSlugChapterChapterSlugRoute: typeof TitleTitleSlugChapterChapterSlugRoute
+  TitleTitleSlugChapterChapterSlugIndexRoute: typeof TitleTitleSlugChapterChapterSlugIndexRoute
   TitleTitleSlugChapterChapterSlugFeedbackLoSlugRoute: typeof TitleTitleSlugChapterChapterSlugFeedbackLoSlugRoute
   TitleTitleSlugChapterChapterSlugLessonLoSlugRoute: typeof TitleTitleSlugChapterChapterSlugLessonLoSlugRoute
 }
@@ -377,7 +377,8 @@ const rootRouteChildren: RootRouteChildren = {
   AdminIndexRoute: AdminIndexRoute,
   TitleSlugProgressRoute: TitleSlugProgressRoute,
   AdminUsersUserIdProgressRoute: AdminUsersUserIdProgressRoute,
-  TitleTitleSlugChapterChapterSlugRoute: TitleTitleSlugChapterChapterSlugRoute,
+  TitleTitleSlugChapterChapterSlugIndexRoute:
+    TitleTitleSlugChapterChapterSlugIndexRoute,
   TitleTitleSlugChapterChapterSlugFeedbackLoSlugRoute:
     TitleTitleSlugChapterChapterSlugFeedbackLoSlugRoute,
   TitleTitleSlugChapterChapterSlugLessonLoSlugRoute:
@@ -406,7 +407,7 @@ export const routeTree = rootRoute
         "/admin/",
         "/title/$slug_/progress",
         "/admin/users_/$userId/progress",
-        "/title/$titleSlug/chapter/$chapterSlug",
+        "/title/$titleSlug/chapter/$chapterSlug_/",
         "/title/$titleSlug/chapter/$chapterSlug_/feedback/$loSlug",
         "/title/$titleSlug/chapter/$chapterSlug_/lesson/$loSlug"
       ]
@@ -447,14 +448,14 @@ export const routeTree = rootRoute
     "/admin/users_/$userId/progress": {
       "filePath": "admin/users_.$userId.progress.tsx"
     },
-    "/title/$titleSlug/chapter/$chapterSlug": {
-      "filePath": "title.$titleSlug.chapter.$chapterSlug.tsx"
+    "/title/$titleSlug/chapter/$chapterSlug_/": {
+      "filePath": "title.$titleSlug.chapter.$chapterSlug_/index.tsx"
     },
     "/title/$titleSlug/chapter/$chapterSlug_/feedback/$loSlug": {
-      "filePath": "title.$titleSlug.chapter.$chapterSlug_.feedback.$loSlug.tsx"
+      "filePath": "title.$titleSlug.chapter.$chapterSlug_/feedback.$loSlug.tsx"
     },
     "/title/$titleSlug/chapter/$chapterSlug_/lesson/$loSlug": {
-      "filePath": "title.$titleSlug.chapter.$chapterSlug_.lesson.$loSlug.tsx"
+      "filePath": "title.$titleSlug.chapter.$chapterSlug_/lesson.$loSlug.tsx"
     }
   }
 }

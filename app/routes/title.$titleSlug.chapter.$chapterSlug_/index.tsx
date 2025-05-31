@@ -6,11 +6,13 @@ import {
 	redirect,
 } from "@tanstack/react-router";
 import { z } from "zod";
-import AssessmentLayout from "../components/AssessmentLayout";
-import Layout from "../components/Layout";
-import { useTRPC } from "../trpc/react";
+import AssessmentLayout from "../../components/AssessmentLayout";
+import Layout from "../../components/Layout";
+import { useTRPC } from "../../trpc/react";
 
-export const Route = createFileRoute("/title/$titleSlug/chapter/$chapterSlug")({
+export const Route = createFileRoute(
+	"/title/$titleSlug/chapter/$chapterSlug_/",
+)({
 	params: z.object({
 		titleSlug: z.string(),
 		chapterSlug: z.string(),
@@ -62,13 +64,14 @@ function RouteComponent() {
 				<div className="text-center">
 					<h1 className="text-2xl font-bold">No Access</h1>
 					<p>You do not have access to this chapter.</p>
-					<p>
-						Please{" "}
-						<Link to="/title/$slug/progress" params={{ slug: titleSlug }}>
-							go back
-						</Link>{" "}
-						and try again.
-					</p>
+					<p>Please go back and try again.</p>
+					<Link
+						className="block rounded-xl bg-[#165DFB] text-white p-2 mt-2 mx-auto w-[300px]"
+						to="/title/$slug/progress"
+						params={{ slug: titleSlug }}
+					>
+						Go back
+					</Link>
 				</div>
 			</Layout>
 		);
@@ -88,13 +91,14 @@ function RouteComponent() {
 					<div className="text-center">
 						<h1 className="text-2xl font-bold">Already finished.</h1>
 						<p>You've already learned everything in this chapter</p>
-						<p>
-							Please{" "}
-							<Link to="/title/$slug/progress" params={{ slug: titleSlug }}>
-								go back
-							</Link>{" "}
-							and choose another chapter to study.
-						</p>
+						<p>Please go back and try again.</p>
+						<Link
+							className="block rounded-xl bg-[#165DFB] text-white p-2 mt-2 mx-auto w-[300px]"
+							to="/title/$slug/progress"
+							params={{ slug: titleSlug }}
+						>
+							Go back
+						</Link>
 					</div>
 				</Layout>
 			);

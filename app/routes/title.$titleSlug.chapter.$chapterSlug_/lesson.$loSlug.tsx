@@ -4,11 +4,11 @@ import { AnimatePresence, motion } from "framer-motion";
 import { marked } from "marked";
 import { useEffect, useRef, useState } from "react";
 import z from "zod";
-import AskQuestion from "../components/AskQuestion";
-import GradingModal from "../components/GradingModal";
-import Layout from "../components/Layout";
-import Toast, { type ToastHandle } from "../components/Toast";
-import { useTRPC } from "../trpc/react";
+import AskQuestion from "../../components/AskQuestion";
+import GradingModal from "../../components/GradingModal";
+import Layout from "../../components/Layout";
+import Toast, { type ToastHandle } from "../../components/Toast";
+import { useTRPC } from "../../trpc/react";
 
 export const Route = createFileRoute(
 	"/title/$titleSlug/chapter/$chapterSlug_/lesson/$loSlug",

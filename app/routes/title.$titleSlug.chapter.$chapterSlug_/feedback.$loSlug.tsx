@@ -1,9 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, createFileRoute, redirect } from "@tanstack/react-router";
 import z from "zod";
-import Layout from "../components/Layout";
-import { ArrowIcon } from "../lib/icons";
-import { useTRPC } from "../trpc/react";
+import Layout from "../../components/Layout";
+import { ArrowIcon } from "../../lib/icons";
+import { useTRPC } from "../../trpc/react";
 
 export const Route = createFileRoute(
 	"/title/$titleSlug/chapter/$chapterSlug_/feedback/$loSlug",
