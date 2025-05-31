@@ -12,7 +12,13 @@ import type { TRPCRouter } from "./trpc/router";
 
 const getIncomingHeaders = createIsomorphicFn()
 	.client(() => ({}))
-	.server(() => getHeaders());
+	.server(() => {
+		try {
+			return getHeaders();
+		} catch (e) {
+			return {};
+		}
+	});
 const getUrl = createIsomorphicFn()
 	.client(() => "/api/trpc")
 	.server(() => `http://localhost:${process.env.PORT}/api/trpc`);
