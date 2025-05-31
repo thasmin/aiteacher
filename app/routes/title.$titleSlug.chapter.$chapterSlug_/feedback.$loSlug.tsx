@@ -24,9 +24,16 @@ export const Route = createFileRoute(
 				trpc.chapters.bySlug.queryOptions({ titleSlug, chapterSlug }),
 			),
 			queryClient.ensureQueryData(
-				trpc.los.answers.queryOptions({ titleSlug, chapterSlug, loSlug }),
+				trpc.los.answers.queryOptions(
+					{ titleSlug, chapterSlug, loSlug },
+					{ staleTime: 0 },
+				),
 			),
 		]);
+		// ensure fresh data if the user redoes the lesson
+		queryClient.invalidateQueries({
+			queryKey: trpc.los.questions.queryKey({ titleSlug, chapterSlug, loSlug }),
+		});
 		return { session, titleSlug, chapterSlug };
 	},
 });
@@ -40,6 +47,7 @@ function RouteComponent() {
 	const loQuery = useQuery(
 		trpc.los.answers.queryOptions({ titleSlug, chapterSlug, loSlug }),
 	);
+
 	if (!loQuery.data)
 		return (
 			<Layout>
@@ -102,7 +110,14 @@ function RouteComponent() {
 											d="M114,100l49-49a9.9,9.9,0,0,0-14-14L100,86,51,37A9.9,9.9,0,0,0,37,51l49,49L37,149a9.9,9.9,0,0,0,14,14l49-49,49,49a9.9,9.9,0,0,0,14-14Z"
 										/>
 									</svg>
-									<div className="text-xl text-[#828282]">{q.feedback}</div>
+									<div>
+										{q.options !== null && q.correctOption !== null ? (
+											<div className="text-xl text-[#828282]">
+												The correct answer is {q.options[q.correctOption]}
+											</div>
+										) : null}
+										<div className="text-xl text-[#828282]">{q.feedback}</div>
+									</div>
 								</div>
 							)}
 							{q.type === "short_answer" && (

@@ -21,16 +21,15 @@ export const losRouter = createTRPCRouter({
 				ctx: { session },
 				input: { titleSlug, chapterSlug, loSlug },
 			}) => {
+				// look up the learning objective
 				const lo = await db
 					.selectFrom("learningObjectives as lo")
-					.leftJoin("latestEvaluations as l", "lo.id", "l.loId")
 					.innerJoin("chapters as c", "lo.chapterId", "c.id")
 					.innerJoin("titles as t", "c.titleId", "t.id")
 					.select([
 						"lo.id",
 						"lo.name",
 						"lo.description",
-						"l.lesson",
 						"c.name as chapterName",
 						"c.num as chapterNum",
 						"t.name as titleName",
@@ -44,39 +43,52 @@ export const losRouter = createTRPCRouter({
 						code: "NOT_FOUND",
 						message: "Learning Objective not found",
 					});
-				const evalSubquery = db
-					.selectFrom("evaluations")
-					.select(db.fn.max<number>("id").as("id"))
-					.where("loId", "=", lo.id)
-					.where("userId", "=", session.userId);
+
+				// get the latest evaluation for this user
+				const evaluation = await db
+					.selectFrom("latestEvaluations as e")
+					.select(["e.id", "e.lesson"])
+					.where("e.userId", "=", session.userId)
+					.where("e.loId", "=", lo.id)
+					.executeTakeFirstOrThrow();
+
+				// if the latest evaluation has unanswered questions, return them
 				const data = await db
 					.selectFrom("questions as q")
-					.innerJoin("evaluations as e", (join) =>
-						join.onRef("q.evalId", "=", "e.id").on("e.id", "in", evalSubquery),
-					)
+					.leftJoin("answers as a", "q.id", "a.questionId")
 					.select([
 						"q.id as questionId",
 						"q.text as questionText",
 						"q.type",
 						"q.options",
 						"q.correctOption",
+						"a.id as answerId",
 					])
+					.where("a.id", "is", null)
 					.orderBy("q.type", "asc")
 					.orderBy("q.id")
+					.where("q.evalId", "=", evaluation.id)
 					.execute();
-				if (data.length > 0 && data[0].questionId) {
+				if (evaluation.lesson !== null && data.length > 0)
 					return {
-						lo,
+						lo: { ...lo, lesson: evaluation.lesson },
 						questions: data.map((d) => ({
-							id: d.questionId ?? -1,
+							id: d.questionId,
 							text: d.questionText,
 							type: d.type,
 							options: d.options,
 							correctOption: d.correctOption,
 						})),
 					};
-				}
-				return { lo, questions: await getQuestions(lo.id) };
+
+				const questions = await getQuestions(lo.id);
+				const lesson = await db
+					.selectFrom("latestEvaluations as e")
+					.select(["lesson"])
+					.where("loId", "=", lo.id)
+					.executeTakeFirstOrThrow()
+					.then((r) => r.lesson);
+				return { lo: { ...lo, lesson }, questions };
 			},
 		),
 

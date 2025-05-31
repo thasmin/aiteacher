@@ -104,7 +104,7 @@ function RouteComponent() {
 									"text-black font-bold rounded-full w-16 h-16 flex items-center justify-center text-2xl mr-4",
 								)}
 							>
-								{data.common.lastScore}
+								{(data.common.lastScore / 10).toFixed(0)}
 							</div>
 							<div className="text-lg">
 								Congrats on finishing that{" "}

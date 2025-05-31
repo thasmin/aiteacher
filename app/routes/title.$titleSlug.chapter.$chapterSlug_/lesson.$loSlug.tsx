@@ -7,6 +7,7 @@ import z from "zod";
 import AskQuestion from "../../components/AskQuestion";
 import GradingModal from "../../components/GradingModal";
 import Layout from "../../components/Layout";
+import LoadingLessonModal from "../../components/LoadingLessonModal";
 import Toast, { type ToastHandle } from "../../components/Toast";
 import { useTRPC } from "../../trpc/react";
 
@@ -24,8 +25,11 @@ export const Route = createFileRoute(
 		params: { titleSlug, chapterSlug, loSlug },
 	}) => {
 		if (!session) throw redirect({ href: "/login" });
-		await queryClient.ensureQueryData(
-			trpc.los.questions.queryOptions({ titleSlug, chapterSlug, loSlug }),
+		await queryClient.prefetchQuery(
+			trpc.los.questions.queryOptions(
+				{ titleSlug, chapterSlug, loSlug },
+				{ staleTime: 0 },
+			),
 		);
 	},
 });
@@ -118,13 +122,6 @@ function RouteComponent() {
 		window.scrollTo({ top: 0, behavior: "smooth" });
 	};
 
-	if (!lo || !questions)
-		return (
-			<Layout>
-				<div className="animate-spin">loading...</div>
-			</Layout>
-		);
-
 	const handleAnswer = (index: number, answer: string) => {
 		const update = [...answers];
 		update[index] = answer;
@@ -133,111 +130,120 @@ function RouteComponent() {
 	};
 
 	return (
-		<Layout title={lo.name}>
+		<Layout title={lo?.name}>
 			<Toast ref={toastRef} />
 			<GradingModal show={showGradingModal} />
+			<LoadingLessonModal show={loQuery.isLoading} />
 
-			<div id="content" className="h-full flex flex-col gap-4">
-				<ul className="flex">
-					<AnimatePresence mode="popLayout">
-						{currentCardIndex === 0 && (
-							<motion.li
-								initial={{ opacity: 0, x: 200 }}
-								animate={{ opacity: 1, x: 0 }}
-								exit={{ x: -200, opacity: 0 }}
-								transition={{ duration: 0.3 }}
-								className="rounded-4xl overflow-hidden flex-1 bg-white w-full"
-							>
-								<div className="min-w-full h-full overflow-scroll">
-									<h2 className="text-xl font-bold px-10 md:px-20 py-4 border-b border-[#F1F0EC]">
-										Assess your knowledge
-									</h2>
-									<div
-										className="prose max-w-full px-10 md:px-20 py-4 prose-hr:my-8"
-										dangerouslySetInnerHTML={{
-											__html: marked(lo.lesson ?? "") as string,
-										}}
+			{!loQuery.isLoading && !lo && (
+				<div className="flex items-center justify-center h-full">
+					<p className="text-lg text-gray-500">Lesson not found</p>
+				</div>
+			)}
+
+			{lo && questions !== undefined && (
+				<div id="content" className="h-full flex flex-col gap-4">
+					<ul className="flex">
+						<AnimatePresence mode="popLayout">
+							{currentCardIndex === 0 && (
+								<motion.li
+									initial={{ opacity: 0, x: 200 }}
+									animate={{ opacity: 1, x: 0 }}
+									exit={{ x: -200, opacity: 0 }}
+									transition={{ duration: 0.3 }}
+									className="rounded-4xl overflow-hidden flex-1 bg-white w-full"
+								>
+									<div className="min-w-full h-full overflow-scroll">
+										<h2 className="text-xl font-bold px-10 md:px-20 py-4 border-b border-[#F1F0EC]">
+											Assess your knowledge
+										</h2>
+										<div
+											className="prose max-w-full px-10 md:px-20 py-4 prose-hr:my-8"
+											dangerouslySetInnerHTML={{
+												__html: marked(lo.lesson ?? "") as string,
+											}}
+										/>
+									</div>
+								</motion.li>
+							)}
+							{currentCardIndex > 0 && (
+								<motion.li
+									key={currentCardIndex}
+									initial={{ opacity: 0, x: 200 }}
+									animate={{ opacity: 1, x: 0 }}
+									exit={{ x: -200, opacity: 0 }}
+									transition={{ duration: 0.3 }}
+									className="rounded-4xl overflow-hidden flex-1 bg-white w-full"
+								>
+									<AskQuestion
+										index={currentCardIndex - 1}
+										question={questions[currentCardIndex - 1]}
+										answer={answers[currentCardIndex - 1] ?? ""}
+										onAnswer={(a) => handleAnswer(currentCardIndex - 1, a)}
 									/>
-								</div>
-							</motion.li>
-						)}
-						{currentCardIndex > 0 && (
-							<motion.li
-								key={currentCardIndex}
-								initial={{ opacity: 0, x: 200 }}
-								animate={{ opacity: 1, x: 0 }}
-								exit={{ x: -200, opacity: 0 }}
-								transition={{ duration: 0.3 }}
-								className="rounded-4xl overflow-hidden flex-1 bg-white w-full"
+								</motion.li>
+							)}
+						</AnimatePresence>
+					</ul>
+					<div className="flex justify-center">
+						<div className="flex items-center gap-1 px-2 py-1 bg-black rounded-full text-white tracking-tighter">
+							<button
+								type="button"
+								onClick={handlePrevCard}
+								disabled={currentCardIndex <= 0}
+								className="disabled:opacity-50"
 							>
-								<AskQuestion
-									index={currentCardIndex - 1}
-									question={questions[currentCardIndex - 1]}
-									answer={answers[currentCardIndex - 1] ?? ""}
-									onAnswer={(a) => handleAnswer(currentCardIndex - 1, a)}
-								/>
-							</motion.li>
-						)}
-					</AnimatePresence>
-				</ul>
-				<div className="flex justify-center">
-					<div className="flex items-center gap-1 px-2 py-1 bg-black rounded-full text-white tracking-tighter">
-						<button
-							type="button"
-							onClick={handlePrevCard}
-							disabled={currentCardIndex <= 0}
-							className="disabled:opacity-50"
-						>
-							<svg
-								className="w-6 h-6 fill-none -scale-x-100"
-								viewBox="0 0 25 26"
+								<svg
+									className="w-6 h-6 fill-none -scale-x-100"
+									viewBox="0 0 25 26"
+								>
+									<title>left arrow</title>
+									<path
+										d="M14.1128 6.30966L20.5311 13.5381M20.5311 13.5381L13.6242 20.3011M20.5311 13.5381L4.54086 12.9797"
+										stroke="white"
+										strokeWidth="2"
+										strokeLinecap="round"
+										strokeLinejoin="round"
+									/>
+								</svg>
+							</button>
+							<button
+								type="button"
+								onClick={handleCheckAnswers}
+								disabled={
+									answers.filter((a) => a !== "").length !== questions.length
+								}
+								className={
+									currentCardIndex >= totalCards - 1
+										? "px-1 disabled:opacity-50"
+										: "px-1 "
+								}
 							>
-								<title>left arrow</title>
-								<path
-									d="M14.1128 6.30966L20.5311 13.5381M20.5311 13.5381L13.6242 20.3011M20.5311 13.5381L4.54086 12.9797"
-									stroke="white"
-									strokeWidth="2"
-									strokeLinecap="round"
-									strokeLinejoin="round"
-								/>
-							</svg>
-						</button>
-						<button
-							type="button"
-							onClick={handleCheckAnswers}
-							disabled={
-								answers.filter((a) => a !== "").length !== questions.length
-							}
-							className={
-								currentCardIndex >= totalCards - 1
-									? "px-1 disabled:opacity-50"
-									: "px-1 "
-							}
-						>
-							{currentCardIndex < totalCards - 1
-								? `${currentCardIndex + 1} of ${totalCards}`
-								: "Check answers"}
-						</button>
-						<button
-							type="button"
-							onClick={handleNextCard}
-							disabled={currentCardIndex >= totalCards - 1}
-							className="disabled:opacity-50"
-						>
-							<svg className="w-6 h-6 fill-none" viewBox="0 0 25 26">
-								<title>right arrow</title>
-								<path
-									d="M14.1128 6.30966L20.5311 13.5381M20.5311 13.5381L13.6242 20.3011M20.5311 13.5381L4.54086 12.9797"
-									stroke="white"
-									strokeWidth="2"
-									strokeLinecap="round"
-									strokeLinejoin="round"
-								/>
-							</svg>
-						</button>
+								{currentCardIndex < totalCards - 1
+									? `${currentCardIndex + 1} of ${totalCards}`
+									: "Check answers"}
+							</button>
+							<button
+								type="button"
+								onClick={handleNextCard}
+								disabled={currentCardIndex >= totalCards - 1}
+								className="disabled:opacity-50"
+							>
+								<svg className="w-6 h-6 fill-none" viewBox="0 0 25 26">
+									<title>right arrow</title>
+									<path
+										d="M14.1128 6.30966L20.5311 13.5381M20.5311 13.5381L13.6242 20.3011M20.5311 13.5381L4.54086 12.9797"
+										stroke="white"
+										strokeWidth="2"
+										strokeLinecap="round"
+										strokeLinejoin="round"
+									/>
+								</svg>
+							</button>
+						</div>
 					</div>
 				</div>
-			</div>
+			)}
 		</Layout>
 	);
 }

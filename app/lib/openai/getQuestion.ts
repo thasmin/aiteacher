@@ -47,7 +47,7 @@ export default async function getQuestions(loId: number): Promise<Question[]> {
 
 	const data = dbQuestions[0];
 	// The student needs to answer the question before getting a new one
-	if (data?.questionId && !data.score) {
+	if (data?.questionId && data.score === null) {
 		return dbQuestions
 			.filter((q) => q.score === null)
 			.map((q) => ({
