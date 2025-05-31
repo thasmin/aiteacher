@@ -1,6 +1,7 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { Link } from "@tanstack/react-router";
 import { AnimatePresence, motion } from "framer-motion";
+import type { SqlBool } from "kysely";
 import type React from "react";
 import { useEffect, useState } from "react";
 import { scoreToGrade } from "../lib/clientUtils";
@@ -26,6 +27,7 @@ interface Props {
 		description: string;
 		titleSlug: string;
 		score: number | null;
+		tookAssessment: SqlBool;
 		hasAccess: boolean;
 		los: {
 			id: number;
@@ -129,7 +131,7 @@ const TitlePopupContent: React.FC<Props> = ({
 						<strong>To do:</strong>
 						<div className="flex gap-1 items-center">
 							<div className="bg-white rounded w-5 h-5 flex items-center justify-center">
-								{chapter.score ? <CheckIcon /> : <NoCheckIcon />}
+								{chapter.tookAssessment ? <CheckIcon /> : <NoCheckIcon />}
 							</div>
 							<div>Assess your knowledge</div>
 						</div>

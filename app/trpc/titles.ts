@@ -79,14 +79,18 @@ async function getAssessments(titleSlug: string, userId: string) {
 		.leftJoin("chapterScores as cs", (join) =>
 			join.onRef("c.id", "=", "cs.chapterId").on("cs.userId", "=", userId),
 		)
-		.select([
+		.leftJoin("chapterAssessments as ca", (join) =>
+			join.onRef("c.id", "=", "ca.chapterId").on("ca.userId", "=", userId),
+		)
+		.select((eb) => [
 			"c.id",
 			"c.slug",
 			"c.name",
 			"c.num",
 			"c.description",
 			"t.slug as titleSlug",
-			"score",
+			"cs.score",
+			eb("ca.id", "is not", null).as("tookAssessment"),
 			"hasAccess",
 		])
 		.where("t.slug", "=", titleSlug)
