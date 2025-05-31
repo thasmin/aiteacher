@@ -1,7 +1,6 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { createServerFn } from "@tanstack/react-start";
 import clsx from "clsx";
 import { useState } from "react";
 import { z } from "zod";
@@ -9,35 +8,21 @@ import Folder from "../components/Folder";
 import Layout from "../components/Layout";
 import Paywall from "../components/Paywall";
 import TitlePopupContent from "../components/TitlePopupContent";
-import { getSession } from "../lib/auth";
-import { loadSession } from "../lib/authClient";
 import { scoreToGrade } from "../lib/clientUtils";
-import { titleQueryOptions } from "../lib/queries";
-import { getTitleAssessments } from "../lib/shared/titles";
-
-const loadIndexAssessments = createServerFn({ method: "GET" })
-	.validator((slug: string) => slug)
-	.handler(async ({ data: slug }) => {
-		const session = await getSession();
-		if (!session) return [];
-		return getTitleAssessments(slug);
-	});
-
-const assessmentsQueryOptions = (slug: string) => ({
-	queryKey: ["title", slug, "assessments"],
-	queryFn: () => loadIndexAssessments({ data: slug }),
-	enabled: !!slug,
-});
+import { useTRPC } from "../trpc/react";
 
 export const Route = createFileRoute("/title/$slug")({
 	component: RouteComponent,
 	params: z.object({ slug: z.string() }),
-	loader: async ({ context: { queryClient }, params }) => {
-		const session = await loadSession();
+	loader: async ({ context: { queryClient, trpc, session }, params }) => {
 		if (!session) throw redirect({ href: "/login" });
 		await Promise.all([
-			queryClient.ensureQueryData(titleQueryOptions(params.slug)),
-			queryClient.ensureQueryData(assessmentsQueryOptions(params.slug)),
+			queryClient.ensureQueryData(
+				trpc.titles.bySlug.queryOptions({ slug: params.slug }),
+			),
+			queryClient.ensureQueryData(
+				trpc.titles.assessments.queryOptions({ slug: params.slug }),
+			),
 		]);
 		return { session };
 	},
@@ -46,8 +31,13 @@ export const Route = createFileRoute("/title/$slug")({
 function RouteComponent() {
 	const params = Route.useParams();
 	const { session } = Route.useLoaderData();
-	const titleQuery = useQuery(titleQueryOptions(params.slug));
-	const assessmentsQuery = useQuery(assessmentsQueryOptions(params.slug));
+	const trpc = useTRPC();
+	const titleQuery = useQuery(
+		trpc.titles.bySlug.queryOptions({ slug: params.slug }),
+	);
+	const assessmentsQuery = useQuery(
+		trpc.titles.assessments.queryOptions({ slug: params.slug }),
+	);
 
 	const [showPaywall, setShowPaywall] = useState(false);
 

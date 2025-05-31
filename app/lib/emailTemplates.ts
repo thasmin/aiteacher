@@ -38,7 +38,7 @@ export function generateMagicLinkEmail(url: string): string {
     .button {
       display: inline-block;
       background-color: #4a51c3;
-      color: white;
+      color: white !important;
       text-decoration: none;
       padding: 12px 24px;
       border-radius: 4px;

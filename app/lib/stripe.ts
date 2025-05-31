@@ -61,53 +61,6 @@ export const isUserSubscribed = async (userId: string) => {
 	}
 };
 
-export const getSubscriptionUrl = async (userId: string) => {
-	if (!process.env.STRIPE_SECRET_KEY) {
-		console.error("Missing Stripe secret key");
-		return null;
-	}
-
-	const user = await db
-		.selectFrom("users as u")
-		.select(["u.email", "u.stripeCustomerId"])
-		.where("id", "=", userId)
-		.executeTakeFirstOrThrow();
-
-	const stripe = getStripeClient();
-	if (!stripe) return null;
-	const price = await stripe.prices.retrieve("price_0QtsCTNr8ntSM9GQ72jiTpCm");
-	if (!price) {
-		console.error("Error retrieving price");
-		return null;
-	}
-	let customerId = user.stripeCustomerId;
-	if (!customerId)
-		customerId = await stripe.customers
-			.search({ query: `email:"${user.email}"` })
-			.then((data) => data.data[0]?.id);
-	if (!customerId) {
-		customerId = await stripe.customers
-			.create({ email: user.email })
-			.then((c) => c?.id);
-	}
-	if (!customerId) throw new Error("Failed to create Stripe customer");
-	await db
-		.updateTable("users")
-		.set({ stripeCustomerId: customerId })
-		.where("id", "=", userId)
-		.execute();
-	const session = await stripe.checkout.sessions.create({
-		customer: customerId,
-		mode: "subscription",
-		ui_mode: "hosted",
-		payment_method_types: ["card"],
-		line_items: [{ quantity: 1, price: price.id }],
-		success_url: `${process.env.WEBSITE_URL}?stripe=success`,
-		cancel_url: `${process.env.WEBSITE_URL}?stripe=cancel`,
-	});
-	return session.url;
-};
-
 export const syncUserSubscriptions = async (
 	userId: string,
 	stripeCustomerId: string,

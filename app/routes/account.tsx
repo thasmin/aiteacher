@@ -6,13 +6,11 @@ import {
 	redirect,
 	useNavigate,
 } from "@tanstack/react-router";
-import { useServerFn } from "@tanstack/react-start";
+import { useRef } from "react";
 import Layout from "../components/Layout";
+import Toast, { type ToastHandle } from "../components/Toast";
 import { authClient } from "../lib/authClient";
-import {
-	createBillingPortalUrl,
-	loadSubscriptionUrl,
-} from "../lib/stripeServerFns";
+import { useTRPC } from "../trpc/react";
 
 export const Route = createFileRoute("/account")({
 	component: RouteComponent,
@@ -23,29 +21,41 @@ export const Route = createFileRoute("/account")({
 });
 
 function RouteComponent() {
+	const trpc = useTRPC();
+	const toastRef = useRef<ToastHandle>(null);
+	const queryClient = useQueryClient();
+	const navigate = useNavigate();
+
 	const { session } = Route.useLoaderData();
 	if (!session) return <Navigate to="/login" />;
 
 	const handleSubscribe = async () => {
-		const url = await loadSubscriptionUrl();
-		if (!url) {
-			console.error("No subscription url");
-			return;
-		}
-		window.location.href = url;
-	};
-	const getBillingPortalUrl = useServerFn(createBillingPortalUrl);
-	const handleManageSubscription = async () => {
-		const result = await getBillingPortalUrl();
-		if (result.success && result.url) {
-			window.open(result.url, "_blank");
-		} else {
-			alert(`Error: ${result.error || "Could not create billing portal URL"}`);
+		try {
+			window.location.href = await queryClient.fetchQuery(
+				trpc.billing.subscriptionUrl.queryOptions(),
+			);
+		} catch (e) {
+			console.error("Error fetching subscription URL:", e);
+			toastRef.current?.show(
+				"Failed to open subscription page. Please try again later.",
+			);
 		}
 	};
 
-	const navigate = useNavigate();
-	const queryClient = useQueryClient();
+	const handleManageSubscription = async () => {
+		try {
+			const url = await queryClient.fetchQuery(
+				trpc.billing.billingPortalUrl.queryOptions(),
+			);
+			window.open(url, "_blank");
+		} catch (e) {
+			console.error("Error fetching billing portal URL:", e);
+			toastRef.current?.show(
+				"Failed to open billing portal. Please try again later.",
+			);
+		}
+	};
+
 	const handleLogout = async () => {
 		await authClient.signOut();
 		queryClient.clear();
@@ -54,6 +64,7 @@ function RouteComponent() {
 
 	return (
 		<Layout icons="account">
+			<Toast ref={toastRef} />
 			<div className="w-4xl max-w-6xl flex flex-col gap-4 items-start p-4">
 				<div className="text-xl font-bold">{session.name}</div>
 

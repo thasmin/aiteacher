@@ -1,21 +1,42 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, redirect } from "@tanstack/react-router";
+import { createServerFn, json } from "@tanstack/react-start";
 import { Suspense } from "react";
 import { z } from "zod";
 import Layout from "../components/Layout";
-import { flashcardsQueryOptions, titleQueryOptions } from "../lib/queries";
+import { getSession } from "../lib/auth";
+import getFlashcards from "../lib/openai/getFlashcards";
+import { useTRPC } from "../trpc/react";
 
 const qsSchema = z.object({ answerId: z.number() });
+
+export const loadFlashcards = createServerFn({ method: "GET" })
+	.validator((data: unknown) => z.object({ answerId: z.number() }).parse(data))
+	.handler(async ({ data: { answerId } }) => {
+		const session = await getSession();
+		if (!session) throw json({ error: "No session found" }, { status: 401 });
+		return getFlashcards(answerId);
+	});
+
+const flashcardsQueryOptions = (answerId: number) => ({
+	queryKey: ["flashcards", answerId],
+	queryFn: () => loadFlashcards({ data: { answerId } }),
+});
 
 export const Route = createFileRoute("/flashcards")({
 	component: RouteComponent,
 	validateSearch: (qs) => qsSchema.parse(qs),
 	loaderDeps: (opts) => opts.search,
-	loader: async ({ context: { queryClient, session }, deps: { answerId } }) => {
+	loader: async ({
+		context: { queryClient, session, trpc },
+		deps: { answerId },
+	}) => {
 		if (!session) throw redirect({ href: "/login" });
 		await Promise.all([
 			queryClient.ensureQueryData(
-				titleQueryOptions("aws-certified-cloud-practitioner"),
+				trpc.titles.bySlug.queryOptions({
+					slug: "aws-certified-cloud-practitioner",
+				}),
 			),
 			queryClient.ensureQueryData(flashcardsQueryOptions(answerId)),
 		]);
@@ -24,9 +45,11 @@ export const Route = createFileRoute("/flashcards")({
 });
 
 function RouteComponent() {
-	const { session } = Route.useLoaderData();
+	const trpc = useTRPC();
 	const titleQuery = useSuspenseQuery(
-		titleQueryOptions("aws-certified-cloud-practitioner"),
+		trpc.titles.bySlug.queryOptions({
+			slug: "aws-certified-cloud-practitioner",
+		}),
 	);
 	const { answerId } = Route.useSearch();
 	const flashcardsQuery = useSuspenseQuery(flashcardsQueryOptions(answerId));

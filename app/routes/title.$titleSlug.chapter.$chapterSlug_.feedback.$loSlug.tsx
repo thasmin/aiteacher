@@ -1,27 +1,9 @@
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Link, createFileRoute, redirect } from "@tanstack/react-router";
 import z from "zod";
 import Layout from "../components/Layout";
 import { ArrowIcon } from "../lib/icons";
-import { chapterQueryOptions } from "../lib/queries";
-import loadLOAnswers from "../lib/serverFns/loadLOAnswers";
-
-export const loAnswersQueryOptions = (
-	titleSlug: string,
-	chapterSlug: string,
-	loSlug: string,
-) => ({
-	queryKey: [
-		"title",
-		titleSlug,
-		"chapter",
-		chapterSlug,
-		"lo",
-		loSlug,
-		"answers",
-	],
-	queryFn: () => loadLOAnswers({ data: { titleSlug, chapterSlug, loSlug } }),
-});
+import { useTRPC } from "../trpc/react";
 
 export const Route = createFileRoute(
 	"/title/$titleSlug/chapter/$chapterSlug_/feedback/$loSlug",
@@ -33,14 +15,16 @@ export const Route = createFileRoute(
 		loSlug: z.string(),
 	}),
 	loader: async ({
-		context: { queryClient, session },
+		context: { queryClient, trpc, session },
 		params: { titleSlug, chapterSlug, loSlug },
 	}) => {
 		if (!session) throw redirect({ href: "/login" });
 		await Promise.all([
-			queryClient.ensureQueryData(chapterQueryOptions(titleSlug, chapterSlug)),
 			queryClient.ensureQueryData(
-				loAnswersQueryOptions(titleSlug, chapterSlug, loSlug),
+				trpc.chapters.bySlug.queryOptions({ titleSlug, chapterSlug }),
+			),
+			queryClient.ensureQueryData(
+				trpc.los.answers.queryOptions({ titleSlug, chapterSlug, loSlug }),
 			),
 		]);
 		return { session, titleSlug, chapterSlug };
@@ -48,12 +32,13 @@ export const Route = createFileRoute(
 });
 
 function RouteComponent() {
+	const trpc = useTRPC();
 	const { titleSlug, chapterSlug, loSlug } = Route.useParams();
-	const titleQuery = useSuspenseQuery(
-		chapterQueryOptions(titleSlug, chapterSlug),
+	const titleQuery = useQuery(
+		trpc.chapters.bySlug.queryOptions({ titleSlug, chapterSlug }),
 	);
-	const loQuery = useSuspenseQuery(
-		loAnswersQueryOptions(titleSlug, chapterSlug, loSlug),
+	const loQuery = useQuery(
+		trpc.los.answers.queryOptions({ titleSlug, chapterSlug, loSlug }),
 	);
 	if (!loQuery.data)
 		return (
@@ -65,11 +50,13 @@ function RouteComponent() {
 	return (
 		<Layout
 			title={
-				<div className="text-center">
-					Chapter {titleQuery.data.chapterNum}
-					<span className="inline-block w-2 md:w-4" />
-					<span className="font-semibold">{titleQuery.data.chapterName}</span>
-				</div>
+				titleQuery.data ? (
+					<div className="text-center">
+						Chapter {titleQuery.data.chapterNum}
+						<span className="inline-block w-2 md:w-4" />
+						<span className="font-semibold">{titleQuery.data.chapterName}</span>
+					</div>
+				) : undefined
 			}
 		>
 			<div className="relative rounded-4xl flex-1 bg-white pb-10">

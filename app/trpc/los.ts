@@ -1,0 +1,264 @@
+import { TRPCError } from "@trpc/server";
+import z from "zod";
+import db from "../lib/db/db";
+import createEvaluation from "../lib/openai/createEvaluation";
+import getAnswerFeedback from "../lib/openai/getAnswerFeedback";
+import getQuestions from "../lib/openai/getQuestion";
+import { authedProcedure } from "./common";
+import { createTRPCRouter } from "./init";
+
+export const losRouter = createTRPCRouter({
+	questions: authedProcedure
+		.input(
+			z.object({
+				titleSlug: z.string(),
+				chapterSlug: z.string(),
+				loSlug: z.string(),
+			}),
+		)
+		.query(
+			async ({
+				ctx: { session },
+				input: { titleSlug, chapterSlug, loSlug },
+			}) => {
+				const lo = await db
+					.selectFrom("learningObjectives as lo")
+					.leftJoin("latestEvaluations as l", "lo.id", "l.loId")
+					.innerJoin("chapters as c", "lo.chapterId", "c.id")
+					.innerJoin("titles as t", "c.titleId", "t.id")
+					.select([
+						"lo.id",
+						"lo.name",
+						"lo.description",
+						"l.lesson",
+						"c.name as chapterName",
+						"c.num as chapterNum",
+						"t.name as titleName",
+					])
+					.where("lo.slug", "=", loSlug)
+					.where("c.slug", "=", chapterSlug)
+					.where("t.slug", "=", titleSlug)
+					.executeTakeFirst();
+				if (!lo)
+					throw new TRPCError({
+						code: "NOT_FOUND",
+						message: "Learning Objective not found",
+					});
+				const evalSubquery = db
+					.selectFrom("evaluations")
+					.select(db.fn.max<number>("id").as("id"))
+					.where("loId", "=", lo.id)
+					.where("userId", "=", session.userId);
+				const data = await db
+					.selectFrom("questions as q")
+					.innerJoin("evaluations as e", (join) =>
+						join.onRef("q.evalId", "=", "e.id").on("e.id", "in", evalSubquery),
+					)
+					.select([
+						"q.id as questionId",
+						"q.text as questionText",
+						"q.type",
+						"q.options",
+						"q.correctOption",
+					])
+					.orderBy("q.type", "asc")
+					.orderBy("q.id")
+					.execute();
+				if (data.length > 0 && data[0].questionId) {
+					return {
+						lo,
+						questions: data.map((d) => ({
+							id: d.questionId ?? -1,
+							text: d.questionText,
+							type: d.type,
+							options: d.options,
+							correctOption: d.correctOption,
+						})),
+					};
+				}
+				return { lo, questions: await getQuestions(lo.id) };
+			},
+		),
+
+	answers: authedProcedure
+		.input(
+			z.object({
+				titleSlug: z.string(),
+				chapterSlug: z.string(),
+				loSlug: z.string(),
+			}),
+		)
+		.query(
+			async ({
+				ctx: { session },
+				input: { titleSlug, chapterSlug, loSlug },
+			}) => {
+				const evl = await db
+					.selectFrom("learningObjectives as lo")
+					.innerJoin("chapters as c", "lo.chapterId", "c.id")
+					.innerJoin("titles as t", "c.titleId", "t.id")
+					.innerJoin("evaluations as e", "lo.id", "e.loId")
+					.select([
+						"lo.id as loId",
+						"lo.name",
+						"lo.description",
+						"e.id as evalId",
+						"e.lesson",
+					])
+					.where("lo.slug", "=", loSlug)
+					.where("c.slug", "=", chapterSlug)
+					.where("t.slug", "=", titleSlug)
+					.where("e.userId", "=", session.userId)
+					.orderBy("e.id", "desc")
+					.limit(1)
+					.executeTakeFirst();
+				if (!evl)
+					throw new TRPCError({
+						code: "NOT_FOUND",
+						message: "Evaluation not found",
+					});
+
+				const qData = await db
+					.selectFrom("evaluations as e")
+					.innerJoin("questions as q", "e.id", "q.evalId")
+					.innerJoin("answers as a", "q.id", "a.questionId")
+					.select([
+						"q.id as questionId",
+						"q.text as questionText",
+						"q.type",
+						"q.options",
+						"q.correctOption",
+						"a.id as answerId",
+						"a.answerText",
+						"a.selectedOption",
+						"a.isCorrect",
+						"a.score",
+						"a.feedback",
+					])
+					.where("e.id", "=", evl.evalId)
+					.where("e.userId", "=", session.userId)
+					.orderBy("q.id", "asc")
+					.execute();
+
+				const lo = {
+					id: evl.loId,
+					name: evl.name,
+					description: evl.description,
+					lesson: evl.lesson,
+				};
+
+				const questions = qData.map((d) => ({
+					id: d.questionId ?? -1,
+					text: d.questionText,
+					type: d.type,
+					options: d.options,
+					correctOption: d.correctOption,
+					answerId: d.answerId,
+					answerText:
+						d.type === "short_answer"
+							? d.answerText
+							: (d.options?.[d.selectedOption ?? 0] ?? ""),
+					selectedOption: d.selectedOption,
+					isCorrect: d.isCorrect,
+					score: d.score,
+					feedback: d.feedback,
+				}));
+
+				return { questions, lo };
+			},
+		),
+
+	answerQuestions: authedProcedure
+		.input(
+			z.array(
+				z.object({
+					questionId: z.number(),
+					answer: z.string().nonempty(),
+				}),
+			),
+		)
+		.mutation(async ({ ctx: { session }, input: answers }) => {
+			const evalIds = await db
+				.selectFrom("questions as q")
+				.select("q.evalId")
+				.distinct()
+				.where(
+					"q.id",
+					"in",
+					answers.map((a) => a.questionId),
+				)
+				.execute();
+			if (evalIds.length !== 1)
+				throw new TRPCError({
+					code: "BAD_REQUEST",
+					message: "All questions must be part of the same evaluation",
+				});
+
+			const evalId = evalIds[0].evalId;
+			const answerIds = await Promise.all(
+				answers.map(async (answer) => {
+					const question = await db
+						.selectFrom("questions")
+						.select(["type", "correctOption"])
+						.where("id", "=", answer.questionId)
+						.executeTakeFirst();
+					if (!question)
+						throw new TRPCError({
+							code: "NOT_FOUND",
+							message: `Question with ID ${answer.questionId} not found`,
+						});
+
+					let isCorrect: boolean | null = null;
+					if (
+						question.type === "multiple_choice" &&
+						answer.answer !== undefined
+					)
+						isCorrect = +answer.answer === question.correctOption;
+
+					await db
+						.deleteFrom("answers")
+						.where("questionId", "=", answer.questionId)
+						.execute();
+					const id = db
+						.insertInto("answers")
+						.values({
+							questionId: answer.questionId,
+							userId: session.userId,
+							answerText:
+								question.type === "short_answer" ? answer.answer : null,
+							selectedOption:
+								question.type === "multiple_choice" ? +answer.answer : null,
+							isCorrect,
+						})
+						.returning("id")
+						.executeTakeFirst()
+						.then((r) => r?.id);
+					if (!id)
+						throw new TRPCError({
+							code: "INTERNAL_SERVER_ERROR",
+							message: "Failed to insert answer",
+						});
+					return id;
+				}),
+			);
+
+			try {
+				await Promise.all(answerIds.map(getAnswerFeedback));
+			} catch (error) {
+				console.error("Error getting answer feedback:", error);
+				throw new TRPCError({
+					code: "INTERNAL_SERVER_ERROR",
+					message: "Failed to get answer feedback",
+				});
+			}
+			try {
+				await createEvaluation(session, evalId);
+			} catch (error) {
+				console.error("Error creating evaluation:", error);
+				throw new TRPCError({
+					code: "INTERNAL_SERVER_ERROR",
+					message: "Failed to create evaluation",
+				});
+			}
+		}),
+});

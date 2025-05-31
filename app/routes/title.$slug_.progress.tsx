@@ -8,7 +8,7 @@ import {
 import { useState } from "react";
 import Layout from "../components/Layout";
 import Paywall from "../components/Paywall";
-import { progressQueryOptions } from "../lib/queries";
+import { useTRPC } from "../trpc/react";
 
 interface LOLinkProps {
 	titleSlug: string;
@@ -46,17 +46,23 @@ const LOLink: React.FC<React.PropsWithChildren<LOLinkProps>> = ({
 
 export const Route = createFileRoute("/title/$slug_/progress")({
 	component: RouteComponent,
-	loader: async ({ context: { queryClient, session }, params: { slug } }) => {
+	loader: async ({
+		context: { queryClient, session, trpc },
+		params: { slug },
+	}) => {
 		if (!session) throw redirect({ href: "/login" });
-		await queryClient.ensureQueryData(progressQueryOptions(slug));
+		await queryClient.ensureQueryData(
+			trpc.titles.progress.queryOptions({ slug }),
+		);
 	},
 });
 
 function RouteComponent() {
+	const trpc = useTRPC();
 	const [showPaywall, setShowPaywall] = useState(false);
 
 	const { slug } = Route.useParams();
-	const query = useQuery(progressQueryOptions(slug));
+	const query = useQuery(trpc.titles.progress.queryOptions({ slug }));
 
 	if (query.isLoading)
 		return (
@@ -73,7 +79,6 @@ function RouteComponent() {
 			</Layout>
 		);
 	}
-	if (data.status === "no-session") return <Navigate to="/login" />;
 	if (data.status === "no-chapter")
 		return <Navigate to="/title/$slug" params={{ slug }} />;
 

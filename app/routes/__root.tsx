@@ -8,44 +8,48 @@ import {
 	createRootRouteWithContext,
 } from "@tanstack/react-router";
 import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
+import type { TRPCOptionsProxy } from "@trpc/tanstack-react-query";
 import type { ReactNode } from "react";
 import { DefaultCatchBoundary } from "../components/DefaultCatchBoundary";
 import { NotFound } from "../components/NotFound";
-import { loadSession } from "../lib/authClient";
 // @ts-ignore
 import appCss from "../lib/global.css?url";
+import type { TRPCRouter } from "../trpc/router";
 
-export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
-	{
-		head: () => ({
-			meta: [
-				{ charSet: "utf-8" },
-				{ name: "viewport", content: "width=device-width, initial-scale=1" },
-				{ title: "AI Teacher" },
-			],
-			links: [{ rel: "stylesheet", href: appCss }],
-			scripts: [{ src: "https://unpkg.com/boxicons@2.1.4/dist/boxicons.js" }],
-		}),
-		beforeLoad: async ({ context: { queryClient } }) => {
-			const session = await loadSession();
-			await queryClient.ensureQueryData({
-				queryKey: ["session"],
-				queryFn: () => session,
-				staleTime: 1000 * 60 * 60 * 24, // better-auth session is 7 days
-			});
-			return { session };
-		},
-		errorComponent: (props) => {
-			return (
-				<RootDocument>
-					<DefaultCatchBoundary {...props} />
-				</RootDocument>
-			);
-		},
-		notFoundComponent: () => <NotFound />,
-		component: RootComponent,
+export const Route = createRootRouteWithContext<{
+	queryClient: QueryClient;
+	trpc: TRPCOptionsProxy<TRPCRouter>;
+}>()({
+	head: () => ({
+		meta: [
+			{ charSet: "utf-8" },
+			{ name: "viewport", content: "width=device-width, initial-scale=1" },
+			{ title: "AI Teacher" },
+		],
+		links: [{ rel: "stylesheet", href: appCss }],
+		scripts: [{ src: "https://unpkg.com/boxicons@2.1.4/dist/boxicons.js" }],
+	}),
+	beforeLoad: async ({ context: { queryClient, trpc } }) => {
+		const session = await queryClient.fetchQuery(
+			trpc.session.getSession.queryOptions(),
+		);
+		await queryClient.ensureQueryData({
+			queryKey: ["session"],
+			queryFn: () => session,
+			staleTime: 1000 * 60 * 60 * 24, // better-auth session is 7 days
+		});
+		return { session };
 	},
-);
+	errorComponent: (props) => {
+		return (
+			<RootDocument>
+				<DefaultCatchBoundary {...props} />
+			</RootDocument>
+		);
+	},
+	notFoundComponent: () => <NotFound />,
+	component: RootComponent,
+});
 
 function RootComponent() {
 	return (

@@ -1,18 +1,9 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { createServerFn, useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
-import { z } from "zod";
 import { ArrowIcon } from "../lib/icons";
-import createChapterAssessment from "../lib/openai/generateChapterAssessment";
-import { chapterQueryOptions, progressQueryOptions } from "../lib/queries";
+import { useTRPC } from "../trpc/react";
 import GradingModal from "./GradingModal";
-
-const gradeAnswerFn = createServerFn({ method: "POST" })
-	.validator(z.object({ chapterId: z.number(), answer: z.string() }))
-	.handler(async ({ data: { chapterId, answer } }) => {
-		await createChapterAssessment(chapterId, answer);
-	});
 
 interface Props {
 	chapter: {
@@ -25,31 +16,35 @@ interface Props {
 	};
 }
 const AssessmentLayout: React.FC<Props> = ({ chapter }) => {
+	const trpc = useTRPC();
 	const [answer, setAnswer] = useState("");
 
 	const [showGradingModal, setShowGradingModal] = useState(false);
 	const navigate = useNavigate();
 	const queryClient = useQueryClient();
-	const gradeAnswer = useMutation({
-		mutationFn: useServerFn(gradeAnswerFn),
-		onSuccess: () => {
-			if (!chapter) return;
-			queryClient.refetchQueries(
-				chapterQueryOptions(chapter.titleSlug, chapter.chapterSlug),
-			);
-			queryClient.refetchQueries(progressQueryOptions(chapter.titleSlug));
-			navigate({
-				to: "/title/$slug/progress",
-				params: { slug: chapter.titleSlug },
-			});
-		},
-	});
-	const handleCheckAnswer = () => {
-		setShowGradingModal(true);
-		gradeAnswer.mutate({
-			data: { chapterId: chapter.chapterId, answer },
-		});
-	};
+	const gradeAnswer = useMutation(
+		trpc.chapters.gradeAssessment.mutationOptions({
+			onMutate: () => setShowGradingModal(true),
+			onSuccess: () => {
+				if (!chapter) return;
+				queryClient.refetchQueries(
+					trpc.chapters.bySlug.queryOptions({
+						titleSlug: chapter.titleSlug,
+						chapterSlug: chapter.chapterSlug,
+					}),
+				);
+				queryClient.refetchQueries(
+					trpc.titles.progress.queryOptions({ slug: chapter.titleSlug }),
+				);
+				navigate({
+					to: "/title/$slug/progress",
+					params: { slug: chapter.titleSlug },
+				});
+			},
+		}),
+	);
+	const handleCheckAnswer = () =>
+		gradeAnswer.mutate({ chapterId: chapter.chapterId, answer });
 
 	return (
 		<div className="rounded-4xl bg-white flex flex-col p-20 pt-5 gap-6 relative">

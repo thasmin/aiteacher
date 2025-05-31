@@ -1,4 +1,3 @@
-import { getSession } from "../auth";
 import db from "../db/db";
 import { latitude } from "./common";
 
@@ -12,11 +11,10 @@ interface LLMResponse {
 }
 
 export default async function createChapterAssessment(
+	session: { userId: string },
 	chapterId: number,
 	answer: string,
 ) {
-	const session = await getSession();
-	if (!session) throw new Error("createChapterAssessment: No session found");
 	const chapters = await db
 		.selectFrom("chapters as c")
 		.innerJoin("titles as t", "c.titleId", "t.id")

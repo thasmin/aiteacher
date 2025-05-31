@@ -139,7 +139,9 @@ const toUser = async (
 		id: session.session.id,
 		userId: session.user.id,
 		name: session.user.name,
-		isSubscribed: await isUserSubscribed(session.user.id),
+		isSubscribed: await isUserSubscribed(session.user.id).then(
+			(u) => u.isSubscribed,
+		),
 		stripeCustomerId: session.user.stripe_customer_id,
 		role: session.user.role,
 		titleId: session.session.title_id ?? undefined,

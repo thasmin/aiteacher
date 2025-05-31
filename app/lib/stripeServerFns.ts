@@ -7,21 +7,11 @@ import {
 	hasUserPurchasedTitle,
 } from "./db/titlePurchase";
 import {
-	getStripeClient,
-	getSubscriptionUrl,
 	getTitleCheckoutUrl,
 	getTitlePriceInfo,
 	isUserSubscribed,
 	syncUserSubscriptions,
 } from "./stripe";
-
-export const loadSubscriptionUrl = createServerFn({ method: "GET" }).handler(
-	async () => {
-		const user = await getSession();
-		if (!user) return null;
-		return getSubscriptionUrl(user.id);
-	},
-);
 
 export const loadUserSubscriptionDetails = createServerFn({
 	method: "GET",
@@ -51,31 +41,6 @@ export const syncSubscription = createServerFn({ method: "POST" }).handler(
 		}
 	},
 );
-
-export const createBillingPortalUrl = createServerFn({
-	method: "POST",
-}).handler(async () => {
-	const user = await getSession();
-	if (!user) return { success: false, error: "User not authenticated" };
-	if (!user.stripeCustomerId)
-		return { success: false, error: "No Stripe customer ID found" };
-
-	try {
-		const stripe = getStripeClient();
-		if (!stripe) throw new Error("Stripe client initialization failed");
-		const session = await stripe.billingPortal.sessions.create({
-			customer: user.stripeCustomerId,
-			return_url: process.env.WEBSITE_URL,
-		});
-		return { success: true, url: session.url };
-	} catch (error) {
-		console.error("Error creating billing portal URL:", error);
-		return {
-			success: false,
-			error: error instanceof Error ? error.message : "Unknown error occurred",
-		};
-	}
-});
 
 export const checkTitlePurchase = createServerFn({ method: "GET" })
 	.validator(z.object({ titleId: z.number() }))
@@ -177,6 +142,6 @@ export const isSubscribed = createServerFn({ method: "GET" }).handler(
 	async () => {
 		const session = await getSession();
 		if (!session) return false;
-		return isUserSubscribed(session.userId);
+		return isUserSubscribed(session.userId).then((u) => u.isSubscribed);
 	},
 );

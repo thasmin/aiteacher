@@ -1,77 +1,17 @@
-import {
-	useMutation,
-	useQueryClient,
-	useSuspenseQuery,
-} from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { createServerFn, useServerFn } from "@tanstack/react-start";
+import { useServerFn } from "@tanstack/react-start";
 import clsx from "clsx";
 import { useEffect, useState } from "react";
 import { z } from "zod";
 import Folder from "../components/Folder";
 import Layout from "../components/Layout";
-import db from "../lib/db/db";
 import {
 	checkTitlePurchase,
 	createTitleCheckoutUrl,
 	getTitlePurchaseDetails,
 } from "../lib/stripeServerFns";
-
-interface Title {
-	id: number;
-	slug: string;
-	name: string;
-	chapters: { id: number; name: string; num: number }[];
-	purchaseStatus?: {
-		purchased: boolean;
-		subscription: boolean;
-		price?: number;
-		currency?: string;
-	};
-}
-
-const loadTitlesAndChapters = createServerFn({ method: "GET" }).handler(
-	async () => {
-		const chapters = await db
-			.selectFrom("titles as t")
-			.innerJoin("chapters as c", "t.id", "c.titleId")
-			.select([
-				"t.id",
-				"t.slug",
-				"t.name",
-				"c.id as chapterId",
-				"c.name as chapterName",
-				"c.num as chapterNum",
-			])
-			.orderBy("t.name")
-			.orderBy("c.num")
-			.execute();
-		return chapters.reduce((acc, c) => {
-			const chapter = {
-				id: c.chapterId,
-				name: c.chapterName,
-				num: c.chapterNum,
-			};
-			const title = acc.find((title) => title.id === c.id);
-			if (!title) {
-				acc.push({
-					id: c.id,
-					slug: c.slug,
-					name: c.name,
-					chapters: [chapter],
-				});
-			} else {
-				title.chapters.push(chapter);
-			}
-			return acc;
-		}, [] as Title[]);
-	},
-);
-
-const titleQueryOptions = () => ({
-	queryKey: ["titles", "chapters"],
-	queryFn: () => loadTitlesAndChapters(),
-});
+import { useTRPC } from "../trpc/react";
 
 export const Route = createFileRoute("/titles")({
 	component: RouteComponent,
@@ -82,16 +22,19 @@ export const Route = createFileRoute("/titles")({
 			.optional()
 			.transform((val) => (val ? Number.parseInt(val, 10) : undefined)),
 	}),
-	loader: async ({ context: { queryClient, session } }) => {
-		await queryClient.ensureQueryData(titleQueryOptions());
+	loader: async ({ context: { queryClient, session, trpc } }) => {
+		await queryClient.ensureQueryData(
+			trpc.titles.listWithChapters.queryOptions(),
+		);
 		return { session };
 	},
 });
 
 function RouteComponent() {
-	const { session } = Route.useLoaderData();
+	const trpc = useTRPC();
+	const titlesQuery = useQuery(trpc.titles.listWithChapters.queryOptions());
+
 	const search = Route.useSearch();
-	const titlesQuery = useSuspenseQuery(titleQueryOptions());
 	const checkPurchaseServerFn = useServerFn(checkTitlePurchase);
 	const getTitlePurchaseDetailsServerFn = useServerFn(getTitlePurchaseDetails);
 	const createTitleCheckoutUrlServerFn = useServerFn(createTitleCheckoutUrl);
@@ -148,7 +91,10 @@ function RouteComponent() {
 	return (
 		<Layout title="Available Courses" icons="titles">
 			<div className="w-dvw lg:w-4xl flex flex-wrap gap-4 mb-10">
-				{titlesQuery.data.map((title) => (
+				{titlesQuery.isLoading && (
+					<div className="w-full text-center text-gray-500">Loading...</div>
+				)}
+				{titlesQuery.data?.map((title) => (
 					<Link
 						to="/title/$slug"
 						params={{ slug: title.slug }}

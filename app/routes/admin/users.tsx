@@ -2,11 +2,26 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { createServerFn, json } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
+import z from "zod";
 import Layout from "../../components/Layout";
 import { getSession } from "../../lib/auth";
-import { loadSession } from "../../lib/authClient";
 import db from "../../lib/db/db";
-import { updateUserRole } from "../../lib/serverFns";
+
+export const updateUserRole = createServerFn({ method: "POST" })
+	.validator(
+		z.object({ userId: z.string(), role: z.enum(["student", "admin"]) }),
+	)
+	.handler(async ({ data: { userId, role } }) => {
+		const currentUser = await getSession();
+		if (!currentUser || currentUser.role !== "admin")
+			throw json({ message: "Unauthorized" }, { status: 403 });
+		await db
+			.updateTable("users")
+			.set({ role })
+			.where("id", "=", userId)
+			.execute();
+		return { success: true };
+	});
 
 const BoxIcon: React.FC<{ name: string }> = ({ name }) => {
 	// @ts-ignore
@@ -28,6 +43,9 @@ export const loadAllUsers = createServerFn({ method: "GET" }).handler(
 
 export const Route = createFileRoute("/admin/users")({
 	component: AdminUsersPage,
+	loader: async ({ context: { session } }) => {
+		return { session };
+	},
 });
 
 interface User {
@@ -44,11 +62,7 @@ function AdminUsersPage() {
 		"student",
 	);
 
-	const { data: userData } = useQuery({
-		queryKey: ["user"],
-		queryFn: loadSession,
-	});
-
+	const userData = Route.useLoaderData().session;
 	const { data: users, refetch } = useQuery({
 		queryKey: ["admin", "users"],
 		queryFn: loadAllUsers,

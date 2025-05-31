@@ -1,12 +1,5 @@
-import { loadSession } from "../authClient";
 import db from "../db/db";
 import { latitude } from "./common";
-
-export default async function createEvaluationWithSession(evalId: number) {
-	const session = await loadSession();
-	if (!session) throw new Error("createEvaluation: No session found");
-	return createEvaluation({ userId: session.userId }, evalId);
-}
 
 interface QuestionData {
 	questionId: number;
@@ -23,7 +16,7 @@ interface Response {
 	lesson: string;
 }
 
-export async function createEvaluation(
+export default async function createEvaluation(
 	session: { userId: string },
 	evalId: number,
 ) {

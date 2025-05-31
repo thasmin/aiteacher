@@ -7,7 +7,7 @@ import { z } from "zod";
 import Layout from "../../components/Layout";
 import { loadSession } from "../../lib/authClient";
 import db from "../../lib/db/db";
-import { createEvaluation } from "../../lib/openai/createEvaluation";
+import createEvaluation from "../../lib/openai/createEvaluation";
 
 interface EvalData {
 	id: number;
