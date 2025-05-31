@@ -2,17 +2,18 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import clsx from "clsx";
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { z } from "zod";
 import Folder from "../components/Folder";
 import Layout from "../components/Layout";
 import Paywall from "../components/Paywall";
 import TitlePopupContent from "../components/TitlePopupContent";
-import { scoreToGrade } from "../lib/clientUtils";
+import { scoreBG } from "../lib/clientUtils";
 import { useTRPC } from "../trpc/react";
 
 export const Route = createFileRoute("/title/$slug")({
 	component: RouteComponent,
+	validateSearch: z.object({ chapter: z.string().optional() }),
 	params: z.object({ slug: z.string() }),
 	loader: async ({ context: { queryClient, trpc, session }, params }) => {
 		if (!session) throw redirect({ href: "/login" });
@@ -29,31 +30,48 @@ export const Route = createFileRoute("/title/$slug")({
 });
 
 function RouteComponent() {
-	const params = Route.useParams();
+	const { slug } = Route.useParams();
 	const { session } = Route.useLoaderData();
 	const trpc = useTRPC();
-	const titleQuery = useQuery(
-		trpc.titles.bySlug.queryOptions({ slug: params.slug }),
-	);
+	const titleQuery = useQuery(trpc.titles.bySlug.queryOptions({ slug }));
 	const assessmentsQuery = useQuery(
-		trpc.titles.assessments.queryOptions({ slug: params.slug }),
+		trpc.titles.assessments.queryOptions({ slug }),
 	);
 
 	const [showPaywall, setShowPaywall] = useState(false);
 
-	const [selectedChapterId, setSelectedChapterId] = useState<number>(-1);
+	const [selectedChapterSlug, setSelectedChapterSlug] = useState("");
 	const [chapterRect, setChapterRect] = useState<DOMRect | null>(null);
-	const handleSelectChapter = (chapterId: number) => {
-		setSelectedChapterId(chapterId);
-		const el = document.getElementById(`chapter-${chapterId}`);
+	const handleSelectChapter = useCallback((chapterSlug: string) => {
+		setSelectedChapterSlug(chapterSlug);
+		const el = document.getElementById(`chapter-${chapterSlug}`);
 		if (!el) return;
 		setChapterRect(el.getBoundingClientRect());
-	};
+	}, []);
+
+	const navigate = Route.useNavigate();
+	const { chapter: startChapterSlug } = Route.useSearch();
+	useEffect(() => {
+		if (!startChapterSlug || selectedChapterSlug !== "") return;
+		handleSelectChapter(startChapterSlug);
+		navigate({
+			to: "/title/$slug",
+			params: { slug },
+			search: {},
+			replace: true,
+		});
+	}, [
+		slug,
+		navigate,
+		startChapterSlug,
+		handleSelectChapter,
+		selectedChapterSlug,
+	]);
 
 	if (!session) return null;
 
 	return (
-		<Layout title={titleQuery.data?.name}>
+		<Layout title={titleQuery.data?.name} icons="titles" backTo="/titles">
 			<div className="flex flex-wrap gap-5 md:gap-7 isolate justify-center md:justify-start">
 				<Folder
 					className="z-10"
@@ -64,9 +82,10 @@ function RouteComponent() {
 				{assessmentsQuery.data?.map((chapter, index) => (
 					<Dialog.Root
 						key={chapter.id}
+						open={selectedChapterSlug === chapter.slug}
 						onOpenChange={(open) => {
 							if (!open) {
-								setSelectedChapterId(-1);
+								setSelectedChapterSlug("");
 								setChapterRect(null);
 							}
 						}}
@@ -74,14 +93,14 @@ function RouteComponent() {
 						<Dialog.Trigger asChild>
 							<button
 								type="button"
-								onClick={() => handleSelectChapter(chapter.id)}
-								id={`chapter-${chapter.id}`}
+								onClick={() => handleSelectChapter(chapter.slug)}
+								id={`chapter-${chapter.slug}`}
 								style={{ viewTransitionName: `chapter-${index}` }}
 								className={clsx(
 									"w-[160px] md:w-[200px] h-[240px] md:h-[300px]",
 									"px-3 md:px-6 py-5 md:py-10",
 									"text-left bg-white rounded-[2rem] flex flex-col gap-2 relative transition-all",
-									{ "opacity-0": selectedChapterId === chapter.id },
+									{ "opacity-0": selectedChapterSlug === chapter.slug },
 								)}
 							>
 								{!chapter.hasAccess && (
@@ -98,8 +117,13 @@ function RouteComponent() {
 									</div>
 								)}
 								{chapter.hasAccess && chapter.score && (
-									<div className="absolute top-2 right-2 w-11 h-11 rounded-full text-2xl bg-[#EEFFCB] flex items-center justify-center">
-										{scoreToGrade(+chapter.score)}
+									<div
+										className={clsx(
+											scoreBG(chapter.score),
+											"absolute top-2 right-2 w-11 h-11 rounded-full text-2xl flex items-center justify-center",
+										)}
+									>
+										{(chapter.score / 10).toFixed(0)}
 									</div>
 								)}
 								<div className="text-xs">Chapter {index + 1}</div>

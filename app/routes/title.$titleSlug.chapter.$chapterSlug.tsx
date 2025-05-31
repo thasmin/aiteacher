@@ -64,7 +64,7 @@ function RouteComponent() {
 					<p>You do not have access to this chapter.</p>
 					<p>
 						Please{" "}
-						<Link to="/title/$slug" params={{ slug: titleSlug }}>
+						<Link to="/title/$slug/progress" params={{ slug: titleSlug }}>
 							go back
 						</Link>{" "}
 						and try again.
@@ -90,7 +90,7 @@ function RouteComponent() {
 						<p>You've already learned everything in this chapter</p>
 						<p>
 							Please{" "}
-							<Link to="/title/$slug" params={{ slug: titleSlug }}>
+							<Link to="/title/$slug/progress" params={{ slug: titleSlug }}>
 								go back
 							</Link>{" "}
 							and choose another chapter to study.

@@ -34,7 +34,7 @@ export const Route = createRootRouteWithContext<{
 			trpc.session.getSession.queryOptions(),
 		);
 		await queryClient.ensureQueryData({
-			queryKey: ["session"],
+			queryKey: trpc.session.getSession.queryKey(),
 			queryFn: () => session,
 			staleTime: 1000 * 60 * 60 * 24, // better-auth session is 7 days
 		});

@@ -19,6 +19,9 @@
 	"linter": {
 		"enabled": true,
 		"rules": {
+			"a11y": {
+				"noSvgWithoutTitle": "off"
+			},
 			"correctness": {
 				"noUnusedImports": "error"
 			},

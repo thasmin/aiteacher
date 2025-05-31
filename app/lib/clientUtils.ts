@@ -13,3 +13,9 @@ export const scoreToGrade = (score: number | null) => {
 	if (score >= 60) return "D";
 	return "F";
 };
+
+export const scoreBG = (score: number | null) => {
+	if (!score) return "";
+	if (score >= 90) return "bg-[#EEFFCB]";
+	return "bg-[#FFE8E8]";
+};

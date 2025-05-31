@@ -1,10 +1,11 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { Link } from "@tanstack/react-router";
+import clsx from "clsx";
 import { AnimatePresence, motion } from "framer-motion";
 import type { SqlBool } from "kysely";
 import type React from "react";
 import { useEffect, useState } from "react";
-import { scoreToGrade } from "../lib/clientUtils";
+import { scoreBG } from "../lib/clientUtils";
 import { ArrowIcon, CheckIcon, LockIcon, NoCheckIcon } from "../lib/icons";
 
 const useIsMobile = () => {
@@ -183,8 +184,13 @@ const TitlePopupContent: React.FC<Props> = ({
 				>
 					<div style={{ width: cardWidth }} className="max-w-full">
 						{chapter.score && (
-							<div className="absolute top-2 right-2 w-20 h-20 rounded-full text-4xl bg-[#EEFFCB] flex items-center justify-center">
-								{scoreToGrade(+chapter.score)}
+							<div
+								className={clsx(
+									scoreBG(chapter.score),
+									"absolute top-2 right-2 w-20 h-20 rounded-full text-4xl flex items-center justify-center",
+								)}
+							>
+								{(chapter.score / 10).toFixed(0)}
 							</div>
 						)}
 						<div className="text">Chapter {chapter.num}</div>

@@ -5,9 +5,11 @@ import {
 	createFileRoute,
 	redirect,
 } from "@tanstack/react-router";
+import clsx from "clsx";
 import { useState } from "react";
 import Layout from "../components/Layout";
 import Paywall from "../components/Paywall";
+import { scoreBG } from "../lib/clientUtils";
 import { useTRPC } from "../trpc/react";
 
 interface LOLinkProps {
@@ -96,7 +98,12 @@ function RouteComponent() {
 							Complete!
 						</div>
 						<div className="flex items-center mb-4">
-							<div className="bg-[#EEFFCB] text-black font-bold rounded-full w-16 h-16 flex items-center justify-center text-2xl mr-4">
+							<div
+								className={clsx(
+									scoreBG(data.common.lastScore),
+									"text-black font-bold rounded-full w-16 h-16 flex items-center justify-center text-2xl mr-4",
+								)}
+							>
 								{data.common.lastScore}
 							</div>
 							<div className="text-lg">
@@ -121,7 +128,12 @@ function RouteComponent() {
 								>
 									<div className="mr-3">
 										{lo.score && lo.score >= 90 ? (
-											<div className="bg-[#EEFFCB] rounded-full w-10 h-10 flex items-center justify-center">
+											<div
+												className={clsx(
+													scoreBG(lo.score),
+													"rounded-full w-10 h-10 flex items-center justify-center",
+												)}
+											>
 												<svg
 													width="18"
 													height="17"
@@ -139,8 +151,13 @@ function RouteComponent() {
 												</svg>
 											</div>
 										) : lo.score ? (
-											<div className="bg-[#FFE8E8] rounded-full w-10 h-10 flex items-center justify-center text-lg font-medium">
-												{lo.score}
+											<div
+												className={clsx(
+													scoreBG(lo.score),
+													"rounded-full w-10 h-10 flex items-center justify-center text-lg font-medium",
+												)}
+											>
+												{(lo.score / 10).toFixed(0)}
 											</div>
 										) : (
 											<div className="bg-[#F1F1F1] rounded-full w-10 h-10 flex items-center justify-center">

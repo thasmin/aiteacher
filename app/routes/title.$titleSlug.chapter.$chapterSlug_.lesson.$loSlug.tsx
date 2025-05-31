@@ -110,18 +110,12 @@ function RouteComponent() {
 
 	const handlePrevCard = () => {
 		setCurrentCardIndex((prev) => Math.max(0, prev - 1));
-		document.querySelector("#content")?.scrollIntoView({
-			behavior: "smooth",
-			block: "start",
-		});
+		window.scrollTo({ top: 0, behavior: "smooth" });
 	};
 
 	const handleNextCard = () => {
 		setCurrentCardIndex((prev) => Math.min(totalCards - 1, prev + 1));
-		document.querySelector("#content")?.scrollIntoView({
-			behavior: "smooth",
-			block: "start",
-		});
+		window.scrollTo({ top: 0, behavior: "smooth" });
 	};
 
 	if (!lo || !questions)
