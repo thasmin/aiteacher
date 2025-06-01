@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, createFileRoute, redirect } from "@tanstack/react-router";
 import z from "zod";
 import Layout from "../../components/Layout";
+import LoadingModal from "../../components/LoadingModal";
 import { ArrowIcon } from "../../lib/icons";
 import { useTRPC } from "../../trpc/react";
 
@@ -53,7 +54,7 @@ function RouteComponent() {
 	if (!loQuery.data)
 		return (
 			<Layout>
-				<div className="animate-spin">loading...</div>
+				<LoadingModal show={true} />
 			</Layout>
 		);
 

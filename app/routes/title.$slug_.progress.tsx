@@ -8,6 +8,7 @@ import {
 import clsx from "clsx";
 import { useState } from "react";
 import Layout from "../components/Layout";
+import LoadingModal from "../components/LoadingModal";
 import Paywall from "../components/Paywall";
 import { scoreBG } from "../lib/clientUtils";
 import { useTRPC } from "../trpc/react";
@@ -71,7 +72,7 @@ function RouteComponent() {
 	if (query.isLoading)
 		return (
 			<Layout>
-				<div className="animate-spin">loading...</div>
+				<LoadingModal show={true} />
 			</Layout>
 		);
 

@@ -8,6 +8,7 @@ import {
 import { z } from "zod";
 import AssessmentLayout from "../../components/AssessmentLayout";
 import Layout from "../../components/Layout";
+import LoadingModal from "../../components/LoadingModal";
 import { useTRPC } from "../../trpc/react";
 
 export const Route = createFileRoute(
@@ -52,7 +53,7 @@ function RouteComponent() {
 	if (!chapter)
 		return (
 			<Layout>
-				<div className="animate-spin">loading...</div>
+				<LoadingModal show={true} />
 			</Layout>
 		);
 
