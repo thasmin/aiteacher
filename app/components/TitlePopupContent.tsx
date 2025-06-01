@@ -20,6 +20,7 @@ const useIsMobile = () => {
 };
 
 interface Props {
+	hasSession: boolean;
 	chapter: {
 		id: number;
 		num: number;
@@ -40,6 +41,7 @@ interface Props {
 	onShowPaywall: () => void;
 }
 const TitlePopupContent: React.FC<Props> = ({
+	hasSession,
 	chapter,
 	sourceRect,
 	onShowPaywall,
@@ -161,7 +163,18 @@ const TitlePopupContent: React.FC<Props> = ({
 								<ArrowIcon />
 							</Link>
 						)}
-						{!chapter.hasAccess && (
+						{!hasSession && (
+							<Link
+								className="absolute -bottom-5 left-0 right-0 py-1 mx-15 text-white bg-black rounded-full text-center text-xl flex gap-2 items-center justify-center"
+								to={"/login"}
+								search={{
+									back: `/title/${chapter.titleSlug}/chapter/${chapter.slug}`,
+								}}
+							>
+								Login
+							</Link>
+						)}
+						{hasSession && !chapter.hasAccess && (
 							<Dialog.Close
 								type="button"
 								onClick={onShowPaywall}
@@ -180,7 +193,6 @@ const TitlePopupContent: React.FC<Props> = ({
 					className="fixed bg-white pointer-events-none z-30 px-10 py-10 overflow-hidden"
 					initial={card.initial}
 					animate={card.animate}
-					id="tmp"
 				>
 					<div style={{ width: cardWidth }} className="max-w-full">
 						{chapter.score && (

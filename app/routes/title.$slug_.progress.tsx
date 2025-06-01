@@ -51,8 +51,10 @@ export const Route = createFileRoute("/title/$slug_/progress")({
 	loader: async ({
 		context: { queryClient, session, trpc },
 		params: { slug },
+		location,
 	}) => {
-		if (!session) throw redirect({ href: "/login" });
+		if (!session)
+			throw redirect({ to: "/login", search: { back: location.pathname } });
 		await queryClient.ensureQueryData(
 			trpc.titles.progress.queryOptions({ slug }),
 		);

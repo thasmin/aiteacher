@@ -14,8 +14,9 @@ import { useTRPC } from "../trpc/react";
 
 export const Route = createFileRoute("/account")({
 	component: RouteComponent,
-	loader: async ({ context: { session } }) => {
-		if (!session) throw redirect({ href: "/login" });
+	loader: async ({ context: { session }, location }) => {
+		if (!session)
+			throw redirect({ to: "/login", search: { back: location.pathname } });
 		return { session };
 	},
 });
@@ -27,7 +28,7 @@ function RouteComponent() {
 	const navigate = useNavigate();
 
 	const { session } = Route.useLoaderData();
-	if (!session) return <Navigate to="/login" />;
+	if (!session) return <Navigate to="/login" search={{ back: Route.path }} />;
 
 	const handleSubscribe = async () => {
 		try {

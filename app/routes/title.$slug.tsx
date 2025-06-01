@@ -1,6 +1,6 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute, redirect } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import clsx from "clsx";
 import { useCallback, useEffect, useState } from "react";
 import { z } from "zod";
@@ -16,7 +16,6 @@ export const Route = createFileRoute("/title/$slug")({
 	validateSearch: z.object({ chapter: z.string().optional() }),
 	params: z.object({ slug: z.string() }),
 	loader: async ({ context: { queryClient, trpc, session }, params }) => {
-		if (!session) throw redirect({ href: "/login" });
 		await Promise.all([
 			queryClient.ensureQueryData(
 				trpc.titles.bySlug.queryOptions({ slug: params.slug }),
@@ -67,8 +66,6 @@ function RouteComponent() {
 		handleSelectChapter,
 		selectedChapterSlug,
 	]);
-
-	if (!session) return null;
 
 	return (
 		<Layout title={titleQuery.data?.name} icons="titles" backTo="/titles">
@@ -136,6 +133,7 @@ function RouteComponent() {
 							<Dialog.Content>
 								<Dialog.Title className="sr-only">Title details</Dialog.Title>
 								<TitlePopupContent
+									hasSession={!!session}
 									chapter={chapter}
 									sourceRect={chapterRect}
 									onShowPaywall={() => setShowPaywall(true)}

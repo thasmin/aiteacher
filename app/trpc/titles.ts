@@ -1,5 +1,6 @@
 import { TRPCError } from "@trpc/server";
 import z from "zod";
+import { getSession } from "../lib/auth";
 import db from "../lib/db/db";
 import { authedProcedure } from "./common";
 import { createTRPCRouter, publicProcedure } from "./init";
@@ -69,7 +70,45 @@ async function listWithChapters() {
 	}, []);
 }
 
-async function getAssessments(titleSlug: string, userId: string) {
+async function getAssessmentsForAnonymous(titleSlug: string) {
+	const chaptersQuery = db
+		.selectFrom("chapters as c")
+		.innerJoin("titles as t", "c.titleId", "t.id")
+		.select((eb) => [
+			"c.id",
+			"c.slug",
+			"c.name",
+			"c.num",
+			"c.description",
+			"t.slug as titleSlug",
+			// "cs.score",
+			// eb("ca.id", "is not", null).as("tookAssessment"),
+			// "hasAccess",
+		])
+		.where("t.slug", "=", titleSlug)
+		.orderBy("c.num")
+		.execute();
+	const losQuery = db
+		.selectFrom("learningObjectives as lo")
+		.innerJoin("chapters as c", "lo.chapterId", "c.id")
+		.innerJoin("titles as t", "c.titleId", "t.id")
+		.where("t.slug", "=", titleSlug)
+		.select(["lo.id", "lo.name", "lo.chapterId"])
+		.orderBy("lo.num")
+		.execute();
+	const [chapters, los] = await Promise.all([chaptersQuery, losQuery]);
+	return chapters.map((c) => ({
+		...c,
+		score: null,
+		tookAssessment: false,
+		hasAccess: false,
+		los: los
+			.filter((lo) => lo.chapterId === c.id)
+			.map((lo) => ({ ...lo, hasEvaluation: false })),
+	}));
+}
+
+async function getAssessmentsForUser(titleSlug: string, userId: string) {
 	const chaptersQuery = db
 		.selectFrom("chapters as c")
 		.innerJoin("titles as t", "c.titleId", "t.id")
@@ -361,11 +400,13 @@ export const titlesRouter = createTRPCRouter({
 			if (!title) throw new TRPCError({ code: "NOT_FOUND" });
 			return title;
 		}),
-	assessments: authedProcedure
+	assessments: publicProcedure
 		.input(z.object({ slug: z.string() }))
-		.query(async ({ ctx: { session }, input: { slug } }) =>
-			getAssessments(slug, session.userId),
-		),
+		.query(async ({ input: { slug } }) => {
+			const session = await getSession();
+			if (!session) return getAssessmentsForAnonymous(slug);
+			return getAssessmentsForUser(slug, session.userId);
+		}),
 	progress: authedProcedure
 		.input(z.object({ slug: z.string() }))
 		.query(async ({ ctx: { session }, input: { slug } }) =>

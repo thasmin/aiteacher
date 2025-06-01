@@ -4,7 +4,8 @@ import Layout from "../../components/Layout";
 export const Route = createFileRoute("/admin/")({
 	beforeLoad: (ctx) => {
 		const user = ctx.context.session;
-		if (!user) throw redirect({ to: "/login" });
+		if (!user)
+			throw redirect({ to: "/login", search: { back: ctx.location.pathname } });
 		if (user.role !== "admin") throw redirect({ to: "/" });
 	},
 	component: AdminPage,

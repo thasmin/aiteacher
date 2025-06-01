@@ -1,11 +1,13 @@
 import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
 import { useRef, useState } from "react";
+import z from "zod";
 import Layout from "../components/Layout";
 import Toast, { type ToastHandle } from "../components/Toast";
 import { authClient } from "../lib/authClient";
 
 export const Route = createFileRoute("/login")({
 	component: RouteComponent,
+	validateSearch: z.object({ back: z.string().optional() }),
 	loader: async ({ context: { session } }) => {
 		if (session) throw redirect({ href: "/" });
 	},
@@ -62,11 +64,13 @@ const GuestIcon = () => (
 function RouteComponent() {
 	const router = useRouter();
 	const [email, setEmail] = useState("");
+	const { back: backToUrl } = Route.useSearch();
+	const callbackURL = backToUrl ?? "/titles";
 
 	const handleMagicLink = async () => {
 		const response = await authClient.signIn.magicLink({
 			email,
-			callbackURL: "/",
+			callbackURL,
 		});
 		if (response.error)
 			toastRef.current?.show(
@@ -93,7 +97,10 @@ function RouteComponent() {
 								type="button"
 								className="flex items-center justify-center w-full py-2.5 px-4 rounded-lg bg-[#1877F2] text-white font-medium transition-colors hover:bg-[#1859F2] focus:outline-none focus:ring-2 focus:ring-[#1877F2] focus:ring-opacity-50"
 								onClick={() =>
-									authClient.signIn.social({ provider: "facebook" })
+									authClient.signIn.social({
+										provider: "facebook",
+										callbackURL,
+									})
 								}
 							>
 								<FacebookIcon />
@@ -103,7 +110,9 @@ function RouteComponent() {
 							<button
 								type="button"
 								className="flex items-center justify-center w-full py-2.5 px-4 rounded-lg bg-white border border-gray-300 text-gray-700 font-medium transition-colors hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-gray-300 focus:ring-opacity-50"
-								onClick={() => authClient.signIn.social({ provider: "google" })}
+								onClick={() =>
+									authClient.signIn.social({ provider: "google", callbackURL })
+								}
 							>
 								<GoogleIcon />
 								Continue with Google

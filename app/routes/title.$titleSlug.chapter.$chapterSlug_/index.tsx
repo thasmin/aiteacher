@@ -20,8 +20,10 @@ export const Route = createFileRoute(
 	loader: async ({
 		context: { queryClient, session, trpc },
 		params: { titleSlug, chapterSlug },
+		location,
 	}) => {
-		if (!session) throw redirect({ href: "/login" });
+		if (!session)
+			throw redirect({ to: "/login", search: { back: location.pathname } });
 		await Promise.all([
 			queryClient.ensureQueryData(
 				trpc.chapters.bySlug.queryOptions({ titleSlug, chapterSlug }),

@@ -23,8 +23,10 @@ export const Route = createFileRoute(
 	loader: async ({
 		context: { queryClient, trpc, session },
 		params: { titleSlug, chapterSlug, loSlug },
+		location,
 	}) => {
-		if (!session) throw redirect({ href: "/login" });
+		if (!session)
+			throw redirect({ to: "/login", search: { back: location.pathname } });
 		await queryClient.prefetchQuery(
 			trpc.los.questions.queryOptions(
 				{ titleSlug, chapterSlug, loSlug },
