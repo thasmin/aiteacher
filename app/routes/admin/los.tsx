@@ -12,73 +12,8 @@ import DeleteLODialog from "../../components/DeleteLODialog";
 import EditLODialog from "../../components/EditLODialog";
 import Layout from "../../components/Layout";
 import { getSession } from "../../lib/auth";
-import db from "../../lib/db/db";
 import generateLOs from "../../lib/openai/generateLOs";
-
-const loadTitles = createServerFn({ method: "GET" }).handler(async () => {
-	return db
-		.selectFrom("titles as t")
-		.select(["t.id", "t.name"])
-		.orderBy("t.name")
-		.execute();
-});
-
-const titlesQueryOptions = {
-	queryKey: ["titles"],
-	queryFn: () => loadTitles(),
-};
-
-interface ChapterWithLOs {
-	id: number;
-	name: string;
-	num: number;
-	los: {
-		id: number;
-		name: string;
-		description: string;
-	}[];
-}
-const loadChaptersWithLOs = createServerFn({ method: "GET" })
-	.validator(z.object({ titleId: z.number() }))
-	.handler(async ({ data: { titleId } }) => {
-		const chapters = await db
-			.selectFrom("chapters as c")
-			.leftJoin("learningObjectives as lo", "lo.chapterId", "c.id")
-			.select([
-				"c.id as chapterId",
-				"c.name as chapterName",
-				"c.num as chapterNum",
-				"lo.id as loId",
-				"lo.name as loName",
-				"lo.description as loDescription",
-			])
-			.where("c.titleId", "=", titleId)
-			.where((eb) =>
-				eb.or([eb("lo.id", "is", null), eb("lo.deleted", "=", false)]),
-			)
-			.orderBy("c.num")
-			.orderBy("lo.id")
-			.execute();
-		return chapters.reduce((acc, c) => {
-			if (!acc.find((a) => a.id === c.chapterId)) {
-				acc.push({
-					id: c.chapterId,
-					name: c.chapterName,
-					num: c.chapterNum,
-					los: [],
-				});
-			}
-			if (c.loId) {
-				const chapter = acc.find((a) => a.id === c.chapterId);
-				chapter?.los.push({
-					id: c.loId,
-					name: c.loName ?? "",
-					description: c.loDescription ?? "",
-				});
-			}
-			return acc;
-		}, [] as ChapterWithLOs[]);
-	});
+import { useTRPC } from "../../trpc/react";
 
 const generateLOsFn = createServerFn({ method: "POST" })
 	.validator(z.object({ chapterId: z.number() }))
@@ -91,23 +26,23 @@ const generateLOsFn = createServerFn({ method: "POST" })
 	});
 
 export const Route = createFileRoute("/admin/los")({
-	loader: async ({ context: { queryClient, session } }) => {
-		await queryClient.ensureQueryData(titlesQueryOptions);
+	loader: async ({ context: { queryClient, session, trpc } }) => {
+		await queryClient.ensureQueryData(trpc.titles.list.queryOptions());
 		return { session };
 	},
 	component: RouteComponent,
 });
 
 function RouteComponent() {
-	const { session } = Route.useLoaderData();
-	const titles = useSuspenseQuery(titlesQueryOptions);
-	const [titleId, setTitleId] = useState(`${session?.titleId ?? 1}`);
-	const queryKey = ["title", titleId, "chapters", "los"];
-	const chapters = useQuery({
-		queryKey,
-		queryFn: () => loadChaptersWithLOs({ data: { titleId: +titleId } }),
-		enabled: !!titleId,
-	});
+	const trpc = useTRPC();
+	const titles = useSuspenseQuery(trpc.titles.list.queryOptions());
+	const [titleId, setTitleId] = useState(-1);
+	const chapters = useQuery(
+		trpc.admin.loadChaptersWithLOs.queryOptions(
+			{ titleId },
+			{ enabled: titleId !== -1 },
+		),
+	);
 
 	const queryClient = useQueryClient();
 
@@ -124,7 +59,10 @@ function RouteComponent() {
 
 	const generateLOsMutation = useMutation({
 		mutationFn: useServerFn(generateLOsFn),
-		onSuccess: () => queryClient.invalidateQueries({ queryKey }),
+		onSuccess: () =>
+			queryClient.invalidateQueries(
+				trpc.admin.loadChaptersWithLOs.queryOptions({ titleId }),
+			),
 	});
 	const handleGenerateLO = (chapterId: number) => {
 		generateLOsMutation.mutate({ data: { chapterId } });
@@ -137,7 +75,9 @@ function RouteComponent() {
 				onClose={() => setEditingLO(null)}
 				onSave={() => {
 					setEditingLO(null);
-					queryClient.invalidateQueries({ queryKey });
+					queryClient.invalidateQueries(
+						trpc.admin.loadChaptersWithLOs.queryOptions({ titleId }),
+					);
 				}}
 			/>
 			<DeleteLODialog
@@ -145,7 +85,9 @@ function RouteComponent() {
 				onClose={() => setDeletingLO(undefined)}
 				onDelete={() => {
 					setDeletingLO(undefined);
-					queryClient.invalidateQueries({ queryKey });
+					queryClient.invalidateQueries(
+						trpc.admin.loadChaptersWithLOs.queryOptions({ titleId }),
+					);
 				}}
 			/>
 
@@ -153,7 +95,8 @@ function RouteComponent() {
 			<select
 				className="border rounded"
 				value={titleId}
-				onChange={(e) => setTitleId(e.target.value)}
+				onChange={(e) => setTitleId(+e.target.value)}
+				disabled={!!editingLO || !!deletingLO || generateLOsMutation.isPending}
 			>
 				<option value="">---</option>
 				{titles.data.map((t) => (

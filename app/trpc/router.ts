@@ -1,3 +1,4 @@
+import { adminRouter } from "./admin";
 import { billingRouter } from "./billing";
 import { chaptersRouter } from "./chapters";
 import { createTRPCRouter } from "./init";
@@ -6,6 +7,7 @@ import { sessionRouter } from "./session";
 import { titlesRouter } from "./titles";
 
 export const trpcRouter = createTRPCRouter({
+	admin: adminRouter,
 	billing: billingRouter,
 	chapters: chaptersRouter,
 	los: losRouter,
