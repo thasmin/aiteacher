@@ -162,6 +162,7 @@ export interface Titles {
 	price: number;
 	slug: string;
 	stripeProductId: string | null;
+	color: string;
 }
 
 export interface Users {

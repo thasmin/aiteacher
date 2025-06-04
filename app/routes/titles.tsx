@@ -90,7 +90,7 @@ function RouteComponent() {
 
 	return (
 		<Layout title="Available Courses" icons="titles">
-			<div className="w-dvw lg:w-4xl flex flex-wrap gap-4 mb-10">
+			<div className="w-dvw lg:w-4xl flex flex-wrap gap-12 mb-10">
 				{titlesQuery.isLoading && (
 					<div className="w-full text-center text-gray-500">Loading...</div>
 				)}
@@ -106,7 +106,7 @@ function RouteComponent() {
 					>
 						<div className="absolute inset-2">
 							<div className="relative w-full h-full isolate">
-								{title.chapters.map((_, index) => (
+								{title.chapters.map((chapter, index) => (
 									<div
 										key={index}
 										className={clsx(
@@ -119,15 +119,15 @@ function RouteComponent() {
 										)}
 										style={{
 											zIndex: 10 - index,
-											viewTransitionName: `chapter-${index}`,
+											viewTransitionName: `chapter-${chapter.id}`,
 										}}
 									/>
 								))}
 							</div>
 						</div>
 						<Folder
-							viewTransitionName="folder"
-							colorClassName="fill-[#F0FFD1]"
+							viewTransitionName={`folder-title-${title.id}`}
+							color={title.color}
 							label={title.name}
 							tag="Category tag"
 						/>

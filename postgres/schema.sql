@@ -9,6 +9,7 @@ CREATE TABLE titles(
   id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   name text NOT NULL,
   slug text NOT NULL,
+  color text NOT NULL DEFAULT '#F0FFD1',
   price INTEGER NOT NULL,
   currency TEXT NOT NULL DEFAULT 'usd',
   stripe_product_id TEXT
@@ -146,11 +147,8 @@ LEFT JOIN latest_evaluations e on o.id = e.lo_id
 GROUP BY c.id, e.user_id;
 
 
-INSERT INTO titles(name, slug, price, stripe_product_id) VALUES(
-  'AWS Certified Cloud Practitioner',
-  'aws-certified-cloud-practitioner',
-  2999,
-  'prod_S6JsYFVx76aDzz');
+INSERT INTO titles(name, slug, price, stripe_product_id, color)
+  VALUES('AWS Certified Cloud Practitioner', 'aws-certified-cloud-practitioner', 2999, 'prod_S6JsYFVx76aDzz', '#F0FFD1');
 INSERT INTO chapters(title_id, num, name, description, question) 
   SELECT id, 1, 'Introduction to Cloud Computing and AWS',
   'Learn the basics of cloud computing and get an overview of AWS and its global infrastructure.',
@@ -205,3 +203,35 @@ INSERT INTO chapters(title_id, num, name, description, question)
   'Identify two best practices in designing scalable and resilient architectures on AWS and explain their benefits.'
   FROM titles WHERE name = 'AWS Certified Cloud Practitioner';
 
+INSERT INTO titles(name, slug, price, stripe_product_id, color)
+  VALUES('AWS Certified AI Practitioner', 'aws-certified-ai-practitioner', 2999, '', '#E2FFFF');
+INSERT INTO chapters(title_id, num, name, slug, description, question) 
+  SELECT id, 1, 'AWS AI and Machine Learning Services', 'aws-ai-and-machine-learning-services',
+  'Overview of AWS AI/ML services, differences between pretrained vs custom, infrastructure, shared responsibility, service selection.',
+  'Which AWS AI or machine learning services have you used so far? List each service and briefly describe the problem you solved with it.'
+  FROM titles WHERE name = 'AWS Certified AI Practitioner';
+INSERT INTO chapters(title_id, num, name, slug, description, question) 
+  SELECT id, 2, 'Framing Machine Learning Problems', 'framing-machine-learning-problems',
+  'Translate business objectives into ML problem statements; choose learning approaches; define targets, metrics, and success criteria.',
+  'Have you ever taken a real-world problem and formulated it as an ML problem? Describe the scenario, the type of ML you chose, and how you measured success.'
+  FROM titles WHERE name = 'AWS Certified AI Practitioner';
+INSERT INTO chapters(title_id, num, name, slug, description, question) 
+  SELECT id, 3, 'Formulating Data Requirements', 'formulating-data-requirements',
+  'Identify and gather structured/unstructured data, formats, labelling, dataset splits; explore AWS storage, privacy, encryption, and governance best practices.',
+  'What types of data sources and storage solutions have you worked with in past ML projects? How did you clean, label, and partition your datasets?'
+  FROM titles WHERE name = 'AWS Certified AI Practitioner';
+INSERT INTO chapters(title_id, num, name, slug, description, question) 
+  SELECT id, 4, 'Exploring and Visualizing Data', 'exploring-and-visualizing-data',
+  'Apply EDA: summary statistics, missing values, outliers, correlations; use SageMaker Data Wrangler and QuickSight to visualize and derive insights.',
+  'Which EDA methods or visualization tools have you used? Share an example insight you discovered through your analysis.'
+  FROM titles WHERE name = 'AWS Certified AI Practitioner';
+INSERT INTO chapters(title_id, num, name, slug, description, question) 
+  SELECT id, 5, 'Developing Machine Learning Models on AWS', 'developing-machine-learning-models-on-aws',
+  'Select algorithms, train and tune with SageMaker, use Autopilot for AutoML, and manage experiments, hyperparameters, and model evaluation.',
+  'Have you trained ML models using AWS SageMaker or any other framework? Describe your workflow for choosing an algorithm and tuning its hyperparameters.'
+  FROM titles WHERE name = 'AWS Certified AI Practitioner';
+INSERT INTO chapters(title_id, num, name, slug, description, question) 
+  SELECT id, 6, 'Operationalizing ML Solutions', 'operationalizing-ml-solutions',
+  'Deploy models with endpoints, batch or serverless; implement monitoring, CI/CD, security, VPC, cost optimization via SageMaker and AWS tools.',
+  'Have you deployed ML models to production on AWS? Outline your deployment architecture, monitoring approach, and how you managed costs.'
+  FROM titles WHERE name = 'AWS Certified AI Practitioner';

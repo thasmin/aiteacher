@@ -16,7 +16,7 @@ async function getAllTitles() {
 async function getTitle(slug: string) {
 	return db
 		.selectFrom("titles")
-		.select(["id", "name"])
+		.select(["id", "name", "color"])
 		.where("slug", "=", slug)
 		.executeTakeFirst();
 }
@@ -25,6 +25,7 @@ interface TitleWithChapters {
 	id: number;
 	slug: string;
 	name: string;
+	color: string;
 	chapters: { id: number; name: string; num: number }[];
 	purchaseStatus?: {
 		purchased: boolean;
@@ -42,6 +43,7 @@ async function listWithChapters() {
 			"t.id",
 			"t.slug",
 			"t.name",
+			"t.color",
 			"c.id as chapterId",
 			"c.name as chapterName",
 			"c.num as chapterNum",
@@ -61,6 +63,7 @@ async function listWithChapters() {
 				id: c.id,
 				slug: c.slug,
 				name: c.name,
+				color: c.color,
 				chapters: [chapter],
 			});
 		} else {

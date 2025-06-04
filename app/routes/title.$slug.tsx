@@ -72,8 +72,10 @@ function RouteComponent() {
 			<div className="flex flex-wrap gap-5 md:gap-7 isolate justify-center md:justify-start">
 				<Folder
 					className="z-10"
-					viewTransitionName="folder"
-					colorClassName="fill-[#F0FFD1]"
+					viewTransitionName={
+						titleQuery.data ? `folder-title-${titleQuery.data.id}` : undefined
+					}
+					color={titleQuery.data?.color ?? ""}
 					label={titleQuery.data?.name}
 				/>
 				{assessmentsQuery.data?.map((chapter, index) => (
@@ -92,7 +94,7 @@ function RouteComponent() {
 								type="button"
 								onClick={() => handleSelectChapter(chapter.slug)}
 								id={`chapter-${chapter.slug}`}
-								style={{ viewTransitionName: `chapter-${index}` }}
+								style={{ viewTransitionName: `chapter-${chapter.id}` }}
 								className={clsx(
 									"w-[160px] md:w-[200px] h-[240px] md:h-[300px]",
 									"px-3 md:px-6 py-5 md:py-10",
