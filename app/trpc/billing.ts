@@ -6,7 +6,6 @@ import { createTRPCRouter } from "./init";
 
 export const billingRouter = createTRPCRouter({
 	isSubscribed: authedProcedure.query(async ({ ctx: { session } }) => {
-		console.log("user", session.name);
 		return isUserSubscribed(session.userId);
 	}),
 

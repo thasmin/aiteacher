@@ -62,7 +62,7 @@ export const Route = createRootRouteWithContext<{
 		links: [{ rel: "stylesheet", href: appCss }],
 		scripts: [{ src: "https://unpkg.com/boxicons@2.1.4/dist/boxicons.js" }],
 	}),
-	beforeLoad: async ({ context: { queryClient, trpc }, location }) => {
+	beforeLoad: async ({ context: { queryClient, trpc } }) => {
 		const session = await getSession();
 		await queryClient.ensureQueryData({
 			queryKey: trpc.session.getSession.queryKey(),

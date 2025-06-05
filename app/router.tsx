@@ -12,41 +12,35 @@ import type { TRPCRouter } from "./trpc/router";
 
 const getIncomingHeaders = createIsomorphicFn()
 	.client(() => ({}))
-	.server(() => {
-		try {
-			return getHeaders();
-		} catch (e) {
-			return {};
-		}
-	});
+	.server(() => getHeaders());
 const getUrl = createIsomorphicFn()
 	.client(() => "/api/trpc")
 	.server(() => `http://localhost:${process.env.PORT}/api/trpc`);
 
-export const trpcRouter = createTRPCClient<TRPCRouter>({
-	links: [
-		httpBatchStreamLink({
-			transformer: superjson,
-			url: getUrl(),
-			headers: getIncomingHeaders(),
-		}),
-	],
-});
-
-const queryClient = new QueryClient({
-	defaultOptions: {
-		queries: {
-			staleTime: 1000 * 60,
-		},
-	},
-});
-
-const serverHelpers = createTRPCOptionsProxy({
-	client: trpcRouter,
-	queryClient: queryClient,
-});
-
 export function createRouter() {
+	const trpcRouter = createTRPCClient<TRPCRouter>({
+		links: [
+			httpBatchStreamLink({
+				transformer: superjson,
+				url: getUrl(),
+				headers: getIncomingHeaders(),
+			}),
+		],
+	});
+
+	const queryClient = new QueryClient({
+		defaultOptions: {
+			queries: {
+				staleTime: 1000 * 60,
+			},
+		},
+	});
+
+	const serverHelpers = createTRPCOptionsProxy({
+		client: trpcRouter,
+		queryClient: queryClient,
+	});
+
 	return routerWithQueryClient(
 		createTanStackRouter({
 			routeTree,

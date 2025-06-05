@@ -1,9 +1,26 @@
+import { getHeaders } from "@tanstack/react-start/server";
 import { TRPCError } from "@trpc/server";
-import { getSession } from "../lib/auth";
+import { auth } from "../lib/auth";
 import { publicProcedure } from "./init";
 
+export const toUser = (
+	session: NonNullable<Awaited<ReturnType<typeof auth.api.getSession>>>,
+) => {
+	return {
+		id: session.session.id,
+		userId: session.user.id,
+		name: session.user.name,
+		email: session.user.email,
+		stripeCustomerId: session.user.stripe_customer_id,
+		role: session.user.role,
+		titleId: session.session.title_id ?? undefined,
+	};
+};
+
 export const authedProcedure = publicProcedure.use(async ({ ctx, next }) => {
-	const session = await getSession();
+	const session = await auth.api.getSession({
+		headers: getHeaders() as unknown as Headers,
+	});
 	if (!session) throw new TRPCError({ code: "UNAUTHORIZED" });
-	return next({ ctx: { ...ctx, session } });
+	return next({ ctx: { ...ctx, session: toUser(session) } });
 });

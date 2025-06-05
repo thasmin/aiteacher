@@ -17,6 +17,7 @@ export const Route = createFileRoute("/account")({
 	loader: async ({ context: { queryClient, trpc, session }, location }) => {
 		if (!session)
 			throw redirect({ to: "/login", search: { back: location.pathname } });
+		await queryClient.ensureQueryData(trpc.billing.isSubscribed.queryOptions());
 		return { session };
 	},
 });
