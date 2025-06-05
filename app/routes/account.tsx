@@ -1,4 +1,4 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
 	Link,
 	Navigate,
@@ -14,7 +14,7 @@ import { useTRPC } from "../trpc/react";
 
 export const Route = createFileRoute("/account")({
 	component: RouteComponent,
-	loader: async ({ context: { session }, location }) => {
+	loader: async ({ context: { queryClient, trpc, session }, location }) => {
 		if (!session)
 			throw redirect({ to: "/login", search: { back: location.pathname } });
 		return { session };
@@ -26,6 +26,8 @@ function RouteComponent() {
 	const toastRef = useRef<ToastHandle>(null);
 	const queryClient = useQueryClient();
 	const navigate = useNavigate();
+
+	const isSubscribed = useQuery(trpc.billing.isSubscribed.queryOptions());
 
 	const { session } = Route.useLoaderData();
 	if (!session) return <Navigate to="/login" search={{ back: Route.path }} />;
@@ -68,7 +70,9 @@ function RouteComponent() {
 			<Toast ref={toastRef} />
 			<div className="w-4xl max-w-6xl flex flex-col gap-4 items-start p-4">
 				<div className="text-xl font-bold">{session.name}</div>
-				<div className="font-bold">{session.email}</div>
+				{!session.isAnonymous && (
+					<div className="font-bold">{session.email}</div>
+				)}
 
 				<button
 					type="button"
@@ -78,7 +82,7 @@ function RouteComponent() {
 					Logout
 				</button>
 
-				{session.isSubscribed ? (
+				{isSubscribed.data?.isSubscribed === true && (
 					<button
 						type="button"
 						onClick={handleManageSubscription}
@@ -86,7 +90,8 @@ function RouteComponent() {
 					>
 						Manage subscription
 					</button>
-				) : (
+				)}
+				{isSubscribed.data?.isSubscribed === false && (
 					<div>
 						<div>You are not subscribed</div>
 						<button

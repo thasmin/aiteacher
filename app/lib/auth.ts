@@ -10,7 +10,7 @@ import {
 	generateMagicLinkEmail,
 	generateMagicLinkEmailText,
 } from "./emailTemplates";
-import { isUserSubscribed, syncUserSubscriptions } from "./stripe";
+import { syncUserSubscriptions } from "./stripe";
 
 const transporter = nodemailer.createTransport({
 	host: process.env.SMTP_HOST,
@@ -171,7 +171,7 @@ export const auth = betterAuth({
 	},
 });
 
-const toUser = async (
+export const toUser = (
 	session: Awaited<ReturnType<typeof auth.api.getSession>>,
 ) => {
 	if (!session) return null;
@@ -180,9 +180,6 @@ const toUser = async (
 		userId: session.user.id,
 		name: session.user.name,
 		email: session.user.email,
-		isSubscribed: await isUserSubscribed(session.user.id).then(
-			(u) => u.isSubscribed,
-		),
 		stripeCustomerId: session.user.stripe_customer_id,
 		role: session.user.role,
 		titleId: session.session.title_id ?? undefined,

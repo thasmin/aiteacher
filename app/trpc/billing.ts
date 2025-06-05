@@ -1,10 +1,15 @@
 import { TRPCError } from "@trpc/server";
 import db from "../lib/db/db";
-import { getStripeClient } from "../lib/stripe";
+import { getStripeClient, isUserSubscribed } from "../lib/stripe";
 import { authedProcedure } from "./common";
 import { createTRPCRouter } from "./init";
 
 export const billingRouter = createTRPCRouter({
+	isSubscribed: authedProcedure.query(async ({ ctx: { session } }) => {
+		console.log("user", session.name);
+		return isUserSubscribed(session.userId);
+	}),
+
 	subscriptionUrl: authedProcedure.query(async ({ ctx: { session } }) => {
 		if (!process.env.STRIPE_SECRET_KEY)
 			throw new TRPCError({

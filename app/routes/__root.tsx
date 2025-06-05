@@ -14,17 +14,40 @@ import type { TRPCOptionsProxy } from "@trpc/tanstack-react-query";
 import type { ReactNode } from "react";
 import { DefaultCatchBoundary } from "../components/DefaultCatchBoundary";
 import { NotFound } from "../components/NotFound";
+import { auth } from "../lib/auth";
+import { authClient } from "../lib/authClient";
 // @ts-ignore
 import appCss from "../lib/global.css?url";
 import type { TRPCRouter } from "../trpc/router";
 
-const getCookie = createIsomorphicFn()
-	.client(() => document.cookie)
-	.server(() => getHeader("cookie") ?? "");
-const getAuthCookie = () =>
-	getCookie()
-		.split(";")
-		.find((c) => c.trim().startsWith("better-auth")) ?? "";
+export const toUser = (
+	session: Awaited<ReturnType<typeof auth.api.getSession>>,
+) => {
+	if (!session) return null;
+	return {
+		id: session.session.id,
+		userId: session.user.id,
+		name: session.user.name,
+		email: session.user.email,
+		isAnonymous: session.user.isAnonymous ?? false,
+		stripeCustomerId: session.user.stripe_customer_id,
+		role: session.user.role,
+		titleId: session.session.title_id ?? undefined,
+	};
+};
+
+const getSession = createIsomorphicFn()
+	.server(() => {
+		const cookie =
+			getHeader("cookie")
+				?.split(";")
+				.find((c) => c.trim().startsWith("better-auth")) ?? "";
+		if (!cookie) return null;
+		const headers = new Headers({ cookie });
+		return auth.api.getSession({ headers }).then((s) => toUser(s));
+	})
+	// biome-ignore lint/suspicious/noExplicitAny: data has necessary fields
+	.client(() => authClient.getSession().then((s) => toUser(s.data as any)));
 
 export const Route = createRootRouteWithContext<{
 	queryClient: QueryClient;
@@ -39,12 +62,12 @@ export const Route = createRootRouteWithContext<{
 		links: [{ rel: "stylesheet", href: appCss }],
 		scripts: [{ src: "https://unpkg.com/boxicons@2.1.4/dist/boxicons.js" }],
 	}),
-	beforeLoad: async ({ context: { queryClient, trpc } }) => {
-		const session = await queryClient.fetchQuery(
-			trpc.session.getSession.queryOptions(getAuthCookie(), {
-				staleTime: 1000 * 60 * 60 * 24, // better-auth session is 7 days
-			}),
-		);
+	beforeLoad: async ({ context: { queryClient, trpc }, location }) => {
+		const session = await getSession();
+		await queryClient.ensureQueryData({
+			queryKey: trpc.session.getSession.queryKey(),
+			queryFn: () => session,
+		});
 		return { session };
 	},
 	errorComponent: (props) => {
