@@ -1,8 +1,51 @@
 -- from better-auth generate
-create table "users" ("id" text not null primary key, "name" text not null, "email" text not null unique, "emailVerified" boolean not null, "image" text, "createdAt" timestamp not null, "updatedAt" timestamp not null, "stripe_customer_id" text not null default '', "role" text not null default 'student', last_title_id INTEGER, "isAnonymous" boolean);
-create table "sessions" ("id" text not null primary key, "expiresAt" timestamp not null, "token" text not null unique, "createdAt" timestamp not null, "updatedAt" timestamp not null, "ipAddress" text, "userAgent" text, title_id INTEGER, "userId" text not null references "users" ("id"));
-create table "account" ("id" text not null primary key, "accountId" text not null, "providerId" text not null, "userId" text not null references "users" ("id"), "accessToken" text, "refreshToken" text, "idToken" text, "accessTokenExpiresAt" timestamp, "refreshTokenExpiresAt" timestamp, "scope" text, "password" text, "createdAt" timestamp not null, "updatedAt" timestamp not null);
-create table "verification" ("id" text not null primary key, "identifier" text not null, "value" text not null, "expiresAt" timestamp not null, "createdAt" timestamp, "updatedAt" timestamp);
+create table "users" (
+  "id" text not null primary key,
+  "name" text not null,
+  "email" text not null unique,
+  "emailVerified" boolean not null,
+  "image" text,
+  "created_at" timestamp not null,
+  "updated_at" timestamp not null,
+  "stripe_customer_id" text not null default '',
+  "role" text not null default 'student',
+  last_title_id INTEGER,
+  "is_anonymous" boolean
+);
+create table "sessions" (
+  "id" text not null primary key,
+  "expires_at" timestamp not null,
+  "token" text not null unique,
+  "created_at" timestamp not null,
+  "updated_at" timestamp not null,
+  "ip_address" text,
+  "user_agent" text,
+  title_id INTEGER,
+  "user_id" text not null references "users" ("id")
+);
+create table "account" (
+  "id" text not null primary key,
+  "accountId" text not null,
+  "providerId" text not null,
+  "userId" text not null references "users" ("id"),
+  "accessToken" text,
+  "refreshToken" text,
+  "idToken" text,
+  "accessTokenExpiresAt" timestamp,
+  "refreshTokenExpiresAt" timestamp,
+  "scope" text,
+  "password" text,
+  "createdAt" timestamp not null,
+  "updatedAt" timestamp not null
+);
+create table "verification" (
+  "id" text not null primary key,
+  "identifier" text not null,
+  "value" text not null,
+  "expiresAt" timestamp not null,
+  "createdAt" timestamp,
+  "updatedAt" timestamp
+);
 
 
 CREATE TABLE titles(

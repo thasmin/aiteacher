@@ -176,6 +176,7 @@ export interface Users {
 	role: string;
 	stripeCustomerId: string;
 	updatedAt: Timestamp;
+	isAnonymous: boolean;
 }
 
 export interface Verification {

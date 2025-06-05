@@ -1,49 +1,19 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
-import { createServerFn, json } from "@tanstack/react-start";
-import { useEffect, useState } from "react";
-import z from "zod";
+import { Link, createFileRoute, redirect } from "@tanstack/react-router";
+import { useState } from "react";
 import Layout from "../../components/Layout";
-import { getSession } from "../../lib/auth";
-import db from "../../lib/db/db";
-
-export const updateUserRole = createServerFn({ method: "POST" })
-	.validator(
-		z.object({ userId: z.string(), role: z.enum(["student", "admin"]) }),
-	)
-	.handler(async ({ data: { userId, role } }) => {
-		const currentUser = await getSession();
-		if (!currentUser || currentUser.role !== "admin")
-			throw json({ message: "Unauthorized" }, { status: 403 });
-		await db
-			.updateTable("users")
-			.set({ role })
-			.where("id", "=", userId)
-			.execute();
-		return { success: true };
-	});
+import { useTRPC } from "../../trpc/react";
 
 const BoxIcon: React.FC<{ name: string }> = ({ name }) => {
 	// @ts-ignore
 	return <box-icon name={name} />;
 };
 
-export const loadAllUsers = createServerFn({ method: "GET" }).handler(
-	async () => {
-		const user = await getSession();
-		if (!user || user.role !== "admin")
-			throw json({ message: "Unauthorized" }, { status: 403 });
-		return db
-			.selectFrom("users")
-			.select(["id", "name", "email", "role"])
-			.orderBy("name")
-			.execute();
-	},
-);
-
 export const Route = createFileRoute("/admin/users")({
 	component: AdminUsersPage,
-	loader: async ({ context: { session } }) => {
+	loader: async ({ context: { session, queryClient, trpc } }) => {
+		if (session?.role !== "admin") throw redirect({ to: "/" });
+		await queryClient.ensureQueryData(trpc.admin.loadAllUsers.queryOptions());
 		return { session };
 	},
 });
@@ -56,32 +26,25 @@ interface User {
 }
 
 function AdminUsersPage() {
-	const navigate = useNavigate();
+	const trpc = useTRPC();
 	const [editingUserId, setEditingUserId] = useState("");
 	const [selectedRole, setSelectedRole] = useState<"student" | "admin">(
 		"student",
 	);
 
-	const userData = Route.useLoaderData().session;
-	const { data: users, refetch } = useQuery({
-		queryKey: ["admin", "users"],
-		queryFn: loadAllUsers,
-	});
+	const { session } = Route.useLoaderData();
+	const { data: users, refetch } = useQuery(
+		trpc.admin.loadAllUsers.queryOptions(),
+	);
 
-	const updateRoleMutation = useMutation({
-		mutationFn: (data: { userId: string; role: "student" | "admin" }) =>
-			updateUserRole({ data }),
-		onSuccess: () => {
-			setEditingUserId("");
-			refetch();
-		},
-	});
-
-	useEffect(() => {
-		if (userData && userData.role !== "admin") {
-			navigate({ to: "/" });
-		}
-	}, [userData, navigate]);
+	const updateRoleMutation = useMutation(
+		trpc.admin.updateUserRole.mutationOptions({
+			onSuccess: () => {
+				setEditingUserId("");
+				refetch();
+			},
+		}),
+	);
 
 	const handleEditRole = (user: User) => {
 		setEditingUserId(user.id);
@@ -89,27 +52,31 @@ function AdminUsersPage() {
 	};
 
 	const handleSubmitRole = (userId: string) => {
-		const formData = new FormData();
-		formData.append("userId", userId.toString());
-		formData.append("role", selectedRole);
 		updateRoleMutation.mutate({ userId, role: selectedRole });
 	};
 
-	if (!userData) {
-		return (
-			<Layout>
-				<h1 className="text-2xl font-bold mb-6">Loading...</h1>
-			</Layout>
-		);
-	}
+	const cleanAnonymousMutation = useMutation(
+		trpc.admin.cleanAnonymousUsers.mutationOptions(),
+	);
+	const handleCleanAnonymous = async () => {
+		await cleanAnonymousMutation.mutateAsync();
+		refetch();
+	};
 
-	if (userData.role !== "admin") {
-		return null; // Will redirect due to useEffect
-	}
+	if (session?.role !== "admin") return null;
 
 	return (
 		<Layout>
-			<h1 className="text-2xl font-bold mb-6">User Management</h1>
+			<div className="flex items-center justify-between">
+				<h1 className="text-2xl font-bold mb-6">User Management</h1>
+				<button
+					type="button"
+					className="rounded border p-1"
+					onClick={handleCleanAnonymous}
+				>
+					Clean Anonymous
+				</button>
+			</div>
 			<div className="bg-white rounded-lg shadow-sm p-6">
 				<table className="w-full">
 					<thead>

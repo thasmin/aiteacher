@@ -68,6 +68,7 @@ function RouteComponent() {
 			<Toast ref={toastRef} />
 			<div className="w-4xl max-w-6xl flex flex-col gap-4 items-start p-4">
 				<div className="text-xl font-bold">{session.name}</div>
+				<div className="font-bold">{session.email}</div>
 
 				<button
 					type="button"

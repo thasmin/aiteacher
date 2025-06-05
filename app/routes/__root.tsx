@@ -8,6 +8,8 @@ import {
 	createRootRouteWithContext,
 } from "@tanstack/react-router";
 import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
+import { createIsomorphicFn } from "@tanstack/react-start";
+import { getHeader } from "@tanstack/react-start/server";
 import type { TRPCOptionsProxy } from "@trpc/tanstack-react-query";
 import type { ReactNode } from "react";
 import { DefaultCatchBoundary } from "../components/DefaultCatchBoundary";
@@ -15,6 +17,14 @@ import { NotFound } from "../components/NotFound";
 // @ts-ignore
 import appCss from "../lib/global.css?url";
 import type { TRPCRouter } from "../trpc/router";
+
+const getCookie = createIsomorphicFn()
+	.client(() => document.cookie)
+	.server(() => getHeader("cookie") ?? "");
+const getAuthCookie = () =>
+	getCookie()
+		.split(";")
+		.find((c) => c.trim().startsWith("better-auth")) ?? "";
 
 export const Route = createRootRouteWithContext<{
 	queryClient: QueryClient;
@@ -31,13 +41,10 @@ export const Route = createRootRouteWithContext<{
 	}),
 	beforeLoad: async ({ context: { queryClient, trpc } }) => {
 		const session = await queryClient.fetchQuery(
-			trpc.session.getSession.queryOptions(),
+			trpc.session.getSession.queryOptions(getAuthCookie(), {
+				staleTime: 1000 * 60 * 60 * 24, // better-auth session is 7 days
+			}),
 		);
-		await queryClient.ensureQueryData({
-			queryKey: trpc.session.getSession.queryKey(),
-			queryFn: () => session,
-			staleTime: 1000 * 60 * 60 * 24, // better-auth session is 7 days
-		});
 		return { session };
 	},
 	errorComponent: (props) => {

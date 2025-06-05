@@ -36,7 +36,7 @@ export const trpcRouter = createTRPCClient<TRPCRouter>({
 const queryClient = new QueryClient({
 	defaultOptions: {
 		queries: {
-			staleTime: 1000 * 60 * 60,
+			staleTime: 1000 * 60,
 		},
 	},
 });

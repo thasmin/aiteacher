@@ -1,4 +1,5 @@
 import { TRPCError } from "@trpc/server";
+import dayjs from "dayjs";
 import z from "zod";
 import { getSession } from "../lib/auth";
 import db from "../lib/db/db";
@@ -23,6 +24,48 @@ interface ChapterWithLOs {
 }
 
 export const adminRouter = createTRPCRouter({
+	loadAllUsers: adminProcedure.query(async () => {
+		return db
+			.selectFrom("users")
+			.select(["id", "name", "email", "role"])
+			.orderBy("name")
+			.execute();
+	}),
+
+	cleanAnonymousUsers: adminProcedure.mutation(async () => {
+		const userIds = await db
+			.selectFrom("users")
+			.select(["id"])
+			.where("isAnonymous", "=", true)
+			.where("createdAt", "<", dayjs().subtract(3, "days").toDate())
+			.where((eb) =>
+				eb.not(
+					eb.exists(
+						eb
+							.selectFrom("chapterAssessments")
+							.whereRef("chapterAssessments.userId", "=", "users.id"),
+					),
+				),
+			)
+			.execute()
+			.then((users) => users.map((u) => u.id));
+		await db.transaction().execute(async (trx) => {
+			await trx.deleteFrom("sessions").where("userId", "in", userIds).execute();
+			await trx.deleteFrom("users").where("id", "in", userIds).execute();
+		});
+	}),
+
+	updateUserRole: adminProcedure
+		.input(z.object({ userId: z.string(), role: z.enum(["student", "admin"]) }))
+		.mutation(async ({ ctx: { session }, input: { userId, role } }) => {
+			await db
+				.updateTable("users")
+				.set({ role })
+				.where("id", "=", userId)
+				.execute();
+			return { success: true };
+		}),
+
 	loadChaptersWithLOs: adminProcedure
 		.input(z.object({ titleId: z.number() }))
 		.query(async ({ input: { titleId } }) => {
