@@ -25,3 +25,7 @@ pnpm-debug.log*
 .idea/
 
 data
+
+playwright-report
+test-results
+playwright/.cache
