@@ -11,7 +11,9 @@
 // Import Routes
 
 import { Route as rootRoute } from './routes/__root'
+import { Route as TosImport } from './routes/tos'
 import { Route as TitlesImport } from './routes/titles'
+import { Route as PrivacyImport } from './routes/privacy'
 import { Route as LogoutImport } from './routes/logout'
 import { Route as LoginImport } from './routes/login'
 import { Route as FlashcardsImport } from './routes/flashcards'
@@ -29,9 +31,21 @@ import { Route as TitleTitleSlugChapterChapterSlugFeedbackLoSlugImport } from '.
 
 // Create/Update Routes
 
+const TosRoute = TosImport.update({
+  id: '/tos',
+  path: '/tos',
+  getParentRoute: () => rootRoute,
+} as any)
+
 const TitlesRoute = TitlesImport.update({
   id: '/titles',
   path: '/titles',
+  getParentRoute: () => rootRoute,
+} as any)
+
+const PrivacyRoute = PrivacyImport.update({
+  id: '/privacy',
+  path: '/privacy',
   getParentRoute: () => rootRoute,
 } as any)
 
@@ -161,11 +175,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LogoutImport
       parentRoute: typeof rootRoute
     }
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyImport
+      parentRoute: typeof rootRoute
+    }
     '/titles': {
       id: '/titles'
       path: '/titles'
       fullPath: '/titles'
       preLoaderRoute: typeof TitlesImport
+      parentRoute: typeof rootRoute
+    }
+    '/tos': {
+      id: '/tos'
+      path: '/tos'
+      fullPath: '/tos'
+      preLoaderRoute: typeof TosImport
       parentRoute: typeof rootRoute
     }
     '/admin/los': {
@@ -242,7 +270,9 @@ export interface FileRoutesByFullPath {
   '/flashcards': typeof FlashcardsRoute
   '/login': typeof LoginRoute
   '/logout': typeof LogoutRoute
+  '/privacy': typeof PrivacyRoute
   '/titles': typeof TitlesRoute
+  '/tos': typeof TosRoute
   '/admin/los': typeof AdminLosRoute
   '/admin/users': typeof AdminUsersRoute
   '/title/$slug': typeof TitleSlugRoute
@@ -260,7 +290,9 @@ export interface FileRoutesByTo {
   '/flashcards': typeof FlashcardsRoute
   '/login': typeof LoginRoute
   '/logout': typeof LogoutRoute
+  '/privacy': typeof PrivacyRoute
   '/titles': typeof TitlesRoute
+  '/tos': typeof TosRoute
   '/admin/los': typeof AdminLosRoute
   '/admin/users': typeof AdminUsersRoute
   '/title/$slug': typeof TitleSlugRoute
@@ -279,7 +311,9 @@ export interface FileRoutesById {
   '/flashcards': typeof FlashcardsRoute
   '/login': typeof LoginRoute
   '/logout': typeof LogoutRoute
+  '/privacy': typeof PrivacyRoute
   '/titles': typeof TitlesRoute
+  '/tos': typeof TosRoute
   '/admin/los': typeof AdminLosRoute
   '/admin/users': typeof AdminUsersRoute
   '/title/$slug': typeof TitleSlugRoute
@@ -299,7 +333,9 @@ export interface FileRouteTypes {
     | '/flashcards'
     | '/login'
     | '/logout'
+    | '/privacy'
     | '/titles'
+    | '/tos'
     | '/admin/los'
     | '/admin/users'
     | '/title/$slug'
@@ -316,7 +352,9 @@ export interface FileRouteTypes {
     | '/flashcards'
     | '/login'
     | '/logout'
+    | '/privacy'
     | '/titles'
+    | '/tos'
     | '/admin/los'
     | '/admin/users'
     | '/title/$slug'
@@ -333,7 +371,9 @@ export interface FileRouteTypes {
     | '/flashcards'
     | '/login'
     | '/logout'
+    | '/privacy'
     | '/titles'
+    | '/tos'
     | '/admin/los'
     | '/admin/users'
     | '/title/$slug'
@@ -352,7 +392,9 @@ export interface RootRouteChildren {
   FlashcardsRoute: typeof FlashcardsRoute
   LoginRoute: typeof LoginRoute
   LogoutRoute: typeof LogoutRoute
+  PrivacyRoute: typeof PrivacyRoute
   TitlesRoute: typeof TitlesRoute
+  TosRoute: typeof TosRoute
   AdminLosRoute: typeof AdminLosRoute
   AdminUsersRoute: typeof AdminUsersRoute
   TitleSlugRoute: typeof TitleSlugRoute
@@ -370,7 +412,9 @@ const rootRouteChildren: RootRouteChildren = {
   FlashcardsRoute: FlashcardsRoute,
   LoginRoute: LoginRoute,
   LogoutRoute: LogoutRoute,
+  PrivacyRoute: PrivacyRoute,
   TitlesRoute: TitlesRoute,
+  TosRoute: TosRoute,
   AdminLosRoute: AdminLosRoute,
   AdminUsersRoute: AdminUsersRoute,
   TitleSlugRoute: TitleSlugRoute,
@@ -400,7 +444,9 @@ export const routeTree = rootRoute
         "/flashcards",
         "/login",
         "/logout",
+        "/privacy",
         "/titles",
+        "/tos",
         "/admin/los",
         "/admin/users",
         "/title/$slug",
@@ -427,8 +473,14 @@ export const routeTree = rootRoute
     "/logout": {
       "filePath": "logout.tsx"
     },
+    "/privacy": {
+      "filePath": "privacy.tsx"
+    },
     "/titles": {
       "filePath": "titles.tsx"
+    },
+    "/tos": {
+      "filePath": "tos.tsx"
     },
     "/admin/los": {
       "filePath": "admin/los.tsx"

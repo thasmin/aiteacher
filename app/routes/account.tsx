@@ -116,6 +116,13 @@ function RouteComponent() {
 						</Link>
 					</div>
 				)}
+
+				<Link to="/privacy" className="text-sm">
+					Privacy Policy
+				</Link>
+				<Link to="/tos" className="text-sm">
+					Terms of Service
+				</Link>
 			</div>
 		</Layout>
 	);
