@@ -49,9 +49,9 @@ const AssessmentLayout: React.FC<Props> = ({ chapter }) => {
 	return (
 		<div className="rounded-4xl bg-white flex flex-col p-20 pt-5 gap-6 relative">
 			<GradingModal show={showGradingModal} />
-			<div className="text-xl font-bold tracking-tight">
+			<h2 className="text-xl font-bold tracking-tight">
 				Assess your knowledge
-			</div>
+			</h2>
 			<div className="py-6 prose text-2xl">{chapter.question}</div>
 			<textarea
 				className="p-4 bg-[#F9F9F9] min-h-[200px] rounded-2xl"

@@ -133,7 +133,11 @@ function RouteComponent() {
 						<Dialog.Portal>
 							<Dialog.Overlay className="fixed inset-0 bg-black/10 backdrop-blur" />
 							<Dialog.Content>
-								<Dialog.Title className="sr-only">Title details</Dialog.Title>
+								<Dialog.Title className="sr-only">Chapter details</Dialog.Title>
+								<Dialog.Description className="sr-only">
+									A description of the chapter, its learning objects, and your
+									progress.
+								</Dialog.Description>
 								<TitlePopupContent
 									hasSession={!!session}
 									chapter={chapter}
