@@ -1,3 +1,4 @@
+import { WebServiceClient } from "@maxmind/geoip2-node";
 import * as Toast from "@radix-ui/react-toast";
 import type { QueryClient } from "@tanstack/react-query";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
@@ -6,10 +7,11 @@ import {
 	Outlet,
 	Scripts,
 	createRootRouteWithContext,
+	redirect,
 } from "@tanstack/react-router";
 import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
 import { createIsomorphicFn } from "@tanstack/react-start";
-import { getHeader } from "@tanstack/react-start/server";
+import { getHeader, getRequestIP } from "@tanstack/react-start/server";
 import type { TRPCOptionsProxy } from "@trpc/tanstack-react-query";
 import type { ReactNode } from "react";
 import { DefaultCatchBoundary } from "../components/DefaultCatchBoundary";
@@ -35,6 +37,46 @@ export const toUser = (
 		titleId: session.session.title_id ?? undefined,
 	};
 };
+
+const allowedIPs = ["::1", "127.0.0.1"];
+const publicPaths = ["/", "/geo-blocked"];
+const allowedCountries = ["US", "CA"];
+const geoCache = new Map<string, { country: string; timestamp: number }>();
+const CACHE_TTL = 60 * 60 * 1000; // 1 hour
+
+const getCountry = createIsomorphicFn().server(async (pathname: string) => {
+	if (publicPaths.includes(pathname)) return;
+	const ipAddress = getRequestIP();
+	if (!ipAddress) throw redirect({ to: "/geo-blocked" });
+	if (allowedIPs.includes(ipAddress)) return;
+
+	const cached = geoCache.get(ipAddress);
+	if (cached && Date.now() - cached.timestamp < CACHE_TTL) {
+		if (!allowedCountries.includes(cached.country))
+			throw redirect({ to: "/geo-blocked" });
+		return;
+	}
+
+	const accountId = process.env.MAXMIND_ACCOUNT_ID;
+	const licenseKey = process.env.MAXMIND_LICENSE_KEY;
+	if (!accountId || !licenseKey) {
+		console.error("MaxMind credentials not configured");
+		return;
+	}
+
+	try {
+		const client = new WebServiceClient(accountId, licenseKey);
+		const country = await client.country(ipAddress);
+		const countryCode = country.country?.isoCode ?? "";
+
+		geoCache.set(ipAddress, { country: countryCode, timestamp: Date.now() });
+		if (!allowedCountries.includes(countryCode))
+			throw redirect({ to: "/geo-blocked" });
+	} catch (error) {
+		console.error("MaxMind API error:", error);
+		return;
+	}
+});
 
 const getSession = createIsomorphicFn()
 	.server(() => {
@@ -62,7 +104,8 @@ export const Route = createRootRouteWithContext<{
 		links: [{ rel: "stylesheet", href: appCss }],
 		scripts: [{ src: "https://unpkg.com/boxicons@2.1.4/dist/boxicons.js" }],
 	}),
-	beforeLoad: async ({ context: { queryClient, trpc } }) => {
+	beforeLoad: async ({ context: { queryClient, trpc }, location }) => {
+		await getCountry(location.pathname);
 		const session = await getSession();
 		await queryClient.ensureQueryData({
 			queryKey: trpc.session.getSession.queryKey(),

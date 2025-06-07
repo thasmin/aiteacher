@@ -60,6 +60,8 @@ export const auth = betterAuth({
 				required: true,
 			},
 			last_title_id: { type: "number", required: false },
+			signup_ip: { type: "string", required: false },
+			last_login_ip: { type: "string", required: false },
 		},
 		fields: {
 			createdAt: "created_at",
@@ -208,8 +210,22 @@ export const auth = betterAuth({
 						.where("id", "=", session.userId)
 						.executeTakeFirst()
 						.then((r) => r?.stripeCustomerId);
-					if (!stripeCustomerId) return;
-					syncUserSubscriptions(session.userId, stripeCustomerId);
+					if (stripeCustomerId)
+						syncUserSubscriptions(session.userId, stripeCustomerId);
+
+					try {
+						await db
+							.updateTable("users")
+							.set({
+								lastLoginIp: session.ipAddress,
+								signupIp: (eb) =>
+									eb.fn.coalesce("signupIp", eb.val(session.ipAddress)),
+							})
+							.where("id", "=", session.userId)
+							.execute();
+					} catch (error) {
+						console.error("Failed to update user IP tracking:", error);
+					}
 				},
 			},
 		},

@@ -11,6 +11,7 @@
   "dependencies": {
     "@better-auth/expo": "^1.2.8",
     "@latitude-data/sdk": "^4.1.4",
+    "@maxmind/geoip2-node": "^6.1.0",
     "@radix-ui/react-dialog": "^1.1.14",
     "@radix-ui/react-dropdown-menu": "^2.1.15",
     "@radix-ui/react-progress": "^1.1.7",

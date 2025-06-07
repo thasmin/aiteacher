@@ -16,6 +16,7 @@ import { Route as TitlesImport } from './routes/titles'
 import { Route as PrivacyImport } from './routes/privacy'
 import { Route as LogoutImport } from './routes/logout'
 import { Route as LoginImport } from './routes/login'
+import { Route as GeoBlockedImport } from './routes/geo-blocked'
 import { Route as FlashcardsImport } from './routes/flashcards'
 import { Route as AccountImport } from './routes/account'
 import { Route as IndexImport } from './routes/index'
@@ -58,6 +59,12 @@ const LogoutRoute = LogoutImport.update({
 const LoginRoute = LoginImport.update({
   id: '/login',
   path: '/login',
+  getParentRoute: () => rootRoute,
+} as any)
+
+const GeoBlockedRoute = GeoBlockedImport.update({
+  id: '/geo-blocked',
+  path: '/geo-blocked',
   getParentRoute: () => rootRoute,
 } as any)
 
@@ -159,6 +166,13 @@ declare module '@tanstack/react-router' {
       path: '/flashcards'
       fullPath: '/flashcards'
       preLoaderRoute: typeof FlashcardsImport
+      parentRoute: typeof rootRoute
+    }
+    '/geo-blocked': {
+      id: '/geo-blocked'
+      path: '/geo-blocked'
+      fullPath: '/geo-blocked'
+      preLoaderRoute: typeof GeoBlockedImport
       parentRoute: typeof rootRoute
     }
     '/login': {
@@ -268,6 +282,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/account': typeof AccountRoute
   '/flashcards': typeof FlashcardsRoute
+  '/geo-blocked': typeof GeoBlockedRoute
   '/login': typeof LoginRoute
   '/logout': typeof LogoutRoute
   '/privacy': typeof PrivacyRoute
@@ -288,6 +303,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/account': typeof AccountRoute
   '/flashcards': typeof FlashcardsRoute
+  '/geo-blocked': typeof GeoBlockedRoute
   '/login': typeof LoginRoute
   '/logout': typeof LogoutRoute
   '/privacy': typeof PrivacyRoute
@@ -309,6 +325,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/account': typeof AccountRoute
   '/flashcards': typeof FlashcardsRoute
+  '/geo-blocked': typeof GeoBlockedRoute
   '/login': typeof LoginRoute
   '/logout': typeof LogoutRoute
   '/privacy': typeof PrivacyRoute
@@ -331,6 +348,7 @@ export interface FileRouteTypes {
     | '/'
     | '/account'
     | '/flashcards'
+    | '/geo-blocked'
     | '/login'
     | '/logout'
     | '/privacy'
@@ -350,6 +368,7 @@ export interface FileRouteTypes {
     | '/'
     | '/account'
     | '/flashcards'
+    | '/geo-blocked'
     | '/login'
     | '/logout'
     | '/privacy'
@@ -369,6 +388,7 @@ export interface FileRouteTypes {
     | '/'
     | '/account'
     | '/flashcards'
+    | '/geo-blocked'
     | '/login'
     | '/logout'
     | '/privacy'
@@ -390,6 +410,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AccountRoute: typeof AccountRoute
   FlashcardsRoute: typeof FlashcardsRoute
+  GeoBlockedRoute: typeof GeoBlockedRoute
   LoginRoute: typeof LoginRoute
   LogoutRoute: typeof LogoutRoute
   PrivacyRoute: typeof PrivacyRoute
@@ -410,6 +431,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AccountRoute: AccountRoute,
   FlashcardsRoute: FlashcardsRoute,
+  GeoBlockedRoute: GeoBlockedRoute,
   LoginRoute: LoginRoute,
   LogoutRoute: LogoutRoute,
   PrivacyRoute: PrivacyRoute,
@@ -442,6 +464,7 @@ export const routeTree = rootRoute
         "/",
         "/account",
         "/flashcards",
+        "/geo-blocked",
         "/login",
         "/logout",
         "/privacy",
@@ -466,6 +489,9 @@ export const routeTree = rootRoute
     },
     "/flashcards": {
       "filePath": "flashcards.tsx"
+    },
+    "/geo-blocked": {
+      "filePath": "geo-blocked.tsx"
     },
     "/login": {
       "filePath": "login.tsx"

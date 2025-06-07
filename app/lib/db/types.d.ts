@@ -177,6 +177,8 @@ export interface Users {
 	stripeCustomerId: string;
 	updatedAt: Timestamp;
 	isAnonymous: boolean;
+	signupIp: string | null;
+	lastLoginIp: string | null;
 }
 
 export interface Verification {
