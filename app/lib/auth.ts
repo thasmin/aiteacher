@@ -65,6 +65,51 @@ export const auth = betterAuth({
 			createdAt: "created_at",
 			updatedAt: "updated_at",
 		},
+		deleteUser: {
+			enabled: true,
+			afterDelete: async (user, request) => {
+				const userId = user.id;
+				await db.transaction().execute(async (trx) => {
+					await trx
+						.deleteFrom("answers")
+						.where("userId", "=", userId)
+						.execute();
+					await trx
+						.deleteFrom("questions")
+						.where((eb) =>
+							eb(
+								"evalId",
+								"in",
+								eb
+									.selectFrom("evaluations")
+									.select("id")
+									.where("userId", "=", userId),
+							),
+						)
+						.execute();
+					await trx
+						.deleteFrom("evaluations")
+						.where("userId", "=", userId)
+						.execute();
+					await trx
+						.deleteFrom("chapterAssessments")
+						.where("userId", "=", userId)
+						.execute();
+					await trx
+						.deleteFrom("flashcards")
+						.where("userId", "=", userId)
+						.execute();
+					await trx
+						.deleteFrom("subscriptions")
+						.where("userId", "=", userId)
+						.execute();
+					await trx
+						.deleteFrom("titlePurchases")
+						.where("userId", "=", userId)
+						.execute();
+				});
+			},
+		},
 	},
 	account: {
 		fields: {
@@ -107,12 +152,12 @@ export const auth = betterAuth({
 						.where("userId", "=", anonymousUserId)
 						.execute();
 					await trx
-						.updateTable("chapterAssessments")
+						.updateTable("evaluations")
 						.set({ userId: newUserId })
 						.where("userId", "=", anonymousUserId)
 						.execute();
 					await trx
-						.updateTable("evaluations")
+						.updateTable("chapterAssessments")
 						.set({ userId: newUserId })
 						.where("userId", "=", anonymousUserId)
 						.execute();

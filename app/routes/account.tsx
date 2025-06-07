@@ -6,7 +6,8 @@ import {
 	redirect,
 	useNavigate,
 } from "@tanstack/react-router";
-import { useRef } from "react";
+import { useRef, useState } from "react";
+import DeleteAccountModal from "../components/DeleteAccountModal";
 import Layout from "../components/Layout";
 import Toast, { type ToastHandle } from "../components/Toast";
 import { authClient } from "../lib/authClient";
@@ -66,8 +67,14 @@ function RouteComponent() {
 		navigate({ to: "/" });
 	};
 
+	const [showDeleteAccount, setShowDeleteAccount] = useState(false);
+
 	return (
 		<Layout icons="account">
+			<DeleteAccountModal
+				show={showDeleteAccount}
+				onClose={() => setShowDeleteAccount(false)}
+			/>
 			<Toast ref={toastRef} />
 			<div className="w-4xl max-w-6xl flex flex-col gap-4 items-start p-4">
 				<div className="text-xl font-bold">{session.name}</div>
@@ -104,6 +111,14 @@ function RouteComponent() {
 						</button>
 					</div>
 				)}
+
+				<button
+					type="button"
+					onClick={() => setShowDeleteAccount(true)}
+					className="border rounded p-1"
+				>
+					Delete Account
+				</button>
 
 				{session.role === "admin" && (
 					<div className="flex flex-col gap-4 items-start">
