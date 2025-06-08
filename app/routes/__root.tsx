@@ -32,7 +32,6 @@ export const toUser = (
 		isAnonymous: session.user.isAnonymous ?? false,
 		stripeCustomerId: session.user.stripe_customer_id,
 		role: session.user.role,
-		titleId: session.session.title_id ?? undefined,
 	};
 };
 

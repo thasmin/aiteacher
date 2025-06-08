@@ -97,6 +97,12 @@ export interface HasAccess {
 	userId: string;
 }
 
+export interface LatestTitles {
+	userId: string;
+	titleId: number;
+	slug: string;
+}
+
 export interface LearningObjectives {
 	chapterId: number;
 	slug: string;
@@ -122,7 +128,6 @@ export interface Sessions {
 	expiresAt: Timestamp;
 	id: string;
 	ipAddress: string | null;
-	titleId: number | null;
 	token: string;
 	updatedAt: Timestamp;
 	userAgent: string | null;
@@ -171,7 +176,6 @@ export interface Users {
 	emailVerified: boolean;
 	id: string;
 	image: string | null;
-	lastTitleId: number | null;
 	name: string;
 	role: string;
 	stripeCustomerId: string;
@@ -198,6 +202,7 @@ export interface DB {
 	flashcards: Flashcards;
 	hasAccess: HasAccess;
 	latestEvaluations: Evaluations;
+	latestTitles: LatestTitles;
 	learningObjectives: LearningObjectives;
 	questions: Questions;
 	sessions: Sessions;

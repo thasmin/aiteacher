@@ -65,7 +65,7 @@ function RouteComponent() {
 	const router = useRouter();
 	const [email, setEmail] = useState("");
 	const { back: backToUrl } = Route.useSearch();
-	const callbackURL = backToUrl ?? "/titles";
+	const callbackURL = backToUrl ?? "/todo";
 
 	const handleMagicLink = async () => {
 		const response = await authClient.signIn.magicLink({
@@ -172,7 +172,7 @@ function RouteComponent() {
 								onClick={() =>
 									authClient.signIn
 										.anonymous()
-										.then(() => router.navigate({ to: "/" }))
+										.then(() => router.navigate({ to: "/titles" }))
 								}
 							>
 								<GuestIcon />

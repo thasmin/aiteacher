@@ -12,6 +12,7 @@
 
 import { Route as rootRoute } from './routes/__root'
 import { Route as TosImport } from './routes/tos'
+import { Route as TodoImport } from './routes/todo'
 import { Route as TitlesImport } from './routes/titles'
 import { Route as PrivacyImport } from './routes/privacy'
 import { Route as LogoutImport } from './routes/logout'
@@ -34,6 +35,12 @@ import { Route as TitleTitleSlugChapterChapterSlugFeedbackLoSlugImport } from '.
 const TosRoute = TosImport.update({
   id: '/tos',
   path: '/tos',
+  getParentRoute: () => rootRoute,
+} as any)
+
+const TodoRoute = TodoImport.update({
+  id: '/todo',
+  path: '/todo',
   getParentRoute: () => rootRoute,
 } as any)
 
@@ -189,6 +196,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TitlesImport
       parentRoute: typeof rootRoute
     }
+    '/todo': {
+      id: '/todo'
+      path: '/todo'
+      fullPath: '/todo'
+      preLoaderRoute: typeof TodoImport
+      parentRoute: typeof rootRoute
+    }
     '/tos': {
       id: '/tos'
       path: '/tos'
@@ -272,6 +286,7 @@ export interface FileRoutesByFullPath {
   '/logout': typeof LogoutRoute
   '/privacy': typeof PrivacyRoute
   '/titles': typeof TitlesRoute
+  '/todo': typeof TodoRoute
   '/tos': typeof TosRoute
   '/admin/los': typeof AdminLosRoute
   '/admin/users': typeof AdminUsersRoute
@@ -292,6 +307,7 @@ export interface FileRoutesByTo {
   '/logout': typeof LogoutRoute
   '/privacy': typeof PrivacyRoute
   '/titles': typeof TitlesRoute
+  '/todo': typeof TodoRoute
   '/tos': typeof TosRoute
   '/admin/los': typeof AdminLosRoute
   '/admin/users': typeof AdminUsersRoute
@@ -313,6 +329,7 @@ export interface FileRoutesById {
   '/logout': typeof LogoutRoute
   '/privacy': typeof PrivacyRoute
   '/titles': typeof TitlesRoute
+  '/todo': typeof TodoRoute
   '/tos': typeof TosRoute
   '/admin/los': typeof AdminLosRoute
   '/admin/users': typeof AdminUsersRoute
@@ -335,6 +352,7 @@ export interface FileRouteTypes {
     | '/logout'
     | '/privacy'
     | '/titles'
+    | '/todo'
     | '/tos'
     | '/admin/los'
     | '/admin/users'
@@ -354,6 +372,7 @@ export interface FileRouteTypes {
     | '/logout'
     | '/privacy'
     | '/titles'
+    | '/todo'
     | '/tos'
     | '/admin/los'
     | '/admin/users'
@@ -373,6 +392,7 @@ export interface FileRouteTypes {
     | '/logout'
     | '/privacy'
     | '/titles'
+    | '/todo'
     | '/tos'
     | '/admin/los'
     | '/admin/users'
@@ -394,6 +414,7 @@ export interface RootRouteChildren {
   LogoutRoute: typeof LogoutRoute
   PrivacyRoute: typeof PrivacyRoute
   TitlesRoute: typeof TitlesRoute
+  TodoRoute: typeof TodoRoute
   TosRoute: typeof TosRoute
   AdminLosRoute: typeof AdminLosRoute
   AdminUsersRoute: typeof AdminUsersRoute
@@ -414,6 +435,7 @@ const rootRouteChildren: RootRouteChildren = {
   LogoutRoute: LogoutRoute,
   PrivacyRoute: PrivacyRoute,
   TitlesRoute: TitlesRoute,
+  TodoRoute: TodoRoute,
   TosRoute: TosRoute,
   AdminLosRoute: AdminLosRoute,
   AdminUsersRoute: AdminUsersRoute,
@@ -446,6 +468,7 @@ export const routeTree = rootRoute
         "/logout",
         "/privacy",
         "/titles",
+        "/todo",
         "/tos",
         "/admin/los",
         "/admin/users",
@@ -478,6 +501,9 @@ export const routeTree = rootRoute
     },
     "/titles": {
       "filePath": "titles.tsx"
+    },
+    "/todo": {
+      "filePath": "todo.tsx"
     },
     "/tos": {
       "filePath": "tos.tsx"

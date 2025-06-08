@@ -37,9 +37,6 @@ export const auth = betterAuth({
 	database: { type: "postgres", dialect },
 	session: {
 		modelName: "sessions",
-		additionalFields: {
-			title_id: { type: "number", required: false },
-		},
 		fields: {
 			expiresAt: "expires_at",
 			createdAt: "created_at",
@@ -59,7 +56,6 @@ export const auth = betterAuth({
 				input: false,
 				required: true,
 			},
-			last_title_id: { type: "number", required: false },
 		},
 		fields: {
 			createdAt: "created_at",
@@ -227,7 +223,6 @@ export const toUser = (
 		email: session.user.email,
 		stripeCustomerId: session.user.stripe_customer_id,
 		role: session.user.role,
-		titleId: session.session.title_id ?? undefined,
 	};
 };
 

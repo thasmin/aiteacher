@@ -189,6 +189,43 @@ LEFT JOIN learning_objectives o on c.id = o.chapter_id
 LEFT JOIN latest_evaluations e on o.id = e.lo_id
 GROUP BY c.id, e.user_id;
 
+CREATE INDEX chapter_assessments_user_id_idx ON chapter_assessments(user_id);
+CREATE INDEX chapter_assessments_user_id_created_at_idx ON chapter_assessments(user_id, created_at);
+CREATE INDEX evaluations_user_id_idx ON evaluations(user_id) WHERE graded_at IS NOT NULL;
+CREATE INDEX evaluations_user_id_graded_at_idx ON evaluations(user_id, graded_at) WHERE graded_at IS NOT NULL;
+CREATE VIEW latest_titles AS
+WITH assessments AS
+  (SELECT * FROM
+     (SELECT user_id,
+             created_at assess_at,
+             chapter_id assess_chapter_id,
+             row_number() OVER (PARTITION BY user_id ORDER BY created_at DESC) rn
+      FROM chapter_assessments)
+   WHERE rn = 1),
+evaluations AS
+  (SELECT * FROM
+     (SELECT user_id,
+             graded_at eval_at,
+             chapter_id eval_chapter_id,
+             row_number() OVER (PARTITION BY user_id ORDER BY graded_at DESC) rn
+      FROM evaluations e
+      JOIN learning_objectives lo ON e.lo_id = lo.id
+      WHERE graded_at IS NOT NULL)
+   WHERE rn = 1),
+last_chapters AS (
+  SELECT
+    COALESCE(a.user_id, e.user_id) AS user_id,
+    CASE
+      WHEN COALESCE(e.eval_at, a.assess_at) >= COALESCE(a.assess_at, e.eval_at)
+      THEN COALESCE(e.eval_chapter_id, a.assess_chapter_id)
+      ELSE COALESCE(a.assess_chapter_id, e.eval_chapter_id)
+    END AS chapter_id
+  FROM assessments a
+  FULL OUTER JOIN evaluations e ON a.user_id = e.user_id)
+SELECT user_id, title_id, t.slug
+FROM last_chapters
+JOIN chapters c ON c.id = chapter_id
+JOIN titles t ON t.id = c.title_id;
 
 INSERT INTO titles(name, slug, price, stripe_product_id, color)
   VALUES('AWS Certified Cloud Practitioner', 'aws-certified-cloud-practitioner', 2999, 'prod_S6JsYFVx76aDzz', '#F0FFD1');

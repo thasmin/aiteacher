@@ -124,11 +124,7 @@ const Layout = ({ title, icons = "todo", backTo, children }: Props) => {
 										className="group focus:bg-[#F1F1F1] hover:bg-[#F1F1F1] rounded-lg"
 										onPointerUp={handlePointerUp}
 									>
-										<Link
-											to="/title/$slug/progress"
-											viewTransition
-											params={{ slug: "aws-certified-cloud-practitioner" }}
-										>
+										<Link to="/todo" viewTransition>
 											<TodoMenuItem className="text-[#8C9296] group-focus:text-black group-hover:text-black" />
 										</Link>
 									</DropdownMenu.Item>
