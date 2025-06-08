@@ -113,6 +113,13 @@ export interface LearningObjectives {
 	num: number;
 }
 
+export interface MagicLinkRequests {
+	id: GeneratedAlways<number>;
+	email: string;
+	ipAddress: string;
+	createdAt: GeneratedAlways<Date>;
+}
+
 export interface Questions {
 	correctOption: number | null;
 	id: GeneratedAlways<number>;
@@ -204,6 +211,7 @@ export interface DB {
 	latestEvaluations: Evaluations;
 	latestTitles: LatestTitles;
 	learningObjectives: LearningObjectives;
+	magicLinkRequests: MagicLinkRequests;
 	questions: Questions;
 	sessions: Sessions;
 	subscriptions: Subscriptions;

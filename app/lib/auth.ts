@@ -1,8 +1,9 @@
 import { expo } from "@better-auth/expo";
-import { getHeaders } from "@tanstack/react-start/server";
+import { getHeaders, getRequestIP } from "@tanstack/react-start/server";
 import { betterAuth } from "better-auth";
 import { anonymous, magicLink } from "better-auth/plugins";
 import { reactStartCookies } from "better-auth/react-start";
+import dayjs from "dayjs";
 import nodemailer from "nodemailer";
 import type SMTPConnection from "nodemailer/lib/smtp-connection";
 import db, { dialect } from "./db/db";
@@ -177,6 +178,31 @@ export const auth = betterAuth({
 		}),
 		magicLink({
 			sendMagicLink: async ({ email, url }) => {
+				const RATE_LIMIT_MINUTES = 5;
+				const ipAddress = getRequestIP() || "unknown";
+				const lastRequest = await db
+					.selectFrom("magicLinkRequests")
+					.select(["id", "createdAt"])
+					.where("email", "=", email)
+					.where(
+						"createdAt",
+						">",
+						dayjs().subtract(RATE_LIMIT_MINUTES, "minute").toDate(),
+					)
+					.orderBy("createdAt", "desc")
+					.limit(1)
+					.executeTakeFirst();
+				if (lastRequest) {
+					const elapsedMinutes = dayjs().diff(lastRequest.createdAt, "minute");
+					const remainingMinutes = Math.max(
+						1,
+						RATE_LIMIT_MINUTES - elapsedMinutes,
+					);
+					console.warn(
+						`Rate limited magic link to ${email}. Try again in ${remainingMinutes} minutes.`,
+					);
+					return;
+				}
 				await transporter.sendMail({
 					from: '"AI Teacher" <dan@axelby.com>',
 					to: email,
@@ -184,6 +210,10 @@ export const auth = betterAuth({
 					text: generateMagicLinkEmailText(url),
 					html: generateMagicLinkEmail(url),
 				});
+				await db
+					.insertInto("magicLinkRequests")
+					.values({ email, ipAddress: ipAddress.toString() })
+					.execute();
 			},
 		}),
 		reactStartCookies(),
