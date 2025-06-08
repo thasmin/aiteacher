@@ -4,6 +4,7 @@ import z from "zod";
 import Layout from "../components/Layout";
 import Toast, { type ToastHandle } from "../components/Toast";
 import { authClient } from "../lib/authClient";
+import useMagicLinkRateLimiter from "../lib/hooks/useMagicLinkRateLimiter";
 
 export const Route = createFileRoute("/login")({
 	component: RouteComponent,
@@ -64,22 +65,25 @@ const GuestIcon = () => (
 function RouteComponent() {
 	const router = useRouter();
 	const [email, setEmail] = useState("");
+	const [isLoading, setIsLoading] = useState(false);
 	const { back: backToUrl } = Route.useSearch();
 	const callbackURL = backToUrl ?? "/todo";
+	const toastRef = useRef<ToastHandle>(null);
+
+	// Use our custom rate limiter hook
+	const { cooldownRemaining, isCoolingDown, sendMagicLink } =
+		useMagicLinkRateLimiter();
 
 	const handleMagicLink = async () => {
-		const response = await authClient.signIn.magicLink({
-			email,
-			callbackURL,
-		});
-		if (response.error)
-			toastRef.current?.show(
-				"There was an error sending the magic link email.",
-			);
-		else toastRef.current?.show("Magic link sent! Check your email.");
+		if (!email) {
+			toastRef.current?.show("Please enter your email address.");
+			return;
+		}
+		setIsLoading(true);
+		const result = await sendMagicLink(email, callbackURL);
+		toastRef.current?.show(result.message);
+		setIsLoading(false);
 	};
-
-	const toastRef = useRef<ToastHandle>(null);
 
 	return (
 		<Layout title="Sign In">
@@ -149,7 +153,8 @@ function RouteComponent() {
 										value={email}
 										onChange={(e) => setEmail(e.target.value)}
 										onKeyDown={(e) => {
-											if (e.key === "Enter") handleMagicLink();
+											if (e.key === "Enter" && !isLoading && !isCoolingDown)
+												handleMagicLink();
 										}}
 									/>
 								</div>
@@ -157,12 +162,24 @@ function RouteComponent() {
 
 							<button
 								type="button"
-								className="flex items-center justify-center w-full py-2.5 px-4 rounded-lg bg-blue-600 text-white font-medium transition-colors hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-opacity-50"
+								className={`flex items-center justify-center w-full py-2.5 px-4 rounded-lg ${
+									isLoading || isCoolingDown
+										? "bg-blue-400 cursor-not-allowed"
+										: "bg-blue-600 hover:bg-blue-700"
+								} text-white font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-opacity-50`}
 								onClick={handleMagicLink}
+								disabled={isLoading || isCoolingDown}
 							>
 								<EmailIcon />
-								Login with Magic Link
+								{isLoading ? "Sending..." : "Login with Magic Link"}
 							</button>
+
+							{isCoolingDown && (
+								<p className="text-xs text-gray-500 text-center">
+									Please wait {Math.ceil(cooldownRemaining / 1000)} seconds
+									before requesting another magic link
+								</p>
+							)}
 						</div>
 
 						<div className="mt-6 pt-3 border-t border-gray-200">

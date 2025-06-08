@@ -47,6 +47,14 @@ create table "verification" (
   "updatedAt" timestamp
 );
 
+CREATE TABLE magic_link_requests (
+  id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  email text NOT NULL,
+  ip_address text NOT NULL,
+  created_at timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX idx_magic_link_requests_email ON magic_link_requests(email, created_at);
+CREATE INDEX idx_magic_link_requests_ip ON magic_link_requests(ip_address, created_at);
 
 CREATE TABLE titles(
   id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

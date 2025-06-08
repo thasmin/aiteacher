@@ -1,0 +1,125 @@
+import { useEffect, useState } from "react";
+import { z } from "zod";
+import { authClient } from "../authClient";
+
+const COOLDOWN_PERIOD_MS = 30 * 1000; // 1 minute cooldown between requests
+const LAST_SENT_TIME_KEY = "magic_link_last_sent_time";
+
+export enum RateLimitStatus {
+	SUCCESS = "success",
+	COOLDOWN = "cooldown",
+	EMPTY_EMAIL = "empty_email",
+}
+
+export interface RateLimitResult {
+	status: RateLimitStatus;
+	message: string;
+}
+
+const getLastSentTime = (): number => {
+	try {
+		const lastSentTime = localStorage.getItem(LAST_SENT_TIME_KEY);
+		return lastSentTime ? Number.parseInt(lastSentTime, 10) : 0;
+	} catch (e) {
+		return 0;
+	}
+};
+
+const recordSentTime = (): void => {
+	try {
+		localStorage.setItem(LAST_SENT_TIME_KEY, Date.now().toString());
+	} catch (e) {
+		console.error("Failed to record sent time:", e);
+	}
+};
+
+const calculateCooldownRemaining = (): number => {
+	const lastSentTime = getLastSentTime();
+	if (!lastSentTime) return 0;
+	const elapsed = Date.now() - lastSentTime;
+	return Math.max(0, COOLDOWN_PERIOD_MS - elapsed);
+};
+
+export const useMagicLinkRateLimiter = () => {
+	const [cooldownRemaining, setCooldownRemaining] = useState<number>(0);
+
+	useEffect(() => {
+		const remaining = calculateCooldownRemaining();
+		if (remaining > 0) setCooldownRemaining(remaining);
+	}, []);
+
+	useEffect(() => {
+		if (cooldownRemaining <= 0) return;
+		const timer = setInterval(() => {
+			setCooldownRemaining(calculateCooldownRemaining());
+		}, 250);
+		return () => clearInterval(timer);
+	}, [cooldownRemaining]);
+
+	const checkRateLimit = (): RateLimitResult => {
+		if (cooldownRemaining > 0) {
+			const secondsRemaining = Math.ceil(cooldownRemaining / 1000);
+			return {
+				status: RateLimitStatus.COOLDOWN,
+				message: `Please wait ${secondsRemaining} seconds before requesting another magic link.`,
+			};
+		}
+
+		return {
+			status: RateLimitStatus.SUCCESS,
+			message: "Rate limit check passed",
+		};
+	};
+
+	const sendMagicLink = async (
+		email: string,
+		callbackURL: string,
+	): Promise<{ success: boolean; message: string }> => {
+		if (!z.string().email().safeParse(email).success) {
+			return {
+				success: false,
+				message: "Please enter a valid email address.",
+			};
+		}
+
+		const result = checkRateLimit();
+		if (result.status !== RateLimitStatus.SUCCESS) {
+			return {
+				success: false,
+				message: result.message,
+			};
+		}
+
+		try {
+			const response = await authClient.signIn.magicLink({
+				email,
+				callbackURL,
+			});
+			if (response.error) {
+				return {
+					success: false,
+					message: "There was an error sending the magic link email.",
+				};
+			}
+			recordSentTime();
+			setCooldownRemaining(COOLDOWN_PERIOD_MS);
+			return {
+				success: true,
+				message: "Magic link sent! Check your email.",
+			};
+		} catch (error) {
+			return {
+				success: false,
+				message: "There was an error sending the magic link email.",
+			};
+		}
+	};
+
+	return {
+		cooldownRemaining,
+		isCoolingDown: cooldownRemaining > 0,
+		sendMagicLink,
+	};
+};
+
+export default useMagicLinkRateLimiter;
