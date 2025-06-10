@@ -15,10 +15,10 @@ function RouteComponent() {
 			<h2>1. Introduction</h2>
 			<p>
 				Axelby LLC (“we,” “us,” “our”), a Texas limited liability company,
-				operates Matter (the “Service”) at
-				<a href={siteUrl}>{siteUrl}</a>. This Privacy Policy explains how we
-				collect, use, disclose, and protect personal data when you access or use
-				the Service in the United States and Canada.
+				operates Matter (the “Service”) at <a href={siteUrl}>{siteUrl}</a>. This
+				Privacy Policy explains how we collect, use, disclose, and protect
+				personal data when you access or use the Service in the United States
+				and Canada.
 			</p>
 
 			<h2>2. Information We Collect</h2>

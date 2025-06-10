@@ -1,3 +1,6 @@
+import BugsnagPerformance from "@bugsnag/browser-performance";
+import Bugsnag from "@bugsnag/js";
+import BugsnagPluginReact from "@bugsnag/plugin-react";
 import { QueryClient } from "@tanstack/react-query";
 import { createRouter as createTanStackRouter } from "@tanstack/react-router";
 import { routerWithQueryClient } from "@tanstack/react-router-with-query";
@@ -5,10 +8,20 @@ import { createIsomorphicFn } from "@tanstack/react-start";
 import { getHeaders } from "@tanstack/react-start/server";
 import { createTRPCClient, httpBatchStreamLink } from "@trpc/client";
 import { createTRPCOptionsProxy } from "@trpc/tanstack-react-query";
+import React from "react";
 import superjson from "superjson";
 import { routeTree } from "./routeTree.gen";
 import { TRPCProvider } from "./trpc/react";
 import type { TRPCRouter } from "./trpc/router";
+
+Bugsnag.start({
+	apiKey: "0c8370e161ec4c82a39e88959e2626a4",
+	plugins: [new BugsnagPluginReact()],
+});
+BugsnagPerformance.start({ apiKey: "0c8370e161ec4c82a39e88959e2626a4" });
+
+// biome-ignore lint/style/noNonNullAssertion: crash if it doesn't exist
+const ErrorBoundary = Bugsnag.getPlugin("react")!.createErrorBoundary(React);
 
 const getIncomingHeaders = createIsomorphicFn()
 	.client(() => ({}))
@@ -50,9 +63,11 @@ export function createRouter() {
 		queryClient,
 		{
 			WrapProvider: ({ children }) => (
-				<TRPCProvider queryClient={queryClient} trpcClient={trpcRouter}>
-					{children}
-				</TRPCProvider>
+				<ErrorBoundary>
+					<TRPCProvider queryClient={queryClient} trpcClient={trpcRouter}>
+						{children}
+					</TRPCProvider>
+				</ErrorBoundary>
 			),
 		},
 	);

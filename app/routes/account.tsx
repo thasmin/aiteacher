@@ -129,6 +129,19 @@ function RouteComponent() {
 						<Link to="/admin/users" className="border rounded p-2">
 							Users
 						</Link>
+
+						<button
+							type="button"
+							className="border rounded p-2"
+							onClick={() => {
+								// Bugsnag.notify(new Error("Test error"));
+								const a = null;
+								// @ts-expect-error: intentionally cause an error
+								a.login();
+							}}
+						>
+							Send an error report
+						</button>
 					</div>
 				)}
 
