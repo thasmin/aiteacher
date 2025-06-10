@@ -34,7 +34,7 @@ const facebook =
 		: undefined;
 
 export const auth = betterAuth({
-	appName: "AI Teacher",
+	appName: "Matter",
 	database: { type: "postgres", dialect },
 	session: {
 		modelName: "sessions",
@@ -204,9 +204,9 @@ export const auth = betterAuth({
 					return;
 				}
 				await transporter.sendMail({
-					from: '"AI Teacher" <dan@axelby.com>',
+					from: '"Matter" <dan@axelby.com>',
 					to: email,
-					subject: "Your AI Teacher Sign-in Link",
+					subject: "Your Matter Sign-in Link",
 					text: generateMagicLinkEmailText(url),
 					html: generateMagicLinkEmail(url),
 				});

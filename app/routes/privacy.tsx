@@ -6,18 +6,19 @@ export const Route = createFileRoute("/privacy")({
 });
 
 function RouteComponent() {
+	const siteUrl = process.env.WEBSITE_URL || "https://matter.study";
 	return (
 		<Layout>
-			<h1>Privacy Policy for AI Teacher</h1>
+			<h1>Privacy Policy for Matter</h1>
 			<p>Last Updated: June 5, 2025</p>
 
 			<h2>1. Introduction</h2>
 			<p>
 				Axelby LLC (“we,” “us,” “our”), a Texas limited liability company,
-				operates AI Teacher (the “Service”) at
-				<a href="https://axeldomo.com">https://axeldomo.com</a>. This Privacy
-				Policy explains how we collect, use, disclose, and protect personal data
-				when you access or use the Service in the United States and Canada.
+				operates Matter (the “Service”) at
+				<a href={siteUrl}>{siteUrl}</a>. This Privacy Policy explains how we
+				collect, use, disclose, and protect personal data when you access or use
+				the Service in the United States and Canada.
 			</p>
 
 			<h2>2. Information We Collect</h2>
@@ -120,8 +121,8 @@ function RouteComponent() {
 			<h2>9. Changes to This Policy</h2>
 			<p>
 				We may update this Privacy Policy. We will post the revised version at{" "}
-				<a href="https://axeldomo.com/privacy">/privacy</a> with a new “Last
-				Updated” date. Continued use after changes constitutes acceptance.
+				<a href={`${siteUrl}/privacy`}>/privacy</a> with a new “Last Updated”
+				date. Continued use after changes constitutes acceptance.
 			</p>
 
 			<h2>10. Contact</h2>

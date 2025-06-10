@@ -6,14 +6,15 @@ export const Route = createFileRoute("/tos")({
 });
 
 function RouteComponent() {
+	const siteUrl = process.env.WEBSITE_URL || "https://matter.study";
 	return (
 		<Layout>
-			<h1>Terms of Service for AI Teacher</h1>
+			<h1>Terms of Service for Matter</h1>
 			<p>Effective Date: June 5, 2025</p>
 
 			<h2>1. Acceptance of Terms</h2>
 			<p>
-				By accessing or using AI Teacher (“Service”) provided by Axelby LLC, you
+				By accessing or using Matter (“Service”) provided by Axelby LLC, you
 				agree to these Terms of Service (“Terms”). If you do not agree, do not
 				use the Service.
 			</p>
@@ -21,8 +22,8 @@ function RouteComponent() {
 			<h2>2. Changes to Terms</h2>
 			<p>
 				We may modify these Terms at any time. We will post updates at
-				<a href="https://axeldomo.com/terms">/terms</a> and indicate the
-				effective date. Continued use after changes indicates acceptance.
+				<a href={`${siteUrl}/terms`}>/terms</a> and indicate the effective date.
+				Continued use after changes indicates acceptance.
 			</p>
 
 			<h2>3. Eligibility</h2>
@@ -128,7 +129,7 @@ function RouteComponent() {
 			<p>
 				We may provide notices via email (to the address on file) or by posting
 				on the Service. Notices to us should be sent to: Axelby LLC, [Address on
-				File], or <a href="mailto:legal@axelby.com">legal@axelby.com</a>.
+				File], or <a href="mailto:dan@axelby.com">dan@axelby.com</a>.
 			</p>
 
 			<h2>15. Open Source Components</h2>

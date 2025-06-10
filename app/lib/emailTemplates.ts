@@ -5,7 +5,7 @@ export function generateMagicLinkEmail(url: string): string {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>AI Teacher Sign-in</title>
+  <title>Matter Sign-in</title>
   <style>
     body {
       font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
@@ -72,17 +72,17 @@ export function generateMagicLinkEmail(url: string): string {
 <body>
   <div class="email-container">
     <div class="header">
-      <h1>AI Teacher</h1>
+      <h1>Matter</h1>
     </div>
     <div class="content">
       <p>Hello,</p>
-      <p>Thank you for using AI Teacher! To sign in to your account, please click the button below:</p>
-      <a href="${url}" class="button">Sign in to AI Teacher</a>
+      <p>Thank you for using Matter! To sign in to your account, please click the button below:</p>
+      <a href="${url}" class="button">Sign in to Matter</a>
       <p>This link will expire in 15 minutes. If you didn't request this sign-in link, please ignore this email.</p>
       <p>If the button doesn't work, you can copy and paste the following URL into your browser:</p>
     </div>
     <div class="footer">
-      <p>© ${new Date().getFullYear()} AI Teacher. All rights reserved.</p>
+      <p>© ${new Date().getFullYear()} Matter. All rights reserved.</p>
       <p>This is an automated message, please do not reply to this email.</p>
     </div>
   </div>
@@ -91,10 +91,10 @@ export function generateMagicLinkEmail(url: string): string {
 }
 
 export function generateMagicLinkEmailText(url: string): string {
-	return `Click here to sign in to AI Teacher: ${url}.
+	return `Click here to sign in to Matter: ${url}.
 
 This link will expire in 15 minutes. If you didn't request this sign-in link, please ignore this email.
 
-© ${new Date().getFullYear()} AI Teacher. All rights reserved.
+© ${new Date().getFullYear()} Matter. All rights reserved.
 This is an automated message, please do not reply to this email.`;
 }
