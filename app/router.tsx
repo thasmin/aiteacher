@@ -15,13 +15,14 @@ import { TRPCProvider } from "./trpc/react";
 import type { TRPCRouter } from "./trpc/router";
 
 Bugsnag.start({
-	apiKey: "0c8370e161ec4c82a39e88959e2626a4",
+	apiKey: import.meta.env.VITE_BUGSNAG_API_KEY,
+	appVersion: import.meta.env.VITE_APP_VERSION,
 	plugins: [new BugsnagPluginReact()],
 });
-BugsnagPerformance.start({ apiKey: "0c8370e161ec4c82a39e88959e2626a4" });
+BugsnagPerformance.start({ apiKey: import.meta.env.VITE_BUGSNAG_API_KEY });
 
-// biome-ignore lint/style/noNonNullAssertion: crash if it doesn't exist
-const ErrorBoundary = Bugsnag.getPlugin("react")!.createErrorBoundary(React);
+const ErrorBoundary =
+	Bugsnag.getPlugin("react")?.createErrorBoundary(React) ?? React.Fragment;
 
 const getIncomingHeaders = createIsomorphicFn()
 	.client(() => ({}))
