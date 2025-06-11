@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "@tanstack/react-start/config";
 import {
@@ -6,9 +7,25 @@ import {
 } from "vite-plugin-bugsnag";
 import tsConfigPaths from "vite-tsconfig-paths";
 
-const bugsnagOptions = {
-	apiKey: process.env.BUGSNAG_API_KEY,
-	appVersion: process.env.APP_VERSION,
+const getBugsnagPlugins = () => {
+	const packageJson = JSON.parse(fs.readFileSync("./package.json", "utf-8"));
+	const appVersion = process.env.APP_VERSION ?? packageJson.version;
+	let apiKey = process.env.BUGSNAG_API_KEY;
+	if (fs.existsSync("/etc/secrets/bugsnag-api-key"))
+		apiKey ??= fs.readFileSync("/etc/secrets/bugsnag-api-key", "utf-8").trim();
+	if (!apiKey || !appVersion) return [];
+	return [
+		BugsnagBuildReporterPlugin({
+			apiKey,
+			appVersion,
+			releaseStage: process.env.NODE_ENV,
+		}),
+		BugsnagSourceMapUploaderPlugin({
+			apiKey,
+			appVersion,
+			overwrite: true,
+		}),
+	];
 };
 
 export default defineConfig({
@@ -20,15 +37,7 @@ export default defineConfig({
 			//@ts-ignore
 			tailwindcss(),
 			//@ts-ignore
-			BugsnagBuildReporterPlugin({
-				...bugsnagOptions,
-				releaseStage: process.env.NODE_ENV,
-			}),
-			//@ts-ignore
-			BugsnagSourceMapUploaderPlugin({
-				...bugsnagOptions,
-				overwrite: true,
-			}),
+			...getBugsnagPlugins(),
 		],
 		server: {
 			cors: {
