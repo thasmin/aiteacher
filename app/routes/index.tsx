@@ -32,8 +32,11 @@ function Home() {
 							className="px-8 py-3 bg-black text-white rounded-full font-medium text-lg flex items-center gap-2 hover:bg-gray-800 transition-colors"
 						>
 							Get Started
-							<svg className="w-5 h-5" viewBox="0 0 20 20" fill="none">
-								<title>Right arrow</title>
+							<svg
+								style={{ width: "1.25rem", height: "1.25rem" }}
+								viewBox="0 0 20 20"
+								fill="none"
+							>
 								<path
 									d="M4 10H16M16 10L10 4M16 10L10 16"
 									stroke="white"
@@ -62,8 +65,11 @@ function Home() {
 					<div className="grid md:grid-cols-3 gap-8 mb-16">
 						<div className="bg-white p-6 rounded-2xl shadow-lg">
 							<div className="bg-blue-100 w-12 h-12 rounded-full flex items-center justify-center mb-4">
-								<svg className="w-6 h-6" viewBox="0 0 24 24" fill="none">
-									<title>Assessment icon</title>
+								<svg
+									style={{ width: "1.5rem", height: "1.5rem" }}
+									viewBox="0 0 24 24"
+									fill="none"
+								>
 									<path
 										d="M9 5H7C5.89543 5 5 5.89543 5 7V19C5 20.1046 5.89543 21 7 21H17C18.1046 21 19 20.1046 19 19V7C19 5.89543 18.1046 5 17 5H15M9 5C9 6.10457 9.89543 7 11 7H13C14.1046 7 15 6.10457 15 5M9 5C9 3.89543 9.89543 3 11 3H13C14.1046 3 15 3.89543 15 5M12 12H15M12 16H15M9 12H9.01M9 16H9.01"
 										stroke="currentColor"
@@ -83,8 +89,11 @@ function Home() {
 
 						<div className="bg-white p-6 rounded-2xl shadow-lg">
 							<div className="bg-green-100 w-12 h-12 rounded-full flex items-center justify-center mb-4">
-								<svg className="w-6 h-6" viewBox="0 0 24 24" fill="none">
-									<title>Checkmark icon</title>
+								<svg
+									style={{ width: "1.5rem", height: "1.5rem" }}
+									viewBox="0 0 24 24"
+									fill="none"
+								>
 									<path
 										d="M9 12L11 14L15 10M21 12C21 16.9706 16.9706 21 12 21C7.02944 21 3 16.9706 3 12C3 7.02944 7.02944 3 12 3C16.9706 3 21 7.02944 21 12Z"
 										stroke="currentColor"
@@ -103,8 +112,11 @@ function Home() {
 
 						<div className="bg-white p-6 rounded-2xl shadow-lg">
 							<div className="bg-yellow-100 w-12 h-12 rounded-full flex items-center justify-center mb-4">
-								<svg className="w-6 h-6" viewBox="0 0 24 24" fill="none">
-									<title>Clock icon</title>
+								<svg
+									style={{ width: "1.5rem", height: "1.5rem" }}
+									viewBox="0 0 24 24"
+									fill="none"
+								>
 									<path
 										d="M12 8V12L15 15M21 12C21 16.9706 16.9706 21 12 21C7.02944 21 3 16.9706 3 12C3 7.02944 7.02944 3 12 3C16.9706 3 21 7.02944 21 12Z"
 										stroke="currentColor"
@@ -185,8 +197,11 @@ function Home() {
 						className="px-8 py-3 bg-white text-blue-600 rounded-full font-medium text-lg hover:bg-gray-100 transition-colors inline-flex items-center gap-2"
 					>
 						Explore Courses
-						<svg className="w-5 h-5" viewBox="0 0 20 20" fill="none">
-							<title>Right arrow</title>
+						<svg
+							style={{ width: "1.25rem", height: "1.25rem" }}
+							viewBox="0 0 20 20"
+							fill="none"
+						>
 							<path
 								d="M4 10H16M16 10L10 4M16 10L10 16"
 								stroke="currentColor"
@@ -207,43 +222,38 @@ function Home() {
 						<div className="bg-white p-6 rounded-2xl shadow-lg">
 							<div className="flex gap-2 text-yellow-400 mb-4">
 								<svg
-									className="w-5 h-5"
+									style={{ width: "1.25rem", height: "1.25rem" }}
 									fill="currentColor"
 									viewBox="0 0 20 20"
 								>
-									<title>Star rating</title>
 									<path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118l-2.8-2.034c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
 								</svg>
 								<svg
-									className="w-5 h-5"
+									style={{ width: "1.25rem", height: "1.25rem" }}
 									fill="currentColor"
 									viewBox="0 0 20 20"
 								>
-									<title>Star rating</title>
 									<path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118l-2.8-2.034c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
 								</svg>
 								<svg
-									className="w-5 h-5"
+									style={{ width: "1.25rem", height: "1.25rem" }}
 									fill="currentColor"
 									viewBox="0 0 20 20"
 								>
-									<title>Star rating</title>
 									<path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118l-2.8-2.034c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
 								</svg>
 								<svg
-									className="w-5 h-5"
+									style={{ width: "1.25rem", height: "1.25rem" }}
 									fill="currentColor"
 									viewBox="0 0 20 20"
 								>
-									<title>Star rating</title>
 									<path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118l-2.8-2.034c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
 								</svg>
 								<svg
-									className="w-5 h-5"
+									style={{ width: "1.25rem", height: "1.25rem" }}
 									fill="currentColor"
 									viewBox="0 0 20 20"
 								>
-									<title>Star rating</title>
 									<path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118l-2.8-2.034c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
 								</svg>
 							</div>
@@ -258,43 +268,38 @@ function Home() {
 						<div className="bg-white p-6 rounded-2xl shadow-lg">
 							<div className="flex gap-2 text-yellow-400 mb-4">
 								<svg
-									className="w-5 h-5"
+									style={{ width: "1.25rem", height: "1.25rem" }}
 									fill="currentColor"
 									viewBox="0 0 20 20"
 								>
-									<title>Star rating</title>
 									<path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118l-2.8-2.034c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
 								</svg>
 								<svg
-									className="w-5 h-5"
+									style={{ width: "1.25rem", height: "1.25rem" }}
 									fill="currentColor"
 									viewBox="0 0 20 20"
 								>
-									<title>Star rating</title>
 									<path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118l-2.8-2.034c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
 								</svg>
 								<svg
-									className="w-5 h-5"
+									style={{ width: "1.25rem", height: "1.25rem" }}
 									fill="currentColor"
 									viewBox="0 0 20 20"
 								>
-									<title>Star rating</title>
 									<path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118l-2.8-2.034c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
 								</svg>
 								<svg
-									className="w-5 h-5"
+									style={{ width: "1.25rem", height: "1.25rem" }}
 									fill="currentColor"
 									viewBox="0 0 20 20"
 								>
-									<title>Star rating</title>
 									<path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118l-2.8-2.034c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
 								</svg>
 								<svg
-									className="w-5 h-5"
+									style={{ width: "1.25rem", height: "1.25rem" }}
 									fill="currentColor"
 									viewBox="0 0 20 20"
 								>
-									<title>Star rating</title>
 									<path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118l-2.8-2.034c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
 								</svg>
 							</div>
