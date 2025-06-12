@@ -199,6 +199,12 @@ export interface Verification {
 	value: string;
 }
 
+export interface Migrations {
+	id: GeneratedAlways<number>;
+	filename: string;
+	executedAt: GeneratedAlways<Timestamp>;
+}
+
 export interface DB {
 	account: Account;
 	answers: Answers;
@@ -212,6 +218,7 @@ export interface DB {
 	latestTitles: LatestTitles;
 	learningObjectives: LearningObjectives;
 	magicLinkRequests: MagicLinkRequests;
+	migrations: Migrations;
 	questions: Questions;
 	sessions: Sessions;
 	subscriptions: Subscriptions;

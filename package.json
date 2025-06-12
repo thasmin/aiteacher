@@ -6,7 +6,9 @@
 	"scripts": {
 		"dev": "vinxi dev --port 7332",
 		"build": "vinxi build",
-		"start": "vinxi start"
+		"start": "vinxi start",
+		"migrate": "bun run --bun postgres/run-migrations.ts",
+		"create-migration": "bun run --bun postgres/create-migration.ts"
 	},
 	"dependencies": {
 		"@better-auth/expo": "^1.2.8",
