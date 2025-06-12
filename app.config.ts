@@ -10,12 +10,7 @@ import tsConfigPaths from "vite-tsconfig-paths";
 const getBugsnagPlugins = () => {
 	const packageJson = JSON.parse(fs.readFileSync("./package.json", "utf-8"));
 	const appVersion = process.env.APP_VERSION ?? packageJson.version;
-	let apiKey = process.env.BUGSNAG_API_KEY;
-	if (fs.existsSync("/etc/secrets/bugsnag-api-key")) {
-		// biome-ignore lint/suspicious/noConsoleLog: put into build logs
-		console.log("found bugsnag api key in /etc/secrets/bugsnag-api-key");
-		apiKey ??= fs.readFileSync("/etc/secrets/bugsnag-api-key", "utf-8").trim();
-	}
+	const apiKey = process.env.BUGSNAG_API_KEY;
 	if (!apiKey || !appVersion) return [];
 	return [
 		BugsnagBuildReporterPlugin({

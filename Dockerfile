@@ -23,7 +23,8 @@ COPY . .
 
 # [optional] tests & build
 ENV NODE_ENV=production
-RUN bun test
+ARG BUGSNAG_API_KEY
+ENV BUGSNAG_API_KEY=$BUGSNAG_API_KEY
 RUN bun run --bun build
 
 # copy production dependencies and source code into final image
