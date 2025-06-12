@@ -109,6 +109,7 @@ export const auth = betterAuth({
 		},
 	},
 	account: {
+		accountLinking: { enabled: true },
 		fields: {
 			accountId: "account_id",
 			providerId: "provider_id",
