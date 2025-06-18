@@ -58,7 +58,10 @@ function RouteComponent() {
 	const trpc = useTRPC();
 	const { titleSlug, chapterSlug, loSlug } = Route.useParams();
 	const loQuery = useQuery(
-		trpc.los.questions.queryOptions({ titleSlug, chapterSlug, loSlug }),
+		trpc.los.questions.queryOptions(
+			{ titleSlug, chapterSlug, loSlug },
+			{ retry: (_failureCount, error) => error.data?.httpStatus !== 404 },
+		),
 	);
 	const lo = loQuery.data?.lo;
 	const questions = loQuery.data?.questions;

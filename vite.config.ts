@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import tailwindcss from "@tailwindcss/vite";
-import { defineConfig } from "@tanstack/react-start/config";
+import { tanstackStart } from "@tanstack/react-start/plugin/vite";
+import { defineConfig } from "vite";
 import {
 	BugsnagBuildReporterPlugin,
 	BugsnagSourceMapUploaderPlugin,
@@ -27,20 +28,10 @@ const getBugsnagPlugins = () => {
 };
 
 export default defineConfig({
-	server: { preset: "bun" },
-	vite: {
-		plugins: [
-			//@ts-ignore
-			tsConfigPaths({ projects: ["./tsconfig.json"] }),
-			//@ts-ignore
-			tailwindcss(),
-			//@ts-ignore
-			...getBugsnagPlugins(),
-		],
-		server: {
-			cors: {
-				credentials: true,
-			},
-		},
-	},
+	plugins: [
+		tsConfigPaths({ projects: ["./tsconfig.json"] }),
+		tanstackStart({ target: "bun" }),
+		tailwindcss(),
+		...getBugsnagPlugins(),
+	],
 });
