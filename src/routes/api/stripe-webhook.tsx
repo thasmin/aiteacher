@@ -1,3 +1,4 @@
+import Bugsnag from "@bugsnag/js";
 import { json } from "@tanstack/react-start";
 import { createServerFileRoute } from "@tanstack/react-start/server";
 import type Stripe from "stripe";
@@ -16,7 +17,7 @@ export const ServerRoute = createServerFileRoute("/api/stripe-webhook").methods(
 			try {
 				const stripe = getStripeClient();
 				if (!stripe) {
-					console.error("Stripe client initialization failed");
+					Bugsnag.notify("Stripe client initialization failed");
 					return json(
 						{ error: "Stripe client initialization failed" },
 						{ status: 500 },
@@ -26,7 +27,7 @@ export const ServerRoute = createServerFileRoute("/api/stripe-webhook").methods(
 				const body = await request.text();
 				const signature = request.headers.get("stripe-signature");
 				if (!signature) {
-					console.error("Missing Stripe signature");
+					Bugsnag.notify("Missing Stripe signature");
 					return json({ error: "Missing Stripe signature" }, { status: 400 });
 				}
 				let event: Stripe.Event;
@@ -37,7 +38,7 @@ export const ServerRoute = createServerFileRoute("/api/stripe-webhook").methods(
 						process.env.STRIPE_WEBHOOK_SECRET || "",
 					);
 				} catch (err) {
-					console.error(
+					Bugsnag.notify(
 						`Webhook signature verification failed: ${err instanceof Error ? err.message : "Unknown error"}`,
 					);
 					return json(
@@ -55,7 +56,7 @@ export const ServerRoute = createServerFileRoute("/api/stripe-webhook").methods(
 
 				return json({ received: true });
 			} catch (error) {
-				console.error("Error handling webhook:", error);
+				Bugsnag.notify("Error handling webhook:", error);
 				return json(
 					{
 						error: `Error handling webhook: ${error instanceof Error ? error.message : "Unknown error"}`,

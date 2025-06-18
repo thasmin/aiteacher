@@ -1,3 +1,4 @@
+import Bugsnag from "@bugsnag/js";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
 import { AnimatePresence, motion } from "framer-motion";
@@ -76,7 +77,9 @@ function RouteComponent() {
 			if (!answers.success) return;
 			setAnswers(answers.data);
 		} catch (error) {
-			console.error("Error parsing answers from session storage:", error);
+			Bugsnag.notify(
+				`Error parsing answers from session storage: ${error.message} - ${window.sessionStorage.getItem(storageKey)}`,
+			);
 		}
 	}, [storageKey]);
 
@@ -98,8 +101,8 @@ function RouteComponent() {
 				});
 			},
 			onError: (error) => {
-				console.error("Error submitting answers:", error);
-				toastRef.current?.show("There was an error submitting your answers");
+				Bugsnag.notify(`Error submitting answers: ${error.message}`);
+				toastRef.current?.show("There was an error submitting your answers.");
 			},
 		}),
 	});
@@ -147,7 +150,7 @@ function RouteComponent() {
 			)}
 
 			{lo && questions !== undefined && (
-				<div id="content" className="h-full flex flex-col gap-4">
+				<div className="h-full flex flex-col gap-4">
 					<ul className="flex">
 						<AnimatePresence mode="popLayout">
 							{currentCardIndex === 0 && (

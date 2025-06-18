@@ -1,15 +1,16 @@
+import Bugsnag from "@bugsnag/js";
 import Stripe from "stripe";
 import db from "./db/db";
 import {
-	type SubscriptionData,
 	getUserSubscription,
+	type SubscriptionData,
 	saveSubscription,
 } from "./db/subscription";
 import { saveTitlePurchase } from "./db/titlePurchase";
 
 export const getStripeClient = () => {
 	if (!process.env.STRIPE_SECRET_KEY) {
-		console.error("Missing Stripe secret key");
+		Bugsnag.notify("Missing Stripe secret key");
 		return null;
 	}
 	return new Stripe(process.env.STRIPE_SECRET_KEY);
@@ -56,7 +57,7 @@ export const isUserSubscribed = async (userId: string) => {
 				: undefined,
 		};
 	} catch (error) {
-		console.error("Error checking subscription status:", error);
+		Bugsnag.notify(`Error checking subscription status: ${error.message}`);
 		return { isSubscribed: false };
 	}
 };
@@ -98,7 +99,7 @@ export const syncUserSubscriptions = async (
 			await saveSubscription(subscriptionData);
 		}
 	} catch (error) {
-		console.error("Error syncing subscriptions:", error);
+		Bugsnag.notify(`Error syncing subscriptions: ${error.message}`);
 		throw error;
 	}
 };
@@ -123,7 +124,7 @@ export const getTitlePriceInfo = async (
 
 export const getTitleCheckoutUrl = async (userId: string, titleId: number) => {
 	if (!process.env.STRIPE_SECRET_KEY) {
-		console.error("Missing Stripe secret key");
+		Bugsnag.notify("Missing Stripe secret key");
 		return null;
 	}
 
@@ -135,7 +136,7 @@ export const getTitleCheckoutUrl = async (userId: string, titleId: number) => {
 
 	const titlePriceInfo = await getTitlePriceInfo(titleId);
 	if (!titlePriceInfo) {
-		console.error("Invalid titleId or title not available for purchase");
+		Bugsnag.notify(`titleId not available for purchase: ${titleId}`);
 		return null;
 	}
 
@@ -215,7 +216,7 @@ export const handleTitlePurchaseWebhookEvent = async (event: Stripe.Event) => {
 				? Number.parseInt(session.metadata.userId, 10)
 				: null;
 			if (!titleId || !userId) {
-				console.error("Missing titleId or userId in session metadata");
+				Bugsnag.notify("Missing titleId or userId in session metadata");
 				return;
 			}
 
