@@ -51,7 +51,7 @@ function Home() {
 								to="/login"
 								className="px-8 py-3 border border-black text-black rounded-full font-medium text-lg hover:bg-gray-100 transition-colors"
 							>
-								Log In
+								Sign In
 							</Link>
 						)}
 					</div>

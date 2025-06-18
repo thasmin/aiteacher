@@ -183,18 +183,23 @@ function RouteComponent() {
 						</div>
 
 						<div className="mt-6 pt-3 border-t border-gray-200">
-							<button
-								type="button"
-								className="flex items-center justify-center w-full py-2.5 px-4 rounded-lg bg-gray-100 text-gray-700 font-medium transition-colors hover:bg-gray-200 focus:outline-none focus:ring-2 focus:ring-gray-300 focus:ring-opacity-50"
-								onClick={() =>
-									authClient.signIn
-										.anonymous()
-										.then(() => router.navigate({ to: "/titles" }))
-								}
-							>
-								<GuestIcon />
-								Continue as Guest
-							</button>
+							<div>
+								<button
+									type="button"
+									className="flex items-center justify-center w-full py-2.5 px-4 rounded-lg bg-gray-100 text-gray-700 font-medium transition-colors hover:bg-gray-200 focus:outline-none focus:ring-2 focus:ring-gray-300 focus:ring-opacity-50"
+									onClick={() =>
+										authClient.signIn
+											.anonymous()
+											.then(() => router.navigate({ to: "/titles" }))
+									}
+								>
+									<GuestIcon />
+									Continue as Guest
+								</button>
+							</div>
+							<div className="text-sm text-center">
+								Your progress will be saved.
+							</div>
 						</div>
 					</div>
 				</div>

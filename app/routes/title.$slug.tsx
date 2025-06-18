@@ -98,7 +98,8 @@ function RouteComponent() {
 								className={clsx(
 									"w-[160px] md:w-[200px] h-[240px] md:h-[300px]",
 									"px-3 md:px-6 py-5 md:py-10",
-									"text-left bg-white rounded-[2rem] flex flex-col gap-2 relative transition-all",
+									"text-left bg-white rounded-[2rem] flex flex-col gap-2 relative transition-all duration-300",
+									"hover:shadow-lg",
 									{ "opacity-0": selectedChapterSlug === chapter.slug },
 								)}
 							>

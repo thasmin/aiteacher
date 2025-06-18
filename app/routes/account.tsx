@@ -112,13 +112,15 @@ function RouteComponent() {
 					</div>
 				)}
 
-				<button
-					type="button"
-					onClick={() => setShowDeleteAccount(true)}
-					className="border rounded p-1"
-				>
-					Delete Account
-				</button>
+				{!session.isAnonymous && (
+					<button
+						type="button"
+						onClick={() => setShowDeleteAccount(true)}
+						className="border rounded p-1"
+					>
+						Delete Account
+					</button>
+				)}
 
 				{session.role === "admin" && (
 					<div className="flex flex-col gap-4 items-start">
