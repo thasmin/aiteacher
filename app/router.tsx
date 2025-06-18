@@ -15,12 +15,12 @@ import { TRPCProvider } from "./trpc/react";
 import type { TRPCRouter } from "./trpc/router";
 
 Bugsnag.start({
-	apiKey: process.env.BUGSNAG_API_KEY ?? import.meta.env.VITE_BUGSNAG_API_KEY,
-	appVersion: process.env.APP_VERSION ?? import.meta.env.VITE_APP_VERSION,
+	apiKey: "0c8370e161ec4c82a39e88959e2626a4",
+	appVersion: "0.8.0",
 	plugins: [new BugsnagPluginReact()],
 });
 BugsnagPerformance.start({
-	apiKey: process.env.BUGSNAG_API_KEY ?? import.meta.env.VITE_BUGSNAG_API_KEY,
+	apiKey: "0c8370e161ec4c82a39e88959e2626a4",
 });
 
 const ErrorBoundary =
