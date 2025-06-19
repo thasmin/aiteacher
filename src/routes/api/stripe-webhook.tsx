@@ -1,7 +1,7 @@
-import Bugsnag from "@bugsnag/js";
 import { json } from "@tanstack/react-start";
 import { createServerFileRoute } from "@tanstack/react-start/server";
 import type Stripe from "stripe";
+import { notifyBugsnag } from "../../../postgres/utils";
 import {
 	getStripeClient,
 	handleTitlePurchaseWebhookEvent,
@@ -17,7 +17,7 @@ export const ServerRoute = createServerFileRoute("/api/stripe-webhook").methods(
 			try {
 				const stripe = getStripeClient();
 				if (!stripe) {
-					Bugsnag.notify("Stripe client initialization failed");
+					notifyBugsnag("Stripe client initialization failed");
 					return json(
 						{ error: "Stripe client initialization failed" },
 						{ status: 500 },
@@ -27,7 +27,7 @@ export const ServerRoute = createServerFileRoute("/api/stripe-webhook").methods(
 				const body = await request.text();
 				const signature = request.headers.get("stripe-signature");
 				if (!signature) {
-					Bugsnag.notify("Missing Stripe signature");
+					notifyBugsnag("Missing Stripe signature");
 					return json({ error: "Missing Stripe signature" }, { status: 400 });
 				}
 				let event: Stripe.Event;
@@ -37,10 +37,8 @@ export const ServerRoute = createServerFileRoute("/api/stripe-webhook").methods(
 						signature,
 						process.env.STRIPE_WEBHOOK_SECRET || "",
 					);
-				} catch (err) {
-					Bugsnag.notify(
-						`Webhook signature verification failed: ${err instanceof Error ? err.message : "Unknown error"}`,
-					);
+				} catch (error) {
+					notifyBugsnag("Webhook signature verification failed", error);
 					return json(
 						{ error: "Webhook signature verification failed" },
 						{ status: 400 },
@@ -56,7 +54,7 @@ export const ServerRoute = createServerFileRoute("/api/stripe-webhook").methods(
 
 				return json({ received: true });
 			} catch (error) {
-				Bugsnag.notify("Error handling webhook:", error);
+				notifyBugsnag("Error handling webhook:", error);
 				return json(
 					{
 						error: `Error handling webhook: ${error instanceof Error ? error.message : "Unknown error"}`,

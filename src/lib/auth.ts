@@ -64,7 +64,7 @@ export const auth = betterAuth({
 		},
 		deleteUser: {
 			enabled: true,
-			afterDelete: async (user, request) => {
+			afterDelete: async (user) => {
 				const userId = user.id;
 				await db.transaction().execute(async (trx) => {
 					await trx
@@ -199,6 +199,7 @@ export const auth = betterAuth({
 						1,
 						RATE_LIMIT_MINUTES - elapsedMinutes,
 					);
+					// biome-ignore lint/suspicious/noConsole: not sure a better place for this
 					console.warn(
 						`Rate limited magic link to ${email}. Try again in ${remainingMinutes} minutes.`,
 					);

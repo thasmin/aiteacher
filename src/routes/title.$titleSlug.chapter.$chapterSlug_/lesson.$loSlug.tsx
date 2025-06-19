@@ -1,10 +1,10 @@
-import Bugsnag from "@bugsnag/js";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
 import { AnimatePresence, motion } from "framer-motion";
 import { marked } from "marked";
 import { useEffect, useRef, useState } from "react";
 import z from "zod";
+import { notifyBugsnag } from "../../../postgres/utils";
 import AskQuestion from "../../components/AskQuestion";
 import GradingModal from "../../components/GradingModal";
 import Layout from "../../components/Layout";
@@ -77,8 +77,9 @@ function RouteComponent() {
 			if (!answers.success) return;
 			setAnswers(answers.data);
 		} catch (error) {
-			Bugsnag.notify(
-				`Error parsing answers from session storage: ${error.message} - ${window.sessionStorage.getItem(storageKey)}`,
+			notifyBugsnag(
+				`Error parsing answers from session storage: ${window.sessionStorage.getItem(storageKey)}`,
+				error,
 			);
 		}
 	}, [storageKey]);
@@ -101,7 +102,7 @@ function RouteComponent() {
 				});
 			},
 			onError: (error) => {
-				Bugsnag.notify(`Error submitting answers: ${error.message}`);
+				notifyBugsnag(`Error submitting answers: ${error.message}`);
 				toastRef.current?.show("There was an error submitting your answers.");
 			},
 		}),

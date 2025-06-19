@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { z } from "zod";
+import { notifyBugsnag } from "../../../postgres/utils";
 import { authClient } from "../authClient";
 
 const COOLDOWN_PERIOD_MS = 30 * 1000; // 1 minute cooldown between requests
@@ -20,7 +21,7 @@ const getLastSentTime = (): number => {
 	try {
 		const lastSentTime = localStorage.getItem(LAST_SENT_TIME_KEY);
 		return lastSentTime ? Number.parseInt(lastSentTime, 10) : 0;
-	} catch (e) {
+	} catch {
 		return 0;
 	}
 };
@@ -29,7 +30,7 @@ const recordSentTime = (): void => {
 	try {
 		localStorage.setItem(LAST_SENT_TIME_KEY, Date.now().toString());
 	} catch (e) {
-		console.error("Failed to record sent time:", e);
+		notifyBugsnag("Failed to record sent time:", e);
 	}
 };
 
@@ -108,6 +109,7 @@ export const useMagicLinkRateLimiter = () => {
 				message: "Magic link sent! Check your email.",
 			};
 		} catch (error) {
+			notifyBugsnag("Error sending magic link", error);
 			return {
 				success: false,
 				message: "There was an error sending the magic link email.",

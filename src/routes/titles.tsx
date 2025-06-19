@@ -1,5 +1,6 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, createFileRoute } from "@tanstack/react-router";
+// biome-ignore-all lint/correctness/noUnusedVariables: leaving commented purchase code temporarily
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import clsx from "clsx";
 import { useEffect, useState } from "react";
@@ -35,10 +36,9 @@ function RouteComponent() {
 	const titlesQuery = useQuery(trpc.titles.listWithChapters.queryOptions());
 
 	const search = Route.useSearch();
-	const checkPurchaseServerFn = useServerFn(checkTitlePurchase);
-	const getTitlePurchaseDetailsServerFn = useServerFn(getTitlePurchaseDetails);
+	const _checkPurchaseServerFn = useServerFn(checkTitlePurchase);
+	const _getTitlePurchaseDetailsServerFn = useServerFn(getTitlePurchaseDetails);
 	const createTitleCheckoutUrlServerFn = useServerFn(createTitleCheckoutUrl);
-	const queryClient = useQueryClient();
 
 	useEffect(() => {
 		if (search.purchase === "success" && search.titleId) {
@@ -67,7 +67,7 @@ function RouteComponent() {
 		},
 	});
 
-	const formatPrice = (price?: number, currency?: string) => {
+	const _formatPrice = (price?: number, currency?: string) => {
 		if (price === undefined || currency === undefined) return "";
 		return new Intl.NumberFormat("en-US", {
 			style: "currency",

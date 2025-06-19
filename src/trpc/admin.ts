@@ -57,7 +57,7 @@ export const adminRouter = createTRPCRouter({
 
 	updateUserRole: adminProcedure
 		.input(z.object({ userId: z.string(), role: z.enum(["student", "admin"]) }))
-		.mutation(async ({ ctx: { session }, input: { userId, role } }) => {
+		.mutation(async ({ input: { userId, role } }) => {
 			await db
 				.updateTable("users")
 				.set({ role })

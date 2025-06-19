@@ -1,4 +1,4 @@
-import { Link, createFileRoute, redirect } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import Layout from "../../components/Layout";
 
 export const Route = createFileRoute("/admin/")({

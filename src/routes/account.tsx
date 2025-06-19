@@ -1,12 +1,13 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+	createFileRoute,
 	Link,
 	Navigate,
-	createFileRoute,
 	redirect,
 	useNavigate,
 } from "@tanstack/react-router";
 import { useRef, useState } from "react";
+import { notifyBugsnag } from "../../postgres/utils";
 import DeleteAccountModal from "../components/DeleteAccountModal";
 import Layout from "../components/Layout";
 import Toast, { type ToastHandle } from "../components/Toast";
@@ -31,6 +32,8 @@ function RouteComponent() {
 
 	const isSubscribed = useQuery(trpc.billing.isSubscribed.queryOptions());
 
+	const [showDeleteAccount, setShowDeleteAccount] = useState(false);
+
 	const { session } = Route.useLoaderData();
 	if (!session) return <Navigate to="/login" search={{ back: Route.path }} />;
 
@@ -40,7 +43,7 @@ function RouteComponent() {
 				trpc.billing.subscriptionUrl.queryOptions(),
 			);
 		} catch (e) {
-			console.error("Error fetching subscription URL:", e);
+			notifyBugsnag("Error fetching subscription URL:", e);
 			toastRef.current?.show(
 				"Failed to open subscription page. Please try again later.",
 			);
@@ -54,7 +57,7 @@ function RouteComponent() {
 			);
 			window.open(url, "_blank");
 		} catch (e) {
-			console.error("Error fetching billing portal URL:", e);
+			notifyBugsnag("Error fetching billing portal URL:", e);
 			toastRef.current?.show(
 				"Failed to open billing portal. Please try again later.",
 			);
@@ -66,8 +69,6 @@ function RouteComponent() {
 		queryClient.clear();
 		navigate({ to: "/" });
 	};
-
-	const [showDeleteAccount, setShowDeleteAccount] = useState(false);
 
 	return (
 		<Layout icons="account">
@@ -136,7 +137,7 @@ function RouteComponent() {
 							type="button"
 							className="border rounded p-2"
 							onClick={() => {
-								// Bugsnag.notify(new Error("Test error"));
+								// notifyBugsnag("", new Error("Test error"));
 								const a = null;
 								// @ts-expect-error: intentionally cause an error
 								a.login();

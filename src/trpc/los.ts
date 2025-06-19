@@ -1,5 +1,6 @@
 import { TRPCError } from "@trpc/server";
 import z from "zod";
+import { notifyBugsnag } from "../../postgres/utils";
 import db from "../lib/db/db";
 import createEvaluation from "../lib/openai/createEvaluation";
 import getAnswerFeedback from "../lib/openai/getAnswerFeedback";
@@ -257,7 +258,7 @@ export const losRouter = createTRPCRouter({
 			try {
 				await Promise.all(answerIds.map(getAnswerFeedback));
 			} catch (error) {
-				console.error("Error getting answer feedback:", error);
+				notifyBugsnag("Error getting answer feedback:", error);
 				throw new TRPCError({
 					code: "INTERNAL_SERVER_ERROR",
 					message: "Failed to get answer feedback",
@@ -266,7 +267,7 @@ export const losRouter = createTRPCRouter({
 			try {
 				await createEvaluation(session, evalId);
 			} catch (error) {
-				console.error("Error creating evaluation:", error);
+				notifyBugsnag("Error creating evaluation:", error);
 				throw new TRPCError({
 					code: "INTERNAL_SERVER_ERROR",
 					message: "Failed to create evaluation",

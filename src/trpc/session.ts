@@ -3,7 +3,7 @@ import { auth } from "../lib/auth";
 import { createTRPCRouter, publicProcedure } from "./init";
 
 export const sessionRouter = createTRPCRouter({
-	getSession: publicProcedure.query(async ({ input }) => {
+	getSession: publicProcedure.query(async () => {
 		const session = await auth.api.getSession({
 			headers: getHeaders() as unknown as Headers,
 		});
@@ -16,7 +16,6 @@ export const sessionRouter = createTRPCRouter({
 			isAnonymous: session.user.isAnonymous ?? false,
 			stripeCustomerId: session.user.stripe_customer_id,
 			role: session.user.role,
-			titleId: session.session.title_id ?? undefined,
 		};
 	}),
 });

@@ -1,3 +1,4 @@
+import { notifyBugsnag } from "../../../postgres/utils";
 import { getSession } from "../auth";
 import { getAnswer } from "../db/answer";
 import { getDBFlashcards, updateDBFlashcards } from "../db/flashcards";
@@ -16,7 +17,7 @@ export default async function getFlashcards(answerId: number) {
 
 	const answer = await getAnswer(answerId);
 	if (!answer) {
-		console.error("cannot get flashcards: No title found");
+		notifyBugsnag("cannot get flashcards: No title found");
 		return { answer: null, flashcards: [] };
 	}
 	const dbFlashcards = await getDBFlashcards(answerId);

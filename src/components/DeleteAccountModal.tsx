@@ -3,7 +3,6 @@ import { useNavigate } from "@tanstack/react-router";
 import { motion } from "framer-motion";
 import { useRef, useState } from "react";
 import { authClient } from "../lib/authClient";
-import { useTRPC } from "../trpc/react";
 import Toast, { type ToastHandle } from "./Toast";
 
 interface Props {
@@ -12,7 +11,6 @@ interface Props {
 }
 
 const DeleteAccountModal: React.FC<Props> = ({ show, onClose }) => {
-	const trpc = useTRPC();
 	const navigate = useNavigate();
 	const [step, setStep] = useState(1);
 

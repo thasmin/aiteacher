@@ -9,31 +9,6 @@ import { loadSession } from "../../lib/authClient";
 import db from "../../lib/db/db";
 import createEvaluation from "../../lib/openai/createEvaluation";
 
-interface EvalData {
-	id: number;
-	score: number;
-	gradedAt: Date | null;
-	lesson: string | null;
-	loId: number;
-	loName: string;
-	chapterId: number;
-	chapterName: string;
-	chapterNum: number;
-}
-
-interface QuestionData {
-	evalId: number;
-	questionId: number;
-	text: string;
-	type: "multiple_choice" | "short_answer";
-	answerId: number;
-	answerText: string;
-	score: number;
-	feedback: string;
-	options: string[];
-	correctOption: number;
-}
-
 const loadUserProgress = createServerFn({ method: "GET" })
 	.validator(z.object({ userId: z.string() }))
 	.handler(async ({ data: { userId } }) => {

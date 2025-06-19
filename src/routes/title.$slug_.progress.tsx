@@ -1,8 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import {
+	createFileRoute,
 	Link,
 	Navigate,
-	createFileRoute,
 	redirect,
 } from "@tanstack/react-router";
 import clsx from "clsx";

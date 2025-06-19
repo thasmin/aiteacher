@@ -77,16 +77,13 @@ async function getAssessmentsForAnonymous(titleSlug: string) {
 	const chaptersQuery = db
 		.selectFrom("chapters as c")
 		.innerJoin("titles as t", "c.titleId", "t.id")
-		.select((eb) => [
+		.select([
 			"c.id",
 			"c.slug",
 			"c.name",
 			"c.num",
 			"c.description",
 			"t.slug as titleSlug",
-			// "cs.score",
-			// eb("ca.id", "is not", null).as("tookAssessment"),
-			// "hasAccess",
 		])
 		.where("t.slug", "=", titleSlug)
 		.orderBy("c.num")

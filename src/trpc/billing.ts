@@ -1,4 +1,5 @@
 import { TRPCError } from "@trpc/server";
+import { notifyBugsnag } from "../../postgres/utils";
 import db from "../lib/db/db";
 import { getStripeClient, isUserSubscribed } from "../lib/stripe";
 import { authedProcedure } from "./common";
@@ -78,7 +79,7 @@ export const billingRouter = createTRPCRouter({
 			.executeTakeFirstOrThrow()
 			.then((user) => user.stripeCustomerId);
 		if (!stripeCustomerId) {
-			console.error("Stripe customer ID not found for user", session.userId);
+			notifyBugsnag(`Stripe customer ID not found for user: ${session.userId}`);
 			throw new TRPCError({
 				code: "BAD_REQUEST",
 				message: "Cannot find the user's Stripe customer ID",
@@ -98,7 +99,7 @@ export const billingRouter = createTRPCRouter({
 				})
 				.then((s) => s.url);
 		} catch (error) {
-			console.error("Error creating billing portal URL:", error);
+			notifyBugsnag("Error creating billing portal URL:", error);
 			throw new TRPCError({
 				code: "INTERNAL_SERVER_ERROR",
 				message:

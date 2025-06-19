@@ -1,3 +1,4 @@
+// biome-ignore-all lint/suspicious/noConsole: allow logging TODO to console
 import * as Dialog from "@radix-ui/react-dialog";
 import { CheckIcon } from "../lib/icons";
 

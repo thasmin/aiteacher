@@ -1,3 +1,4 @@
+import { notifyBugsnag } from "../../../postgres/utils";
 import { getSession } from "../auth";
 import db from "../db/db";
 import { latitude } from "./common";
@@ -27,7 +28,7 @@ export default async function generateLOs(chapterId: number) {
 		)
 		.execute();
 	if (chapters.length === 0) {
-		console.error("No chapter found");
+		notifyBugsnag("No chapter found");
 		return null;
 	}
 

@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { notifyBugsnag } from "../../postgres/utils";
 import { getSession } from "./auth";
 import { getUserSubscription } from "./db/subscription";
 import {
@@ -32,7 +33,7 @@ export const syncSubscription = createServerFn({ method: "POST" }).handler(
 			await syncUserSubscriptions(user.id, user.stripeCustomerId);
 			return { success: true };
 		} catch (error) {
-			console.error("Error syncing subscription:", error);
+			notifyBugsnag("Error syncing subscription:", error);
 			return {
 				success: false,
 				error:
@@ -55,7 +56,7 @@ export const checkTitlePurchase = createServerFn({ method: "GET" })
 			const purchased = await hasUserPurchasedTitle(user.id, titleId);
 			return { purchased, subscription: false };
 		} catch (error) {
-			console.error("Error checking title purchase:", error);
+			notifyBugsnag("Error checking title purchase:", error);
 			return {
 				purchased: false,
 				error:
@@ -90,7 +91,7 @@ export const getTitlePurchaseDetails = createServerFn({ method: "GET" })
 					: null,
 			};
 		} catch (error) {
-			console.error("Error getting title purchase details:", error);
+			notifyBugsnag("Error getting title purchase details:", error);
 			return {
 				error:
 					error instanceof Error ? error.message : "Unknown error occurred",
@@ -129,7 +130,7 @@ export const createTitleCheckoutUrl = createServerFn({ method: "POST" })
 
 			return { success: true, url };
 		} catch (error) {
-			console.error("Error creating title checkout URL:", error);
+			notifyBugsnag("Error creating title checkout URL:", error);
 			return {
 				success: false,
 				error:

@@ -1,3 +1,4 @@
+import { notifyBugsnag } from "../../../postgres/utils";
 import { getSession } from "../auth";
 import db from "./db";
 
@@ -31,7 +32,7 @@ export async function updateDBFlashcards(
 ) {
 	const session = await getSession();
 	if (!session) {
-		console.error("cannot get flashcards: No session found");
+		notifyBugsnag("cannot get flashcards: No session found");
 		return { answer: null, flashcards: [] };
 	}
 

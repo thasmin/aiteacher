@@ -1,7 +1,3 @@
-interface LO {
-	id: number;
-	name: string;
-}
 interface Question {
 	id: number;
 	text: string;

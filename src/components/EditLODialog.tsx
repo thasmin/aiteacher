@@ -2,6 +2,7 @@ import { useMutation } from "@tanstack/react-query";
 import { createServerFn, useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { z } from "zod";
+import { notifyBugsnag } from "../../postgres/utils";
 import { getSession } from "../lib/auth";
 import db from "../lib/db/db";
 
@@ -84,8 +85,10 @@ const EditLODialog: React.FC<Props> = ({ lo, onClose, onSave }) => {
 	const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
 		e.preventDefault();
 		if (!lo) return;
-		if (lo.chapterId && lo.id)
-			return console.error("Cannot add and edit learning objective");
+		if (lo.chapterId && lo.id) {
+			notifyBugsnag("Cannot add and edit learning objective");
+			return;
+		}
 		if (lo.chapterId)
 			addLOMutation.mutate({
 				data: { chapterId: lo.chapterId, name, description },

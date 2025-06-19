@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link, createFileRoute, redirect } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import z from "zod";
 import Layout from "../../components/Layout";
 import LoadingModal from "../../components/LoadingModal";

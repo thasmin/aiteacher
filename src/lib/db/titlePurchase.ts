@@ -1,3 +1,4 @@
+import { notifyBugsnag } from "../../../postgres/utils";
 import db from "./db";
 
 export interface TitlePurchaseData {
@@ -68,7 +69,7 @@ export const saveTitlePurchase = async (
 
 		return result.id;
 	} catch (error) {
-		console.error("Error saving title purchase data:", error);
+		notifyBugsnag("Error saving title purchase data:", error);
 		throw error;
 	}
 };
@@ -95,7 +96,7 @@ export const getUserTitlePurchases = async (
 
 		return purchases as unknown as TitlePurchase[];
 	} catch (error) {
-		console.error("Error getting user title purchases:", error);
+		notifyBugsnag("Error getting user title purchases:", error);
 		throw error;
 	}
 };
@@ -125,7 +126,7 @@ export const getUserTitlePurchase = async (
 		if (!purchase) return null;
 		return purchase as unknown as TitlePurchase;
 	} catch (error) {
-		console.error("Error getting user title purchase:", error);
+		notifyBugsnag("Error getting user title purchase:", error);
 		throw error;
 	}
 };
@@ -146,7 +147,7 @@ export const hasUserPurchasedTitle = async (
 
 		return (exists.count as number) > 0;
 	} catch (error) {
-		console.error("Error checking if user purchased title:", error);
+		notifyBugsnag("Error checking if user purchased title:", error);
 		throw error;
 	}
 };
@@ -170,7 +171,7 @@ export const updateTitlePurchaseStatus = async (
 
 		return result.length > 0;
 	} catch (error) {
-		console.error("Error updating title purchase status:", error);
+		notifyBugsnag("Error updating title purchase status:", error);
 		throw error;
 	}
 };
