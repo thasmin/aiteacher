@@ -128,7 +128,9 @@ function RouteComponent() {
 								)}
 								<div className="text-xs">Chapter {index + 1}</div>
 								<div className="font-semibold text-sm">{chapter.name}</div>
-								<div className="mt-2 text-sm">{chapter.description}</div>
+								<div className="mt-2 text-sm line-clamp-5 lg:line-clamp-7">
+									{chapter.description}
+								</div>
 							</button>
 						</Dialog.Trigger>
 						<Dialog.Portal>
