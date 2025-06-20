@@ -16,7 +16,6 @@ import { DefaultCatchBoundary } from "../components/DefaultCatchBoundary";
 import { NotFound } from "../components/NotFound";
 import { auth } from "../lib/auth";
 import { authClient } from "../lib/authClient";
-// @ts-ignore
 import appCss from "../lib/global.css?url";
 import type { TRPCRouter } from "../trpc/router";
 
