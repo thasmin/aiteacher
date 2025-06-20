@@ -129,7 +129,7 @@ function RouteComponent() {
 							viewTransitionName={`folder-title-${title.id}`}
 							color={title.color}
 							label={title.name}
-							tag="Category tag"
+							tag={title.tags.join(", ")}
 						/>
 					</Link>
 				))}

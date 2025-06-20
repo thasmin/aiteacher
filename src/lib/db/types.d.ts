@@ -175,6 +175,8 @@ export interface Titles {
 	slug: string;
 	stripeProductId: string | null;
 	color: string;
+	ord: number;
+	tags: string[];
 }
 
 export interface Users {

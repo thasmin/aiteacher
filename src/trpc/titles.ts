@@ -26,6 +26,7 @@ interface TitleWithChapters {
 	slug: string;
 	name: string;
 	color: string;
+	tags: string[];
 	chapters: { id: number; name: string; num: number }[];
 	purchaseStatus?: {
 		purchased: boolean;
@@ -44,11 +45,12 @@ async function listWithChapters() {
 			"t.slug",
 			"t.name",
 			"t.color",
+			"t.tags",
 			"c.id as chapterId",
 			"c.name as chapterName",
 			"c.num as chapterNum",
 		])
-		.orderBy("t.name")
+		.orderBy("t.ord")
 		.orderBy("c.num")
 		.execute();
 	return chapters.reduce<TitleWithChapters[]>((acc, c) => {
@@ -64,6 +66,7 @@ async function listWithChapters() {
 				slug: c.slug,
 				name: c.name,
 				color: c.color,
+				tags: c.tags,
 				chapters: [chapter],
 			});
 		} else {
