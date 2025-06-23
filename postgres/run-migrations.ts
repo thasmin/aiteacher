@@ -1,7 +1,7 @@
+import { sql } from "kysely";
 import fs from "node:fs";
 import path from "node:path";
-import { sql } from "kysely";
-import db from "../app/lib/db/db";
+import db from "../src/lib/db/db";
 import { log, logError } from "./utils";
 
 /**

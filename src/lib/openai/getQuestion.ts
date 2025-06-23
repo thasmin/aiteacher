@@ -27,12 +27,14 @@ export default async function getQuestions(loId: number): Promise<Question[]> {
 	const session = await getSession();
 	if (!session) throw new Error("error getting questions: no session found");
 
+	// The student needs to answer the question before getting a new one
 	const dbQuestions = await db
 		.selectFrom("questions as q")
 		.leftJoin("answers as a", "q.id", "a.questionId")
 		.innerJoin("evaluations as e", "q.evalId", "e.id")
 		.innerJoin("learningObjectives as lo", "e.loId", "lo.id")
 		.where("lo.id", "=", loId)
+		.where("a.score", "is", null)
 		.select([
 			"e.id as evalId",
 			"q.id as questionId",
@@ -44,10 +46,7 @@ export default async function getQuestions(loId: number): Promise<Question[]> {
 			"a.feedback",
 		])
 		.execute();
-
-	const data = dbQuestions[0];
-	// The student needs to answer the question before getting a new one
-	if (data?.questionId && data.score === null) {
+	if (dbQuestions.length > 0)
 		return dbQuestions
 			.filter((q) => q.score === null)
 			.map((q) => ({
@@ -59,15 +58,13 @@ export default async function getQuestions(loId: number): Promise<Question[]> {
 				correctOption:
 					q.questionType === "multiple_choice" ? q.correctOption : null,
 			}));
-	}
-
-	return generateQuestions(loId);
+	return generateQuestions(loId, session.userId);
 }
 
-export async function generateQuestions(loId: number): Promise<Question[]> {
-	const session = await getSession();
-	if (!session) throw new Error("Cannot get answer feedback: No session found");
-
+export async function generateQuestions(
+	loId: number,
+	userId: string,
+): Promise<Question[]> {
 	const { titleName, chapterName, loName, loDescription } = await db
 		.selectFrom("learningObjectives as lo")
 		.innerJoin("chapters as c", "lo.chapterId", "c.id")
@@ -85,7 +82,7 @@ export async function generateQuestions(loId: number): Promise<Question[]> {
 		.selectFrom("latestEvaluations")
 		.select(["id", "score"])
 		.where("loId", "=", loId)
-		.where("userId", "=", session.userId)
+		.where("userId", "=", userId)
 		.executeTakeFirst();
 	if (latestEval && !latestEval.score) {
 		const existingQuestions = await db
@@ -125,7 +122,7 @@ export async function generateQuestions(loId: number): Promise<Question[]> {
 			.selectFrom("chapterAssessments as ca")
 			.innerJoin("chapters as c", "ca.chapterId", "c.id")
 			.innerJoin("learningObjectives as lo", "ca.chapterId", "lo.chapterId")
-			.where("ca.userId", "=", session.userId)
+			.where("ca.userId", "=", userId)
 			.where("lo.id", "=", loId)
 			.select(["c.question", "ca.answer"])
 			.executeTakeFirstOrThrow();
@@ -148,7 +145,7 @@ export async function generateQuestions(loId: number): Promise<Question[]> {
 	const evalId = await db.transaction().execute(async (trx) => {
 		const { id: evalId } = await trx
 			.insertInto("evaluations")
-			.values({ loId, userId: session.userId, lesson: parsed.lesson })
+			.values({ loId, userId, lesson: parsed.lesson })
 			.returning("id")
 			.executeTakeFirstOrThrow();
 		for (const question of parsed.multipleChoiceQuestions) {

@@ -1,12 +1,12 @@
 // biome-ignore-all lint/suspicious/noConsole: intentional use of console
 import Bugsnag from "@bugsnag/js";
 
-export function log(message: string) {
-	console.log(`[${new Date().toISOString()}] ${message}`);
+export function log(message: string, ...params: unknown[]) {
+	console.log(`[${new Date().toISOString()}] ${message}`, ...params);
 }
 
-export function logError(message: string) {
-	console.error(`[${new Date().toISOString()}] ${message}`);
+export function logError(message: string, error?: Error) {
+	console.error(`[${new Date().toISOString()}] ${message}`, error);
 }
 
 export function notifyBugsnag(message: string, error?: Error) {
