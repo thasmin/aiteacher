@@ -65,6 +65,7 @@ export default async function createChapterAssessment(
 			.where("userId", "=", session.userId)
 			.execute();
 		await Promise.all(
+			// add evaluations with score for each learning objective where llm says the user should not study
 			parsed.learningObjectives
 				.filter((lo) => lo.shouldNotStudy)
 				.map((lo) => ({
