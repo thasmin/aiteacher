@@ -24,7 +24,7 @@ async function publishTestJob(email: string) {
 		await boss.createQueue("llm-queue");
 		await boss.send({
 			name: "llm-queue",
-			data: { query: "lessons", loId, userId },
+			data: { query: "lessons", loId, userId, timestamp: Date.now() },
 		});
 		log("Test job published successfully.");
 		process.exit(0);

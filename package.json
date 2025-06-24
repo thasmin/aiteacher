@@ -4,7 +4,8 @@
 	"version": "0.8.0",
 	"private": true,
 	"scripts": {
-		"dev": "vite dev --port 7332",
+		"dev": "bun run --bun dev-servers.ts",
+		"web": "vite dev --port 7332",
 		"build": "vite build",
 		"start": "bun run --bun .output/server/index.mjs",
 		"migrate": "bun run --bun postgres/run-migrations.ts",
@@ -56,6 +57,7 @@
 		"@tailwindcss/vite": "^4.1.10",
 		"@tanstack/react-query-devtools": "^5.80.7",
 		"@tanstack/react-router-devtools": "^1.121.21",
+		"@types/bun": "^1.2.17",
 		"@types/nodemailer": "^6.4.17",
 		"@types/pg": "^8.15.4",
 		"@types/react": "^19.1.8",

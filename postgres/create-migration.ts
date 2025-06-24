@@ -23,7 +23,7 @@ function main() {
 	const now = new Date();
 	const timestamp = now
 		.toISOString()
-		.replace(/[-T:\.Z]/g, "")
+		.replace(/[-T:.Z]/g, "")
 		.slice(0, 14);
 	const filename = `${timestamp}_${name}.sql`;
 	const filePath = path.join(__dirname, filename);
@@ -34,7 +34,6 @@ function main() {
 
 `;
 
-	// Write the file
 	try {
 		fs.writeFileSync(filePath, content);
 		log(`✅ Created migration file: ${filename}`);

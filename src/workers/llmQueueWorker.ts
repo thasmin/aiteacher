@@ -1,13 +1,37 @@
 import z from "zod";
 import { log, logError } from "../../postgres/utils";
+import db from "../lib/db/db";
 import { generateQuestions } from "../lib/openai/getQuestion";
 import { getBoss } from "./pgBoss";
 
 async function queryLessons(job: unknown) {
 	const jobData = z
-		.object({ data: z.object({ loId: z.number(), userId: z.string() }) })
+		.object({
+			data: z.object({
+				loId: z.number(),
+				userId: z.string(),
+				timestamp: z.number(),
+			}),
+		})
 		.parse(job);
-	const { loId, userId } = jobData.data;
+	const { loId, userId, timestamp } = jobData.data;
+	const newerEvals = await db
+		.selectFrom("evaluations")
+		.where("loId", "=", loId)
+		.where("userId", "=", userId)
+		.where("createdAt", ">", new Date(timestamp))
+		.select("id")
+		.execute();
+	if (newerEvals.length > 0) {
+		log(
+			"Skipping question generation for loId",
+			loId,
+			"userId",
+			userId,
+			"due to newer evaluations",
+		);
+		return;
+	}
 	log("retrieving questions for loId", loId, "userId", userId);
 	await generateQuestions(loId, userId);
 	log("retrieved questions for loId", loId, "userId", userId);
@@ -37,6 +61,7 @@ async function startWorker() {
 		}
 		return true;
 	});
+	log("LLM Queue Worker started successfully.");
 	while (true) await new Promise((resolve) => setTimeout(resolve, 10000));
 }
 

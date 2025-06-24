@@ -50,7 +50,7 @@ export interface Answers {
 
 export interface ChapterAssessments {
 	answer: string | null;
-	createdAt: GeneratedAlways<Timestamp>;
+	createdAt: GeneratedAlways<Date>;
 	chapterId: number;
 	id: GeneratedAlways<number>;
 	score: number | null;
@@ -74,7 +74,7 @@ export interface ChapterScores {
 }
 
 export interface Evaluations {
-	createdAt: GeneratedAlways<Timestamp>;
+	createdAt: GeneratedAlways<Date>;
 	gradedAt: Timestamp | null;
 	id: GeneratedAlways<number>;
 	lesson: string | null;

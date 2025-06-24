@@ -165,7 +165,7 @@ async function getAssessmentsForUser(titleSlug: string, userId: string) {
 	}));
 }
 
-async function getProgress(slug: string, userId: string) {
+export async function getProgress(slug: string, userId: string) {
 	const { titleId, titleName } = await db
 		.selectFrom("titles")
 		.where("slug", "=", slug)

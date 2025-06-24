@@ -1,3 +1,4 @@
+import { getBoss } from "../../workers/pgBoss";
 import db from "../db/db";
 import { latitude } from "./common";
 
@@ -97,4 +98,23 @@ export default async function createChapterAssessment(
 			})
 			.execute();
 	});
+
+	// create lesson and questions in background for each learning objective that the LLM says the user should study
+	// TODO: only create for the next suggested learning objective
+	const boss = await getBoss();
+	for (const lo of learningObjectives.filter(
+		(lo) =>
+			parsed.learningObjectives.find((l) => l.name === lo.name)
+				?.shouldNotStudy === false,
+	)) {
+		await boss.send({
+			name: "llm-queue",
+			data: {
+				query: "lessons",
+				loId: lo.id,
+				userId: session.userId,
+				timestamp: Date.now(),
+			},
+		});
+	}
 }
