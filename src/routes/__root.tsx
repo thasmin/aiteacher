@@ -11,6 +11,7 @@ import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
 import { createIsomorphicFn } from "@tanstack/react-start";
 import { getHeader } from "@tanstack/react-start/server";
 import type { TRPCOptionsProxy } from "@trpc/tanstack-react-query";
+import LogRocket from "logrocket";
 import type { ReactNode } from "react";
 import { DefaultCatchBoundary } from "../components/DefaultCatchBoundary";
 import { NotFound } from "../components/NotFound";
@@ -18,6 +19,8 @@ import { auth } from "../lib/auth";
 import { authClient } from "../lib/authClient";
 import appCss from "../lib/global.css?url";
 import type { TRPCRouter } from "../trpc/router";
+
+LogRocket.init("1fghhz/matter");
 
 export const toUser = (
 	session: Awaited<ReturnType<typeof auth.api.getSession>>,
@@ -67,6 +70,14 @@ export const Route = createRootRouteWithContext<{
 			queryFn: () => session,
 		});
 		return { session };
+	},
+	loader: async ({ context: { session } }) => {
+		if (session && !session.isAnonymous) {
+			LogRocket.identify(session.userId, {
+				name: session.name,
+				email: session.email,
+			});
+		}
 	},
 	errorComponent: (props) => {
 		return (
