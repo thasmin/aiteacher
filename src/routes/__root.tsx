@@ -20,8 +20,6 @@ import { authClient } from "../lib/authClient";
 import appCss from "../lib/global.css?url";
 import type { TRPCRouter } from "../trpc/router";
 
-LogRocket.init("1fghhz/matter");
-
 export const toUser = (
 	session: Awaited<ReturnType<typeof auth.api.getSession>>,
 ) => {
