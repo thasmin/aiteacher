@@ -34,7 +34,7 @@ interface Props {
 		los: {
 			id: number;
 			name: string;
-			hasEvaluation: boolean;
+			hasGradedEvaluation: boolean;
 		}[];
 	};
 	sourceRect: DOMRect | null;
@@ -231,7 +231,7 @@ const TitlePopupContent: React.FC<Props> = ({
 									>
 										<div>{lo.name}</div>
 										<div className="bg-white rounded w-8 h-8 flex items-center justify-center">
-											{lo.hasEvaluation && <CheckIcon />}
+											{lo.hasGradedEvaluation && <CheckIcon />}
 										</div>
 									</div>
 								))}

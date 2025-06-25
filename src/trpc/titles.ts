@@ -148,11 +148,12 @@ async function getAssessmentsForUser(titleSlug: string, userId: string) {
 			"lo.name",
 			"lo.chapterId",
 			exists(
-				selectFrom("latestEvaluations as le")
+				selectFrom("evaluations as le")
 					.whereRef("le.loId", "=", "lo.id")
 					.where("le.userId", "=", userId)
+					.where("le.score", "is not", null)
 					.select("id"),
-			).as("hasEvaluation"),
+			).as("hasGradedEvaluation"),
 		])
 		.orderBy("lo.num")
 		.execute();
@@ -161,7 +162,7 @@ async function getAssessmentsForUser(titleSlug: string, userId: string) {
 		...c,
 		los: los
 			.filter((lo) => lo.chapterId === c.id)
-			.map((lo) => ({ ...lo, hasEvaluation: !!lo.hasEvaluation })),
+			.map((lo) => ({ ...lo, hasGradedEvaluation: !!lo.hasGradedEvaluation })),
 	}));
 }
 
