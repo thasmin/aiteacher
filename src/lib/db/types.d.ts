@@ -207,6 +207,13 @@ export interface Migrations {
 	executedAt: GeneratedAlways<Timestamp>;
 }
 
+export interface PGBossJob {
+	id: string;
+	name: string;
+	data: JsonObject | null;
+	state: "created" | "retry" | "active" | "completed" | "cancelled" | "failed";
+}
+
 export interface DB {
 	account: Account;
 	answers: Answers;
@@ -228,4 +235,5 @@ export interface DB {
 	titles: Titles;
 	users: Users;
 	verification: Verification;
+	"pgboss.job": PGBossJob;
 }

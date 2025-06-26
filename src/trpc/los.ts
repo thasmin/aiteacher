@@ -5,6 +5,7 @@ import db from "../lib/db/db";
 import createEvaluation from "../lib/openai/createEvaluation";
 import getAnswerFeedback from "../lib/openai/getAnswerFeedback";
 import getQuestions from "../lib/openai/getQuestion";
+import { getBoss } from "../workers/pgBoss";
 import { authedProcedure } from "./common";
 import { createTRPCRouter } from "./init";
 
@@ -44,6 +45,22 @@ export const losRouter = createTRPCRouter({
 						code: "NOT_FOUND",
 						message: "Learning Objective not found",
 					});
+
+				// cancel any existing jobs for this user and lo
+				const jobs = await db
+					.selectFrom("pgboss.job as j")
+					.select(["id", "data"])
+					.where("j.name", "=", "llm-queue")
+					.where("j.state", "in", ["active", "created", "retry"])
+					.execute();
+				const existingJob = jobs.find(
+					(j) =>
+						j.data && j.data.loId === lo.id && j.data.userId === session.userId,
+				);
+				if (existingJob) {
+					const boss = await getBoss();
+					boss.cancel("llm-queue", existingJob.id);
+				}
 
 				// get the latest evaluation for this user
 				const evaluation = await db

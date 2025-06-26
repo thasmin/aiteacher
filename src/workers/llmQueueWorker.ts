@@ -37,6 +37,21 @@ async function queryLessons(job: unknown) {
 	log("retrieved questions for loId", loId, "userId", userId);
 }
 
+async function handleJob(job: unknown): Promise<unknown> {
+	try {
+		const queryData = z
+			.object({ data: z.object({ query: z.enum(["lessons"]) }) })
+			.parse(job);
+		const query = queryData.data.query;
+		if (query === "lessons") return await queryLessons(job);
+		logError("Unknown query type:", query);
+		throw new Error(`Unknown query type: ${query}`);
+	} catch (error) {
+		logError("Error with lessons query:", error);
+		throw error;
+	}
+}
+
 async function startWorker() {
 	process.on("SIGINT", () => {
 		log("Worker shutting down gracefully...");
@@ -48,20 +63,18 @@ async function startWorker() {
 	});
 	const boss = await getBoss();
 	await boss.createQueue("llm-queue");
-	await boss.work("llm-queue", async ([job]: unknown[]) => {
-		try {
-			const queryData = z
-				.object({ data: z.object({ query: z.enum(["lessons"]) }) })
-				.parse(job);
-			const query = queryData.data.query;
-			if (query === "lessons") await queryLessons(job);
-		} catch (error) {
-			logError("Error retrieving questions:", error);
-			throw error;
-		}
-		return true;
-	});
+	const workers = Array.from({ length: 5 }, (_, i) =>
+		boss.work("llm-queue", async (jobs) => {
+			log(
+				`Worker ${i + 1} processing job:`,
+				jobs.map((j) => j.id),
+			);
+			return Promise.allSettled(jobs.map(handleJob));
+		}),
+	);
 	log("LLM Queue Worker started successfully.");
+	const result = await Promise.all(workers);
+	log("All workers are settled.", result);
 	while (true) await new Promise((resolve) => setTimeout(resolve, 10000));
 }
 
