@@ -166,6 +166,16 @@ async function getAssessmentsForUser(titleSlug: string, userId: string) {
 	}));
 }
 
+interface LastActivity {
+	activity: "assessment" | "evaluation";
+	score: number | null;
+	chapterHasAccess: boolean;
+	chapterName: string;
+	chapterSlug: string;
+	chapterId: number;
+	loId?: number;
+}
+
 export async function getProgress(slug: string, userId: string) {
 	const { titleId, titleName } = await db
 		.selectFrom("titles")
@@ -190,6 +200,7 @@ export async function getProgress(slug: string, userId: string) {
 			"c.id as chapterId",
 			"c.name as chapterName",
 			"c.slug as chapterSlug",
+			"ca.answer",
 			"ca.score",
 			"ha.hasAccess",
 		])
@@ -219,55 +230,48 @@ export async function getProgress(slug: string, userId: string) {
 		])
 		.executeTakeFirst();
 
-	let lastActivity: "assessment" | "evaluation" | undefined;
-	let lastScore: number | null = null;
-	let lastChapterHasAccess = false;
-	let lastChapterName: string | undefined;
-	let lastChapterSlug: string | undefined;
-	let lastChapterId: number | undefined;
-	let loId: number | undefined;
-	if (lastAssessment && !lastEvaluation) {
-		lastActivity = "assessment";
-		lastScore = lastAssessment.score;
-		lastChapterId = lastAssessment.chapterId;
-		lastChapterName = lastAssessment.chapterName;
-		lastChapterSlug = lastAssessment.chapterSlug;
-		lastChapterHasAccess = lastAssessment.hasAccess;
-	}
-	if (!lastAssessment && lastEvaluation) {
-		lastActivity = "evaluation";
-		lastScore = lastEvaluation.score;
-		lastChapterId = lastEvaluation.chapterId;
-		lastChapterName = lastEvaluation.chapterName;
-		lastChapterSlug = lastEvaluation.chapterSlug;
-		lastChapterHasAccess = lastEvaluation.hasAccess;
-		loId = lastEvaluation.loId;
-	}
-	if (lastAssessment && lastEvaluation) {
-		if (lastAssessment.lastActivity > lastEvaluation.lastActivity) {
-			lastActivity = "assessment";
-			lastScore = lastAssessment.score;
-			lastChapterId = lastAssessment.chapterId;
-			lastChapterName = lastAssessment.chapterName;
-			lastChapterSlug = lastEvaluation.chapterSlug;
-			lastChapterHasAccess = lastAssessment.hasAccess;
-		} else {
-			lastActivity = "evaluation";
-			lastScore = lastEvaluation.score;
-			lastChapterId = lastEvaluation.chapterId;
-			loId = lastEvaluation.loId;
-			lastChapterName = lastEvaluation.chapterName;
-			lastChapterSlug = lastEvaluation.chapterSlug;
-			lastChapterHasAccess = lastEvaluation.hasAccess;
+	function getLastActivity(
+		assessment: typeof lastAssessment | undefined,
+		evaluation: typeof lastEvaluation | undefined,
+	): LastActivity | undefined {
+		const activity =
+			assessment && !evaluation
+				? "assessment"
+				: evaluation && !lastAssessment
+					? "evaluation"
+					: lastAssessment &&
+							evaluation &&
+							lastAssessment.lastActivity > evaluation.lastActivity
+						? "assessment"
+						: "evaluation";
+		if (activity === "assessment" && assessment) {
+			return {
+				activity: "assessment",
+				score:
+					assessment.answer !== "I don't have any knowledge about this topic."
+						? assessment.score
+						: null,
+				chapterId: assessment.chapterId,
+				chapterName: assessment.chapterName,
+				chapterSlug: assessment.chapterSlug,
+				chapterHasAccess: assessment.hasAccess,
+			};
 		}
+		if (activity === "evaluation" && evaluation) {
+			return {
+				activity: "evaluation",
+				score: evaluation.score,
+				chapterId: evaluation.chapterId,
+				chapterName: evaluation.chapterName,
+				chapterSlug: evaluation.chapterSlug,
+				chapterHasAccess: evaluation.hasAccess,
+				loId: evaluation.loId,
+			};
+		}
+		return undefined;
 	}
-	if (
-		lastChapterId === undefined ||
-		!lastActivity ||
-		!lastScore ||
-		!lastChapterName ||
-		!lastChapterSlug
-	) {
+	const lastActivity = getLastActivity(lastAssessment, lastEvaluation);
+	if (!lastActivity) {
 		const chapter = await db
 			.selectFrom("chapters")
 			.where("titleId", "=", titleId)
@@ -277,27 +281,17 @@ export async function getProgress(slug: string, userId: string) {
 		if (chapter) return { status: "needs-assessment" as const, ...chapter };
 		return { status: "no-chapter" as const };
 	}
+	const loId = lastActivity.loId;
 
 	const lastChapterLOs = await db
 		.selectFrom("learningObjectives as lo")
 		.leftJoin("latestEvaluations as e", (eb) =>
 			eb.onRef("e.loId", "=", "lo.id").on("e.userId", "=", userId),
 		)
-		.where("lo.chapterId", "=", lastChapterId)
+		.where("lo.chapterId", "=", lastActivity.chapterId)
 		.select(["lo.id", "lo.name", "lo.slug", "e.score as score"])
 		.execute();
-	const common = {
-		lastActivity,
-		lastScore,
-		titleName,
-		lastChapter: {
-			id: lastChapterId,
-			name: lastChapterName,
-			slug: lastChapterSlug,
-			hasAccess: lastChapterHasAccess,
-			los: lastChapterLOs,
-		},
-	};
+	const common = { lastActivity, titleName, lastChapterLOs };
 
 	// find lo inside same chapter that has low score
 	const lowScoreLOs = await db
@@ -309,7 +303,7 @@ export async function getProgress(slug: string, userId: string) {
 		.innerJoin("hasAccess as ha", (eb) =>
 			eb.onRef("ha.chapterId", "=", "c.id").on("ha.userId", "=", userId),
 		)
-		.where("lo.chapterId", "=", lastChapterId)
+		.where("lo.chapterId", "=", lastActivity.chapterId)
 		.where((eb) => eb.or([eb("e.score", "<", 90), eb("e.score", "is", null)]))
 		.orderBy((eb) => eb.fn.coalesce("e.score", eb.lit(0)), "asc")
 		.select([
@@ -350,7 +344,7 @@ export async function getProgress(slug: string, userId: string) {
 		.innerJoin("hasAccess as ha", (eb) =>
 			eb.onRef("ha.chapterId", "=", "c.id").on("ha.userId", "=", userId),
 		)
-		.where("lo.chapterId", "=", lastChapterId)
+		.where("lo.chapterId", "=", lastActivity.chapterId)
 		.where("e.userId", "=", userId)
 		.where("e.score", "<", 90)
 		.where("c.titleId", "=", titleId)
@@ -383,7 +377,7 @@ export async function getProgress(slug: string, userId: string) {
 			join.onRef("ca.chapterId", "=", "c.id").on("ca.userId", "=", userId),
 		)
 		.where("c.titleId", "=", titleId)
-		.where("c.id", "!=", lastChapterId)
+		.where("c.id", "!=", lastActivity.chapterId)
 		.where("ca.id", "is", null)
 		.orderBy("c.num", "asc")
 		.select(["c.slug as chapterSlug", "c.name as chapterName"])

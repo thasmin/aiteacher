@@ -45,6 +45,13 @@ const AssessmentLayout: React.FC<Props> = ({ chapter }) => {
 		}),
 	);
 
+	const gradeNonAnswer = () => {
+		gradeAnswer.mutate({
+			chapterId: chapter.chapterId,
+			answer: "I don't have any knowledge about this topic.",
+		});
+	};
+
 	const toastRef = useRef<ToastHandle>(null);
 	const handleCheckAnswer = () => {
 		if (answer.trim() === "") {
@@ -61,7 +68,20 @@ const AssessmentLayout: React.FC<Props> = ({ chapter }) => {
 			<h2 className="text-xl font-bold tracking-tight">
 				Assess your knowledge
 			</h2>
-			<div className="py-6 prose text-2xl">{chapter.question}</div>
+			<div>
+				<div className="py-2 prose text-2xl">{chapter.question}</div>
+				<div className="py-2 text-sm text-gray-500">
+					If you don't have an answer,{" "}
+					<button
+						type="button"
+						className="border rounded-full bg-gray-500 text-white p-1"
+						onClick={gradeNonAnswer}
+					>
+						click this button
+					</button>{" "}
+					to learn everything you need to know.
+				</div>
+			</div>
 			<textarea
 				className="p-4 bg-[#F9F9F9] min-h-[200px] rounded-2xl"
 				placeholder="Let's find out what you know and what you need to learn. Providing complete answers will help us understand your knowledge and identify areas where you need to focus your study."
