@@ -15,15 +15,17 @@ import { routeTree } from "./routeTree.gen";
 import { TRPCProvider } from "./trpc/react";
 import type { TRPCRouter } from "./trpc/router";
 
-if (import.meta.env.PROD) LogRocket.init("1fghhz/matter");
-Bugsnag.start({
-	apiKey: "0c8370e161ec4c82a39e88959e2626a4",
-	appVersion: "0.8.0",
-	plugins: [new BugsnagPluginReact()],
-});
-BugsnagPerformance.start({
-	apiKey: "0c8370e161ec4c82a39e88959e2626a4",
-});
+if (import.meta.env.PROD) {
+	LogRocket.init("1fghhz/matter");
+	Bugsnag.start({
+		apiKey: "0c8370e161ec4c82a39e88959e2626a4",
+		appVersion: "0.8.0",
+		plugins: [new BugsnagPluginReact()],
+	});
+	BugsnagPerformance.start({
+		apiKey: "0c8370e161ec4c82a39e88959e2626a4",
+	});
+}
 
 const ErrorBoundary =
 	Bugsnag.getPlugin("react")?.createErrorBoundary(React) ?? React.Fragment;

@@ -102,7 +102,7 @@ function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
 			<head>
 				<HeadContent />
 			</head>
-			<body className="bg-[#D9D9D9]">
+			<body className="bg-[#D9D9D9] text-[#1A1D20]">
 				<Toast.Provider>
 					<Toast.Viewport className="fixed left-1/2 -translate-x-1/2 z-50 top-[20px]" />
 					{children}

@@ -1,36 +1,343 @@
-import { createFileRoute, redirect } from "@tanstack/react-router";
-import { createServerFn } from "@tanstack/react-start";
+import { linearGradientDef } from "@nivo/core";
+import { Line } from "@nivo/line";
+import { createFileRoute, Link, redirect } from "@tanstack/react-router";
+import clsx from "clsx";
+import type React from "react";
+import { Fragment, useRef, useState } from "react";
+import { notifyBugsnag } from "../../postgres/utils";
 import Layout from "../components/Layout";
 import LoadingModal from "../components/LoadingModal";
-import { getSession } from "../lib/auth";
-import db from "../lib/db/db";
-
-const getLastTitleSlug = createServerFn({ method: "GET" }).handler(async () => {
-	const session = await getSession();
-	if (!session) return null;
-	const row = await db
-		.selectFrom("latestTitles")
-		.select("slug")
-		.where("userId", "=", session.userId)
-		.executeTakeFirst();
-	if (!row) return null;
-	return row.slug;
-});
+import Paywall from "../components/Paywall";
+import Toast, { type ToastHandle } from "../components/Toast";
 
 export const Route = createFileRoute("/todo")({
 	component: RouteComponent,
-	loader: async ({ context: { session } }) => {
+	loader: async ({ context: { session, queryClient, trpc } }) => {
 		if (!session) throw redirect({ to: "/login" });
-		const slug = await getLastTitleSlug();
-		if (!slug) throw redirect({ to: "/titles" });
-		throw redirect({ to: "/title/$slug/progress", params: { slug } });
+		const [progress, history] = await Promise.all([
+			queryClient.fetchQuery(trpc.session.getProgress.queryOptions()),
+			queryClient.fetchQuery(trpc.session.getHistory.queryOptions()),
+		]);
+		if (progress.status === "no-session") throw redirect({ to: "/login" });
+		if (progress.status === "no-title") throw redirect({ to: "/titles" });
+		if (progress.status === "no-chapters") {
+			notifyBugsnag(
+				`latest title has no chapters for user id + ${session.userId}`,
+			);
+			throw redirect({ to: "/titles" });
+		}
+		return { progress, history };
 	},
 });
 
-function RouteComponent() {
+interface PctCircleProps {
+	strokeWidth?: number;
+	radius?: number;
+	percentage: number;
+	className?: string;
+	text: number;
+}
+const PctCircle: React.FC<PctCircleProps> = ({
+	strokeWidth = 4,
+	radius = 20,
+	percentage,
+	className,
+	text,
+}) => {
+	const pad = strokeWidth / 2;
+	const C = 2 * Math.PI * radius;
+	const dashArray = `${(percentage / 100) * C} ${C}`;
+	const rotate = `rotate(-90 ${radius} ${radius})`;
+
 	return (
-		<Layout title="Loading...">
-			<LoadingModal show={true} />
+		<svg
+			className={className}
+			stroke="currentColor"
+			fill="none"
+			viewBox={`${-pad} ${-pad} ${radius * 2 + pad + 1} ${radius * 2 + pad + 1}`}
+			style={{ width: radius * 2, height: radius * 2 }}
+			overflow="visible"
+		>
+			<circle
+				cx={radius}
+				cy={radius}
+				r={radius}
+				fill="none"
+				stroke="#eee"
+				strokeWidth={strokeWidth}
+			/>
+			<circle
+				cx={radius}
+				cy={radius}
+				r={radius}
+				strokeWidth={strokeWidth}
+				strokeDasharray={dashArray}
+				transform={rotate}
+			/>
+			<text
+				x={radius}
+				y={radius + 1}
+				fontSize={radius * 0.8}
+				textAnchor="middle"
+				dominantBaseline="middle"
+				fill="black"
+			>
+				{text}
+			</text>
+		</svg>
+	);
+};
+
+function RouteComponent() {
+	const { progress, history } = Route.useLoaderData();
+	const [showPaywall, setShowPaywall] = useState(false);
+
+	type Status = "completed" | "in-progress" | "not-started" | "next-up";
+	const statuses: Status[] = progress.chapters.map((chapter) => {
+		return chapter.los.every((lo) => lo.score >= 90)
+			? "completed"
+			: chapter.los.some((lo) => lo.score > 0)
+				? "in-progress"
+				: "not-started";
+	});
+	const firstNotComplete = statuses.findIndex(
+		(status) => status !== "completed",
+	);
+	let nextLoId: number | undefined;
+	if (statuses[firstNotComplete]) {
+		statuses[firstNotComplete] = "next-up";
+		nextLoId = progress.chapters[firstNotComplete].los.find(
+			(lo) => lo.score < 90,
+		)?.id;
+	}
+	const textClasses = {
+		completed: "text-[#7DBA00]",
+		"in-progress": "text-yellow-600",
+		"not-started": "text-[#CED4DA]",
+		"next-up": "text-[#00A8A8]",
+	};
+	const borderClasses = {
+		completed: "border border-[#7DBA00]",
+		"in-progress": "border border-yellow-600",
+		"not-started": "border border-[#CED4DA]",
+		"next-up": "border-2 border-[#00A8A8] shadow-lg",
+	};
+
+	const historyData: { x: Date; y: number }[] = [];
+
+	if (history.length === 0) {
+		const today = new Date();
+		today.setHours(0, 0, 0, 0);
+		historyData.push({ x: today, y: 0 });
+	} else {
+		const minDate = Math.min(...history.map((h) => h.date.getTime()));
+		for (let i = minDate; i <= Date.now(); i += 24 * 60 * 60 * 1000) {
+			const date = new Date(i);
+			const count = history.find((h) => h.date.getTime() === i)?.count || 0;
+			historyData.push({ x: date, y: count });
+		}
+	}
+
+	const toastRef = useRef<ToastHandle>(null);
+
+	return (
+		<Layout title="Your To-Do List">
+			<Paywall show={showPaywall} onClose={() => setShowPaywall(false)} />
+			<Toast ref={toastRef} />
+
+			<LoadingModal show={false} />
+
+			<div className="max-w-3xl mx-auto">
+				<div className="rounded-3xl bg-white p-6 mb-6 shadow-md">
+					<div className="mb-4 flex items-center justify-between">
+						<h1 className="text-2xl font-bold">
+							Your Calendar for {progress.title.name}
+						</h1>
+						<button
+							type="button"
+							className="text-sm text-[#00A8A8] border-2 border-[#00A8A8] rounded-full px-4 py-2 font-semibold"
+							onClick={() => toastRef.current?.show("Coming soon!")}
+						>
+							Set Goals
+						</button>
+					</div>
+					<Line
+						data={[{ id: "Study Activities", data: historyData }]}
+						margin={{ top: 20, right: 20, bottom: 40, left: 60 }}
+						height={180}
+						width={688}
+						animate
+						yScale={{ type: "linear", nice: true }}
+						axisLeft={{
+							legend: "Study Activities",
+							legendPosition: "middle",
+							legendOffset: -40,
+							tickValues: Array.from(
+								{ length: Math.max(...history.map((h) => h.count)) + 2 },
+								(_, i) => i,
+							),
+						}}
+						xScale={{ type: "time" }}
+						axisBottom={{
+							format: (val) => val.toLocaleDateString(),
+							legendPosition: "middle",
+							legendOffset: 26,
+						}}
+						curve="basis"
+						enableSlices="x"
+						defs={[
+							linearGradientDef("area", [
+								{ offset: 0, color: "#00A8A8", opacity: 1.0 },
+								{ offset: 100, color: "#00A8A8", opacity: 0.25 },
+							]),
+						]}
+						enableArea
+						fill={[{ match: { id: "Study Activities" }, id: "area" }]}
+						colors={["#00A8A8"]}
+						lineWidth={3}
+						areaOpacity={0.2}
+						enablePoints={false}
+					/>
+
+					<h1 className="text-2xl font-bold mb-4">
+						To-Do List for {progress.title.name}
+					</h1>
+					<ol className="flex flex-col gap-2">
+						{progress.chapters.map((chapter, index) => (
+							<Fragment key={chapter.id}>
+								<li
+									className={clsx(
+										"px-2 rounded-2xl",
+										borderClasses[statuses[index]],
+										statuses[index] !== "next-up" && "mx-2 opacity-80",
+										statuses[index] === "next-up" ? "py-2" : "py-0.5",
+										statuses[index] === "completed" && "bg-[#4CAF50]/5",
+									)}
+								>
+									<div className="flex items-center gap-1">
+										<PctCircle
+											percentage={
+												(chapter.los.filter((lo) => lo.score > 90).length /
+													chapter.los.length) *
+												100
+											}
+											radius={statuses[index] === "next-up" ? 20 : 12}
+											strokeWidth={statuses[index] === "next-up" ? 4 : 2}
+											className={clsx("h-10 w-10 top-0 left-0")}
+											text={chapter.num}
+										/>
+										<div className="grow flex items-center gap-5">
+											<div className="font-semibold">{chapter.name}</div>
+											<div
+												className={clsx(
+													"text-xs",
+													textClasses[statuses[index]],
+												)}
+											>
+												{statuses[index].replaceAll("-", " ")}
+											</div>
+										</div>
+										{statuses[index] === "completed" && (
+											<button
+												type="button"
+												className="border-[#7DBA00] border-2 text-[#7DBA00] rounded-3xl p-2 text-sm font-semibold mx-1"
+												onClick={() =>
+													toastRef.current?.show(
+														"Reviewing completed chapters is not available yet.",
+													)
+												}
+											>
+												Review
+											</button>
+										)}
+										{statuses[index] === "next-up" && (
+											<Link
+												className="mx-3 bg-[#00A8A8] text-white rounded-3xl font-bold p-2.5"
+												to="/title/$titleSlug/chapter/$chapterSlug/lesson/$loSlug"
+												params={{
+													titleSlug: progress.title.slug,
+													chapterSlug: chapter.slug,
+													loSlug:
+														chapter.los.find((lo) => lo.id === nextLoId)
+															?.slug ?? chapter.los[0].slug,
+												}}
+											>
+												Study
+											</Link>
+										)}
+										{statuses[index] === "in-progress" && (
+											<Link
+												className="mx-2 bg-yellow-500 rounded-full p-2 text-sm font-semibold"
+												to="/title/$titleSlug/chapter/$chapterSlug/lesson/$loSlug"
+												params={{
+													titleSlug: progress.title.slug,
+													chapterSlug: chapter.slug,
+													loSlug:
+														chapter.los.find((lo) => lo.score < 90)?.slug ??
+														chapter.los[0].slug,
+												}}
+											>
+												Study
+											</Link>
+										)}
+										{statuses[index] === "not-started" && (
+											<Link
+												className="mx-2 border-[#6C757D] border-2 text-[#6C757D] bg-white rounded-full p-2 text-sm font-semibold"
+												to="/title/$titleSlug/chapter/$chapterSlug"
+												params={{
+													titleSlug: progress.title.slug,
+													chapterSlug: chapter.slug,
+												}}
+											>
+												Start
+											</Link>
+										)}
+									</div>
+
+									{(statuses[index] === "next-up" ||
+										statuses[index] === "in-progress") && (
+										<div className="mt-2 mx-3 flex flex-col gap-2">
+											<div className="text-black text-center">
+												Learning Objectives
+											</div>
+											<ol className="flex flex-col gap-2">
+												{chapter.los.map((lo) => (
+													<li
+														key={lo.id}
+														className={clsx(
+															"flex items-center gap-1 pl-2 justify-between font-light",
+															lo.id === nextLoId && "p-1",
+															lo.id === nextLoId
+																? "bg-[#00A8A8]/15 rounded-full shadow-inner"
+																: "text-[#00A8A8] px-1",
+														)}
+													>
+														{lo.name}
+														<Link
+															className={clsx(
+																"text-xs p-2 rounded-full text-[#00A8A8] bg-white border-[#00A8A8] border-2 font-semibold",
+															)}
+															to="/title/$titleSlug/chapter/$chapterSlug/lesson/$loSlug"
+															params={{
+																titleSlug: progress.title.slug,
+																chapterSlug: chapter.slug,
+																loSlug: lo.slug,
+															}}
+														>
+															{lo.score >= 90 ? "Review" : "Study"}
+														</Link>
+													</li>
+												))}
+											</ol>
+										</div>
+									)}
+								</li>
+								<div className="h-0.5 bg-[#F0F0F0] my-0.5" />
+							</Fragment>
+						))}
+					</ol>
+				</div>
+			</div>
 		</Layout>
 	);
 }
