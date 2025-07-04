@@ -77,83 +77,126 @@ function RouteComponent() {
 				onClose={() => setShowDeleteAccount(false)}
 			/>
 			<Toast ref={toastRef} />
-			<div className="w-4xl max-w-6xl flex flex-col gap-4 items-start p-4">
-				<div className="text-xl font-bold">{session.name}</div>
-				{!session.isAnonymous && (
-					<div className="font-bold">{session.email}</div>
-				)}
+			<div className="max-w-3xl mx-auto">
+				<div className="rounded-3xl bg-white p-6 mb-6 shadow-md">
+					<h1 className="text-2xl font-bold mb-4">Account Information</h1>
 
-				<button
-					type="button"
-					onClick={handleLogout}
-					className="border rounded p-1"
-				>
-					Logout
-				</button>
+					<div className="flex flex-col gap-4 mb-6">
+						<div className="flex flex-col">
+							<div className="text-lg font-bold">{session.name}</div>
+							{!session.isAnonymous && (
+								<div className="text-gray-600">{session.email}</div>
+							)}
+						</div>
 
-				{isSubscribed.data?.isSubscribed === true && (
-					<button
-						type="button"
-						onClick={handleManageSubscription}
-						className="border rounded p-1"
-					>
-						Manage subscription
-					</button>
-				)}
-				{isSubscribed.data?.isSubscribed === false && (
-					<div>
-						<div>You are not subscribed</div>
-						<button
-							type="button"
-							className="border rounded p-1"
-							onClick={handleSubscribe}
-						>
-							Subscribe
-						</button>
+						<div className="flex flex-wrap gap-3 mt-2">
+							<button
+								type="button"
+								onClick={handleLogout}
+								className="text-sm text-[#00A8A8] border-2 border-[#00A8A8] rounded-full px-4 py-2 font-semibold"
+							>
+								Logout
+							</button>
+
+							{!session.isAnonymous && (
+								<button
+									type="button"
+									onClick={() => setShowDeleteAccount(true)}
+									className="text-sm text-red-500 border-2 border-red-500 rounded-full px-4 py-2 font-semibold"
+								>
+									Delete Account
+								</button>
+							)}
+						</div>
 					</div>
-				)}
 
-				{!session.isAnonymous && (
-					<button
-						type="button"
-						onClick={() => setShowDeleteAccount(true)}
-						className="border rounded p-1"
-					>
-						Delete Account
-					</button>
-				)}
+					<div className="h-0.5 bg-[#F0F0F0] my-6" />
 
-				{session.role === "admin" && (
-					<div className="flex flex-col gap-4 items-start">
-						<div className="text-xl font-bold">Admin</div>
-						<Link to="/admin/los" className="border rounded p-2">
-							Learning Objectives
-						</Link>
-						<Link to="/admin/users" className="border rounded p-2">
-							Users
-						</Link>
-
-						<button
-							type="button"
-							className="border rounded p-2"
-							onClick={() => {
-								// notifyBugsnag("", new Error("Test error"));
-								const a = null;
-								// @ts-expect-error: intentionally cause an error
-								a.login();
-							}}
-						>
-							Send an error report
-						</button>
+					<div className="mb-6">
+						<h2 className="text-xl font-bold mb-4">Subscription</h2>
+						{isSubscribed.data?.isSubscribed === true && (
+							<div className="flex flex-col gap-3">
+								<div className="flex items-center gap-2">
+									<div className="w-3 h-3 rounded-full bg-[#7DBA00]" />
+									<span className="font-semibold text-[#7DBA00]">
+										Active Subscription
+									</span>
+								</div>
+								<button
+									type="button"
+									onClick={handleManageSubscription}
+									className="bg-[#00A8A8] text-white rounded-full px-4 py-2 font-semibold w-fit"
+								>
+									Manage Subscription
+								</button>
+							</div>
+						)}
+						{isSubscribed.data?.isSubscribed === false && (
+							<div className="flex flex-col gap-3">
+								<div className="flex items-center gap-2">
+									<div className="w-3 h-3 rounded-full bg-yellow-600" />
+									<span className="font-semibold text-yellow-600">
+										Not Subscribed
+									</span>
+								</div>
+								<button
+									type="button"
+									className="bg-[#00A8A8] text-white rounded-full px-4 py-2 font-semibold w-fit"
+									onClick={handleSubscribe}
+								>
+									Subscribe Now
+								</button>
+							</div>
+						)}
 					</div>
-				)}
 
-				<Link to="/privacy" className="text-sm">
-					Privacy Policy
-				</Link>
-				<Link to="/tos" className="text-sm">
-					Terms of Service
-				</Link>
+					{session.role === "admin" && (
+						<>
+							<div className="h-0.5 bg-[#F0F0F0] my-6" />
+
+							<div className="mb-6">
+								<h2 className="text-xl font-bold mb-4">Admin Controls</h2>
+								<div className="flex flex-wrap gap-3">
+									<Link
+										to="/admin/los"
+										className="bg-[#00A8A8] text-white rounded-full px-4 py-2 font-semibold"
+									>
+										Learning Objectives
+									</Link>
+									<Link
+										to="/admin/users"
+										className="bg-[#00A8A8] text-white rounded-full px-4 py-2 font-semibold"
+									>
+										Users
+									</Link>
+									<button
+										type="button"
+										className="text-sm text-[#00A8A8] border-2 border-[#00A8A8] rounded-full px-4 py-2 font-semibold"
+										onClick={() => {
+											// notifyBugsnag("", new Error("Test error"));
+											const a = null;
+											// @ts-expect-error: intentionally cause an error
+											a.login();
+										}}
+									>
+										Send an error report
+									</button>
+								</div>
+							</div>
+						</>
+					)}
+
+					<div className="h-0.5 bg-[#F0F0F0] my-6" />
+
+					<div className="flex gap-4 text-sm text-gray-500">
+						<Link to="/privacy" className="hover:text-[#00A8A8]">
+							Privacy Policy
+						</Link>
+						<Link to="/tos" className="hover:text-[#00A8A8]">
+							Terms of Service
+						</Link>
+					</div>
+				</div>
 			</div>
 		</Layout>
 	);
