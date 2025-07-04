@@ -97,16 +97,6 @@ function RouteComponent() {
 							>
 								Logout
 							</button>
-
-							{!session.isAnonymous && (
-								<button
-									type="button"
-									onClick={() => setShowDeleteAccount(true)}
-									className="text-sm text-[#FD151B] border-2 border-[#FD151B] rounded-full px-4 py-2 font-semibold"
-								>
-									Delete Account
-								</button>
-							)}
 						</div>
 					</div>
 
@@ -182,6 +172,23 @@ function RouteComponent() {
 										Send an error report
 									</button>
 								</div>
+							</div>
+						</>
+					)}
+
+					{!session.isAnonymous && (
+						<>
+							<div className="h-0.5 bg-[#F0F0F0] my-6" />
+							<div className="mb-6">
+								<h2 className="text-xl font-bold mb-4">Delete Account</h2>
+
+								<button
+									type="button"
+									onClick={() => setShowDeleteAccount(true)}
+									className="text-sm text-[#FD151B] border-2 border-[#FD151B] rounded-full px-4 py-2 font-semibold"
+								>
+									Delete Account
+								</button>
 							</div>
 						</>
 					)}
