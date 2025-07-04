@@ -93,7 +93,7 @@ function RouteComponent() {
 							<button
 								type="button"
 								onClick={handleLogout}
-								className="text-sm text-[#00A8A8] border-2 border-[#00A8A8] rounded-full px-4 py-2 font-semibold"
+								className="text-sm text-[#5599B4] border-2 border-[#5599B4] rounded-full px-4 py-2 font-semibold"
 							>
 								Logout
 							</button>
@@ -102,7 +102,7 @@ function RouteComponent() {
 								<button
 									type="button"
 									onClick={() => setShowDeleteAccount(true)}
-									className="text-sm text-red-500 border-2 border-red-500 rounded-full px-4 py-2 font-semibold"
+									className="text-sm text-[#FD151B] border-2 border-[#FD151B] rounded-full px-4 py-2 font-semibold"
 								>
 									Delete Account
 								</button>
@@ -117,15 +117,15 @@ function RouteComponent() {
 						{isSubscribed.data?.isSubscribed === true && (
 							<div className="flex flex-col gap-3">
 								<div className="flex items-center gap-2">
-									<div className="w-3 h-3 rounded-full bg-[#7DBA00]" />
-									<span className="font-semibold text-[#7DBA00]">
+									<div className="w-3 h-3 rounded-full bg-[#01295F]" />
+									<span className="font-semibold text-[#01295F]">
 										Active Subscription
 									</span>
 								</div>
 								<button
 									type="button"
 									onClick={handleManageSubscription}
-									className="bg-[#00A8A8] text-white rounded-full px-4 py-2 font-semibold w-fit"
+									className="bg-[#5599B4] text-white rounded-full px-4 py-2 font-semibold w-fit"
 								>
 									Manage Subscription
 								</button>
@@ -134,14 +134,14 @@ function RouteComponent() {
 						{isSubscribed.data?.isSubscribed === false && (
 							<div className="flex flex-col gap-3">
 								<div className="flex items-center gap-2">
-									<div className="w-3 h-3 rounded-full bg-yellow-600" />
-									<span className="font-semibold text-yellow-600">
+									<div className="w-3 h-3 rounded-full bg-[#FFB30F]" />
+									<span className="font-semibold text-[#FFB30F]">
 										Not Subscribed
 									</span>
 								</div>
 								<button
 									type="button"
-									className="bg-[#00A8A8] text-white rounded-full px-4 py-2 font-semibold w-fit"
+									className="bg-[#5599B4] text-white rounded-full px-4 py-2 font-semibold w-fit"
 									onClick={handleSubscribe}
 								>
 									Subscribe Now
@@ -159,19 +159,19 @@ function RouteComponent() {
 								<div className="flex flex-wrap gap-3">
 									<Link
 										to="/admin/los"
-										className="bg-[#00A8A8] text-white rounded-full px-4 py-2 font-semibold"
+										className="bg-[#5599B4] text-white rounded-full px-4 py-2 font-semibold"
 									>
 										Learning Objectives
 									</Link>
 									<Link
 										to="/admin/users"
-										className="bg-[#00A8A8] text-white rounded-full px-4 py-2 font-semibold"
+										className="bg-[#5599B4] text-white rounded-full px-4 py-2 font-semibold"
 									>
 										Users
 									</Link>
 									<button
 										type="button"
-										className="text-sm text-[#00A8A8] border-2 border-[#00A8A8] rounded-full px-4 py-2 font-semibold"
+										className="text-sm text-[#5599B4] border-2 border-[#5599B4] rounded-full px-4 py-2 font-semibold"
 										onClick={() => {
 											// notifyBugsnag("", new Error("Test error"));
 											const a = null;
@@ -189,10 +189,10 @@ function RouteComponent() {
 					<div className="h-0.5 bg-[#F0F0F0] my-6" />
 
 					<div className="flex gap-4 text-sm text-gray-500">
-						<Link to="/privacy" className="hover:text-[#00A8A8]">
+						<Link to="/privacy" className="hover:text-[#5599B4]">
 							Privacy Policy
 						</Link>
-						<Link to="/tos" className="hover:text-[#00A8A8]">
+						<Link to="/tos" className="hover:text-[#5599B4]">
 							Terms of Service
 						</Link>
 					</div>

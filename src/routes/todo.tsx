@@ -111,16 +111,16 @@ function RouteComponent() {
 		)?.id;
 	}
 	const textClasses = {
-		completed: "text-[#7DBA00]",
-		"in-progress": "text-yellow-600",
+		completed: "text-[#74A12E]",
+		"in-progress": "text-[#FFB30F]",
 		"not-started": "text-[#CED4DA]",
-		"next-up": "text-[#00A8A8]",
+		"next-up": "text-[#5599B4]",
 	};
 	const borderClasses = {
-		completed: "border border-[#7DBA00]",
-		"in-progress": "border border-yellow-600",
+		completed: "border border-[#74A12E]",
+		"in-progress": "border border-[#FFB30F]",
 		"not-started": "border border-[#CED4DA]",
-		"next-up": "border-2 border-[#00A8A8] shadow-lg",
+		"next-up": "border-2 border-[#5599B4] shadow-lg",
 	};
 
 	const historyData: { x: Date; y: number }[] = [];
@@ -155,7 +155,7 @@ function RouteComponent() {
 						</h1>
 						<button
 							type="button"
-							className="text-sm text-[#00A8A8] border-2 border-[#00A8A8] rounded-full px-4 py-2 font-semibold"
+							className="text-sm text-[#5599B4] border-2 border-[#5599B4] rounded-full px-4 py-2 font-semibold"
 							onClick={() => toastRef.current?.show("Coming soon!")}
 						>
 							Set Goals
@@ -187,13 +187,13 @@ function RouteComponent() {
 						enableSlices="x"
 						defs={[
 							linearGradientDef("area", [
-								{ offset: 0, color: "#00A8A8", opacity: 1.0 },
-								{ offset: 100, color: "#00A8A8", opacity: 0.25 },
+								{ offset: 0, color: "#5599B4", opacity: 1.0 },
+								{ offset: 100, color: "#5599B4", opacity: 0.25 },
 							]),
 						]}
 						enableArea
 						fill={[{ match: { id: "Study Activities" }, id: "area" }]}
-						colors={["#00A8A8"]}
+						colors={["#5599B4"]}
 						lineWidth={3}
 						areaOpacity={0.2}
 						enablePoints={false}
@@ -211,7 +211,7 @@ function RouteComponent() {
 										borderClasses[statuses[index]],
 										statuses[index] !== "next-up" && "mx-2 opacity-80",
 										statuses[index] === "next-up" ? "py-2" : "py-0.5",
-										statuses[index] === "completed" && "bg-[#4CAF50]/5",
+										statuses[index] === "completed" && "bg-[#74A12E]/5",
 									)}
 								>
 									<div className="flex items-center gap-1">
@@ -240,7 +240,7 @@ function RouteComponent() {
 										{statuses[index] === "completed" && (
 											<button
 												type="button"
-												className="border-[#7DBA00] border-2 text-[#7DBA00] rounded-3xl p-2 text-sm font-semibold mx-1"
+												className="border-[#74A12E] border-2 text-[#74A12E] rounded-3xl p-2 text-sm font-semibold mx-1"
 												onClick={() =>
 													toastRef.current?.show(
 														"Reviewing completed chapters is not available yet.",
@@ -252,7 +252,7 @@ function RouteComponent() {
 										)}
 										{statuses[index] === "next-up" && (
 											<Link
-												className="mx-3 bg-[#00A8A8] text-white rounded-3xl font-bold p-2.5"
+												className="mx-3 bg-[#5599B4] text-white rounded-3xl font-bold p-2.5"
 												to="/title/$titleSlug/chapter/$chapterSlug/lesson/$loSlug"
 												params={{
 													titleSlug: progress.title.slug,
@@ -267,7 +267,7 @@ function RouteComponent() {
 										)}
 										{statuses[index] === "in-progress" && (
 											<Link
-												className="mx-2 bg-yellow-500 rounded-full p-2 text-sm font-semibold"
+												className="mx-2 bg-[#FFB30F] rounded-full p-2 text-sm font-semibold"
 												to="/title/$titleSlug/chapter/$chapterSlug/lesson/$loSlug"
 												params={{
 													titleSlug: progress.title.slug,
@@ -308,14 +308,14 @@ function RouteComponent() {
 															"flex items-center gap-1 pl-2 justify-between font-light",
 															lo.id === nextLoId && "p-1",
 															lo.id === nextLoId
-																? "bg-[#00A8A8]/15 rounded-full shadow-inner"
-																: "text-[#00A8A8] px-1",
+																? "bg-[#5599B4]/15 rounded-full shadow-inner"
+																: "text-[#5599B4] px-1",
 														)}
 													>
 														{lo.name}
 														<Link
 															className={clsx(
-																"text-xs p-2 rounded-full text-[#00A8A8] bg-white border-[#00A8A8] border-2 font-semibold",
+																"text-xs p-2 rounded-full text-[#5599B4] bg-white border-[#5599B4] border-2 font-semibold",
 															)}
 															to="/title/$titleSlug/chapter/$chapterSlug/lesson/$loSlug"
 															params={{
