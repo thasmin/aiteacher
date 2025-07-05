@@ -2,14 +2,14 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
 import { AnimatePresence, motion } from "framer-motion";
 import { marked } from "marked";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import z from "zod";
 import { notifyBugsnag } from "../../../postgres/utils";
 import AskQuestion from "../../components/AskQuestion";
 import GradingModal from "../../components/GradingModal";
 import Layout from "../../components/Layout";
 import LoadingLessonModal from "../../components/LoadingLessonModal";
-import Toast, { type ToastHandle } from "../../components/Toast";
+import { useToast } from "../../components/ToastContext";
 import { useTRPC } from "../../trpc/react";
 
 export const Route = createFileRoute(
@@ -85,7 +85,7 @@ function RouteComponent() {
 	}, [storageKey]);
 
 	const [showGradingModal, setShowGradingModal] = useState(false);
-	const toastRef = useRef<ToastHandle>(null);
+	const toast = useToast();
 	const router = useRouter();
 	const queryClient = useQueryClient();
 	const answerMutation = useMutation({
@@ -103,7 +103,7 @@ function RouteComponent() {
 			},
 			onError: (error) => {
 				notifyBugsnag(`Error submitting answers: ${error.message}`);
-				toastRef.current?.show("There was an error submitting your answers.", {
+				toast.show("There was an error submitting your answers.", {
 					type: "error",
 				});
 			},
@@ -142,7 +142,6 @@ function RouteComponent() {
 
 	return (
 		<Layout title={lo?.name}>
-			<Toast ref={toastRef} />
 			<GradingModal show={showGradingModal} />
 			<LoadingLessonModal show={loQuery.isLoading} />
 

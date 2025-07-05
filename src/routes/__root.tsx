@@ -1,4 +1,3 @@
-import * as Toast from "@radix-ui/react-toast";
 import type { QueryClient } from "@tanstack/react-query";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import {
@@ -15,6 +14,7 @@ import LogRocket from "logrocket";
 import type { ReactNode } from "react";
 import { DefaultCatchBoundary } from "../components/DefaultCatchBoundary";
 import { NotFound } from "../components/NotFound";
+import { ToastProvider } from "../components/ToastContext";
 import { auth } from "../lib/auth";
 import { authClient } from "../lib/authClient";
 import appCss from "../lib/global.css?url";
@@ -103,10 +103,7 @@ function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
 				<HeadContent />
 			</head>
 			<body className="bg-[#D9D9D9] text-[#1A1D20]">
-				<Toast.Provider>
-					<Toast.Viewport className="fixed left-1/2 -translate-x-1/2 z-50 top-[20px]" />
-					{children}
-				</Toast.Provider>
+				<ToastProvider>{children}</ToastProvider>
 				<TanStackRouterDevtools position="bottom-right" />
 				<ReactQueryDevtools buttonPosition="bottom-right" />
 				<Scripts />

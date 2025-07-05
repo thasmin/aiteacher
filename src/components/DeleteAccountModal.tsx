@@ -1,9 +1,9 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { useNavigate } from "@tanstack/react-router";
 import { motion } from "framer-motion";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { authClient } from "../lib/authClient";
-import Toast, { type ToastHandle } from "./Toast";
+import { useToast } from "./ToastContext";
 
 interface Props {
 	show: boolean;
@@ -19,7 +19,7 @@ const DeleteAccountModal: React.FC<Props> = ({ show, onClose }) => {
 		onClose();
 	};
 
-	const toastRef = useRef<ToastHandle>(null);
+	const toast = useToast();
 	const handleDelete = async () => {
 		if (step === 1) {
 			setStep(2);
@@ -29,12 +29,11 @@ const DeleteAccountModal: React.FC<Props> = ({ show, onClose }) => {
 			setStep(4);
 			const result = await authClient.deleteUser();
 			if (result.error)
-				toastRef.current?.show(
-					`Error deleting account: ${result.error.message}`,
-					{ type: "error" },
-				);
+				toast.show(`Error deleting account: ${result.error.message}`, {
+					type: "error",
+				});
 			if (result.data) {
-				toastRef.current?.show("Account deleted successfully.", {
+				toast.show("Account deleted successfully.", {
 					type: "success",
 				});
 				navigate({ to: "/" });
@@ -44,7 +43,6 @@ const DeleteAccountModal: React.FC<Props> = ({ show, onClose }) => {
 
 	return (
 		<Dialog.Root open={show} onOpenChange={(open) => !open && handleClose()}>
-			<Toast ref={toastRef} />
 			<Dialog.Portal>
 				<Dialog.Overlay className="fixed inset-0 bg-black/50 backdrop-blur-sm transition-all duration-200" />
 				<Dialog.Content className="fixed inset-0 z-10 flex items-center justify-center">

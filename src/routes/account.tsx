@@ -6,11 +6,11 @@ import {
 	redirect,
 	useNavigate,
 } from "@tanstack/react-router";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { notifyBugsnag } from "../../postgres/utils";
 import DeleteAccountModal from "../components/DeleteAccountModal";
 import Layout from "../components/Layout";
-import Toast, { type ToastHandle } from "../components/Toast";
+import { useToast } from "../components/ToastContext";
 import { authClient } from "../lib/authClient";
 import { useTRPC } from "../trpc/react";
 
@@ -26,7 +26,7 @@ export const Route = createFileRoute("/account")({
 
 function RouteComponent() {
 	const trpc = useTRPC();
-	const toastRef = useRef<ToastHandle>(null);
+	const toast = useToast();
 	const queryClient = useQueryClient();
 	const navigate = useNavigate();
 
@@ -44,10 +44,9 @@ function RouteComponent() {
 			);
 		} catch (e) {
 			notifyBugsnag("Error fetching subscription URL:", e);
-			toastRef.current?.show(
-				"Failed to open subscription page. Please try again later.",
-				{ type: "error" },
-			);
+			toast.show("Failed to open subscription page. Please try again later.", {
+				type: "error",
+			});
 		}
 	};
 
@@ -59,10 +58,9 @@ function RouteComponent() {
 			window.open(url, "_blank");
 		} catch (e) {
 			notifyBugsnag("Error fetching billing portal URL:", e);
-			toastRef.current?.show(
-				"Failed to open billing portal. Please try again later.",
-				{ type: "error" },
-			);
+			toast.show("Failed to open billing portal. Please try again later.", {
+				type: "error",
+			});
 		}
 	};
 
@@ -78,7 +76,6 @@ function RouteComponent() {
 				show={showDeleteAccount}
 				onClose={() => setShowDeleteAccount(false)}
 			/>
-			<Toast ref={toastRef} />
 			<div className="max-w-3xl mx-auto">
 				<div className="rounded-3xl bg-white p-6 mb-6 shadow-md">
 					<h1 className="text-2xl font-bold mb-4">Account Information</h1>

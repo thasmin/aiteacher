@@ -3,12 +3,12 @@ import { Line } from "@nivo/line";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import clsx from "clsx";
 import type React from "react";
-import { Fragment, useRef, useState } from "react";
+import { Fragment, useState } from "react";
 import { notifyBugsnag } from "../../postgres/utils";
 import Layout from "../components/Layout";
 import LoadingModal from "../components/LoadingModal";
 import Paywall from "../components/Paywall";
-import Toast, { type ToastHandle } from "../components/Toast";
+import { useToast } from "../components/ToastContext";
 
 export const Route = createFileRoute("/todo")({
 	component: RouteComponent,
@@ -138,12 +138,11 @@ function RouteComponent() {
 		}
 	}
 
-	const toastRef = useRef<ToastHandle>(null);
+	const toast = useToast();
 
 	return (
 		<Layout title="Your To-Do List">
 			<Paywall show={showPaywall} onClose={() => setShowPaywall(false)} />
-			<Toast ref={toastRef} />
 
 			<LoadingModal show={false} />
 
@@ -156,7 +155,7 @@ function RouteComponent() {
 						<button
 							type="button"
 							className="text-sm text-[#5599B4] border-2 border-[#5599B4] rounded-full px-4 py-2 font-semibold"
-							onClick={() => toastRef.current?.show("Coming soon!")}
+							onClick={() => toast.show("Coming soon!")}
 						>
 							Set Goals
 						</button>
@@ -242,7 +241,7 @@ function RouteComponent() {
 												type="button"
 												className="border-[#74A12E] border-2 text-[#74A12E] rounded-3xl p-2 text-sm font-semibold mx-1"
 												onClick={() =>
-													toastRef.current?.show(
+													toast.show(
 														"Reviewing completed chapters is not available yet.",
 													)
 												}

@@ -1,8 +1,8 @@
 import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import z from "zod";
 import Layout from "../components/Layout";
-import Toast, { type ToastHandle } from "../components/Toast";
+import { useToast } from "../components/ToastContext";
 import { authClient } from "../lib/authClient";
 import useMagicLinkRateLimiter from "../lib/hooks/useMagicLinkRateLimiter";
 
@@ -68,7 +68,7 @@ function RouteComponent() {
 	const [isLoading, setIsLoading] = useState(false);
 	const { back: backToUrl } = Route.useSearch();
 	const callbackURL = backToUrl ?? "/todo";
-	const toastRef = useRef<ToastHandle>(null);
+	const toast = useToast();
 
 	// Use our custom rate limiter hook
 	const { cooldownRemaining, isCoolingDown, sendMagicLink } =
@@ -76,14 +76,14 @@ function RouteComponent() {
 
 	const handleMagicLink = async () => {
 		if (!email) {
-			toastRef.current?.show("Please enter your email address.", {
+			toast.show("Please enter your email address.", {
 				type: "error",
 			});
 			return;
 		}
 		setIsLoading(true);
 		const result = await sendMagicLink(email, callbackURL);
-		toastRef.current?.show(result.message, {
+		toast.show(result.message, {
 			type: result.success ? "success" : "error",
 		});
 		setIsLoading(false);
@@ -91,7 +91,6 @@ function RouteComponent() {
 
 	return (
 		<Layout title="Sign In">
-			<Toast ref={toastRef} />
 			<div className="flex justify-center items-center min-h-[60vh]">
 				<div className="bg-white p-8 rounded-lg shadow-lg w-full max-w-md">
 					<h2 className="text-2xl font-bold mb-6 text-center">Welcome Back</h2>

@@ -1,10 +1,10 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { ArrowIcon } from "../lib/icons";
 import { useTRPC } from "../trpc/react";
 import GradingModal from "./GradingModal";
-import Toast, { type ToastHandle } from "./Toast";
+import { useToast } from "./ToastContext";
 
 interface Props {
 	chapter: {
@@ -52,10 +52,10 @@ const AssessmentLayout: React.FC<Props> = ({ chapter }) => {
 		});
 	};
 
-	const toastRef = useRef<ToastHandle>(null);
+	const toast = useToast();
 	const handleCheckAnswer = () => {
 		if (answer.trim() === "") {
-			toastRef.current?.show("Please provide an answer.", { type: "error" });
+			toast.show("Please provide an answer.", { type: "error" });
 			return;
 		}
 		gradeAnswer.mutate({ chapterId: chapter.chapterId, answer });
@@ -63,7 +63,6 @@ const AssessmentLayout: React.FC<Props> = ({ chapter }) => {
 
 	return (
 		<div className="rounded-4xl bg-white flex flex-col p-20 pt-5 gap-6 relative">
-			<Toast ref={toastRef} />
 			<GradingModal show={showGradingModal} />
 			<h2 className="text-xl font-bold tracking-tight">
 				Assess your knowledge
