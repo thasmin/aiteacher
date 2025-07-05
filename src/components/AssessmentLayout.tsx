@@ -55,7 +55,7 @@ const AssessmentLayout: React.FC<Props> = ({ chapter }) => {
 	const toastRef = useRef<ToastHandle>(null);
 	const handleCheckAnswer = () => {
 		if (answer.trim() === "") {
-			toastRef.current?.show("Please provide an answer.");
+			toastRef.current?.show("Please provide an answer.", { type: "error" });
 			return;
 		}
 		gradeAnswer.mutate({ chapterId: chapter.chapterId, answer });

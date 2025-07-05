@@ -76,12 +76,16 @@ function RouteComponent() {
 
 	const handleMagicLink = async () => {
 		if (!email) {
-			toastRef.current?.show("Please enter your email address.");
+			toastRef.current?.show("Please enter your email address.", {
+				type: "error",
+			});
 			return;
 		}
 		setIsLoading(true);
 		const result = await sendMagicLink(email, callbackURL);
-		toastRef.current?.show(result.message);
+		toastRef.current?.show(result.message, {
+			type: result.success ? "success" : "error",
+		});
 		setIsLoading(false);
 	};
 

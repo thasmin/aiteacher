@@ -46,6 +46,7 @@ function RouteComponent() {
 			notifyBugsnag("Error fetching subscription URL:", e);
 			toastRef.current?.show(
 				"Failed to open subscription page. Please try again later.",
+				{ type: "error" },
 			);
 		}
 	};
@@ -60,6 +61,7 @@ function RouteComponent() {
 			notifyBugsnag("Error fetching billing portal URL:", e);
 			toastRef.current?.show(
 				"Failed to open billing portal. Please try again later.",
+				{ type: "error" },
 			);
 		}
 	};

@@ -31,9 +31,12 @@ const DeleteAccountModal: React.FC<Props> = ({ show, onClose }) => {
 			if (result.error)
 				toastRef.current?.show(
 					`Error deleting account: ${result.error.message}`,
+					{ type: "error" },
 				);
 			if (result.data) {
-				toastRef.current?.show("Account deleted successfully.");
+				toastRef.current?.show("Account deleted successfully.", {
+					type: "success",
+				});
 				navigate({ to: "/" });
 			}
 		}

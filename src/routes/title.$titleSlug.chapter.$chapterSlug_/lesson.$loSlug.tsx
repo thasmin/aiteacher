@@ -103,7 +103,9 @@ function RouteComponent() {
 			},
 			onError: (error) => {
 				notifyBugsnag(`Error submitting answers: ${error.message}`);
-				toastRef.current?.show("There was an error submitting your answers.");
+				toastRef.current?.show("There was an error submitting your answers.", {
+					type: "error",
+				});
 			},
 		}),
 	});
