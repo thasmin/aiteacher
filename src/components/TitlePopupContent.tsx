@@ -5,8 +5,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import type { SqlBool } from "kysely";
 import type React from "react";
 import { useEffect, useRef, useState } from "react";
-import { scoreBG } from "../lib/clientUtils";
-import { ArrowIcon, CheckIcon, LockIcon, NoCheckIcon } from "../lib/icons";
+import { ArrowIcon, CheckIcon, NoCheckIcon } from "../lib/icons";
 
 const useIsMobile = () => {
 	const [isMobile, setIsMobile] = useState<boolean>(false);
@@ -34,7 +33,7 @@ interface Props {
 		los: {
 			id: number;
 			name: string;
-			hasGradedEvaluation: boolean;
+			score: number | null;
 		}[];
 	};
 	sourceRect: DOMRect | null;
@@ -134,6 +133,11 @@ const TitlePopupContent: React.FC<Props> = ({
 					},
 				};
 
+	const status = chapter.los.every((lo) => lo.score && lo.score >= 90)
+		? "complete"
+		: chapter.los.some((lo) => lo.score)
+			? "in-progress"
+			: "not-started";
 	return (
 		<>
 			<AnimatePresence>
@@ -152,16 +156,24 @@ const TitlePopupContent: React.FC<Props> = ({
 							<div>Assess your knowledge</div>
 						</div>
 						<div className="flex gap-1 items-center">
-							<NoCheckIcon />
-							<div>Take a practice test</div>
+							<div className="bg-white rounded w-5 h-5 flex items-center justify-center">
+								{chapter.los.some((lo) => lo.score !== null) ? (
+									<CheckIcon />
+								) : (
+									<NoCheckIcon />
+								)}
+							</div>
+							<div>Learn some lessons</div>
 						</div>
 						<div className="flex gap-1 items-center">
-							{chapter.hasAccess ? <NoCheckIcon /> : <LockIcon />}
-							<div>Fix your knowledge</div>
-						</div>
-						<div className="flex gap-1 items-center">
-							{chapter.hasAccess ? <NoCheckIcon /> : <LockIcon />}
-							<div>The other thing</div>
+							<div className="bg-white rounded w-5 h-5 flex items-center justify-center">
+								{chapter.los.every((lo) => lo.score && lo.score >= 90) ? (
+									<CheckIcon />
+								) : (
+									<NoCheckIcon />
+								)}
+							</div>
+							<div>Fill in your knowledge gaps</div>
 						</div>
 						{chapter.hasAccess && (
 							<Link
@@ -213,11 +225,34 @@ const TitlePopupContent: React.FC<Props> = ({
 							{chapter.score && (
 								<div
 									className={clsx(
-										scoreBG(chapter.score),
-										"absolute top-2 right-2 w-20 h-20 rounded-full text-4xl flex items-center justify-center",
+										{
+											"bg-[#EEFFCB]": status === "complete",
+											"bg-[#78D8FF]": status === "in-progress",
+										},
+										"absolute top-3 right-3 w-12 h-12 rounded-full text-4xl flex items-center justify-center",
 									)}
 								>
-									{(chapter.score / 10).toFixed(0)}
+									{status === "complete" && (
+										<svg className="w-8 h-8 fill-none" viewBox="0 0 24 24">
+											<path
+												d="M6 12.5L10 16.5L18 8.5"
+												stroke="currentColor"
+												strokeWidth="2"
+												strokeLinecap="round"
+												strokeLinejoin="round"
+											/>
+										</svg>
+									)}
+									{status === "in-progress" && (
+										<svg className="w-8 h-8 fill-none" viewBox="0 0 24 24">
+											<path
+												d="M12 5v10 M8 15l4 4 4-4"
+												stroke="currentColor"
+												strokeWidth="2"
+												strokeLinecap="round"
+											/>
+										</svg>
+									)}
 								</div>
 							)}
 							<div className="text">Chapter {chapter.num}</div>
@@ -231,7 +266,7 @@ const TitlePopupContent: React.FC<Props> = ({
 									>
 										<div>{lo.name}</div>
 										<div className="bg-white rounded w-8 h-8 flex items-center justify-center">
-											{lo.hasGradedEvaluation && <CheckIcon />}
+											{(lo.score ?? 0) > 90 && <CheckIcon />}
 										</div>
 									</div>
 								))}

@@ -79,10 +79,12 @@ export async function generateQuestions(
 		.executeTakeFirstOrThrow();
 
 	const latestEval = await db
-		.selectFrom("latestEvaluations")
+		.selectFrom("evaluations")
 		.select(["id", "score"])
 		.where("loId", "=", loId)
 		.where("userId", "=", userId)
+		.orderBy("gradedAt", "desc")
+		.limit(1)
 		.executeTakeFirst();
 	if (latestEval && !latestEval.score) {
 		const existingQuestions = await db

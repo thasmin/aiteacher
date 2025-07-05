@@ -4,7 +4,7 @@ interface Props {
 	data: {
 		common: {
 			lastActivity: {
-				activity: "assessment" | "evaluation";
+				activity: "assessment" | "lesson";
 			};
 		};
 		chapterName: string;
@@ -26,7 +26,7 @@ const SuggestAssignment = ({ data, titleSlug }: Props) => {
 				</div>
 			)}
 
-			{data.common.lastActivity.activity === "evaluation" && (
+			{data.common.lastActivity.activity === "lesson" && (
 				<div className="mb-4 text-lg">
 					Great job! You've learned all about the learning objectives in this
 					chapter.

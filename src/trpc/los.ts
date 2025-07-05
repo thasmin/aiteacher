@@ -64,10 +64,12 @@ export const losRouter = createTRPCRouter({
 
 				// get the latest evaluation for this user
 				const evaluation = await db
-					.selectFrom("latestEvaluations as e")
+					.selectFrom("evaluations as e")
 					.select(["e.id", "e.lesson"])
 					.where("e.userId", "=", session.userId)
 					.where("e.loId", "=", lo.id)
+					.orderBy("e.createdAt", "desc")
+					.limit(1)
 					.executeTakeFirstOrThrow();
 
 				// if the latest evaluation has unanswered questions, return them
@@ -101,9 +103,12 @@ export const losRouter = createTRPCRouter({
 
 				const questions = await getQuestions(lo.id);
 				const lesson = await db
-					.selectFrom("latestEvaluations as e")
+					.selectFrom("evaluations as e")
 					.select(["lesson"])
 					.where("loId", "=", lo.id)
+					.where("userId", "=", session.userId)
+					.orderBy("createdAt", "desc")
+					.limit(1)
 					.executeTakeFirstOrThrow()
 					.then((r) => r.lesson);
 				return { lo: { ...lo, lesson }, questions };

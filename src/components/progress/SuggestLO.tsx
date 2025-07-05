@@ -24,8 +24,8 @@ const SuggestLO: React.FC<Props> = ({ data, titleSlug, onShowPaywall }) => {
 			<div className="mb-6">
 				<div className="p-4 bg-[#FFE8E8] rounded-xl mb-4">
 					<div className="text-lg">
-						Your score on that last evaluation wasn't great. You should try it
-						again.
+						Your score on that last evaluation wasn't great. You might want to
+						try it again.
 					</div>
 				</div>
 

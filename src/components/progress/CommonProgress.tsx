@@ -5,7 +5,7 @@ import LOLink from "./LOLink";
 interface Props {
 	data?: {
 		lastActivity: {
-			activity: "assessment" | "evaluation";
+			activity: "assessment" | "lesson";
 			score: number | null;
 			chapterName: string;
 			chapterSlug: string;
@@ -29,20 +29,9 @@ const CommonProgress: React.FC<Props> = ({
 	if (!data) return null;
 	return (
 		<div>
-			<div className="text-2xl font-bold mb-3">
-				🎉 {properCase(data.lastActivity.activity)} finished
-			</div>
-			<div className="flex items-center mb-4">
-				{data.lastActivity.score && (
-					<div
-						className={clsx(
-							scoreBG(data.lastActivity.score),
-							"text-black font-bold rounded-full w-16 h-16 flex items-center justify-center text-2xl mr-4",
-						)}
-					>
-						{(data.lastActivity.score / 10).toFixed(0)}
-					</div>
-				)}
+			<div className="text-2xl font-bold mb-3 flex gap-2">
+				<div>🎉 {properCase(data.lastActivity.activity)} finished!</div>
+				{(data.lastActivity.score ?? 0) > 90 && <div>Great job!</div>}
 			</div>
 
 			<div className="text-lg font-medium mb-3">
@@ -79,10 +68,12 @@ const CommonProgress: React.FC<Props> = ({
 								<div
 									className={clsx(
 										scoreBG(lo.score),
-										"rounded-full w-10 h-10 flex items-center justify-center text-lg font-medium",
+										"rounded-full w-10 h-10 flex items-center justify-center",
 									)}
 								>
-									{(lo.score / 10).toFixed(0)}
+									<svg width="24" height="24" viewBox="0 0 528 528">
+										<path d="M232,5v41c0,5.07-4,9-9,10.59c-111,19-196,117-196,233c0,131,106,237,237,237c131,0,237-106,237-237c0-12-10-22.95-22.95-22.95s-22.95,10-22.95,22.95c0,105-85,191-191,191c-105,0-191-85-191-191c0-91,64-168,150-187c4-1,9,2,9,7v36c0,5.07,3,6,7,3l84-69c3-3.21,3-8,0-11L239,1C235.51-1,232-0,232,5z" />
+									</svg>
 								</div>
 							) : (
 								<div className="bg-[#F1F1F1] rounded-full w-10 h-10 flex items-center justify-center">

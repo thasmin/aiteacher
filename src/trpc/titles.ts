@@ -76,41 +76,6 @@ async function listWithChapters() {
 	}, []);
 }
 
-async function getAssessmentsForAnonymous(titleSlug: string) {
-	const chaptersQuery = db
-		.selectFrom("chapters as c")
-		.innerJoin("titles as t", "c.titleId", "t.id")
-		.select([
-			"c.id",
-			"c.slug",
-			"c.name",
-			"c.num",
-			"c.description",
-			"t.slug as titleSlug",
-		])
-		.where("t.slug", "=", titleSlug)
-		.orderBy("c.num")
-		.execute();
-	const losQuery = db
-		.selectFrom("learningObjectives as lo")
-		.innerJoin("chapters as c", "lo.chapterId", "c.id")
-		.innerJoin("titles as t", "c.titleId", "t.id")
-		.where("t.slug", "=", titleSlug)
-		.select(["lo.id", "lo.name", "lo.chapterId"])
-		.orderBy("lo.num")
-		.execute();
-	const [chapters, los] = await Promise.all([chaptersQuery, losQuery]);
-	return chapters.map((c) => ({
-		...c,
-		score: null,
-		tookAssessment: false,
-		hasAccess: false,
-		los: los
-			.filter((lo) => lo.chapterId === c.id)
-			.map((lo) => ({ ...lo, hasEvaluation: false })),
-	}));
-}
-
 async function getAssessmentsForUser(titleSlug: string, userId: string) {
 	const chaptersQuery = db
 		.selectFrom("chapters as c")
@@ -142,32 +107,59 @@ async function getAssessmentsForUser(titleSlug: string, userId: string) {
 		.selectFrom("learningObjectives as lo")
 		.innerJoin("chapters as c", "lo.chapterId", "c.id")
 		.innerJoin("titles as t", "c.titleId", "t.id")
+		.leftJoin("latestEvaluations as e", (join) =>
+			join.onRef("e.loId", "=", "lo.id").on("e.userId", "=", userId),
+		)
 		.where("t.slug", "=", titleSlug)
-		.select(({ exists, selectFrom }) => [
-			"lo.id",
-			"lo.name",
-			"lo.chapterId",
-			exists(
-				selectFrom("evaluations as le")
-					.whereRef("le.loId", "=", "lo.id")
-					.where("le.userId", "=", userId)
-					.where("le.score", "is not", null)
-					.select("id"),
-			).as("hasGradedEvaluation"),
-		])
+		.select(["lo.id", "lo.name", "lo.chapterId", "e.score"])
 		.orderBy("lo.num")
 		.execute();
 	const [chapters, los] = await Promise.all([chaptersQuery, losQuery]);
 	return chapters.map((c) => ({
 		...c,
+		los: los.filter((lo) => lo.chapterId === c.id),
+	}));
+}
+
+async function getAssessmentsForAnonymous(
+	titleSlug: string,
+): ReturnType<typeof getAssessmentsForUser> {
+	const chaptersQuery = db
+		.selectFrom("chapters as c")
+		.innerJoin("titles as t", "c.titleId", "t.id")
+		.select([
+			"c.id",
+			"c.slug",
+			"c.name",
+			"c.num",
+			"c.description",
+			"t.slug as titleSlug",
+		])
+		.where("t.slug", "=", titleSlug)
+		.orderBy("c.num")
+		.execute();
+	const losQuery = db
+		.selectFrom("learningObjectives as lo")
+		.innerJoin("chapters as c", "lo.chapterId", "c.id")
+		.innerJoin("titles as t", "c.titleId", "t.id")
+		.where("t.slug", "=", titleSlug)
+		.select(["lo.id", "lo.name", "lo.chapterId"])
+		.orderBy("lo.num")
+		.execute();
+	const [chapters, los] = await Promise.all([chaptersQuery, losQuery]);
+	return chapters.map((c) => ({
+		...c,
+		score: null,
+		tookAssessment: false,
+		hasAccess: false,
 		los: los
 			.filter((lo) => lo.chapterId === c.id)
-			.map((lo) => ({ ...lo, hasGradedEvaluation: !!lo.hasGradedEvaluation })),
+			.map((lo) => ({ ...lo, score: null })),
 	}));
 }
 
 interface LastActivity {
-	activity: "assessment" | "evaluation";
+	activity: "assessment" | "lesson";
 	score: number | null;
 	chapterHasAccess: boolean;
 	chapterName: string;
@@ -217,11 +209,11 @@ export async function getProgress(slug: string, userId: string) {
 		.where("e.score", "is not", null)
 		.orderBy("createdAt", "desc")
 		.limit(1)
-		.select([
+		.select((eb) => [
 			"e.id as evaluationId",
 			"lo.id as loId",
 			"lo.slug as loSlug",
-			"e.createdAt as lastActivity",
+			eb.fn.coalesce("e.gradedAt", "e.createdAt").as("lastActivity"),
 			"c.id as chapterId",
 			"c.slug as chapterSlug",
 			"c.name as chapterName",
@@ -237,11 +229,11 @@ export async function getProgress(slug: string, userId: string) {
 		const activity =
 			assessment && !evaluation
 				? "assessment"
-				: evaluation && !lastAssessment
+				: evaluation && !assessment
 					? "evaluation"
-					: lastAssessment &&
+					: assessment &&
 							evaluation &&
-							lastAssessment.lastActivity > evaluation.lastActivity
+							assessment.lastActivity > evaluation.lastActivity
 						? "assessment"
 						: "evaluation";
 		if (activity === "assessment" && assessment) {
@@ -259,7 +251,7 @@ export async function getProgress(slug: string, userId: string) {
 		}
 		if (activity === "evaluation" && evaluation) {
 			return {
-				activity: "evaluation",
+				activity: "lesson",
 				score: evaluation.score,
 				chapterId: evaluation.chapterId,
 				chapterName: evaluation.chapterName,
@@ -285,8 +277,8 @@ export async function getProgress(slug: string, userId: string) {
 
 	const lastChapterLOs = await db
 		.selectFrom("learningObjectives as lo")
-		.leftJoin("latestEvaluations as e", (eb) =>
-			eb.onRef("e.loId", "=", "lo.id").on("e.userId", "=", userId),
+		.leftJoin("latestEvaluations as e", (join) =>
+			join.onRef("e.loId", "=", "lo.id").on("e.userId", "=", userId),
 		)
 		.where("lo.chapterId", "=", lastActivity.chapterId)
 		.select(["lo.id", "lo.name", "lo.slug", "e.score as score"])

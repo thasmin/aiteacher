@@ -116,16 +116,39 @@ function RouteComponent() {
 										</svg>
 									</div>
 								)}
-								{chapter.hasAccess && chapter.score && (
-									<div
-										className={clsx(
-											scoreBG(chapter.score),
-											"absolute top-2 right-2 w-11 h-11 rounded-full text-2xl flex items-center justify-center",
-										)}
-									>
-										{(chapter.score / 10).toFixed(0)}
-									</div>
-								)}
+								{chapter.hasAccess &&
+									chapter.los.every((lo) => lo.score && lo.score > 90) && (
+										<div
+											className={clsx(
+												scoreBG(chapter.score),
+												"absolute top-2 right-2 w-11 h-11 rounded-full text-2xl flex items-center justify-center",
+											)}
+										>
+											<svg className="w-8 h-8 fill-none" viewBox="0 0 24 24">
+												<path
+													d="M6 12.5L10 16.5L18 8.5"
+													stroke="currentColor"
+													strokeWidth="2"
+													strokeLinecap="round"
+													strokeLinejoin="round"
+												/>
+											</svg>
+										</div>
+									)}
+								{chapter.hasAccess &&
+									!chapter.los.every((lo) => lo.score && lo.score > 90) &&
+									chapter.los.some((lo) => lo.score) && (
+										<div className="absolute top-2 right-2 w-11 h-11 rounded-full text-2xl flex items-center justify-center bg-[#78D8FF]">
+											<svg className="w-8 h-8 fill-none" viewBox="0 0 24 24">
+												<path
+													d="M12 5v10 M8 15l4 4 4-4"
+													stroke="currentColor"
+													strokeWidth="2"
+													strokeLinecap="round"
+												/>
+											</svg>
+										</div>
+									)}
 								<div className="text-xs">Chapter {index + 1}</div>
 								<div className="font-semibold text-sm">{chapter.name}</div>
 								<div className="mt-2 text-sm line-clamp-5 lg:line-clamp-7">

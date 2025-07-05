@@ -73,15 +73,8 @@ export const sessionRouter = createTRPCRouter({
 			.selectFrom("latestTitles as t")
 			.innerJoin("chapters as c", "c.titleId", "t.titleId")
 			.innerJoin("learningObjectives as lo", "lo.chapterId", "c.id")
-			.leftJoin(
-				(eb) =>
-					eb
-						.selectFrom("evaluations as e2")
-						.select((eb) => ["e2.loId", eb.fn.max("e2.score").as("score")])
-						.where("e2.userId", "=", session.user.id)
-						.groupBy("e2.loId")
-						.as("loScores"),
-				(join) => join.onRef("lo.id", "=", "loScores.loId"),
+			.leftJoin("latestEvaluations as e", (join) =>
+				join.onRef("e.loId", "=", "lo.id").on("e.userId", "=", session.user.id),
 			)
 			.where("t.userId", "=", session.user.id)
 			.select((eb) => [
@@ -89,7 +82,7 @@ export const sessionRouter = createTRPCRouter({
 				"lo.chapterId",
 				"lo.slug",
 				"lo.name",
-				eb.fn.coalesce("loScores.score", eb.lit(0)).as("score"),
+				eb.fn.coalesce("e.score", eb.lit(0)).as("score"),
 			])
 			.orderBy("lo.num", "asc")
 			.execute();
