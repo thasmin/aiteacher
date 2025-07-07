@@ -1,6 +1,7 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { createServerFn } from "@tanstack/react-start";
+import { createServerFn, useServerFn } from "@tanstack/react-start";
+import { useState } from "react";
 import z from "zod";
 import Layout from "../../components/Layout";
 import { useToast } from "../../components/ToastContext";
@@ -12,12 +13,13 @@ const saveTitle = createServerFn({
 })
 	.validator(
 		z.object({
+			ord: z.number(),
 			slug: z.string(),
 			color: z.string(),
 			tags: z.array(z.string()),
 		}),
 	)
-	.handler(async ({ data: { slug, color, tags } }) => {
+	.handler(async ({ data: { slug, ord, color, tags } }) => {
 		const title = await db
 			.selectFrom("titles")
 			.where("slug", "=", slug)
@@ -26,10 +28,54 @@ const saveTitle = createServerFn({
 		if (!title) return { success: false as const, message: "Title not found" };
 		await db
 			.updateTable("titles")
-			.set({ color, tags })
+			.set({ ord, color, tags })
 			.where("slug", "=", slug)
 			.execute();
 		return { success: true as const, message: "Title updated successfully" };
+	});
+
+const generateSqlScript = createServerFn({ method: "GET" })
+	.validator(z.object({ slug: z.string() }))
+	.handler(async ({ data: { slug } }) => {
+		const title = await db
+			.selectFrom("titles")
+			.where("slug", "=", slug)
+			.selectAll()
+			.executeTakeFirst();
+		if (!title) return { success: false as const, message: "Title not found" };
+		const sql: string[] = [];
+		sql.push(
+			`INSERT INTO titles (slug, name, ord, color, tags, price)
+  VALUES ('${title.slug}', '${title.name}', '${title.ord}', '${title.color}', '{${title.tags.map((t) => `"${t}"`).join(",")}}', ${title.price});`,
+		);
+		const chapters = await db
+			.selectFrom("chapters")
+			.where("titleId", "=", title.id)
+			.selectAll()
+			.execute();
+		for (const chapter of chapters) {
+			sql.push(
+				`INSERT INTO chapters (title_id, num, name, slug, description, question)
+  SELECT id, '${chapter.num}', '${chapter.name}', '${chapter.slug}', '${chapter.description}', '${chapter.question}' FROM titles WHERE slug = '${slug}';`,
+			);
+		}
+		const los = await db
+			.selectFrom("learningObjectives as lo")
+			.innerJoin("chapters as c", "c.id", "lo.chapterId")
+			.where(
+				"chapterId",
+				"in",
+				chapters.map((c) => c.id),
+			)
+			.select(["lo.name", "lo.description", "lo.num", "c.slug as chapterSlug"])
+			.execute();
+		for (const lo of los) {
+			sql.push(
+				`INSERT INTO learning_objectives (chapter_id, name, description, num)
+  SELECT c.id, '${lo.name}', '${lo.description}', '${lo.num}' FROM chapters c JOIN titles t ON c.title_id = t.id WHERE t.slug = '${slug}' AND c.slug = '${lo.chapterSlug}';`,
+			);
+		}
+		return { success: true as const, sql };
 	});
 
 export const Route = createFileRoute("/admin/title/$slug/edit")({
@@ -37,7 +83,7 @@ export const Route = createFileRoute("/admin/title/$slug/edit")({
 	params: z.object({ slug: z.string() }),
 	loader: async ({ context: { queryClient, session, trpc }, params }) => {
 		if (session?.role !== "admin") throw redirect({ to: "/" });
-		await queryClient.ensureQueryData(
+		await queryClient.fetchQuery(
 			trpc.titles.bySlug.queryOptions({ slug: params.slug }),
 		);
 	},
@@ -60,16 +106,44 @@ function RouteComponent() {
 	});
 	const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
 		e.preventDefault();
-		const formData = new FormData(e.currentTarget);
+		const formData = Object.fromEntries(new FormData(e.currentTarget));
+		const validated = z
+			.object({
+				ord: z
+					.string()
+					.regex(/^\d+$/)
+					.transform((s) => +s),
+				color: z.string(),
+				tags: z.string().transform((s) =>
+					s
+						.split(",")
+						.map((tag) => tag.trim())
+						.filter(Boolean),
+				),
+			})
+			.safeParse(formData);
+		if (!validated.success)
+			return toast.show(`Invalid form data: ${validated.error}`, {
+				type: "error",
+			});
 		saveMutation.mutate({
 			data: {
 				slug: params.slug,
-				color: formData.get("color") as string,
-				tags: (formData.get("tags") as string)
-					.split(",")
-					.map((tag) => tag.trim())
-					.filter(Boolean),
+				...validated.data,
 			},
+		});
+	};
+
+	const scriptFn = useServerFn(generateSqlScript);
+	const [sqlScript, setSqlScript] = useState("");
+	const handleGenerateSql = async () => {
+		const result = await scriptFn({ data: { slug: params.slug } });
+		setSqlScript(result.sql?.join("\n") || "");
+	};
+	const handleCopySqlScript = () => {
+		if (!sqlScript) return;
+		navigator.clipboard.writeText(sqlScript).then(() => {
+			toast.show("SQL script copied to clipboard", { type: "success" });
 		});
 	};
 
@@ -79,6 +153,17 @@ function RouteComponent() {
 			<form onSubmit={handleSubmit}>
 				<table>
 					<tbody>
+						<tr>
+							<th className="p-2 text-left">Number</th>
+							<td className="p-2">
+								<input
+									type="number"
+									name="ord"
+									defaultValue={title?.ord}
+									className="w-sm border p-1 rounded bg-white"
+								/>
+							</td>
+						</tr>
 						<tr>
 							<th className="p-2 text-left">Color</th>
 							<td className="p-2">
@@ -116,6 +201,27 @@ function RouteComponent() {
 					</tfoot>
 				</table>
 			</form>
+
+			<div className="flex gap-4 items-center mt-4">
+				<button
+					type="button"
+					className="p-2 bg-green-500 text-white rounded"
+					onClick={handleGenerateSql}
+				>
+					Generate creation SQL script
+				</button>
+				<button
+					type="button"
+					className="p-2 bg-blue-500 text-white rounded"
+					onClick={handleCopySqlScript}
+				>
+					Copy
+				</button>{" "}
+			</div>
+
+			<pre className="p-2 bg-white mt-4 rounded text-xs whitespace-pre-wrap">
+				{sqlScript || "Click the button to generate SQL script"}
+			</pre>
 		</Layout>
 	);
 }

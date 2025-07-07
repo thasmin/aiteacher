@@ -9,14 +9,14 @@ async function getAllTitles() {
 	return db
 		.selectFrom("titles")
 		.select(["id", "name", "slug", "color"])
-		.orderBy("name")
+		.orderBy("ord")
 		.execute();
 }
 
 async function getTitle(slug: string) {
 	return db
 		.selectFrom("titles")
-		.select(["id", "name", "color", "tags"])
+		.select(["id", "name", "ord", "color", "tags"])
 		.where("slug", "=", slug)
 		.executeTakeFirst();
 }
