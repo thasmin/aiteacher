@@ -23,9 +23,12 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as TitleSlugRouteImport } from './routes/title.$slug'
 import { Route as AdminUsersRouteImport } from './routes/admin/users'
+import { Route as AdminTitlesRouteImport } from './routes/admin/titles'
 import { Route as AdminLosRouteImport } from './routes/admin/los'
 import { Route as TitleSlugProgressRouteImport } from './routes/title.$slug_.progress'
+import { Route as AdminTitleNewRouteImport } from './routes/admin/title.new'
 import { Route as AdminUsersUserIdProgressRouteImport } from './routes/admin/users_.$userId.progress'
+import { Route as AdminTitleSlugEditRouteImport } from './routes/admin/title.$slug.edit'
 import { Route as TitleTitleSlugChapterChapterSlugIndexRouteImport } from './routes/title.$titleSlug.chapter.$chapterSlug_/index'
 import { Route as TitleTitleSlugChapterChapterSlugLessonLoSlugRouteImport } from './routes/title.$titleSlug.chapter.$chapterSlug_/lesson.$loSlug'
 import { Route as TitleTitleSlugChapterChapterSlugFeedbackLoSlugRouteImport } from './routes/title.$titleSlug.chapter.$chapterSlug_/feedback.$loSlug'
@@ -95,6 +98,11 @@ const AdminUsersRoute = AdminUsersRouteImport.update({
   path: '/admin/users',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminTitlesRoute = AdminTitlesRouteImport.update({
+  id: '/admin/titles',
+  path: '/admin/titles',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminLosRoute = AdminLosRouteImport.update({
   id: '/admin/los',
   path: '/admin/los',
@@ -105,12 +113,22 @@ const TitleSlugProgressRoute = TitleSlugProgressRouteImport.update({
   path: '/title/$slug/progress',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminTitleNewRoute = AdminTitleNewRouteImport.update({
+  id: '/admin/title/new',
+  path: '/admin/title/new',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminUsersUserIdProgressRoute =
   AdminUsersUserIdProgressRouteImport.update({
     id: '/admin/users_/$userId/progress',
     path: '/admin/users/$userId/progress',
     getParentRoute: () => rootRouteImport,
   } as any)
+const AdminTitleSlugEditRoute = AdminTitleSlugEditRouteImport.update({
+  id: '/admin/title/$slug/edit',
+  path: '/admin/title/$slug/edit',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TitleTitleSlugChapterChapterSlugIndexRoute =
   TitleTitleSlugChapterChapterSlugIndexRouteImport.update({
     id: '/title/$titleSlug/chapter/$chapterSlug_/',
@@ -156,10 +174,13 @@ export interface FileRoutesByFullPath {
   '/todo': typeof TodoRoute
   '/tos': typeof TosRoute
   '/admin/los': typeof AdminLosRoute
+  '/admin/titles': typeof AdminTitlesRoute
   '/admin/users': typeof AdminUsersRoute
   '/title/$slug': typeof TitleSlugRoute
   '/admin': typeof AdminIndexRoute
+  '/admin/title/new': typeof AdminTitleNewRoute
   '/title/$slug/progress': typeof TitleSlugProgressRoute
+  '/admin/title/$slug/edit': typeof AdminTitleSlugEditRoute
   '/admin/users/$userId/progress': typeof AdminUsersUserIdProgressRoute
   '/title/$titleSlug/chapter/$chapterSlug': typeof TitleTitleSlugChapterChapterSlugIndexRoute
   '/title/$titleSlug/chapter/$chapterSlug/feedback/$loSlug': typeof TitleTitleSlugChapterChapterSlugFeedbackLoSlugRoute
@@ -176,10 +197,13 @@ export interface FileRoutesByTo {
   '/todo': typeof TodoRoute
   '/tos': typeof TosRoute
   '/admin/los': typeof AdminLosRoute
+  '/admin/titles': typeof AdminTitlesRoute
   '/admin/users': typeof AdminUsersRoute
   '/title/$slug': typeof TitleSlugRoute
   '/admin': typeof AdminIndexRoute
+  '/admin/title/new': typeof AdminTitleNewRoute
   '/title/$slug/progress': typeof TitleSlugProgressRoute
+  '/admin/title/$slug/edit': typeof AdminTitleSlugEditRoute
   '/admin/users/$userId/progress': typeof AdminUsersUserIdProgressRoute
   '/title/$titleSlug/chapter/$chapterSlug': typeof TitleTitleSlugChapterChapterSlugIndexRoute
   '/title/$titleSlug/chapter/$chapterSlug/feedback/$loSlug': typeof TitleTitleSlugChapterChapterSlugFeedbackLoSlugRoute
@@ -197,10 +221,13 @@ export interface FileRoutesById {
   '/todo': typeof TodoRoute
   '/tos': typeof TosRoute
   '/admin/los': typeof AdminLosRoute
+  '/admin/titles': typeof AdminTitlesRoute
   '/admin/users': typeof AdminUsersRoute
   '/title/$slug': typeof TitleSlugRoute
   '/admin/': typeof AdminIndexRoute
+  '/admin/title/new': typeof AdminTitleNewRoute
   '/title/$slug_/progress': typeof TitleSlugProgressRoute
+  '/admin/title/$slug/edit': typeof AdminTitleSlugEditRoute
   '/admin/users_/$userId/progress': typeof AdminUsersUserIdProgressRoute
   '/title/$titleSlug/chapter/$chapterSlug_/': typeof TitleTitleSlugChapterChapterSlugIndexRoute
   '/title/$titleSlug/chapter/$chapterSlug_/feedback/$loSlug': typeof TitleTitleSlugChapterChapterSlugFeedbackLoSlugRoute
@@ -219,10 +246,13 @@ export interface FileRouteTypes {
     | '/todo'
     | '/tos'
     | '/admin/los'
+    | '/admin/titles'
     | '/admin/users'
     | '/title/$slug'
     | '/admin'
+    | '/admin/title/new'
     | '/title/$slug/progress'
+    | '/admin/title/$slug/edit'
     | '/admin/users/$userId/progress'
     | '/title/$titleSlug/chapter/$chapterSlug'
     | '/title/$titleSlug/chapter/$chapterSlug/feedback/$loSlug'
@@ -239,10 +269,13 @@ export interface FileRouteTypes {
     | '/todo'
     | '/tos'
     | '/admin/los'
+    | '/admin/titles'
     | '/admin/users'
     | '/title/$slug'
     | '/admin'
+    | '/admin/title/new'
     | '/title/$slug/progress'
+    | '/admin/title/$slug/edit'
     | '/admin/users/$userId/progress'
     | '/title/$titleSlug/chapter/$chapterSlug'
     | '/title/$titleSlug/chapter/$chapterSlug/feedback/$loSlug'
@@ -259,10 +292,13 @@ export interface FileRouteTypes {
     | '/todo'
     | '/tos'
     | '/admin/los'
+    | '/admin/titles'
     | '/admin/users'
     | '/title/$slug'
     | '/admin/'
+    | '/admin/title/new'
     | '/title/$slug_/progress'
+    | '/admin/title/$slug/edit'
     | '/admin/users_/$userId/progress'
     | '/title/$titleSlug/chapter/$chapterSlug_/'
     | '/title/$titleSlug/chapter/$chapterSlug_/feedback/$loSlug'
@@ -280,10 +316,13 @@ export interface RootRouteChildren {
   TodoRoute: typeof TodoRoute
   TosRoute: typeof TosRoute
   AdminLosRoute: typeof AdminLosRoute
+  AdminTitlesRoute: typeof AdminTitlesRoute
   AdminUsersRoute: typeof AdminUsersRoute
   TitleSlugRoute: typeof TitleSlugRoute
   AdminIndexRoute: typeof AdminIndexRoute
+  AdminTitleNewRoute: typeof AdminTitleNewRoute
   TitleSlugProgressRoute: typeof TitleSlugProgressRoute
+  AdminTitleSlugEditRoute: typeof AdminTitleSlugEditRoute
   AdminUsersUserIdProgressRoute: typeof AdminUsersUserIdProgressRoute
   TitleTitleSlugChapterChapterSlugIndexRoute: typeof TitleTitleSlugChapterChapterSlugIndexRoute
   TitleTitleSlugChapterChapterSlugFeedbackLoSlugRoute: typeof TitleTitleSlugChapterChapterSlugFeedbackLoSlugRoute
@@ -405,6 +444,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminUsersRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/titles': {
+      id: '/admin/titles'
+      path: '/admin/titles'
+      fullPath: '/admin/titles'
+      preLoaderRoute: typeof AdminTitlesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/los': {
       id: '/admin/los'
       path: '/admin/los'
@@ -419,11 +465,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TitleSlugProgressRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/title/new': {
+      id: '/admin/title/new'
+      path: '/admin/title/new'
+      fullPath: '/admin/title/new'
+      preLoaderRoute: typeof AdminTitleNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/users_/$userId/progress': {
       id: '/admin/users_/$userId/progress'
       path: '/admin/users/$userId/progress'
       fullPath: '/admin/users/$userId/progress'
       preLoaderRoute: typeof AdminUsersUserIdProgressRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/title/$slug/edit': {
+      id: '/admin/title/$slug/edit'
+      path: '/admin/title/$slug/edit'
+      fullPath: '/admin/title/$slug/edit'
+      preLoaderRoute: typeof AdminTitleSlugEditRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/title/$titleSlug/chapter/$chapterSlug_/': {
@@ -486,10 +546,13 @@ const rootRouteChildren: RootRouteChildren = {
   TodoRoute: TodoRoute,
   TosRoute: TosRoute,
   AdminLosRoute: AdminLosRoute,
+  AdminTitlesRoute: AdminTitlesRoute,
   AdminUsersRoute: AdminUsersRoute,
   TitleSlugRoute: TitleSlugRoute,
   AdminIndexRoute: AdminIndexRoute,
+  AdminTitleNewRoute: AdminTitleNewRoute,
   TitleSlugProgressRoute: TitleSlugProgressRoute,
+  AdminTitleSlugEditRoute: AdminTitleSlugEditRoute,
   AdminUsersUserIdProgressRoute: AdminUsersUserIdProgressRoute,
   TitleTitleSlugChapterChapterSlugIndexRoute:
     TitleTitleSlugChapterChapterSlugIndexRoute,

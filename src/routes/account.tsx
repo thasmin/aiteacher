@@ -147,6 +147,12 @@ function RouteComponent() {
 								<h2 className="text-xl font-bold mb-4">Admin Controls</h2>
 								<div className="flex flex-wrap gap-3">
 									<Link
+										to="/admin/titles"
+										className="bg-[#5599B4] text-white rounded-full px-4 py-2 font-semibold"
+									>
+										Titles
+									</Link>
+									<Link
 										to="/admin/los"
 										className="bg-[#5599B4] text-white rounded-full px-4 py-2 font-semibold"
 									>
