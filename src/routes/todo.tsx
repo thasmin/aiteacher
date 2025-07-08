@@ -1,19 +1,23 @@
 import { linearGradientDef } from "@nivo/core";
 import { Line } from "@nivo/line";
+import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import clsx from "clsx";
 import type React from "react";
 import { Fragment, useState } from "react";
 import { notifyBugsnag } from "../../postgres/utils";
+import GoalsDialog from "../components/GoalsDialog";
 import Layout from "../components/Layout";
 import LoadingModal from "../components/LoadingModal";
 import Paywall from "../components/Paywall";
 import { useToast } from "../components/ToastContext";
+import { useTRPC } from "../trpc/react";
 
 export const Route = createFileRoute("/todo")({
 	component: RouteComponent,
 	loader: async ({ context: { session, queryClient, trpc } }) => {
 		if (!session) throw redirect({ to: "/login" });
+
 		const [progress, history] = await Promise.all([
 			queryClient.fetchQuery(trpc.session.getProgress.queryOptions()),
 			queryClient.fetchQuery(trpc.session.getHistory.queryOptions()),
@@ -26,6 +30,11 @@ export const Route = createFileRoute("/todo")({
 			);
 			throw redirect({ to: "/titles" });
 		}
+
+		await queryClient.ensureQueryData(
+			trpc.goals.getGoal.queryOptions({ titleId: progress.title.id }),
+		);
+
 		return { progress, history };
 	},
 });
@@ -91,6 +100,12 @@ const PctCircle: React.FC<PctCircleProps> = ({
 function RouteComponent() {
 	const { progress, history } = Route.useLoaderData();
 	const [showPaywall, setShowPaywall] = useState(false);
+	const [showGoalsDialog, setShowGoalsDialog] = useState(false);
+
+	const trpc = useTRPC();
+	const { data: goalData } = useQuery({
+		...trpc.goals.getGoal.queryOptions({ titleId: progress.title.id }),
+	});
 
 	type Status = "completed" | "in-progress" | "not-started" | "next-up";
 	const statuses: Status[] = progress.chapters.map((chapter) => {
@@ -123,26 +138,75 @@ function RouteComponent() {
 		"next-up": "border-2 border-[#5599B4] shadow-lg",
 	};
 
+	const targetDate = goalData?.targetDate
+		? new Date(goalData.targetDate)
+		: null;
 	const historyData: { x: Date; y: number }[] = [];
-
 	if (history.length === 0) {
 		const today = new Date();
 		today.setHours(0, 0, 0, 0);
 		historyData.push({ x: today, y: 0 });
 	} else {
 		const minDate = Math.min(...history.map((h) => h.date.getTime()));
-		for (let i = minDate; i <= Date.now(); i += 24 * 60 * 60 * 1000) {
+		const maxDate = targetDate
+			? Math.max(Date.now(), targetDate.getTime() + 1000 * 60 * 60 * 24)
+			: Date.now();
+		for (let i = minDate; i <= maxDate; i += 24 * 60 * 60 * 1000) {
 			const date = new Date(i);
 			const count = history.find((h) => h.date.getTime() === i)?.count || 0;
 			historyData.push({ x: date, y: count });
 		}
 	}
 
+	type Writeable<T> = { -readonly [P in keyof T]: T[P] };
+	const markers: Writeable<React.ComponentProps<typeof Line>["markers"]> = [];
+	if (targetDate) {
+		markers.push({
+			axis: "x",
+			value: new Date(),
+			lineStyle: { stroke: "#666666", strokeWidth: 2 },
+			legend: "Today",
+			legendPosition: "right",
+			legendOrientation: "vertical",
+			textStyle: {
+				fill: "#666666",
+				fontSize: 12,
+				fontWeight: "bold",
+			},
+		});
+		markers.push({
+			axis: "x",
+			value: targetDate,
+			lineStyle: { stroke: "#74A12E", strokeWidth: 2 },
+			legend: "Goal Date",
+			legendPosition: "right",
+			legendOrientation: "vertical",
+			textStyle: {
+				fill: "#74A12E",
+				fontSize: 12,
+				fontWeight: "bold",
+			},
+		});
+	}
+
 	const toast = useToast();
+
+	const remainingLearningObjectives = progress.chapters.reduce(
+		(total, chapter) =>
+			total + chapter.los.filter((lo) => lo.score < 90).length,
+		0,
+	);
 
 	return (
 		<Layout title="Your To-Do List">
 			<Paywall show={showPaywall} onClose={() => setShowPaywall(false)} />
+
+			<GoalsDialog
+				show={showGoalsDialog}
+				onClose={() => setShowGoalsDialog(false)}
+				remainingLOs={remainingLearningObjectives}
+				titleId={progress.title.id}
+			/>
 
 			<LoadingModal show={false} />
 
@@ -155,7 +219,7 @@ function RouteComponent() {
 						<button
 							type="button"
 							className="text-sm text-[#5599B4] border-2 border-[#5599B4] rounded-full px-4 py-2 font-semibold"
-							onClick={() => toast.show("Coming soon!")}
+							onClick={() => setShowGoalsDialog(true)}
 						>
 							Set Goals
 						</button>
@@ -179,6 +243,7 @@ function RouteComponent() {
 						xScale={{ type: "time" }}
 						axisBottom={{
 							format: (val) => val.toLocaleDateString(),
+							tickValues: 6,
 							legendPosition: "middle",
 							legendOffset: 26,
 						}}
@@ -196,6 +261,7 @@ function RouteComponent() {
 						lineWidth={3}
 						areaOpacity={0.2}
 						enablePoints={false}
+						markers={markers}
 					/>
 
 					<h1 className="text-2xl font-bold mb-4">

@@ -3,7 +3,7 @@
  * Please do not edit it manually.
  */
 
-import type { ColumnType, GeneratedAlways } from "kysely";
+import type { ColumnType, Generated, GeneratedAlways } from "kysely";
 
 export type Json = JsonValue;
 
@@ -18,8 +18,6 @@ export type JsonPrimitive = boolean | number | string | null;
 export type JsonValue = JsonArray | JsonObject | JsonPrimitive;
 
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
-
-export type Generated<T> = ColumnType<T, T | undefined, T | undefined>;
 
 export interface Account {
 	accessToken: string | null;
@@ -89,6 +87,15 @@ export interface Flashcards {
 	front: string;
 	id: GeneratedAlways<number>;
 	userId: string;
+}
+
+export interface Goals {
+	id: GeneratedAlways<number>;
+	userId: string;
+	titleId: number;
+	targetDate: Timestamp;
+	createdAt: GeneratedAlways<Timestamp>;
+	updatedAt: Generated<Date>;
 }
 
 export interface HasAccess {
@@ -222,6 +229,7 @@ export interface DB {
 	chapterScores: ChapterScores;
 	evaluations: Evaluations;
 	flashcards: Flashcards;
+	goals: Goals;
 	hasAccess: HasAccess;
 	latestEvaluations: Evaluations;
 	latestTitles: LatestTitles;
