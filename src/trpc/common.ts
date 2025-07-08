@@ -13,7 +13,6 @@ export const toUser = (
 		email: session.user.email,
 		stripeCustomerId: session.user.stripe_customer_id,
 		role: session.user.role,
-		titleId: session.session.title_id ?? undefined,
 	};
 };
 

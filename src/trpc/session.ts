@@ -1,5 +1,6 @@
 import { getHeaders } from "@tanstack/react-start/server";
 import { sql } from "kysely";
+import z from "zod";
 import { auth } from "../lib/auth";
 import db from "../lib/db/db";
 import { createTRPCRouter, publicProcedure } from "./init";
@@ -111,42 +112,97 @@ export const sessionRouter = createTRPCRouter({
 		} as const;
 	}),
 
-	getHistory: publicProcedure.query(async () => {
-		const session = await auth.api.getSession({
-			headers: getHeaders() as unknown as Headers,
-		});
-		if (!session) return [];
-		const rows = await db
-			.selectFrom((eb) =>
-				eb
-					.selectFrom("evaluations as e")
-					.where("e.userId", "=", session.user.id)
-					.where("e.gradedAt", "is not", null)
-					.select(["e.gradedAt as date"])
-					.unionAll((eb) =>
-						eb
-							.selectFrom("chapterAssessments as ca")
-							.where("ca.userId", "=", session.user.id)
-							.select(["ca.createdAt as date"]),
-					)
-					.as("dates"),
-			)
-			// TODO: get user's time zone from browser or profile
-			.select((eb) => [
-				eb.fn
-					.count<number>(
-						eb.fn("date", [sql.raw("date at time zone 'us/eastern'")]),
-					)
-					.as("count"),
-				eb
-					.fn<Date>("date", [sql.raw("date at time zone 'us/eastern'")])
-					.as("date"),
-			])
-			.groupBy((eb) =>
-				eb.fn("date", [sql.raw("date at time zone 'us/eastern'")]),
-			)
-			.orderBy("date", "asc")
-			.execute();
-		return rows;
-	}),
+	getHistory: publicProcedure
+		.input(z.object({ titleId: z.number() }))
+		.query(async (ctx) => {
+			const session = await auth.api.getSession({
+				headers: getHeaders() as unknown as Headers,
+			});
+			if (!session) return [];
+			const titleId = ctx.input.titleId;
+			const query = await db
+				.with("evals", (eb) =>
+					eb
+						.selectFrom("evaluations as e")
+						.select(["e.loId", "e.gradedAt"])
+						.innerJoin("learningObjectives as lo", "lo.id", "e.loId")
+						.innerJoin("chapters as c", "c.id", "lo.chapterId")
+						.where("c.titleId", "=", titleId)
+						.where("e.userId", "=", session.user.id)
+						.where("e.score", ">=", 90),
+				)
+				.with("assessments", (eb) =>
+					eb
+						.selectFrom("chapterAssessments as ca")
+						.select(["ca.chapterId", "ca.createdAt"])
+						.innerJoin("chapters as c", "c.id", "ca.chapterId")
+						.where("c.titleId", "=", titleId)
+						.where("ca.userId", "=", session.user.id),
+				)
+				.with("start", (eb) =>
+					eb
+						.selectFrom((eb2) =>
+							eb2
+								.selectFrom("evals")
+								.select(["gradedAt as d"])
+								.unionAll((eb2) =>
+									eb2.selectFrom("assessments").select(["createdAt as d"]),
+								)
+								.as("allDates"),
+						)
+						.select((seb) => [seb.fn("date", [seb.fn.min("d")]).as("d")]),
+				)
+				.with("dates", (eb) =>
+					eb
+						.selectFrom("start")
+						.select((seb) =>
+							seb
+								.fn<string>("generate_series", [
+									"d",
+									sql.raw("current_timestamp"),
+									sql.raw("'1 day'::interval"),
+								])
+								.as("d"),
+						),
+				)
+				.with("evalDates", (eb) =>
+					eb
+						.selectFrom("dates")
+						.crossJoin("evals")
+						.whereRef("evals.gradedAt", "<", "dates.d")
+						.select((seb) => [
+							"dates.d",
+							seb.fn.count<number>("evals.loId").distinct().as("count"),
+						])
+						.groupBy("dates.d"),
+				)
+				.with("assessmentDates", (eb) =>
+					eb
+						.selectFrom("dates")
+						.crossJoin("assessments")
+						.whereRef("assessments.createdAt", "<", "dates.d")
+						.select((seb) => [
+							"dates.d",
+							seb.fn
+								.count<number>("assessments.chapterId")
+								.distinct()
+								.as("count"),
+						])
+						.groupBy("dates.d"),
+				)
+				.selectFrom("evalDates")
+				.innerJoin("assessmentDates", (join) =>
+					join.onRef("evalDates.d", "=", "assessmentDates.d"),
+				)
+				.orderBy("evalDates.d", "asc")
+				.select((eb) => [
+					// cast to string so it doesn't get serialized as a Date
+					eb
+						.fn<string>("to_char", ["evalDates.d", sql.lit("YYYY-MM-DD")])
+						.as("date"),
+					"assessmentDates.count as assessments",
+					"evalDates.count as evals",
+				]);
+			return query.execute();
+		}),
 });

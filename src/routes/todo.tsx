@@ -3,6 +3,7 @@ import { Line } from "@nivo/line";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import clsx from "clsx";
+import dayjs from "dayjs";
 import type React from "react";
 import { Fragment, useState } from "react";
 import { notifyBugsnag } from "../../postgres/utils";
@@ -18,10 +19,9 @@ export const Route = createFileRoute("/todo")({
 	loader: async ({ context: { session, queryClient, trpc } }) => {
 		if (!session) throw redirect({ to: "/login" });
 
-		const [progress, history] = await Promise.all([
-			queryClient.fetchQuery(trpc.session.getProgress.queryOptions()),
-			queryClient.fetchQuery(trpc.session.getHistory.queryOptions()),
-		]);
+		const progress = await queryClient.fetchQuery(
+			trpc.session.getProgress.queryOptions(),
+		);
 		if (progress.status === "no-session") throw redirect({ to: "/login" });
 		if (progress.status === "no-title") throw redirect({ to: "/titles" });
 		if (progress.status === "no-chapters") {
@@ -31,11 +31,16 @@ export const Route = createFileRoute("/todo")({
 			throw redirect({ to: "/titles" });
 		}
 
-		await queryClient.ensureQueryData(
-			trpc.goals.getGoal.queryOptions({ titleId: progress.title.id }),
-		);
+		await Promise.all([
+			queryClient.ensureQueryData(
+				trpc.goals.getGoal.queryOptions({ titleId: progress.title.id }),
+			),
+			queryClient.ensureQueryData(
+				trpc.session.getHistory.queryOptions({ titleId: progress.title.id }),
+			),
+		]);
 
-		return { progress, history };
+		return { progress };
 	},
 });
 
@@ -98,13 +103,16 @@ const PctCircle: React.FC<PctCircleProps> = ({
 };
 
 function RouteComponent() {
-	const { progress, history } = Route.useLoaderData();
+	const { progress } = Route.useLoaderData();
 	const [showPaywall, setShowPaywall] = useState(false);
 	const [showGoalsDialog, setShowGoalsDialog] = useState(false);
 
 	const trpc = useTRPC();
 	const { data: goalData } = useQuery({
 		...trpc.goals.getGoal.queryOptions({ titleId: progress.title.id }),
+	});
+	const { data: historyQueryData } = useQuery({
+		...trpc.session.getHistory.queryOptions({ titleId: progress.title.id }),
 	});
 
 	type Status = "completed" | "in-progress" | "not-started" | "next-up";
@@ -141,21 +149,20 @@ function RouteComponent() {
 	const targetDate = goalData?.targetDate
 		? new Date(goalData.targetDate)
 		: null;
-	const historyData: { x: Date; y: number }[] = [];
+	const history = historyQueryData || [];
+	const historyData: { x: Date; y: number }[] = history.map((h) => ({
+		x: dayjs(h.date).add(12, "hours").toDate(),
+		y: h.evals,
+	}));
 	if (history.length === 0) {
 		const today = new Date();
 		today.setHours(0, 0, 0, 0);
 		historyData.push({ x: today, y: 0 });
-	} else {
-		const minDate = Math.min(...history.map((h) => h.date.getTime()));
-		const maxDate = targetDate
-			? Math.max(Date.now(), targetDate.getTime() + 1000 * 60 * 60 * 24)
-			: Date.now();
-		for (let i = minDate; i <= maxDate; i += 24 * 60 * 60 * 1000) {
-			const date = new Date(i);
-			const count = history.find((h) => h.date.getTime() === i)?.count || 0;
-			historyData.push({ x: date, y: count });
-		}
+	}
+	if (goalData?.targetDate) {
+		const target = new Date(goalData.targetDate);
+		target.setHours(0, 0, 0, 0);
+		historyData.push({ x: target, y: historyData.at(-1)?.y ?? 0 });
 	}
 
 	type Writeable<T> = { -readonly [P in keyof T]: T[P] };
@@ -191,7 +198,11 @@ function RouteComponent() {
 
 	const toast = useToast();
 
-	const remainingLearningObjectives = progress.chapters.reduce(
+	const totalLOs = progress.chapters.reduce(
+		(total, chapter) => total + chapter.los.length,
+		0,
+	);
+	const remainingLOs = progress.chapters.reduce(
 		(total, chapter) =>
 			total + chapter.los.filter((lo) => lo.score < 90).length,
 		0,
@@ -204,7 +215,7 @@ function RouteComponent() {
 			<GoalsDialog
 				show={showGoalsDialog}
 				onClose={() => setShowGoalsDialog(false)}
-				remainingLOs={remainingLearningObjectives}
+				remainingLOs={remainingLOs}
 				titleId={progress.title.id}
 			/>
 
@@ -225,20 +236,23 @@ function RouteComponent() {
 						</button>
 					</div>
 					<Line
-						data={[{ id: "Study Activities", data: historyData }]}
+						data={[
+							{ id: "Lessons", data: historyData },
+							{
+								id: "Target",
+								data: historyData.map(({ x }) => ({ x, y: totalLOs })),
+							},
+						]}
 						margin={{ top: 20, right: 20, bottom: 40, left: 60 }}
 						height={180}
 						width={688}
 						animate
 						yScale={{ type: "linear", nice: true }}
 						axisLeft={{
-							legend: "Study Activities",
+							legend: "Lessons",
 							legendPosition: "middle",
 							legendOffset: -40,
-							tickValues: Array.from(
-								{ length: Math.max(...history.map((h) => h.count)) + 2 },
-								(_, i) => i,
-							),
+							tickValues: 6,
 						}}
 						xScale={{ type: "time" }}
 						axisBottom={{
@@ -254,10 +268,18 @@ function RouteComponent() {
 								{ offset: 0, color: "#5599B4", opacity: 1.0 },
 								{ offset: 100, color: "#5599B4", opacity: 0.25 },
 							]),
+							{
+								id: "transparent",
+								type: "linearGradient",
+								colors: [{ offset: 0, color: "#ffffff", opacity: 0.0 }],
+							},
 						]}
 						enableArea
-						fill={[{ match: { id: "Study Activities" }, id: "area" }]}
-						colors={["#5599B4"]}
+						fill={[
+							{ match: { id: "Lessons" }, id: "area" },
+							{ match: { id: "Target" }, id: "transparent" },
+						]}
+						colors={["#5599B4", "#cccccc"]}
 						lineWidth={3}
 						areaOpacity={0.2}
 						enablePoints={false}
