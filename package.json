@@ -36,7 +36,6 @@
 		"clsx": "^2.1.1",
 		"dayjs": "^1.11.13",
 		"kysely": "^0.28.2",
-		"kysely-codegen": "^0.18.5",
 		"logrocket": "^10.1.0",
 		"marked": "^15.0.12",
 		"motion": "^12.18.1",
@@ -48,7 +47,6 @@
 		"react-syntax-highlighter": "^15.6.1",
 		"stripe": "^18.2.1",
 		"superjson": "^2.2.2",
-		"tiktoken": "^1.0.21",
 		"vite": "^6.3.5",
 		"vite-plugin-bugsnag": "^2.0.2",
 		"zod": "^3.25.67"
