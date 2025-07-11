@@ -12,6 +12,7 @@ This project is a comprehensive learning platform powered by LLMs that generates
 - **TanStack Router**: A fully type-safe router for React applications
 - **TanStack Query**: Data fetching and state management library for React applications
 - **tRPC**: End-to-end typesafe API layer that allows you to call your API endpoints directly from your frontend with full type safety
+  - **API Endpoints**: Includes endpoints for user authentication, content management, flashcards, and admin operations
 
 ### Authentication
 - **Better-Auth**: Authentication library for secure user management
@@ -39,7 +40,8 @@ This project is a comprehensive learning platform powered by LLMs that generates
 The database schema includes tables for:
 - Users and authentication (users, sessions, account, verification)
 - Content (titles, chapters, learning objectives)
-- User progress (evaluations, answers, flashcards)
+- User progress (evaluations, answers)
+- Learning aids (flashcards linked to chapters, optionally associated with specific users)
 - Payments (subscriptions, title_purchases)
 
 ### Migration System
@@ -86,13 +88,21 @@ The application uses LLMs through Latitude.so to generate custom content:
 
 ### Implementation
 - `src/lib/openai/common.ts`: Core Latitude.so integration
-- `src/lib/openai/*.ts`: Specific LLM-powered features
 - `src/workers/llmQueueWorker.ts`: Background processing for LLM tasks
-
 ### Queue System
 - Uses pg-boss (PostgreSQL-based queue) for reliable background processing
 - Handles LLM requests asynchronously to improve user experience
 - Manages retries and error handling for LLM operations
+
+## Admin Functionality
+
+### Content Management
+- **Title and Chapter Management**: Create, edit, and organize educational content
+- **Learning Objectives**: Manage learning objectives for each chapter
+
+### User Management
+- Monitor user progress and activity
+- Manage user accounts and access
 
 ## Development Workflow
 
