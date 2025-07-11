@@ -1,6 +1,8 @@
+import * as Popover from "@radix-ui/react-popover";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { AnimatePresence, motion } from "framer-motion";
+import { marked } from "marked";
 import { useState } from "react";
 import Layout from "../../components/Layout";
 import { useTRPC } from "../../trpc/react";
@@ -52,12 +54,6 @@ function RouteComponent() {
 	return (
 		<Layout title={flashcardsQuery.data?.chapterName}>
 			<div className="h-full flex flex-col gap-4">
-				<div className="px-10 md:px-20 py-4">
-					<h1 className="text-2xl font-bold">
-						{flashcardsQuery.data?.titleName}
-					</h1>
-				</div>
-
 				{flashcardsQuery.data?.flashcards &&
 				flashcardsQuery.data.flashcards.length === 0 ? (
 					<div className="mt-3 px-10 md:px-20">
@@ -66,51 +62,79 @@ function RouteComponent() {
 					</div>
 				) : (
 					<>
-						<ul className="flex">
-							<AnimatePresence mode="popLayout">
-								{flashcards.length > 0 && (
-									<motion.li
-										key={currentCardIndex}
-										initial={{ opacity: 0, x: 200 }}
-										animate={{ opacity: 1, x: 0 }}
-										exit={{ x: -200, opacity: 0 }}
-										transition={{ duration: 0.3 }}
-										className="rounded-4xl overflow-hidden flex-1 bg-white w-full"
+						<AnimatePresence mode="popLayout">
+							{flashcards.length > 0 && (
+								<motion.div
+									key={currentCardIndex}
+									initial={{ opacity: 0, x: 200 }}
+									animate={{ opacity: 1, x: 0 }}
+									exit={{ x: -200, opacity: 0 }}
+									transition={{ duration: 0.3 }}
+									className="rounded-4xl overflow-hidden flex-1 bg-white w-full px-10 md:px-20 pt-10 pb-5"
+								>
+									<button
+										type="button"
+										className="min-w-full h-full cursor-pointer text-left"
+										onClick={toggleFlip}
+										onKeyDown={(e) => {
+											if (e.key === "Enter" || e.key === " ") {
+												toggleFlip();
+											}
+										}}
 									>
-										<button
-											type="button"
-											className="min-w-full h-full px-10 md:px-20 py-10 cursor-pointer text-left"
-											onClick={toggleFlip}
-											onKeyDown={(e) => {
-												if (e.key === "Enter" || e.key === " ") {
-													toggleFlip();
-												}
-											}}
-										>
-											<div className="relative w-full h-64 md:h-80 perspective-distant">
-												<div
-													className={`absolute w-full h-full rounded-4xl transition-transform duration-500 ease-in-out transform-3d ${isFlipped ? "rotate-y-180" : ""}`}
-												>
-													<div className="absolute w-full h-full backface-hidden rounded-4xl bg-blue-50 border border-gray-200 shadow-md flex items-center justify-center p-6 text-center">
-														<div className="text-lg font-medium">
-															{flashcards[currentCardIndex]?.front}
-														</div>
-													</div>
-													<div className="absolute w-full h-full backface-hidden rotate-y-180 rounded-4xl bg-amber-50 border border-gray-200 shadow-md flex items-center justify-center p-6 text-center">
-														<div className="text-lg">
-															{flashcards[currentCardIndex]?.back}
-														</div>
-													</div>
+										<div className="relative w-full h-64 md:h-80 perspective-distant">
+											<div
+												className={`absolute w-full h-full rounded-4xl transition-transform duration-500 ease-in-out transform-3d ${isFlipped ? "rotate-y-180" : ""}`}
+											>
+												<div className="absolute w-full h-full backface-hidden rounded-4xl bg-blue-50 border border-gray-200 shadow-md flex items-center justify-center p-6 text-center">
+													<div
+														className="text-lg font-medium"
+														dangerouslySetInnerHTML={{
+															__html: marked(
+																flashcards[currentCardIndex]?.front,
+															),
+														}}
+													/>
+												</div>
+												<div className="absolute w-full h-full backface-hidden rotate-y-180 rounded-4xl bg-amber-50 border border-gray-200 shadow-md flex items-center justify-center p-6 text-center">
+													<div
+														className="text-lg"
+														dangerouslySetInnerHTML={{
+															__html: marked(
+																flashcards[currentCardIndex]?.back,
+															),
+														}}
+													/>
 												</div>
 											</div>
-											<div className="text-center mt-4 text-sm text-gray-500">
-												Click card to flip
-											</div>
-										</button>
-									</motion.li>
-								)}
-							</AnimatePresence>
-						</ul>
+										</div>
+									</button>
+
+									{flashcards[currentCardIndex]?.justification && (
+										<Popover.Root>
+											<Popover.Trigger asChild>
+												<button
+													type="button"
+													className="w-full text-center mt-4 mx-6 text-sm text-gray-500"
+												>
+													This flashcard was made for you. Click for more info.
+												</button>
+											</Popover.Trigger>
+											<Popover.Portal>
+												<Popover.Content side="top" sideOffset={10}>
+													<div className="text-center text-sm max-w-lg bg-white rounded-4xl p-4 shadow-lg">
+														{flashcards[currentCardIndex].justification}
+													</div>
+												</Popover.Content>
+											</Popover.Portal>
+										</Popover.Root>
+									)}
+									<div className="text-center mt-4 text-sm text-gray-500">
+										Click card to flip
+									</div>
+								</motion.div>
+							)}
+						</AnimatePresence>
 
 						<div className="flex justify-center mb-8">
 							<div className="flex items-center gap-1 px-2 py-1 bg-black rounded-full text-white tracking-tighter">

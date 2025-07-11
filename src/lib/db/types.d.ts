@@ -85,6 +85,7 @@ export interface Flashcards {
 	chapterId: number;
 	back: string;
 	front: string;
+	justification: Generated<string>;
 	id: GeneratedAlways<number>;
 	userId: string | null;
 }

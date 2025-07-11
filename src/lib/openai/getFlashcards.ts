@@ -39,18 +39,13 @@ export async function getExistingFlashcards(
 		notifyBugsnag("cannot get flashcards: No chapter found");
 		return { chapter: null, flashcards: [] };
 	}
-	const dbFlashcards = await getDBFlashcards(
-		chapterId,
-		userId || session.userId,
-	);
-	return { chapter, flashcards: dbFlashcards };
+	const flashcards = await getDBFlashcards(chapterId, userId || session.userId);
+	return { chapter, flashcards };
 }
 
 export async function generateFlashcards(chapterId: number, userId?: string) {
 	const chapter = await getChapterInfo(chapterId);
 	if (!chapter) throw new Error("Cannot generate flashcards: No chapter found");
-
-	// Generate new flashcards for this chapter
 	const result = await latitude.prompts.run("get-flashcards", {
 		parameters: {
 			titleName: chapter.titleName,

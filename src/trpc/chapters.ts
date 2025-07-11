@@ -7,6 +7,99 @@ import { getExistingFlashcards } from "../lib/openai/getFlashcards";
 import { adminProcedure, authedProcedure } from "./common";
 import { createTRPCRouter } from "./init";
 
+async function generateFlashcardsForUser(
+	titleId: number,
+	chapterId: number,
+	userId: string,
+) {
+	const wrongAnswersQuery = await db
+		.selectFrom("evaluations as e")
+		.innerJoin("learningObjectives as lo", "e.loId", "lo.id")
+		.innerJoin("questions as q", "q.evalId", "e.id")
+		.innerJoin("answers as a", "a.questionId", "q.id")
+		.where("lo.chapterId", "=", chapterId)
+		.where("e.userId", "=", userId)
+		.where("a.score", "<", 100)
+		.select([
+			"q.text",
+			"q.type",
+			"q.options",
+			"q.correctOption",
+			"a.selectedOption",
+		]);
+	const chapterQuery = db
+		.selectFrom("chapters as c")
+		.select(["c.name", "c.description"]);
+	const titleQuery = db
+		.selectFrom("titles as t")
+		.select(["t.name"])
+		.where("t.id", "=", titleId);
+	const [wrongAnswers, chapter, title] = await Promise.all([
+		wrongAnswersQuery.execute(),
+		chapterQuery.executeTakeFirst(),
+		titleQuery.executeTakeFirst(),
+	]);
+	if (wrongAnswers.length === 0) return;
+	if (!chapter)
+		throw new TRPCError({
+			code: "NOT_FOUND",
+			message: "Chapter not found",
+		});
+	if (!title)
+		throw new TRPCError({
+			code: "NOT_FOUND",
+			message: "Title not found",
+		});
+
+	const wrongAnswerDescription = wrongAnswers
+		.filter((wa) => wa.type === "multiple_choice")
+		.map((wa) => {
+			return `Question: ${wa.text}
+			Correct Option: ${wa.options?.[wa.correctOption ?? 0]}
+			Their Answer: ${wa.options?.[wa.selectedOption ?? 0]}`;
+		})
+		.join("\n\n");
+
+	interface FlashcardResponse {
+		flashcards: {
+			front: string;
+			back: string;
+			justification: string;
+		}[];
+	}
+
+	await db.transaction().execute(async (trx) => {
+		const result = await latitude.prompts.run("generate-flashcards-for-user", {
+			parameters: {
+				titleName: title?.name ?? "",
+				chapterName: chapter.name,
+				chapterDescription: chapter.description,
+				wrongAnswers: wrongAnswerDescription,
+			},
+		});
+		const parsed =
+			result?.response.streamType === "object"
+				? (result.response.object as FlashcardResponse)
+				: null;
+		if (!parsed)
+			throw new Error("generateFlashcardsForTitle: No response from Latitude");
+		await Promise.all(
+			parsed.flashcards.map((flashcard) =>
+				trx
+					.insertInto("flashcards")
+					.values({
+						chapterId,
+						userId,
+						front: flashcard.front,
+						back: flashcard.back,
+						justification: flashcard.justification,
+					})
+					.execute(),
+			),
+		);
+	});
+}
+
 export const chaptersRouter = createTRPCRouter({
 	bySlug: authedProcedure
 		.input(z.object({ titleSlug: z.string(), chapterSlug: z.string() }))
@@ -111,11 +204,15 @@ export const chaptersRouter = createTRPCRouter({
 	flashcards: authedProcedure
 		.input(z.object({ titleSlug: z.string(), chapterSlug: z.string() }))
 		.query(async ({ ctx: { session }, input: { titleSlug, chapterSlug } }) => {
-			// Get chapter ID from slugs
 			const chapter = await db
 				.selectFrom("chapters as c")
 				.innerJoin("titles as t", "c.titleId", "t.id")
-				.select(["c.id as id", "c.name as chapterName", "t.name as titleName"])
+				.select([
+					"t.id as titleId",
+					"t.name as titleName",
+					"c.id as id",
+					"c.name as chapterName",
+				])
 				.where("t.slug", "=", titleSlug)
 				.where("c.slug", "=", chapterSlug)
 				.executeTakeFirst();
@@ -126,11 +223,42 @@ export const chaptersRouter = createTRPCRouter({
 					message: "Chapter not found",
 				});
 
+			const learningObjectives = await db
+				.selectFrom("learningObjectives as lo")
+				.leftJoin("latestEvaluations as e", (join) =>
+					join
+						.onRef("e.loId", "=", "lo.id")
+						.on("e.userId", "=", session.userId),
+				)
+				.where("lo.chapterId", "=", chapter.id)
+				.select(["lo.id", "e.score"])
+				.execute();
+			const allLOsCompleted =
+				learningObjectives.length > 0 &&
+				learningObjectives.every((lo) => lo.score !== null && lo.score >= 90);
+			if (allLOsCompleted) {
+				const userFlashcards = await db
+					.selectFrom("flashcards")
+					.select(["id"])
+					.where("chapterId", "=", chapter.id)
+					.where("userId", "=", session.userId)
+					.limit(1)
+					.execute();
+				if (userFlashcards.length === 0) {
+					await generateFlashcardsForUser(
+						chapter.titleId,
+						3, //chapter.id,
+						session.userId,
+					);
+				}
+			}
+
 			const result = await getExistingFlashcards(chapter.id, session.userId);
 			return {
 				titleName: chapter.titleName,
 				chapterName: chapter.chapterName,
 				flashcards: result.flashcards,
+				allLOsCompleted,
 			};
 		}),
 
@@ -160,19 +288,19 @@ export const chaptersRouter = createTRPCRouter({
 				.where("t.slug", "=", titleSlug)
 				.execute();
 
-			interface FlashcardData {
+			interface FlashcardResponse {
 				flashcards: {
 					front: string;
 					back: string;
 				}[];
 			}
+
 			await db.transaction().execute(async (trx) => {
 				await Promise.all(
 					chapters.map(async (chapter) => {
 						const result = await latitude.prompts.run(
 							"generate-flashcards-for-chapter",
 							{
-								versionUuid: "128451c4-684d-4e58-a9d8-4e1568bb5753",
 								parameters: {
 									titleName: titleData[0]?.titleName || "",
 									chapterNames: titleData.map((t) => t.chapterName).join("\n"),
@@ -183,7 +311,7 @@ export const chaptersRouter = createTRPCRouter({
 						);
 						const parsed =
 							result?.response.streamType === "object"
-								? (result.response.object as FlashcardData)
+								? (result.response.object as FlashcardResponse)
 								: null;
 						if (!parsed)
 							throw new Error(

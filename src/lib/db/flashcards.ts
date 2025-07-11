@@ -2,24 +2,21 @@ import { notifyBugsnag } from "../../../postgres/utils";
 import { getSession } from "../auth";
 import db from "./db";
 
-export interface GetFlashcards {
-	flashcardId: number;
-	chapterId: number;
-	front: string;
-	back: string;
-}
-
 export async function getDBFlashcards(chapterId: number, userId: string) {
-	const result = await db
+	return db
 		.selectFrom("flashcards as f")
-		.select(["f.id as flashcardId", "f.chapterId", "f.front", "f.back"])
+		.select([
+			"f.id as flashcardId",
+			"f.chapterId",
+			"f.front",
+			"f.back",
+			"f.justification",
+		])
 		.where("f.chapterId", "=", chapterId)
 		.where((eb) =>
 			eb.or([eb("f.userId", "=", userId), eb("f.userId", "is", null)]),
 		)
 		.execute();
-
-	return result as unknown as GetFlashcards[];
 }
 
 export async function updateDBFlashcards(
