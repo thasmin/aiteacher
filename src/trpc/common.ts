@@ -23,3 +23,13 @@ export const authedProcedure = publicProcedure.use(async ({ ctx, next }) => {
 	if (!session) throw new TRPCError({ code: "UNAUTHORIZED" });
 	return next({ ctx: { ...ctx, session: toUser(session) } });
 });
+
+export const adminProcedure = authedProcedure.use(async ({ ctx, next }) => {
+	if (ctx.session.role !== "admin") {
+		throw new TRPCError({
+			code: "FORBIDDEN",
+			message: "Admin access required",
+		});
+	}
+	return next({ ctx });
+});

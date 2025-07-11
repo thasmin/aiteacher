@@ -17,7 +17,6 @@ import { Route as TitlesRouteImport } from './routes/titles'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as LogoutRouteImport } from './routes/logout'
 import { Route as LoginRouteImport } from './routes/login'
-import { Route as FlashcardsRouteImport } from './routes/flashcards'
 import { Route as AccountRouteImport } from './routes/account'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
@@ -30,6 +29,7 @@ import { Route as AdminTitleNewRouteImport } from './routes/admin/title.new'
 import { Route as AdminUsersUserIdProgressRouteImport } from './routes/admin/users_.$userId.progress'
 import { Route as AdminTitleSlugEditRouteImport } from './routes/admin/title.$slug.edit'
 import { Route as TitleTitleSlugChapterChapterSlugIndexRouteImport } from './routes/title.$titleSlug.chapter.$chapterSlug_/index'
+import { Route as TitleTitleSlugChapterChapterSlugFlashcardsRouteImport } from './routes/title.$titleSlug.chapter.$chapterSlug_/flashcards'
 import { Route as TitleTitleSlugChapterChapterSlugLessonLoSlugRouteImport } from './routes/title.$titleSlug.chapter.$chapterSlug_/lesson.$loSlug'
 import { Route as TitleTitleSlugChapterChapterSlugFeedbackLoSlugRouteImport } from './routes/title.$titleSlug.chapter.$chapterSlug_/feedback.$loSlug'
 import { ServerRoute as ApiTrpcServerRouteImport } from './routes/api/trpc'
@@ -66,11 +66,6 @@ const LogoutRoute = LogoutRouteImport.update({
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const FlashcardsRoute = FlashcardsRouteImport.update({
-  id: '/flashcards',
-  path: '/flashcards',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AccountRoute = AccountRouteImport.update({
@@ -135,6 +130,12 @@ const TitleTitleSlugChapterChapterSlugIndexRoute =
     path: '/title/$titleSlug/chapter/$chapterSlug/',
     getParentRoute: () => rootRouteImport,
   } as any)
+const TitleTitleSlugChapterChapterSlugFlashcardsRoute =
+  TitleTitleSlugChapterChapterSlugFlashcardsRouteImport.update({
+    id: '/title/$titleSlug/chapter/$chapterSlug_/flashcards',
+    path: '/title/$titleSlug/chapter/$chapterSlug/flashcards',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const TitleTitleSlugChapterChapterSlugLessonLoSlugRoute =
   TitleTitleSlugChapterChapterSlugLessonLoSlugRouteImport.update({
     id: '/title/$titleSlug/chapter/$chapterSlug_/lesson/$loSlug',
@@ -166,7 +167,6 @@ const ApiAuthSplatServerRoute = ApiAuthSplatServerRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/account': typeof AccountRoute
-  '/flashcards': typeof FlashcardsRoute
   '/login': typeof LoginRoute
   '/logout': typeof LogoutRoute
   '/privacy': typeof PrivacyRoute
@@ -182,6 +182,7 @@ export interface FileRoutesByFullPath {
   '/title/$slug/progress': typeof TitleSlugProgressRoute
   '/admin/title/$slug/edit': typeof AdminTitleSlugEditRoute
   '/admin/users/$userId/progress': typeof AdminUsersUserIdProgressRoute
+  '/title/$titleSlug/chapter/$chapterSlug/flashcards': typeof TitleTitleSlugChapterChapterSlugFlashcardsRoute
   '/title/$titleSlug/chapter/$chapterSlug': typeof TitleTitleSlugChapterChapterSlugIndexRoute
   '/title/$titleSlug/chapter/$chapterSlug/feedback/$loSlug': typeof TitleTitleSlugChapterChapterSlugFeedbackLoSlugRoute
   '/title/$titleSlug/chapter/$chapterSlug/lesson/$loSlug': typeof TitleTitleSlugChapterChapterSlugLessonLoSlugRoute
@@ -189,7 +190,6 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/account': typeof AccountRoute
-  '/flashcards': typeof FlashcardsRoute
   '/login': typeof LoginRoute
   '/logout': typeof LogoutRoute
   '/privacy': typeof PrivacyRoute
@@ -205,6 +205,7 @@ export interface FileRoutesByTo {
   '/title/$slug/progress': typeof TitleSlugProgressRoute
   '/admin/title/$slug/edit': typeof AdminTitleSlugEditRoute
   '/admin/users/$userId/progress': typeof AdminUsersUserIdProgressRoute
+  '/title/$titleSlug/chapter/$chapterSlug/flashcards': typeof TitleTitleSlugChapterChapterSlugFlashcardsRoute
   '/title/$titleSlug/chapter/$chapterSlug': typeof TitleTitleSlugChapterChapterSlugIndexRoute
   '/title/$titleSlug/chapter/$chapterSlug/feedback/$loSlug': typeof TitleTitleSlugChapterChapterSlugFeedbackLoSlugRoute
   '/title/$titleSlug/chapter/$chapterSlug/lesson/$loSlug': typeof TitleTitleSlugChapterChapterSlugLessonLoSlugRoute
@@ -213,7 +214,6 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/account': typeof AccountRoute
-  '/flashcards': typeof FlashcardsRoute
   '/login': typeof LoginRoute
   '/logout': typeof LogoutRoute
   '/privacy': typeof PrivacyRoute
@@ -229,6 +229,7 @@ export interface FileRoutesById {
   '/title/$slug_/progress': typeof TitleSlugProgressRoute
   '/admin/title/$slug/edit': typeof AdminTitleSlugEditRoute
   '/admin/users_/$userId/progress': typeof AdminUsersUserIdProgressRoute
+  '/title/$titleSlug/chapter/$chapterSlug_/flashcards': typeof TitleTitleSlugChapterChapterSlugFlashcardsRoute
   '/title/$titleSlug/chapter/$chapterSlug_/': typeof TitleTitleSlugChapterChapterSlugIndexRoute
   '/title/$titleSlug/chapter/$chapterSlug_/feedback/$loSlug': typeof TitleTitleSlugChapterChapterSlugFeedbackLoSlugRoute
   '/title/$titleSlug/chapter/$chapterSlug_/lesson/$loSlug': typeof TitleTitleSlugChapterChapterSlugLessonLoSlugRoute
@@ -238,7 +239,6 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/account'
-    | '/flashcards'
     | '/login'
     | '/logout'
     | '/privacy'
@@ -254,6 +254,7 @@ export interface FileRouteTypes {
     | '/title/$slug/progress'
     | '/admin/title/$slug/edit'
     | '/admin/users/$userId/progress'
+    | '/title/$titleSlug/chapter/$chapterSlug/flashcards'
     | '/title/$titleSlug/chapter/$chapterSlug'
     | '/title/$titleSlug/chapter/$chapterSlug/feedback/$loSlug'
     | '/title/$titleSlug/chapter/$chapterSlug/lesson/$loSlug'
@@ -261,7 +262,6 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/account'
-    | '/flashcards'
     | '/login'
     | '/logout'
     | '/privacy'
@@ -277,6 +277,7 @@ export interface FileRouteTypes {
     | '/title/$slug/progress'
     | '/admin/title/$slug/edit'
     | '/admin/users/$userId/progress'
+    | '/title/$titleSlug/chapter/$chapterSlug/flashcards'
     | '/title/$titleSlug/chapter/$chapterSlug'
     | '/title/$titleSlug/chapter/$chapterSlug/feedback/$loSlug'
     | '/title/$titleSlug/chapter/$chapterSlug/lesson/$loSlug'
@@ -284,7 +285,6 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/account'
-    | '/flashcards'
     | '/login'
     | '/logout'
     | '/privacy'
@@ -300,6 +300,7 @@ export interface FileRouteTypes {
     | '/title/$slug_/progress'
     | '/admin/title/$slug/edit'
     | '/admin/users_/$userId/progress'
+    | '/title/$titleSlug/chapter/$chapterSlug_/flashcards'
     | '/title/$titleSlug/chapter/$chapterSlug_/'
     | '/title/$titleSlug/chapter/$chapterSlug_/feedback/$loSlug'
     | '/title/$titleSlug/chapter/$chapterSlug_/lesson/$loSlug'
@@ -308,7 +309,6 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AccountRoute: typeof AccountRoute
-  FlashcardsRoute: typeof FlashcardsRoute
   LoginRoute: typeof LoginRoute
   LogoutRoute: typeof LogoutRoute
   PrivacyRoute: typeof PrivacyRoute
@@ -324,6 +324,7 @@ export interface RootRouteChildren {
   TitleSlugProgressRoute: typeof TitleSlugProgressRoute
   AdminTitleSlugEditRoute: typeof AdminTitleSlugEditRoute
   AdminUsersUserIdProgressRoute: typeof AdminUsersUserIdProgressRoute
+  TitleTitleSlugChapterChapterSlugFlashcardsRoute: typeof TitleTitleSlugChapterChapterSlugFlashcardsRoute
   TitleTitleSlugChapterChapterSlugIndexRoute: typeof TitleTitleSlugChapterChapterSlugIndexRoute
   TitleTitleSlugChapterChapterSlugFeedbackLoSlugRoute: typeof TitleTitleSlugChapterChapterSlugFeedbackLoSlugRoute
   TitleTitleSlugChapterChapterSlugLessonLoSlugRoute: typeof TitleTitleSlugChapterChapterSlugLessonLoSlugRoute
@@ -400,13 +401,6 @@ declare module '@tanstack/react-router' {
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof LoginRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/flashcards': {
-      id: '/flashcards'
-      path: '/flashcards'
-      fullPath: '/flashcards'
-      preLoaderRoute: typeof FlashcardsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/account': {
@@ -493,6 +487,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TitleTitleSlugChapterChapterSlugIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/title/$titleSlug/chapter/$chapterSlug_/flashcards': {
+      id: '/title/$titleSlug/chapter/$chapterSlug_/flashcards'
+      path: '/title/$titleSlug/chapter/$chapterSlug/flashcards'
+      fullPath: '/title/$titleSlug/chapter/$chapterSlug/flashcards'
+      preLoaderRoute: typeof TitleTitleSlugChapterChapterSlugFlashcardsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/title/$titleSlug/chapter/$chapterSlug_/lesson/$loSlug': {
       id: '/title/$titleSlug/chapter/$chapterSlug_/lesson/$loSlug'
       path: '/title/$titleSlug/chapter/$chapterSlug/lesson/$loSlug'
@@ -538,7 +539,6 @@ declare module '@tanstack/react-start/server' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AccountRoute: AccountRoute,
-  FlashcardsRoute: FlashcardsRoute,
   LoginRoute: LoginRoute,
   LogoutRoute: LogoutRoute,
   PrivacyRoute: PrivacyRoute,
@@ -554,6 +554,8 @@ const rootRouteChildren: RootRouteChildren = {
   TitleSlugProgressRoute: TitleSlugProgressRoute,
   AdminTitleSlugEditRoute: AdminTitleSlugEditRoute,
   AdminUsersUserIdProgressRoute: AdminUsersUserIdProgressRoute,
+  TitleTitleSlugChapterChapterSlugFlashcardsRoute:
+    TitleTitleSlugChapterChapterSlugFlashcardsRoute,
   TitleTitleSlugChapterChapterSlugIndexRoute:
     TitleTitleSlugChapterChapterSlugIndexRoute,
   TitleTitleSlugChapterChapterSlugFeedbackLoSlugRoute:

@@ -11,7 +11,6 @@ import GoalsDialog from "../components/GoalsDialog";
 import Layout from "../components/Layout";
 import LoadingModal from "../components/LoadingModal";
 import Paywall from "../components/Paywall";
-import { useToast } from "../components/ToastContext";
 import { useTRPC } from "../trpc/react";
 
 export const Route = createFileRoute("/todo")({
@@ -196,8 +195,6 @@ function RouteComponent() {
 		});
 	}
 
-	const toast = useToast();
-
 	const totalLOs = progress.chapters.reduce(
 		(total, chapter) => total + chapter.los.length,
 		0,
@@ -325,17 +322,16 @@ function RouteComponent() {
 											</div>
 										</div>
 										{statuses[index] === "completed" && (
-											<button
-												type="button"
+											<Link
+												to="/title/$titleSlug/chapter/$chapterSlug/flashcards"
+												params={{
+													titleSlug: progress.title.slug,
+													chapterSlug: chapter.slug,
+												}}
 												className="border-[#74A12E] border-2 text-[#74A12E] rounded-3xl p-2 text-sm font-semibold mx-1"
-												onClick={() =>
-													toast.show(
-														"Reviewing completed chapters is not available yet.",
-													)
-												}
 											>
 												Review
-											</button>
+											</Link>
 										)}
 										{statuses[index] === "next-up" && (
 											<Link

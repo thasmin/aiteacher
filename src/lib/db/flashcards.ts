@@ -4,42 +4,43 @@ import db from "./db";
 
 export interface GetFlashcards {
 	flashcardId: number;
-	answerId: number;
+	chapterId: number;
 	front: string;
 	back: string;
 }
 
-export async function getDBFlashcards(answerId: number) {
+export async function getDBFlashcards(chapterId: number, userId: string) {
 	const result = await db
-		.selectFrom("answers as a")
-		.innerJoin("flashcards as f", "a.id", "f.answerId")
-		.select([
-			"a.id as answerId",
-			"f.id as flashcardId",
-			"f.answerId",
-			"f.front",
-			"f.back",
-		])
-		.where("a.id", "=", answerId)
+		.selectFrom("flashcards as f")
+		.select(["f.id as flashcardId", "f.chapterId", "f.front", "f.back"])
+		.where("f.chapterId", "=", chapterId)
+		.where((eb) =>
+			eb.or([eb("f.userId", "=", userId), eb("f.userId", "is", null)]),
+		)
 		.execute();
 
 	return result as unknown as GetFlashcards[];
 }
 
 export async function updateDBFlashcards(
-	answerId: number,
+	chapterId: number,
 	flashcards: { front: string; back: string }[],
+	userId?: string,
 ) {
 	const session = await getSession();
 	if (!session) {
 		notifyBugsnag("cannot get flashcards: No session found");
-		return { answer: null, flashcards: [] };
+		return { chapter: null, flashcards: [] };
 	}
 
+	const actualUserId = userId || session.userId;
+
 	await db.transaction().execute(async (trx) => {
+		// Delete only flashcards for this user and chapter
 		await trx
 			.deleteFrom("flashcards")
-			.where("answerId", "=", answerId)
+			.where("chapterId", "=", chapterId)
+			.where("userId", "=", actualUserId)
 			.execute();
 
 		if (flashcards.length > 0) {
@@ -47,8 +48,8 @@ export async function updateDBFlashcards(
 				.insertInto("flashcards")
 				.values(
 					flashcards.map((flashcard) => ({
-						answerId,
-						userId: session.userId,
+						chapterId,
+						userId: actualUserId,
 						front: flashcard.front,
 						back: flashcard.back,
 					})),

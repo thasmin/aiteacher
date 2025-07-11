@@ -78,14 +78,35 @@ const generateSqlScript = createServerFn({ method: "GET" })
 		return { success: true as const, sql };
 	});
 
+const countChaptersWithoutFlashcards = createServerFn({
+	method: "GET",
+})
+	.validator(z.object({ slug: z.string() }))
+	.handler(async ({ data: { slug } }) =>
+		db
+			.selectFrom("chapters as c")
+			.innerJoin("titles as t", "c.titleId", "t.id")
+			.where("t.slug", "=", slug)
+			.where("c.id", "not in", (eb) =>
+				eb
+					.selectFrom("flashcards as f")
+					.select("f.chapterId")
+					.where("f.userId", "is", null),
+			)
+			.select((eb) => eb.fn.count<number>("c.id").as("count"))
+			.executeTakeFirstOrThrow(),
+	);
+
 export const Route = createFileRoute("/admin/title/$slug/edit")({
 	component: RouteComponent,
 	params: z.object({ slug: z.string() }),
 	loader: async ({ context: { queryClient, session, trpc }, params }) => {
 		if (session?.role !== "admin") throw redirect({ to: "/" });
-		await queryClient.fetchQuery(
-			trpc.titles.bySlug.queryOptions({ slug: params.slug }),
-		);
+		await Promise.all([
+			queryClient.fetchQuery(
+				trpc.titles.bySlug.queryOptions({ slug: params.slug }),
+			),
+		]);
 	},
 });
 
@@ -97,6 +118,20 @@ function RouteComponent() {
 	);
 	const title = titleData.data;
 
+	const countFlashcardsFn = useServerFn(countChaptersWithoutFlashcards);
+	const flashcardCounts = useQuery({
+		queryKey: ["title", params.slug, "flashcardCounts"],
+		queryFn: () => countFlashcardsFn({ data: { slug: params.slug } }),
+		staleTime: 1000 * 60 * 5,
+	});
+	const generateFlashcardsMutation = useMutation(
+		trpc.chapters.generateFlashcardsForTitle.mutationOptions(),
+	);
+	const handleGenerateFlashcards = async () => {
+		await generateFlashcardsMutation.mutateAsync({ titleSlug: params.slug });
+		flashcardCounts.refetch();
+	};
+
 	const toast = useToast();
 	const saveMutation = useMutation({
 		mutationFn: saveTitle,
@@ -104,7 +139,7 @@ function RouteComponent() {
 			toast.show(data.message, { type: data.success ? "success" : "error" });
 		},
 	});
-	const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+	const handleEditSubmit = (e: React.FormEvent<HTMLFormElement>) => {
 		e.preventDefault();
 		const formData = Object.fromEntries(new FormData(e.currentTarget));
 		const validated = z
@@ -150,7 +185,7 @@ function RouteComponent() {
 	return (
 		<Layout>
 			<h1 className="text-2xl">Editing {title?.name}</h1>
-			<form onSubmit={handleSubmit}>
+			<form onSubmit={handleEditSubmit}>
 				<table>
 					<tbody>
 						<tr>
@@ -201,6 +236,46 @@ function RouteComponent() {
 					</tfoot>
 				</table>
 			</form>
+
+			<div className="h-0.5 bg-gray-700 my-4" />
+			{flashcardCounts.isLoading && (
+				<div className="text-gray-500">
+					Loading number of chapters without flashcards...
+				</div>
+			)}
+			{flashcardCounts.isError && (
+				<div className="text-red-500">
+					Error loading chapters without flashcards:{" "}
+					{flashcardCounts.error.message}
+				</div>
+			)}
+			{generateFlashcardsMutation.isError && (
+				<div className="text-red-500">
+					Error loading chapters without flashcards:{" "}
+					{generateFlashcardsMutation.error.message}
+				</div>
+			)}
+			{flashcardCounts.data && (
+				<div className="flex flex-col gap-2 items-start">
+					<div>
+						{flashcardCounts.data.count} chapters are missing flashcards.
+					</div>
+					{flashcardCounts.data.count > 0 && (
+						<button
+							type="button"
+							className="bg-blue-500 text-white p-2 rounded"
+							onClick={handleGenerateFlashcards}
+							disabled={generateFlashcardsMutation.isPending}
+						>
+							{generateFlashcardsMutation.isPending
+								? "Generating..."
+								: "Generate"}
+						</button>
+					)}
+				</div>
+			)}
+
+			<div className="h-0.5 bg-gray-700 my-4" />
 
 			<div className="flex gap-4 items-center mt-4">
 				<button

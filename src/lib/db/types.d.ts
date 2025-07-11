@@ -82,11 +82,11 @@ export interface Evaluations {
 }
 
 export interface Flashcards {
-	answerId: number;
+	chapterId: number;
 	back: string;
 	front: string;
 	id: GeneratedAlways<number>;
-	userId: string;
+	userId: string | null;
 }
 
 export interface Goals {
