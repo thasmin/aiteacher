@@ -1,17 +1,23 @@
-import { linearGradientDef } from "@nivo/core";
-import { Line } from "@nivo/line";
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute, Link, redirect } from "@tanstack/react-router";
+import {
+	ClientOnly,
+	createFileRoute,
+	Link,
+	redirect,
+} from "@tanstack/react-router";
 import clsx from "clsx";
 import dayjs from "dayjs";
-import type React from "react";
-import { Fragment, useState, useSyncExternalStore } from "react";
+import React, { Fragment, useState } from "react";
 import { notifyBugsnag } from "../../postgres/utils";
 import GoalsDialog from "../components/GoalsDialog";
 import Layout from "../components/Layout";
 import LoadingModal from "../components/LoadingModal";
 import Paywall from "../components/Paywall";
 import { useTRPC } from "../trpc/react";
+
+const CalendarLineChart = React.lazy(
+	() => import("../components/CalendarLineChart"),
+);
 
 export const Route = createFileRoute("/todo")({
 	component: RouteComponent,
@@ -164,51 +170,6 @@ function RouteComponent() {
 		historyData.push({ x: target, y: historyData.at(-1)?.y ?? 0 });
 	}
 
-	type Writeable<T> = { -readonly [P in keyof T]: T[P] };
-	const markers: Writeable<React.ComponentProps<typeof Line>["markers"]> = [];
-	if (targetDate) {
-		markers.push({
-			axis: "x",
-			value: new Date(),
-			lineStyle: { stroke: "#666666", strokeWidth: 2 },
-			legend: "Today",
-			legendPosition: "right",
-			legendOrientation: "vertical",
-			textStyle: {
-				fill: "#666666",
-				fontSize: 12,
-				fontWeight: "bold",
-			},
-		});
-		markers.push({
-			axis: "x",
-			value: targetDate,
-			lineStyle: { stroke: "#74A12E", strokeWidth: 2 },
-			legend: "Goal Date",
-			legendPosition: "right",
-			legendOrientation: "vertical",
-			textStyle: {
-				fill: "#74A12E",
-				fontSize: 12,
-				fontWeight: "bold",
-			},
-		});
-	}
-
-	// Use useSyncExternalStore to handle window resize for chart width - max 688px
-	const subscribe = (callback: () => void) => {
-		window.addEventListener("resize", callback);
-		return () => window.removeEventListener("resize", callback);
-	};
-	const getSnapshot = () =>
-		Math.min(document.getElementById("top-card")?.clientWidth ?? 688, 688);
-	const getServerSnapshot = () => 688;
-	const chartWidth = useSyncExternalStore(
-		subscribe,
-		getSnapshot,
-		getServerSnapshot,
-	);
-
 	const totalLOs = progress.chapters.reduce(
 		(total, chapter) => total + chapter.los.length,
 		0,
@@ -248,56 +209,38 @@ function RouteComponent() {
 							Set Goals
 						</button>
 					</div>
-					<Line
-						data={[
-							{ id: "Lessons", data: historyData },
-							{
-								id: "Target",
-								data: historyData.map(({ x }) => ({ x, y: totalLOs })),
-							},
-						]}
-						margin={{ top: 20, right: 20, bottom: 40, left: 50 }}
-						height={180}
-						width={chartWidth}
-						animate
-						yScale={{ type: "linear", nice: true }}
-						axisLeft={{
-							legend: "Lessons",
-							legendPosition: "middle",
-							legendOffset: -40,
-							tickValues: 6,
-						}}
-						xScale={{ type: "time" }}
-						axisBottom={{
-							format: (val) => val.toLocaleDateString(),
-							tickValues: 6,
-							legendPosition: "middle",
-							legendOffset: 26,
-						}}
-						curve="basis"
-						enableSlices="x"
-						defs={[
-							linearGradientDef("area", [
-								{ offset: 0, color: "#5599B4", opacity: 1.0 },
-								{ offset: 100, color: "#5599B4", opacity: 0.25 },
-							]),
-							{
-								id: "transparent",
-								type: "linearGradient",
-								colors: [{ offset: 0, color: "#ffffff", opacity: 0.0 }],
-							},
-						]}
-						enableArea
-						fill={[
-							{ match: { id: "Lessons" }, id: "area" },
-							{ match: { id: "Target" }, id: "transparent" },
-						]}
-						colors={["#5599B4", "#cccccc"]}
-						lineWidth={3}
-						areaOpacity={0.2}
-						enablePoints={false}
-						markers={markers}
-					/>
+
+					<ClientOnly
+						fallback={
+							<div className="w-full h-[180px] flex items-center justify-center">
+								<svg
+									className="animate-spin h-8 w-8 text-[#5599B4]"
+									fill="none"
+									viewBox="0 0 24 24"
+								>
+									<circle
+										className="opacity-25"
+										cx="12"
+										cy="12"
+										r="10"
+										stroke="currentColor"
+										strokeWidth="4"
+									/>
+									<path
+										className="opacity-75"
+										fill="currentColor"
+										d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"
+									/>
+								</svg>
+							</div>
+						}
+					>
+						<CalendarLineChart
+							historyData={historyData}
+							totalLOs={totalLOs}
+							targetDate={targetDate}
+						/>
+					</ClientOnly>
 
 					<h1 className="text-2xl font-bold mb-4">To-Do List</h1>
 					<ol className="flex flex-col gap-2">

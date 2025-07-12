@@ -27,8 +27,9 @@ if (import.meta.env.PROD) {
 	});
 }
 
-const ErrorBoundary =
-	Bugsnag.getPlugin("react")?.createErrorBoundary(React) ?? React.Fragment;
+const ErrorBoundary = import.meta.env.PROD
+	? (Bugsnag.getPlugin("react")?.createErrorBoundary(React) ?? React.Fragment)
+	: React.Fragment;
 
 const getIncomingHeaders = createIsomorphicFn()
 	.client(() => ({}))
