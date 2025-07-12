@@ -70,7 +70,7 @@ function RouteComponent() {
 									animate={{ opacity: 1, x: 0 }}
 									exit={{ x: -200, opacity: 0 }}
 									transition={{ duration: 0.3 }}
-									className="rounded-4xl overflow-hidden flex-1 bg-white w-full px-10 md:px-20 pt-10 pb-5"
+									className="rounded-4xl overflow-hidden flex-1 bg-white w-full px-4 sm:px-10 md:px-20 pt-6 sm:pt-10 pb-5"
 								>
 									<button
 										type="button"
@@ -82,7 +82,7 @@ function RouteComponent() {
 											}
 										}}
 									>
-										<div className="relative w-full h-64 md:h-80 perspective-distant">
+										<div className="relative w-full h-52 sm:h-64 md:h-80 perspective-distant">
 											<div
 												className={`absolute w-full h-full rounded-4xl transition-transform duration-500 ease-in-out transform-3d ${isFlipped ? "rotate-y-180" : ""}`}
 											>
@@ -122,7 +122,7 @@ function RouteComponent() {
 											</Popover.Trigger>
 											<Popover.Portal>
 												<Popover.Content side="top" sideOffset={10}>
-													<div className="text-center text-sm max-w-lg bg-white rounded-4xl p-4 shadow-lg">
+													<div className="text-center text-sm w-[90vw] max-w-xs sm:max-w-sm md:max-w-lg bg-white rounded-4xl p-4 shadow-lg">
 														{flashcards[currentCardIndex].justification}
 													</div>
 												</Popover.Content>

@@ -5,7 +5,7 @@ import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import clsx from "clsx";
 import dayjs from "dayjs";
 import type React from "react";
-import { Fragment, useState } from "react";
+import { Fragment, useState, useSyncExternalStore } from "react";
 import { notifyBugsnag } from "../../postgres/utils";
 import GoalsDialog from "../components/GoalsDialog";
 import Layout from "../components/Layout";
@@ -195,6 +195,20 @@ function RouteComponent() {
 		});
 	}
 
+	// Use useSyncExternalStore to handle window resize for chart width - max 688px
+	const subscribe = (callback: () => void) => {
+		window.addEventListener("resize", callback);
+		return () => window.removeEventListener("resize", callback);
+	};
+	const getSnapshot = () =>
+		Math.min(document.getElementById("top-card")?.clientWidth ?? 688, 688);
+	const getServerSnapshot = () => 688;
+	const chartWidth = useSyncExternalStore(
+		subscribe,
+		getSnapshot,
+		getServerSnapshot,
+	);
+
 	const totalLOs = progress.chapters.reduce(
 		(total, chapter) => total + chapter.los.length,
 		0,
@@ -218,12 +232,14 @@ function RouteComponent() {
 
 			<LoadingModal show={false} />
 
+			<h2 className="text-center text-xl font-bold mb-4">
+				{progress.title.name}
+			</h2>
+
 			<div className="max-w-3xl mx-auto">
 				<div className="rounded-3xl bg-white p-6 mb-6 shadow-md">
-					<div className="mb-4 flex items-center justify-between">
-						<h1 className="text-2xl font-bold">
-							Your Calendar for {progress.title.name}
-						</h1>
+					<div className="mb-4 flex items-center justify-between" id="top-card">
+						<h1 className="text-2xl font-bold">Your Calendar</h1>
 						<button
 							type="button"
 							className="text-sm text-[#5599B4] border-2 border-[#5599B4] rounded-full px-4 py-2 font-semibold"
@@ -240,9 +256,9 @@ function RouteComponent() {
 								data: historyData.map(({ x }) => ({ x, y: totalLOs })),
 							},
 						]}
-						margin={{ top: 20, right: 20, bottom: 40, left: 60 }}
+						margin={{ top: 20, right: 20, bottom: 40, left: 50 }}
 						height={180}
-						width={688}
+						width={chartWidth}
 						animate
 						yScale={{ type: "linear", nice: true }}
 						axisLeft={{
@@ -283,9 +299,7 @@ function RouteComponent() {
 						markers={markers}
 					/>
 
-					<h1 className="text-2xl font-bold mb-4">
-						To-Do List for {progress.title.name}
-					</h1>
+					<h1 className="text-2xl font-bold mb-4">To-Do List</h1>
 					<ol className="flex flex-col gap-2">
 						{progress.chapters.map((chapter, index) => (
 							<Fragment key={chapter.id}>

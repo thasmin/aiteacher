@@ -1,16 +1,9 @@
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { Link } from "@tanstack/react-router";
 import clsx from "clsx";
-import { useRef } from "react";
 
 const TodoMenuItem = ({ className }: { className?: string }) => (
-	<div
-		className={clsx(
-			"w-30 flex justify-between items-center px-2 py-1",
-			className,
-		)}
-	>
-		<div className="text-xl font-light">To-do</div>
+	<div className={clsx("w-30 flex gap-2 items-center px-2 py-1", className)}>
 		<svg
 			style={{ width: "1rem", height: "1rem" }}
 			className="fill-none"
@@ -24,17 +17,12 @@ const TodoMenuItem = ({ className }: { className?: string }) => (
 				strokeLinejoin="round"
 			/>
 		</svg>
+		<div className="text-xl font-light">To-do</div>
 	</div>
 );
 
 const CoursesMenuItem = ({ className }: { className?: string }) => (
-	<div
-		className={clsx(
-			"w-30 flex justify-between items-center px-2 py-1",
-			className,
-		)}
-	>
-		<div className="text-xl font-light">Courses</div>
+	<div className={clsx("w-30 flex gap-2 items-center px-2 py-1", className)}>
 		<svg
 			style={{ width: "1rem", height: "1rem" }}
 			className="fill-none"
@@ -48,17 +36,12 @@ const CoursesMenuItem = ({ className }: { className?: string }) => (
 				strokeLinejoin="round"
 			/>
 		</svg>
+		<div className="text-xl font-light">Courses</div>
 	</div>
 );
 
 const AccountMenuItem = ({ className }: { className?: string }) => (
-	<div
-		className={clsx(
-			"w-30 flex justify-between items-center px-2 py-1",
-			className,
-		)}
-	>
-		<div className="text-xl font-light">Account</div>
+	<div className={clsx("w-30 flex gap-2 items-center px-2 py-1", className)}>
 		<svg
 			style={{ width: "1rem", height: "1rem" }}
 			className="fill-none"
@@ -72,6 +55,7 @@ const AccountMenuItem = ({ className }: { className?: string }) => (
 				strokeLinejoin="round"
 			/>
 		</svg>
+		<div className="text-xl font-light">Account</div>
 	</div>
 );
 
@@ -82,13 +66,6 @@ interface Props {
 	children: React.ReactNode;
 }
 const Layout = ({ title, icons = "todo", backTo, children }: Props) => {
-	// prevent menu from immediately closing on pointer up
-	const allowMenuPointerUp = useRef(true);
-	const handlePointerUp = (event: React.PointerEvent<HTMLDivElement>) => {
-		if (!allowMenuPointerUp.current) event.preventDefault();
-		allowMenuPointerUp.current = true;
-	};
-
 	return (
 		<div>
 			<header>
@@ -99,7 +76,7 @@ const Layout = ({ title, icons = "todo", backTo, children }: Props) => {
 				) : (
 					<div className="p-4 mt-18 md:mt-0 text-2xl">{title}</div>
 				)}
-				<div className="absolute top-0 left-0 right-0 flex justify-between p-4">
+				<div className="fixed top-0 left-0 right-0 flex justify-between p-4">
 					{backTo && (
 						<Link
 							to={backTo}
@@ -116,42 +93,44 @@ const Layout = ({ title, icons = "todo", backTo, children }: Props) => {
 						</Link>
 					)}
 					{!backTo && (
-						<DropdownMenu.Root
-							onOpenChange={(open) => {
-								if (open) allowMenuPointerUp.current = false;
-							}}
-						>
-							<DropdownMenu.Trigger className="rounded-xl text-black bg-white p-1">
+						<DropdownMenu.Root>
+							<DropdownMenu.Trigger className="flex gap-2 items-center rounded-xl text-black bg-white p-1">
 								{icons === "todo" && <TodoMenuItem />}
 								{icons === "titles" && <CoursesMenuItem />}
 								{icons === "account" && <AccountMenuItem />}
+								<svg
+									style={{ width: "1rem", height: "1rem" }}
+									className="ml-1"
+									viewBox="0 0 16 16"
+								>
+									<path
+										d="M4 6l4 4 4-4"
+										stroke="currentColor"
+										strokeWidth="1.5"
+										strokeLinecap="round"
+										strokeLinejoin="round"
+										fill="none"
+									/>
+								</svg>
 							</DropdownMenu.Trigger>
 							<DropdownMenu.Portal>
 								<DropdownMenu.Content
 									className="rounded-xl bg-white p-1"
+									align="start"
 									side="bottom"
-									sideOffset={-44}
+									sideOffset={10}
 								>
-									<DropdownMenu.Item
-										className="group focus:bg-[#F1F1F1] hover:bg-[#F1F1F1] rounded-lg"
-										onPointerUp={handlePointerUp}
-									>
+									<DropdownMenu.Item className="group focus:bg-[#F1F1F1] hover:bg-[#F1F1F1] rounded-lg">
 										<Link to="/todo" viewTransition>
 											<TodoMenuItem className="text-[#8C9296] group-focus:text-black group-hover:text-black" />
 										</Link>
 									</DropdownMenu.Item>
-									<DropdownMenu.Item
-										className="group focus:bg-[#F1F1F1] hover:bg-[#F1F1F1] rounded-lg"
-										onPointerUp={handlePointerUp}
-									>
+									<DropdownMenu.Item className="group focus:bg-[#F1F1F1] hover:bg-[#F1F1F1] rounded-lg">
 										<Link to="/titles" viewTransition>
 											<CoursesMenuItem className="text-[#8C9296] group-focus:text-black group-hover:text-black" />
 										</Link>
 									</DropdownMenu.Item>
-									<DropdownMenu.Item
-										className="group focus:bg-[#F1F1F1] hover:bg-[#F1F1F1] rounded-lg"
-										onPointerUp={handlePointerUp}
-									>
+									<DropdownMenu.Item className="group focus:bg-[#F1F1F1] hover:bg-[#F1F1F1] rounded-lg">
 										<Link to="/account" viewTransition>
 											<AccountMenuItem className="text-[#8C9296] group-focus:text-black group-hover:text-black" />
 										</Link>

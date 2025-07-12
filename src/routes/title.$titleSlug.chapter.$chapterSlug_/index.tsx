@@ -69,7 +69,7 @@ function RouteComponent() {
 					<p>You do not have access to this chapter.</p>
 					<p>Please go back and try again.</p>
 					<Link
-						className="block rounded-xl bg-[#165DFB] text-white p-2 mt-2 mx-auto w-[300px]"
+						className="block rounded-xl bg-[#165DFB] text-white p-2 mt-2 mx-auto w-full max-w-xs sm:max-w-sm"
 						to="/title/$slug/progress"
 						params={{ slug: titleSlug }}
 					>
@@ -96,7 +96,7 @@ function RouteComponent() {
 						<p>You've already learned everything in this chapter</p>
 						<p>Please go back and try again.</p>
 						<Link
-							className="block rounded-xl bg-[#165DFB] text-white p-2 mt-2 mx-auto w-[300px]"
+							className="block rounded-xl bg-[#165DFB] text-white p-2 mt-2 mx-auto w-full max-w-xs sm:max-w-sm"
 							to="/title/$slug/progress"
 							params={{ slug: titleSlug }}
 						>
