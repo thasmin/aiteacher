@@ -11,7 +11,11 @@
 		"migrate": "bun run --bun postgres/run-migrations.ts",
 		"create-migration": "bun run --bun postgres/create-migration.ts",
 		"llm-queue-worker": "bun run --bun src/workers/llmQueueWorker.ts",
-		"publish-test-lesson-jobs": "bun run --bun src/workers/publishLessonQueueJobs.ts"
+		"publish-test-lesson-jobs": "bun run --bun src/workers/publishLessonQueueJobs.ts",
+		"test": "vitest",
+		"test:ui": "vitest --ui",
+		"test:run": "vitest run",
+		"test:coverage": "vitest run --coverage"
 	},
 	"dependencies": {
 		"@better-auth/expo": "^1.2.9",
@@ -45,7 +49,6 @@
 		"pg-boss": "^10.3.2",
 		"react": "^19.1.0",
 		"react-dom": "^19.1.0",
-		"react-syntax-highlighter": "^15.6.1",
 		"stripe": "^18.2.1",
 		"superjson": "^2.2.2",
 		"vite": "^6.3.5",
@@ -63,11 +66,13 @@
 		"@types/pg": "^8.15.4",
 		"@types/react": "^19.1.8",
 		"@types/react-dom": "^19.1.6",
-		"@types/react-syntax-highlighter": "^15.5.13",
 		"@vitejs/plugin-react": "^4.5.2",
+		"@vitest/coverage-v8": "^3.2.4",
+		"@vitest/ui": "^3.2.4",
 		"tailwindcss": "^4.1.10",
 		"typescript": "^5.8.3",
-		"vite-tsconfig-paths": "^5.1.4"
+		"vite-tsconfig-paths": "^5.1.4",
+		"vitest": "^3.2.4"
 	},
 	"trustedDependencies": [
 		"@biomejs/biome",
