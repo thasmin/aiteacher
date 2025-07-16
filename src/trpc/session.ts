@@ -58,7 +58,7 @@ export const sessionRouter = createTRPCRouter({
 					.on("ha.userId", "=", session.user.id),
 			)
 			.where("lt.userId", "=", session.user.id)
-			.select([
+			.select((eb) => [
 				"c.titleId",
 				"t.slug as titleSlug",
 				"t.name as titleName",
@@ -67,6 +67,14 @@ export const sessionRouter = createTRPCRouter({
 				"c.name as chapterName",
 				"c.num as chapterNum",
 				"ha.hasAccess",
+				eb
+					.exists(
+						eb
+							.selectFrom("chapterAssessments as ca")
+							.whereRef("ca.chapterId", "=", "c.id")
+							.where("ca.userId", "=", session.user.id),
+					)
+					.as("hasAssessment"),
 			])
 			.execute();
 
@@ -108,6 +116,7 @@ export const sessionRouter = createTRPCRouter({
 				name: chapter.chapterName,
 				num: chapter.chapterNum,
 				los: loProgress.filter((lo) => lo.chapterId === chapter.chapterId),
+				hasAssessment: chapter.hasAssessment,
 			})),
 		} as const;
 	}),

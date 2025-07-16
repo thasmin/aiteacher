@@ -290,7 +290,7 @@ function RouteComponent() {
 												Review
 											</Link>
 										)}
-										{statuses[index] === "next-up" && (
+										{statuses[index] === "next-up" && chapter.hasAssessment && (
 											<Link
 												className="mx-3 bg-[#5599B4] text-white rounded-3xl font-bold p-2.5"
 												to="/title/$titleSlug/chapter/$chapterSlug/lesson/$loSlug"
@@ -305,6 +305,19 @@ function RouteComponent() {
 												Study
 											</Link>
 										)}
+										{statuses[index] === "next-up" &&
+											!chapter.hasAssessment && (
+												<Link
+													className="mx-3 bg-[#5599B4] text-white rounded-3xl font-bold p-2.5"
+													to="/title/$titleSlug/chapter/$chapterSlug"
+													params={{
+														titleSlug: progress.title.slug,
+														chapterSlug: chapter.slug,
+													}}
+												>
+													Study
+												</Link>
+											)}
 										{statuses[index] === "in-progress" && (
 											<Link
 												className="mx-2 bg-[#FFB30F] rounded-full p-2 text-sm font-semibold"
@@ -335,42 +348,43 @@ function RouteComponent() {
 									</div>
 
 									{(statuses[index] === "next-up" ||
-										statuses[index] === "in-progress") && (
-										<div className="mt-2 mx-3 flex flex-col gap-2">
-											<div className="text-black text-center">
-												Learning Objectives
-											</div>
-											<ol className="flex flex-col gap-2">
-												{chapter.los.map((lo) => (
-													<li
-														key={lo.id}
-														className={clsx(
-															"flex items-center gap-1 pl-2 justify-between font-light",
-															lo.id === nextLoId && "p-1",
-															lo.id === nextLoId
-																? "bg-[#5599B4]/15 rounded-full shadow-inner"
-																: "text-[#5599B4] px-1",
-														)}
-													>
-														{lo.name}
-														<Link
+										statuses[index] === "in-progress") &&
+										chapter.hasAssessment && (
+											<div className="mt-2 mx-3 flex flex-col gap-2">
+												<div className="text-black text-center">
+													Learning Objectives
+												</div>
+												<ol className="flex flex-col gap-2">
+													{chapter.los.map((lo) => (
+														<li
+															key={lo.id}
 															className={clsx(
-																"text-xs p-2 rounded-full text-[#5599B4] bg-white border-[#5599B4] border-2 font-semibold",
+																"flex items-center gap-1 pl-2 justify-between font-light",
+																lo.id === nextLoId && "p-1",
+																lo.id === nextLoId
+																	? "bg-[#5599B4]/15 rounded-full shadow-inner"
+																	: "text-[#5599B4] px-1",
 															)}
-															to="/title/$titleSlug/chapter/$chapterSlug/lesson/$loSlug"
-															params={{
-																titleSlug: progress.title.slug,
-																chapterSlug: chapter.slug,
-																loSlug: lo.slug,
-															}}
 														>
-															{lo.score >= 90 ? "Review" : "Study"}
-														</Link>
-													</li>
-												))}
-											</ol>
-										</div>
-									)}
+															{lo.name}
+															<Link
+																className={clsx(
+																	"text-xs p-2 rounded-full text-[#5599B4] bg-white border-[#5599B4] border-2 font-semibold",
+																)}
+																to="/title/$titleSlug/chapter/$chapterSlug/lesson/$loSlug"
+																params={{
+																	titleSlug: progress.title.slug,
+																	chapterSlug: chapter.slug,
+																	loSlug: lo.slug,
+																}}
+															>
+																{lo.score >= 90 ? "Review" : "Study"}
+															</Link>
+														</li>
+													))}
+												</ol>
+											</div>
+										)}
 								</li>
 								<div className="h-0.5 bg-[#F0F0F0] my-0.5" />
 							</Fragment>

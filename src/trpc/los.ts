@@ -70,7 +70,13 @@ export const losRouter = createTRPCRouter({
 					.where("e.loId", "=", lo.id)
 					.orderBy("e.createdAt", "desc")
 					.limit(1)
-					.executeTakeFirstOrThrow();
+					.executeTakeFirst();
+				if (!evaluation) {
+					throw new TRPCError({
+						code: "NOT_FOUND",
+						message: "Evaluation not found",
+					});
+				}
 
 				// if the latest evaluation has unanswered questions, return them
 				const data = await db
