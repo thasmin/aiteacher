@@ -4,7 +4,7 @@ import { notifyBugsnag } from "../../postgres/utils";
 import db from "../lib/db/db";
 import createEvaluation from "../lib/openai/createEvaluation";
 import getAnswerFeedback from "../lib/openai/getAnswerFeedback";
-import getQuestions from "../lib/openai/getQuestion";
+import getQuestions, { generateQuestions } from "../lib/openai/getQuestion";
 import { getBoss } from "../workers/pgBoss";
 import { authedProcedure } from "./common";
 import { createTRPCRouter } from "./init";
@@ -63,7 +63,7 @@ export const losRouter = createTRPCRouter({
 				}
 
 				// get the latest evaluation for this user
-				const evaluation = await db
+				let evaluation = await db
 					.selectFrom("evaluations as e")
 					.select(["e.id", "e.lesson"])
 					.where("e.userId", "=", session.userId)
@@ -72,11 +72,21 @@ export const losRouter = createTRPCRouter({
 					.limit(1)
 					.executeTakeFirst();
 				if (!evaluation) {
+					await generateQuestions(lo.id, session.userId);
+					evaluation = await db
+						.selectFrom("evaluations as e")
+						.select(["e.id", "e.lesson"])
+						.where("e.userId", "=", session.userId)
+						.where("e.loId", "=", lo.id)
+						.orderBy("e.createdAt", "desc")
+						.limit(1)
+						.executeTakeFirst();
+				}
+				if (!evaluation)
 					throw new TRPCError({
 						code: "NOT_FOUND",
 						message: "Evaluation not found",
 					});
-				}
 
 				// if the latest evaluation has unanswered questions, return them
 				const data = await db
