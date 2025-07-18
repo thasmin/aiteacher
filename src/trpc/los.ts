@@ -117,12 +117,7 @@ export const losRouter = createTRPCRouter({
 						})),
 					};
 
-				const questions = await db
-					.selectFrom("questions")
-					.select(["id", "text", "type", "options"])
-					.where("evalId", "=", evaluation.id)
-					.orderBy("id", "asc")
-					.execute();
+				const questions = await generateQuestions(lo.id, session.userId);
 				const lesson = await db
 					.selectFrom("evaluations as e")
 					.select(["lesson"])
