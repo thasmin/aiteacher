@@ -4,7 +4,7 @@ import { notifyBugsnag } from "../../postgres/utils";
 import db from "../lib/db/db";
 import createEvaluation from "../lib/openai/createEvaluation";
 import getAnswerFeedback from "../lib/openai/getAnswerFeedback";
-import getQuestions, { generateQuestions } from "../lib/openai/getQuestion";
+import { generateQuestions } from "../lib/openai/getQuestion";
 import { getBoss } from "../workers/pgBoss";
 import { authedProcedure } from "./common";
 import { createTRPCRouter } from "./init";
@@ -117,7 +117,12 @@ export const losRouter = createTRPCRouter({
 						})),
 					};
 
-				const questions = await getQuestions(lo.id);
+				const questions = await db
+					.selectFrom("questions")
+					.select(["id", "text", "type", "options"])
+					.where("evalId", "=", evaluation.id)
+					.orderBy("id", "asc")
+					.execute();
 				const lesson = await db
 					.selectFrom("evaluations as e")
 					.select(["lesson"])
