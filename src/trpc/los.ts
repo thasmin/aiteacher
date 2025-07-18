@@ -148,7 +148,7 @@ export const losRouter = createTRPCRouter({
 					.selectFrom("learningObjectives as lo")
 					.innerJoin("chapters as c", "lo.chapterId", "c.id")
 					.innerJoin("titles as t", "c.titleId", "t.id")
-					.innerJoin("evaluations as e", "lo.id", "e.loId")
+					.innerJoin("latestEvaluations as e", "lo.id", "e.loId")
 					.select([
 						"lo.id as loId",
 						"lo.name",
@@ -187,7 +187,6 @@ export const losRouter = createTRPCRouter({
 						"a.feedback",
 					])
 					.where("e.id", "=", evl.evalId)
-					.where("e.userId", "=", session.userId)
 					.orderBy("q.id", "asc")
 					.execute();
 
