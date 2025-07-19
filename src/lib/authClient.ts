@@ -1,6 +1,10 @@
 import { createServerFn } from "@tanstack/react-start";
 import { createAuthClient } from "better-auth/client";
-import { anonymousClient, magicLinkClient } from "better-auth/client/plugins";
+import {
+	anonymousClient,
+	emailOTPClient,
+	magicLinkClient,
+} from "better-auth/client/plugins";
 import { getSession } from "./auth";
 
 export const loadSession = createServerFn({ method: "GET" }).handler(async () =>
@@ -8,5 +12,5 @@ export const loadSession = createServerFn({ method: "GET" }).handler(async () =>
 );
 
 export const authClient = createAuthClient({
-	plugins: [anonymousClient(), magicLinkClient()],
+	plugins: [anonymousClient(), magicLinkClient(), emailOTPClient()],
 });

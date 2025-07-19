@@ -1,7 +1,7 @@
 import { expo } from "@better-auth/expo";
 import { getHeaders, getRequestIP } from "@tanstack/react-start/server";
 import { betterAuth } from "better-auth";
-import { anonymous, magicLink } from "better-auth/plugins";
+import { anonymous, emailOTP, magicLink } from "better-auth/plugins";
 import { reactStartCookies } from "better-auth/react-start";
 import dayjs from "dayjs";
 import nodemailer from "nodemailer";
@@ -10,6 +10,8 @@ import db, { dialect } from "./db/db";
 import {
 	generateMagicLinkEmail,
 	generateMagicLinkEmailText,
+	generateOtpEmail,
+	generateOtpEmailText,
 } from "./emailTemplates";
 import { syncUserSubscriptions } from "./stripe";
 
@@ -211,6 +213,48 @@ export const auth = betterAuth({
 					subject: "Your Matter Sign-in Link",
 					text: generateMagicLinkEmailText(url),
 					html: generateMagicLinkEmail(url),
+				});
+				await db
+					.insertInto("magicLinkRequests")
+					.values({ email, ipAddress: ipAddress.toString() })
+					.execute();
+			},
+		}),
+		emailOTP({
+			async sendVerificationOTP({ email, otp, type }) {
+				if (type !== "sign-in") return;
+				const RATE_LIMIT_MINUTES = 5;
+				const ipAddress = getRequestIP() || "unknown";
+				const lastRequest = await db
+					.selectFrom("magicLinkRequests")
+					.select(["id", "createdAt"])
+					.where("email", "=", email)
+					.where(
+						"createdAt",
+						">",
+						dayjs().subtract(RATE_LIMIT_MINUTES, "minute").toDate(),
+					)
+					.orderBy("createdAt", "desc")
+					.limit(1)
+					.executeTakeFirst();
+				if (lastRequest) {
+					const elapsedMinutes = dayjs().diff(lastRequest.createdAt, "minute");
+					const remainingMinutes = Math.max(
+						1,
+						RATE_LIMIT_MINUTES - elapsedMinutes,
+					);
+					// biome-ignore lint/suspicious/noConsole: not sure a better place for this
+					console.warn(
+						`Rate limited OTP to ${email}. Try again in ${remainingMinutes} minutes.`,
+					);
+					return;
+				}
+				await transporter.sendMail({
+					from: '"Matter" <dan@axelby.com>',
+					to: email,
+					subject: "Your Matter Sign-in Code",
+					text: generateOtpEmailText(otp),
+					html: generateOtpEmail(otp),
 				});
 				await db
 					.insertInto("magicLinkRequests")
