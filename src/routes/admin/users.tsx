@@ -4,11 +4,6 @@ import { useState } from "react";
 import Layout from "../../components/Layout";
 import { useTRPC } from "../../trpc/react";
 
-const BoxIcon: React.FC<{ name: string }> = ({ name }) => {
-	// @ts-ignore
-	return <box-icon name={name} />;
-};
-
 export const Route = createFileRoute("/admin/users")({
 	component: AdminUsersPage,
 	loader: async ({ context: { session, queryClient, trpc } }) => {
@@ -107,17 +102,17 @@ function AdminUsersPage() {
 											</select>
 											<button
 												type="button"
-												className="leading-0 border rounded p-1"
+												className="border rounded p-1"
 												onClick={() => handleSubmitRole(user.id)}
 											>
-												<BoxIcon name="check" />
+												Ok
 											</button>
 											<button
 												type="button"
-												className="leading-0 border rounded p-1"
+												className="border rounded p-1"
 												onClick={() => setEditingUserId("")}
 											>
-												<BoxIcon name="x" />
+												Cancel
 											</button>
 										</div>
 									) : (
@@ -125,10 +120,10 @@ function AdminUsersPage() {
 											<div>{user.role}</div>
 											<button
 												type="button"
-												className="leading-0 border rounded p-1"
+												className="border rounded p-1"
 												onClick={() => setEditingUserId(user.id)}
 											>
-												<BoxIcon name="edit" />
+												Edit
 											</button>
 										</div>
 									)}

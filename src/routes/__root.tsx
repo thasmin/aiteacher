@@ -59,7 +59,6 @@ export const Route = createRootRouteWithContext<{
 			{ title: "AI Teacher" },
 		],
 		links: [{ rel: "stylesheet", href: appCss }],
-		scripts: [{ src: "https://unpkg.com/boxicons@2.1.4/dist/boxicons.js" }],
 	}),
 	beforeLoad: async ({ context: { queryClient, trpc } }) => {
 		const session = await getSession();
