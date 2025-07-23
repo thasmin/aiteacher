@@ -227,10 +227,36 @@ Based on user performance:
   - Ensures users always have fresh, relevant content
 
 ### Background Processing
-The application uses **pg-boss** (PostgreSQL-based job queue) for:
-- LLM content generation (lessons, questions, feedback)
-- Flashcard creation based on user performance
-- Asynchronous evaluation processing
+The application uses **pg-boss** (PostgreSQL-based job queue) for asynchronous LLM content generation to improve user experience and system performance.
+
+#### Job Queue System
+- **Queue Name**: `llm-queue`
+- **Worker Process**: [`src/workers/llmQueueWorker.ts`](src/workers/llmQueueWorker.ts)
+- **Job Management**: [`src/workers/pgBoss.ts`](src/workers/pgBoss.ts)
+- **Concurrency**: 5 parallel workers processing jobs
+
+#### Lesson Generation Jobs
+Background jobs are created at two key points in the user journey:
+
+1. **Chapter Assessment Completion** ([`generateChapterAssessment.ts`](src/lib/openai/generateChapterAssessment.ts:104-119)):
+   - When students complete chapter assessments, jobs are queued for all learning objectives that require study
+   - Jobs are created with `query: "lessons"` and include `loId`, `userId`, and `timestamp`
+
+2. **Question Answering Completion** ([`los.ts`](src/trpc/los.ts:335-354)):
+   - After students answer lesson questions, a new evaluation is created for the same learning objective
+   - A background job is queued to generate fresh lesson content for potential re-study
+   - Ensures students can revisit topics with newly generated content
+
+#### Job Processing Flow
+1. **Job Creation**: Jobs are added to the `llm-queue` with learning objective and user context
+2. **Worker Processing**: Background workers call [`generateQuestions()`](src/lib/openai/getQuestion.ts:63) to create lessons and questions
+3. **Content Generation**: LLM generates personalized lesson content, multiple choice questions, and stores them in evaluations/questions tables
+4. **Job Completion**: Workers mark jobs as completed, making content available for immediate access
+
+#### Job Coordination
+- **Active Job Waiting**: When students access lessons, the system checks for active background jobs and waits up to 30 seconds for completion
+- **Job Cancellation**: Inactive or stale jobs are cancelled to prevent conflicts
+- **Fallback Generation**: If background jobs fail or timeout, lessons are generated synchronously to ensure availability
 
 ### Data Consistency and Views
 The system maintains data consistency through:

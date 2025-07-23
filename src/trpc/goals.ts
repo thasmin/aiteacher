@@ -15,7 +15,8 @@ export const goalsRouter = createTRPCRouter({
 					.select(["targetDate"])
 					.where("userId", "=", ctx.session.userId)
 					.where("titleId", "=", input.titleId)
-					.executeTakeFirst();
+					.executeTakeFirst()
+					.then((r) => r ?? null);
 			} catch (error) {
 				notifyBugsnag("Error fetching goal", error);
 				throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });

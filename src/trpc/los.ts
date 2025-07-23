@@ -23,7 +23,6 @@ export const losRouter = createTRPCRouter({
 				ctx: { session },
 				input: { titleSlug, chapterSlug, loSlug },
 			}) => {
-				// look up the learning objective
 				const lo = await db
 					.selectFrom("learningObjectives as lo")
 					.innerJoin("chapters as c", "lo.chapterId", "c.id")
@@ -46,10 +45,9 @@ export const losRouter = createTRPCRouter({
 						message: "Learning Objective not found",
 					});
 
-				// cancel any existing jobs for this user and lo
 				const jobs = await db
 					.selectFrom("pgboss.job as j")
-					.select(["id", "data"])
+					.select(["id", "data", "state"])
 					.where("j.name", "=", "llm-queue")
 					.where("j.state", "in", ["active", "created", "retry"])
 					.execute();
@@ -57,12 +55,36 @@ export const losRouter = createTRPCRouter({
 					(j) =>
 						j.data && j.data.loId === lo.id && j.data.userId === session.userId,
 				);
-				if (existingJob) {
+
+				if (existingJob?.state === "active") {
+					let attempts = 0;
+					const maxAttempts = 60;
+					while (attempts < maxAttempts) {
+						const jobStatus = await db
+							.selectFrom("pgboss.job as j")
+							.select(["state"])
+							.where("j.id", "=", existingJob.id)
+							.executeTakeFirst();
+						if (
+							!jobStatus ||
+							jobStatus.state === "completed" ||
+							jobStatus.state === "failed"
+						) {
+							break;
+						}
+						await new Promise((resolve) => setTimeout(resolve, 500));
+						attempts++;
+					}
+
+					if (attempts >= maxAttempts) {
+						const boss = await getBoss();
+						await boss.cancel("llm-queue", existingJob.id);
+					}
+				} else if (existingJob) {
 					const boss = await getBoss();
-					boss.cancel("llm-queue", existingJob.id);
+					await boss.cancel("llm-queue", existingJob.id);
 				}
 
-				// get the latest evaluation for this user
 				let evaluation = await db
 					.selectFrom("evaluations as e")
 					.select(["e.id", "e.lesson"])
@@ -308,6 +330,27 @@ export const losRouter = createTRPCRouter({
 				throw new TRPCError({
 					code: "INTERNAL_SERVER_ERROR",
 					message: "Failed to create evaluation",
+				});
+			}
+
+			// after answering questions, create a new lesson for the same learning objective
+			// in case they want to study it again
+			const loId = await db
+				.selectFrom("evaluations as e")
+				.select(["e.loId"])
+				.where("e.id", "=", evalId)
+				.executeTakeFirst()
+				.then((r) => r?.loId);
+			if (loId) {
+				const boss = await getBoss();
+				await boss.send({
+					name: "llm-queue",
+					data: {
+						query: "lessons",
+						loId,
+						userId: session.userId,
+						timestamp: Date.now(),
+					},
 				});
 			}
 		}),
