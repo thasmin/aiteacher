@@ -8,7 +8,6 @@ export interface Question {
 	text: string;
 	type: "short_answer" | "multiple_choice";
 	options: string[] | null;
-	correctOption: number | null;
 }
 
 interface LLMResponse {
@@ -182,6 +181,6 @@ export async function generateQuestions(
 		.selectFrom("questions")
 		.where("evalId", "=", evalId)
 		.orderBy("type", "asc")
-		.selectAll()
+		.select(["id", "text", "type", "options"])
 		.execute();
 }

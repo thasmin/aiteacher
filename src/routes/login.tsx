@@ -65,7 +65,11 @@ const GuestIcon = () => (
 function RouteComponent() {
 	const router = useRouter();
 	const [email, setEmail] = useState("");
-	const [isLoading, setIsLoading] = useState(false);
+	const [otp, setOtp] = useState("");
+	const [isLoadingMagicLink, setIsLoadingMagicLink] = useState(false);
+	const [isLoadingOtp, setIsLoadingOtp] = useState(false);
+	const [isVerifyingOtp, setIsVerifyingOtp] = useState(false);
+	const [showOtpInput, setShowOtpInput] = useState(false);
 	const { back: backToUrl } = Route.useSearch();
 	const callbackURL = backToUrl ?? "/todo";
 	const toast = useToast();
@@ -81,12 +85,62 @@ function RouteComponent() {
 			});
 			return;
 		}
-		setIsLoading(true);
+		setIsLoadingMagicLink(true);
 		const result = await sendMagicLink(email, callbackURL);
 		toast.show(result.message, {
 			type: result.success ? "success" : "error",
 		});
-		setIsLoading(false);
+		setIsLoadingMagicLink(false);
+	};
+
+	const handleSendOTP = async () => {
+		if (!email) {
+			toast.show("Please enter your email address.", {
+				type: "error",
+			});
+			return;
+		}
+		setIsLoadingOtp(true);
+		const result = await authClient.emailOtp.sendVerificationOtp({
+			email,
+			type: "sign-in",
+		});
+		if (result.error) {
+			toast.show(result.error.message || "Failed to send code", {
+				type: "error",
+			});
+		} else {
+			setShowOtpInput(true);
+			toast.show("Code sent to your email!", {
+				type: "success",
+			});
+		}
+		setIsLoadingOtp(false);
+	};
+
+	const handleVerifyOTP = async () => {
+		if (!email || !otp) {
+			toast.show("Please enter both email and code.", {
+				type: "error",
+			});
+			return;
+		}
+		setIsVerifyingOtp(true);
+		const result = await authClient.signIn.emailOtp({
+			email,
+			otp,
+		});
+		if (result.error) {
+			toast.show(result.error.message || "Invalid code", {
+				type: "error",
+			});
+		} else {
+			toast.show("Successfully signed in!", {
+				type: "success",
+			});
+			router.navigate({ to: callbackURL });
+		}
+		setIsVerifyingOtp(false);
 	};
 
 	return (
@@ -156,32 +210,112 @@ function RouteComponent() {
 										value={email}
 										onChange={(e) => setEmail(e.target.value)}
 										onKeyDown={(e) => {
-											if (e.key === "Enter" && !isLoading && !isCoolingDown)
+											if (
+												e.key === "Enter" &&
+												!isLoadingMagicLink &&
+												!isLoadingOtp &&
+												!isCoolingDown
+											)
 												handleMagicLink();
 										}}
 									/>
 								</div>
 							</div>
 
-							<button
-								type="button"
-								className={`flex items-center justify-center w-full py-2.5 px-4 rounded-lg ${
-									isLoading || isCoolingDown
-										? "bg-blue-400 cursor-not-allowed"
-										: "bg-blue-600 hover:bg-blue-700"
-								} text-white font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-opacity-50`}
-								onClick={handleMagicLink}
-								disabled={isLoading || isCoolingDown}
-							>
-								<EmailIcon />
-								{isLoading ? "Sending..." : "Login with Magic Link"}
-							</button>
+							{!showOtpInput ? (
+								<>
+									<div className="flex space-x-2">
+										<button
+											type="button"
+											className={`flex items-center justify-center flex-1 py-2.5 px-4 rounded-lg ${
+												isLoadingMagicLink || isCoolingDown
+													? "bg-blue-400 cursor-not-allowed opacity-60"
+													: "bg-blue-600 hover:bg-blue-700"
+											} text-white font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-opacity-50`}
+											onClick={handleMagicLink}
+											disabled={isLoadingMagicLink || isCoolingDown}
+										>
+											<EmailIcon />
+											Magic Link
+										</button>
 
-							{isCoolingDown && (
-								<p className="text-xs text-gray-500 text-center">
-									Please wait {Math.ceil(cooldownRemaining / 1000)} seconds
-									before requesting another magic link
-								</p>
+										<button
+											type="button"
+											className={`flex items-center justify-center flex-1 py-2.5 px-4 rounded-lg ${
+												isLoadingOtp || isCoolingDown
+													? "bg-green-400 cursor-not-allowed opacity-60"
+													: "bg-green-600 hover:bg-green-700"
+											} text-white font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-opacity-50`}
+											onClick={handleSendOTP}
+											disabled={isLoadingOtp || isCoolingDown}
+										>
+											<EmailIcon />
+											Send Code
+										</button>
+									</div>
+
+									{isCoolingDown && (
+										<p className="text-xs text-gray-500 text-center">
+											Please wait {Math.ceil(cooldownRemaining / 1000)} seconds
+											before requesting another code
+										</p>
+									)}
+								</>
+							) : (
+								<>
+									<div>
+										<label
+											htmlFor="otp"
+											className="block text-sm font-medium text-gray-700 mb-1"
+										>
+											Enter Code
+										</label>
+										<input
+											id="otp"
+											type="text"
+											name="otp"
+											className="block w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-center text-lg tracking-widest"
+											placeholder="123456"
+											value={otp}
+											onChange={(e) =>
+												setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))
+											}
+											onKeyDown={(e) => {
+												if (
+													e.key === "Enter" &&
+													!isVerifyingOtp &&
+													otp.length === 6
+												)
+													handleVerifyOTP();
+											}}
+											maxLength={6}
+										/>
+									</div>
+
+									<button
+										type="button"
+										className={`flex items-center justify-center w-full py-2.5 px-4 rounded-lg ${
+											isVerifyingOtp || otp.length !== 6
+												? "bg-blue-400 cursor-not-allowed opacity-60"
+												: "bg-blue-600 hover:bg-blue-700"
+										} text-white font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-opacity-50`}
+										onClick={handleVerifyOTP}
+										disabled={isVerifyingOtp || otp.length !== 6}
+									>
+										Verify Code
+									</button>
+
+									<button
+										type="button"
+										className="text-sm text-blue-600 hover:text-blue-800 underline"
+										onClick={() => {
+											setShowOtpInput(false);
+											setOtp("");
+										}}
+									>
+										← Back to email options
+									</button>
+								</>
 							)}
 						</div>
 

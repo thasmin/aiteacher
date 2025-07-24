@@ -144,3 +144,125 @@ Key environment variables required:
 - `WEBSITE_URL`: Base URL of the website
 
 See `.env.local` for a complete list of environment variables.
+
+## ata Model Flow and User Progress Tracking
+
+The application uses a sophisticated data model system that tracks user progress through educational content and dynamically creates personalized learning experiences. Here's how data models are created and updated as users navigate through the site:
+
+### Core Data Models
+
+#### User Journey Models
+- **[`users`](postgres/01_schema.sql:2)**: Core user information with authentication data
+- **[`sessions`](postgres/01_schema.sql:15)**: Active user sessions with optional title tracking
+- **[`titles`](postgres/01_schema.sql:59)**: Educational courses/titles available to users
+- **[`chapters`](postgres/01_schema.sql:68)**: Individual chapters within each title
+- **[`learning_objectives`](postgres/01_schema.sql:87)**: Specific learning goals within chapters
+
+#### Progress Tracking Models
+- **[`chapter_assessments`](postgres/01_schema.sql:78)**: Initial chapter assessments that determine user knowledge
+- **[`evaluations`](postgres/01_schema.sql:99)**: Learning objective evaluations with lessons and scores
+- **[`questions`](postgres/01_schema.sql:109)**: Generated questions for each evaluation
+- **[`answers`](postgres/01_schema.sql:123)**: User responses with feedback and scoring
+- **[`flashcards`](postgres/01_schema.sql:138)**: Personalized study aids generated from user performance
+
+### Data Flow Through User Journey
+
+#### 1. Initial Assessment Phase
+When a user starts a new chapter:
+
+1. **Chapter Assessment Creation**: The system prompts for a chapter assessment via [`chapters.gradeAssessment`](src/trpc/chapters.ts:198)
+2. **Assessment Processing**: [`generateChapterAssessment()`](src/lib/openai/generateChapterAssessment.ts) uses LLM to evaluate the user's initial knowledge
+3. **Database Update**: A new record is inserted into [`chapter_assessments`](postgres/01_schema.sql:78) with the user's answer and score
+
+#### 2. Learning Objective Evaluation Cycle
+For each learning objective in a chapter:
+
+1. **Question Generation**: [`generateQuestions()`](src/lib/openai/getQuestion.ts) creates personalized questions
+   - Creates new [`evaluations`](postgres/01_schema.sql:99) record with initial lesson content
+   - Generates [`questions`](postgres/01_schema.sql:109) (multiple choice or short answer)
+
+2. **User Interaction**: Via [`lesson.$loSlug.tsx`](src/routes/title.$titleSlug.chapter.$chapterSlug_/lesson.$loSlug.tsx:58)
+   - User views lesson content and answers questions
+   - Answers stored in session storage for persistence
+
+3. **Answer Processing**: [`los.answerQuestions`](src/trpc/los.ts:222) mutation handles submission
+   - Creates [`answers`](postgres/01_schema.sql:123) records for each response
+   - Calls [`getAnswerFeedback()`](src/lib/openai/getAnswerFeedback.ts:11) for each answer
+   - Updates answer records with scores and personalized feedback
+
+4. **Evaluation Completion**: [`createEvaluation()`](src/lib/openai/createEvaluation.ts:19) finalizes the learning objective
+   - Analyzes all answers to generate overall score and personalized lesson
+   - Updates [`evaluations`](postgres/01_schema.sql:99) record with `graded_at`, `score`, and `lesson`
+
+#### 3. Progress Views and Tracking
+The system maintains several views for efficient progress tracking:
+
+- **[`latest_evaluations`](postgres/01_schema.sql:188)**: Shows most recent evaluation per learning objective
+- **[`chapter_scores`](postgres/01_schema.sql:194)**: Aggregates average scores by chapter
+- **[`latest_titles`](postgres/01_schema.sql:204)**: Tracks user's most recent activity across titles
+- **[`has_access`](postgres/01_schema.sql:179)**: Determines content access based on purchases/subscriptions
+
+#### 4. Adaptive Content Generation
+Based on user performance:
+
+1. **Flashcard Generation**: When all learning objectives in a chapter are completed (score ≥ 90)
+   - [`generateFlashcardsForUser()`](src/trpc/chapters.ts:10) analyzes wrong answers
+   - Creates personalized [`flashcards`](postgres/01_schema.sql:138) targeting weak areas
+   - Uses LLM to generate front/back content with justifications
+
+2. **Session Tracking**: [`sessions`](postgres/01_schema.sql:15) table tracks current title for seamless continuation
+
+### Real-time Data Updates
+
+#### Progress Queries
+- **[`session.getProgress`](src/trpc/session.ts:39)**: Provides comprehensive progress overview
+  - Joins multiple tables to show chapter completion status
+  - Includes learning objective scores and access permissions
+  - Used by progress components throughout the application
+
+#### Dynamic Content Loading
+- **[`los.questions`](src/trpc/los.ts:13)**: Dynamically loads or generates questions
+  - Checks for existing evaluations and unanswered questions
+  - Cancels conflicting background jobs using pg-boss queue system
+  - Ensures users always have fresh, relevant content
+
+### Background Processing
+The application uses **pg-boss** (PostgreSQL-based job queue) for asynchronous LLM content generation to improve user experience and system performance.
+
+#### Job Queue System
+- **Queue Name**: `llm-queue`
+- **Worker Process**: [`src/workers/llmQueueWorker.ts`](src/workers/llmQueueWorker.ts)
+- **Job Management**: [`src/workers/pgBoss.ts`](src/workers/pgBoss.ts)
+- **Concurrency**: 5 parallel workers processing jobs
+
+#### Lesson Generation Jobs
+Background jobs are created at two key points in the user journey:
+
+1. **Chapter Assessment Completion** ([`generateChapterAssessment.ts`](src/lib/openai/generateChapterAssessment.ts:104-119)):
+   - When students complete chapter assessments, jobs are queued for all learning objectives that require study
+   - Jobs are created with `query: "lessons"` and include `loId`, `userId`, and `timestamp`
+
+2. **Question Answering Completion** ([`los.ts`](src/trpc/los.ts:335-354)):
+   - After students answer lesson questions, a new evaluation is created for the same learning objective
+   - A background job is queued to generate fresh lesson content for potential re-study
+   - Ensures students can revisit topics with newly generated content
+
+#### Job Processing Flow
+1. **Job Creation**: Jobs are added to the `llm-queue` with learning objective and user context
+2. **Worker Processing**: Background workers call [`generateQuestions()`](src/lib/openai/getQuestion.ts:63) to create lessons and questions
+3. **Content Generation**: LLM generates personalized lesson content, multiple choice questions, and stores them in evaluations/questions tables
+4. **Job Completion**: Workers mark jobs as completed, making content available for immediate access
+
+#### Job Coordination
+- **Active Job Waiting**: When students access lessons, the system checks for active background jobs and waits up to 30 seconds for completion
+- **Job Cancellation**: Inactive or stale jobs are cancelled to prevent conflicts
+- **Fallback Generation**: If background jobs fail or timeout, lessons are generated synchronously to ensure availability
+
+### Data Consistency and Views
+The system maintains data consistency through:
+- **Database constraints**: Ensure valid scores, proper relationships
+- **Transactional operations**: Critical updates wrapped in database transactions
+- **Materialized views**: Efficient querying of complex progress calculations
+- **Indexes**: Optimized for common query patterns (user progress, recent activity)
+
+This architecture ensures that as users progress through the learning platform, their data models are continuously updated to reflect their current knowledge state, enabling personalized content delivery and accurate progress tracking.

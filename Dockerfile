@@ -28,7 +28,7 @@ ENV BUGSNAG_API_KEY=$BUGSNAG_API_KEY
 RUN bun run --bun build
 
 # not sure why vite generates wrong css filename in root route only on prod
-RUN sed -i 's/global-CKhZNMeo\.css/global-DTrz6Vj8.css/' .output/server/chunks/_/ssr.mjs
+RUN sed -i 's/global-UQutox_o\.css/global-C8e0VsJa.css/' .output/server/chunks/_/ssr.mjs
 
 # copy production dependencies and source code into final image
 FROM base AS release

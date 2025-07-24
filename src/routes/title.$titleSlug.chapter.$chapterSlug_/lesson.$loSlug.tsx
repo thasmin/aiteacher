@@ -28,7 +28,7 @@ export const Route = createFileRoute(
 	}) => {
 		if (!session)
 			throw redirect({ to: "/login", search: { back: location.pathname } });
-		await queryClient.prefetchQuery(
+		await queryClient.ensureQueryData(
 			trpc.los.questions.queryOptions(
 				{ titleSlug, chapterSlug, loSlug },
 				{ staleTime: 0 },

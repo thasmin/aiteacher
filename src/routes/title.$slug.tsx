@@ -117,7 +117,7 @@ function RouteComponent() {
 									</div>
 								)}
 								{chapter.hasAccess &&
-									chapter.los.every((lo) => lo.score && lo.score > 90) && (
+									chapter.los.every((lo) => lo.score && lo.score >= 90) && (
 										<div
 											className={clsx(
 												scoreBG(chapter.score),
@@ -136,7 +136,7 @@ function RouteComponent() {
 										</div>
 									)}
 								{chapter.hasAccess &&
-									!chapter.los.every((lo) => lo.score && lo.score > 90) &&
+									!chapter.los.every((lo) => lo.score && lo.score >= 90) &&
 									chapter.los.some((lo) => lo.score) && (
 										<div className="absolute top-2 right-2 w-11 h-11 rounded-full text-2xl flex items-center justify-center bg-[#78D8FF]">
 											<svg className="w-8 h-8 fill-none" viewBox="0 0 24 24">

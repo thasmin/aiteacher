@@ -3,7 +3,6 @@ interface Question {
 	text: string;
 	type: "short_answer" | "multiple_choice";
 	options: string[] | null;
-	correctOption: number | null;
 }
 
 interface Props {
@@ -28,13 +27,6 @@ export default function AskQuestion({
 				<div className="text-2xl">{question.text}</div>
 			</div>
 			<div className="px-10 md:px-20 py-6">
-				{question.correctOption !== null && (
-					<input
-						type="hidden"
-						name="correctOption"
-						value={question.correctOption.toString()}
-					/>
-				)}
 				{question.type === "multiple_choice" && question.options ? (
 					<div className="flex flex-col gap-2 mt-2">
 						{question.options.map((option, index) => (
