@@ -113,6 +113,7 @@ export async function createTestLearningObjective(
 		description: string;
 		num: number;
 		deleted: boolean;
+		initialLesson: string;
 	}> = {},
 ) {
 	const uniqueId = `${Date.now()}-${Math.random().toString(36).substr(2, 9)}-${process.hrtime.bigint()}`;
@@ -123,6 +124,7 @@ export async function createTestLearningObjective(
 		description: "Test learning objective description",
 		num: 1,
 		deleted: false,
+		initialLesson: "Test initial lesson content",
 		...overrides,
 	};
 
@@ -140,7 +142,7 @@ export async function createTestEvaluation(
 	loId: number,
 	overrides: Partial<{
 		lesson: string;
-		score: number;
+		score: number | null;
 		gradedAt: Date;
 	}> = {},
 ) {
@@ -160,6 +162,44 @@ export async function createTestEvaluation(
 		.executeTakeFirstOrThrow();
 
 	return result;
+}
+
+export async function createTestQuestion(
+	evalId: number,
+	overrides: Partial<{
+		text: string;
+		type: "multiple_choice" | "short_answer";
+		options: string[];
+		correctOption: number;
+		num: number;
+	}> = {},
+) {
+	const uniqueId = `${Date.now()}-${Math.random().toString(36).substr(2, 9)}-${process.hrtime.bigint()}`;
+	const defaultQuestion = {
+		evalId,
+		text: `Test question ${uniqueId}`,
+		type: "multiple_choice" as const,
+		options: ["A", "B", "C", "D"],
+		correctOption: 0,
+		num: 1,
+		...overrides,
+	};
+
+	const result = await sql`
+		INSERT INTO questions (eval_id, text, type, options, correct_option, num)
+		VALUES (${defaultQuestion.evalId}, ${defaultQuestion.text}, ${defaultQuestion.type}, ${JSON.stringify(defaultQuestion.options)}::jsonb, ${defaultQuestion.correctOption}, ${defaultQuestion.num})
+		RETURNING *
+	`.execute(testDb);
+
+	return result.rows[0] as {
+		id: number;
+		evalId: number;
+		text: string;
+		num: number;
+		type: "multiple_choice";
+		options: string[];
+		correctOption: number;
+	};
 }
 
 export async function createTestFlashcard(
@@ -188,4 +228,51 @@ export async function createTestFlashcard(
 		.executeTakeFirstOrThrow();
 
 	return result;
+}
+
+export async function createTestSession(
+	userOrUserId: string | { id: string },
+	overrides: Partial<{
+		id: string;
+		token: string;
+		expiresAt: Date;
+		ipAddress: string;
+		userAgent: string;
+		titleId: number;
+	}> = {},
+) {
+	const userId =
+		typeof userOrUserId === "string" ? userOrUserId : userOrUserId.id;
+	const uniqueId = `${Date.now()}-${Math.random().toString(36).substr(2, 9)}-${process.hrtime.bigint()}`;
+	const now = new Date();
+	const defaultSession = {
+		id: `test-session-${uniqueId}`,
+		token: `test-token-${uniqueId}`,
+		expiresAt: new Date(now.getTime() + 24 * 60 * 60 * 1000), // 24 hours from now
+		createdAt: now,
+		updatedAt: now,
+		ipAddress: "127.0.0.1",
+		userAgent: "test-user-agent",
+		userId,
+		titleId: null,
+		...overrides,
+	};
+
+	const result = await sql`
+		INSERT INTO sessions (id, token, expires_at, created_at, updated_at, ip_address, user_agent, user_id, title_id)
+		VALUES (${defaultSession.id}, ${defaultSession.token}, ${defaultSession.expiresAt}, ${defaultSession.createdAt}, ${defaultSession.updatedAt}, ${defaultSession.ipAddress}, ${defaultSession.userAgent}, ${defaultSession.userId}, ${defaultSession.titleId})
+		RETURNING *
+	`.execute(testDb);
+
+	return result.rows[0] as {
+		id: string;
+		token: string;
+		expires_at: Date;
+		created_at: Date;
+		updated_at: Date;
+		ip_address: string;
+		user_agent: string;
+		user_id: string;
+		title_id: number | null;
+	};
 }

@@ -7,7 +7,7 @@ import { getExistingFlashcards } from "../lib/openai/getFlashcards";
 import { adminProcedure, authedProcedure } from "./common";
 import { createTRPCRouter } from "./init";
 
-async function generateFlashcardsForUser(
+export async function generateFlashcardsForUser(
 	titleId: number,
 	chapterId: number,
 	userId: string,
@@ -68,21 +68,27 @@ async function generateFlashcardsForUser(
 		}[];
 	}
 
+	const result = await latitude.prompts.run("generate-flashcards-for-user", {
+		parameters: {
+			titleName: title?.name ?? "",
+			chapterName: chapter.name,
+			chapterDescription: chapter.description,
+			wrongAnswers: wrongAnswerDescription,
+		},
+	});
+	const parsed =
+		result?.response.streamType === "object"
+			? (result.response.object as FlashcardResponse)
+			: null;
+	if (!parsed)
+		throw new Error("generateFlashcardsForTitle: No response from Latitude");
+
 	await db.transaction().execute(async (trx) => {
-		const result = await latitude.prompts.run("generate-flashcards-for-user", {
-			parameters: {
-				titleName: title?.name ?? "",
-				chapterName: chapter.name,
-				chapterDescription: chapter.description,
-				wrongAnswers: wrongAnswerDescription,
-			},
-		});
-		const parsed =
-			result?.response.streamType === "object"
-				? (result.response.object as FlashcardResponse)
-				: null;
-		if (!parsed)
-			throw new Error("generateFlashcardsForTitle: No response from Latitude");
+		await trx
+			.deleteFrom("flashcards")
+			.where("chapterId", "=", chapterId)
+			.where("userId", "=", userId)
+			.execute();
 		await Promise.all(
 			parsed.flashcards.map((flashcard) =>
 				trx
@@ -98,6 +104,25 @@ async function generateFlashcardsForUser(
 			),
 		);
 	});
+}
+
+export async function checkAllLearningObjectivesCompleted(
+	chapterId: number,
+	userId: string,
+): Promise<boolean> {
+	const learningObjectives = await db
+		.selectFrom("learningObjectives as lo")
+		.leftJoin("latestEvaluations as e", (join) =>
+			join.onRef("e.loId", "=", "lo.id").on("e.userId", "=", userId),
+		)
+		.where("lo.chapterId", "=", chapterId)
+		.select(["lo.id", "e.score"])
+		.execute();
+
+	return (
+		learningObjectives.length > 0 &&
+		learningObjectives.every((lo) => lo.score !== null && lo.score >= 90)
+	);
 }
 
 export const chaptersRouter = createTRPCRouter({

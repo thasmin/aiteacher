@@ -6,6 +6,7 @@ import createEvaluation from "../lib/openai/createEvaluation";
 import getAnswerFeedback from "../lib/openai/getAnswerFeedback";
 import { generateQuestions } from "../lib/openai/getQuestion";
 import { getBoss } from "../workers/pgBoss";
+import { checkAllLearningObjectivesCompleted } from "./chapters";
 import { authedProcedure } from "./common";
 import { createTRPCRouter } from "./init";
 
@@ -331,6 +332,42 @@ export const losRouter = createTRPCRouter({
 					code: "INTERNAL_SERVER_ERROR",
 					message: "Failed to create evaluation",
 				});
+			}
+
+			try {
+				// if all learning objectives for this chapter are completed
+				// queue a job to generate flashcards
+				const evaluation = await db
+					.selectFrom("evaluations as e")
+					.innerJoin("learningObjectives as lo", "e.loId", "lo.id")
+					.innerJoin("chapters as c", "lo.chapterId", "c.id")
+					.select(["lo.chapterId", "c.titleId"])
+					.where("e.id", "=", evalId)
+					.executeTakeFirst();
+
+				if (evaluation) {
+					const allCompleted = await checkAllLearningObjectivesCompleted(
+						evaluation.chapterId,
+						session.userId,
+					);
+
+					if (allCompleted) {
+						const boss = await getBoss();
+						await boss.send({
+							name: "llm-queue",
+							data: {
+								query: "flashcards",
+								chapterId: evaluation.chapterId,
+								titleId: evaluation.titleId,
+								userId: session.userId,
+								timestamp: Date.now(),
+							},
+						});
+					}
+				}
+			} catch (error) {
+				notifyBugsnag("Error queueing flashcard generation:", error);
+				// Don't throw - this shouldn't block the main mutation flow
 			}
 
 			// after answering questions, create a new lesson for the same learning objective

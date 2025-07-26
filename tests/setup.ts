@@ -7,9 +7,14 @@ process.env.LATITUDE_API_KEY = "test-api-key";
 process.env.LATITUDE_PROJECT_ID = "123";
 process.env.WEBSITE_URL = "http://localhost:7332";
 
-vi.mock("../postgres/utils", () => ({
-	notifyBugsnag: vi.fn(),
-}));
+vi.mock("@bugsnag/js", () => ({ default: { notify: vi.fn() } }));
+
+vi.mock("@tanstack/react-start/server", () => ({ getHeaders: vi.fn() }));
+
+vi.mock("../postgres/utils", async () => {
+	const actual = await vi.importActual("../postgres/utils");
+	return { ...actual, notifyBugsnag: vi.fn() };
+});
 
 vi.mock("../src/lib/openai/common", () => {
 	return { latitude: { prompts: { run: vi.fn() } } };
@@ -33,6 +38,7 @@ vi.mock("pg-boss", () => {
 			send: vi.fn().mockResolvedValue("job-id"),
 			createQueue: vi.fn().mockResolvedValue(undefined),
 			work: vi.fn().mockResolvedValue(undefined),
+			on: vi.fn(),
 		})),
 	};
 });

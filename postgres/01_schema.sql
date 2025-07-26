@@ -110,7 +110,6 @@ CREATE TABLE evaluations(
 CREATE TABLE questions(
   id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   eval_id integer NOT NULL REFERENCES evaluations(id),
-  lo_id integer NOT NULL REFERENCES learning_objectives(id),
   text text NOT NULL,
   num INTEGER,
   type text NOT NULL,

@@ -119,6 +119,24 @@ bun run create-migration <migration-name>
 bun run migrate
 ```
 
+### Testing
+The project includes comprehensive unit tests for critical functionality:
+
+- **Database Layer Tests**: Test database operations and schema changes
+- **tRPC Router Tests**: Test API endpoints and business logic
+- **Background Worker Tests**: Test job queue processing and flashcard generation
+- **Test Database**: Isolated test database with helper functions for creating test data
+
+Key test files:
+- [`tests/unit/trpc/flashcard-jobs.test.ts`](tests/unit/trpc/flashcard-jobs.test.ts): Tests flashcard generation logic and job queuing
+- [`tests/unit/workers/llmQueueWorker.test.ts`](tests/unit/workers/llmQueueWorker.test.ts): Tests background job processing
+- [`tests/db/helpers.ts`](tests/db/helpers.ts): Utility functions for creating test data
+
+Run tests with:
+```bash
+bun run test:run
+```
+
 ## Deployment
 
 ### Hosting
@@ -235,28 +253,33 @@ The application uses **pg-boss** (PostgreSQL-based job queue) for asynchronous L
 - **Job Management**: [`src/workers/pgBoss.ts`](src/workers/pgBoss.ts)
 - **Concurrency**: 5 parallel workers processing jobs
 
-#### Lesson Generation Jobs
-Background jobs are created at two key points in the user journey:
+#### Job Types
+The system now supports two types of background jobs:
 
-1. **Chapter Assessment Completion** ([`generateChapterAssessment.ts`](src/lib/openai/generateChapterAssessment.ts:104-119)):
-   - When students complete chapter assessments, jobs are queued for all learning objectives that require study
-   - Jobs are created with `query: "lessons"` and include `loId`, `userId`, and `timestamp`
+1. **Lesson Generation Jobs** (`query: "lessons"`):
+   - Created when students complete chapter assessments for learning objectives that require study
+   - Created after students answer lesson questions to generate fresh content for potential re-study
+   - Include `loId`, `userId`, and `timestamp`
 
-2. **Question Answering Completion** ([`los.ts`](src/trpc/los.ts:335-354)):
-   - After students answer lesson questions, a new evaluation is created for the same learning objective
-   - A background job is queued to generate fresh lesson content for potential re-study
-   - Ensures students can revisit topics with newly generated content
+2. **Flashcard Generation Jobs** (`query: "flashcards"`):
+   - **NEW**: Automatically triggered when all learning objectives in a chapter are completed with scores ≥ 90%
+   - Generate personalized flashcards based on user's wrong answers and performance patterns
+   - Include `chapterId`, `titleId`, `userId`, and `timestamp`
+   - Replace existing flashcards for the user in that chapter to ensure fresh, relevant content
 
 #### Job Processing Flow
-1. **Job Creation**: Jobs are added to the `llm-queue` with learning objective and user context
-2. **Worker Processing**: Background workers call [`generateQuestions()`](src/lib/openai/getQuestion.ts:63) to create lessons and questions
-3. **Content Generation**: LLM generates personalized lesson content, multiple choice questions, and stores them in evaluations/questions tables
+1. **Job Creation**: Jobs are added to the `llm-queue` with appropriate context (learning objective or chapter)
+2. **Worker Processing**: Background workers route jobs based on query type:
+   - `lessons`: Call [`generateQuestions()`](src/lib/openai/getQuestion.ts:63) to create lessons and questions
+   - `flashcards`: Call [`generateFlashcardsForUser()`](src/trpc/chapters.ts:10) to create personalized flashcards
+3. **Content Generation**: LLM generates personalized content and stores it in appropriate database tables
 4. **Job Completion**: Workers mark jobs as completed, making content available for immediate access
 
 #### Job Coordination
 - **Active Job Waiting**: When students access lessons, the system checks for active background jobs and waits up to 30 seconds for completion
 - **Job Cancellation**: Inactive or stale jobs are cancelled to prevent conflicts
-- **Fallback Generation**: If background jobs fail or timeout, lessons are generated synchronously to ensure availability
+- **Fallback Generation**: If background jobs fail or timeout, content is generated synchronously to ensure availability
+- **Timestamp Validation**: Flashcard jobs validate timestamps to prevent generating outdated content when newer evaluations exist
 
 ### Data Consistency and Views
 The system maintains data consistency through:

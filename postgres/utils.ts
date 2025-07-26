@@ -2,6 +2,7 @@
 import Bugsnag from "@bugsnag/js";
 
 export function log(message: string, ...params: unknown[]) {
+	if (process.env.NODE_ENV === "test") return;
 	console.log(`[${new Date().toISOString()}] ${message}`, ...params);
 }
 

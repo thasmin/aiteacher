@@ -2,6 +2,7 @@ import z from "zod";
 import { log, logError } from "../../postgres/utils";
 import db from "../lib/db/db";
 import { generateQuestions } from "../lib/openai/getQuestion";
+import { generateFlashcardsForUser } from "../trpc/chapters";
 import { getBoss } from "./pgBoss";
 
 async function queryLessons(job: unknown) {
@@ -37,17 +38,55 @@ async function queryLessons(job: unknown) {
 	log("retrieved questions for loId", loId, "userId", userId);
 }
 
-async function handleJob(job: unknown): Promise<unknown> {
+export async function queryFlashcards(job: unknown) {
+	const jobData = z
+		.object({
+			data: z.object({
+				chapterId: z.number(),
+				titleId: z.number(),
+				userId: z.string(),
+				timestamp: z.number(),
+			}),
+		})
+		.parse(job);
+	const { chapterId, titleId, userId, timestamp } = jobData.data;
+
+	const newerEvals = await db
+		.selectFrom("evaluations as e")
+		.innerJoin("learningObjectives as lo", "e.loId", "lo.id")
+		.where("lo.chapterId", "=", chapterId)
+		.where("e.userId", "=", userId)
+		.where("e.gradedAt", ">", new Date(timestamp))
+		.select("e.id")
+		.execute();
+	if (newerEvals.length > 0) {
+		log(
+			"Skipping flashcard generation for chapterId",
+			chapterId,
+			"userId",
+			userId,
+			"due to newer evaluations",
+		);
+		return;
+	}
+
+	log("Generating flashcards for chapterId", chapterId, "userId", userId);
+	await generateFlashcardsForUser(titleId, chapterId, userId);
+	log("Generated flashcards for chapterId", chapterId, "userId", userId);
+}
+
+export async function handleJob(job: unknown): Promise<unknown> {
 	try {
 		const queryData = z
-			.object({ data: z.object({ query: z.enum(["lessons"]) }) })
+			.object({ data: z.object({ query: z.enum(["lessons", "flashcards"]) }) })
 			.parse(job);
 		const query = queryData.data.query;
 		if (query === "lessons") return await queryLessons(job);
+		if (query === "flashcards") return await queryFlashcards(job);
 		logError("Unknown query type:", query);
 		throw new Error(`Unknown query type: ${query}`);
 	} catch (error) {
-		logError("Error with lessons query:", error);
+		logError("Error with job query:", error);
 		throw error;
 	}
 }
@@ -78,10 +117,12 @@ async function startWorker() {
 	while (true) await new Promise((resolve) => setTimeout(resolve, 10000));
 }
 
-try {
-	await startWorker();
-	process.exit(0);
-} catch (error) {
-	logError("Fatal error:", error);
-	process.exit(1);
+if (import.meta.main) {
+	try {
+		await startWorker();
+		process.exit(0);
+	} catch (error) {
+		logError("Fatal error:", error);
+		process.exit(1);
+	}
 }
