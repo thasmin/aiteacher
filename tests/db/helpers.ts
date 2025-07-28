@@ -1,6 +1,9 @@
 import { sql } from "kysely";
 import { testDb } from "./test-db";
 
+const getUniqueId = () =>
+	`${Date.now()}-${Math.random().toString(36).substring(2, 11)}-${process.hrtime.bigint()}`;
+
 export async function createTestUser(
 	overrides: Partial<{
 		id: string;
@@ -11,7 +14,7 @@ export async function createTestUser(
 	}> = {},
 ) {
 	const now = new Date();
-	const uniqueId = `${Date.now()}-${Math.random().toString(36).substr(2, 9)}-${process.hrtime.bigint()}`;
+	const uniqueId = getUniqueId();
 	const defaultUser = {
 		id: `test-user-${uniqueId}`,
 		email: `test-${uniqueId}@example.com`,
@@ -54,7 +57,7 @@ export async function createTestTitle(
 		tags: string[];
 	}> = {},
 ) {
-	const uniqueId = `${Date.now()}-${Math.random().toString(36).substr(2, 9)}-${process.hrtime.bigint()}`;
+	const uniqueId = getUniqueId();
 	const defaultTitle = {
 		name: `Test Title ${uniqueId}`,
 		slug: `test-title-${uniqueId}`,
@@ -85,7 +88,7 @@ export async function createTestChapter(
 		question: string;
 	}> = {},
 ) {
-	const uniqueId = `${Date.now()}-${Math.random().toString(36).substr(2, 9)}-${process.hrtime.bigint()}`;
+	const uniqueId = getUniqueId();
 	const defaultChapter = {
 		titleId,
 		name: `Test Chapter ${uniqueId}`,
@@ -116,7 +119,7 @@ export async function createTestLearningObjective(
 		initialLesson: string;
 	}> = {},
 ) {
-	const uniqueId = `${Date.now()}-${Math.random().toString(36).substr(2, 9)}-${process.hrtime.bigint()}`;
+	const uniqueId = getUniqueId();
 	const defaultLO = {
 		chapterId,
 		name: `Test LO ${uniqueId}`,
@@ -174,31 +177,33 @@ export async function createTestQuestion(
 		num: number;
 	}> = {},
 ) {
-	const uniqueId = `${Date.now()}-${Math.random().toString(36).substr(2, 9)}-${process.hrtime.bigint()}`;
-	const defaultQuestion = {
+	const uniqueId = getUniqueId();
+	const questionType = overrides.type || "multiple_choice";
+	const question = {
 		evalId,
-		text: `Test question ${uniqueId}`,
-		type: "multiple_choice" as const,
-		options: ["A", "B", "C", "D"],
-		correctOption: 0,
-		num: 1,
-		...overrides,
+		text: overrides.text || `Test question ${uniqueId}`,
+		type: questionType,
+		options:
+			questionType === "multiple_choice"
+				? overrides.options || ["A", "B", "C", "D"]
+				: null,
+		correctOption:
+			questionType === "multiple_choice" ? overrides.correctOption || 0 : null,
+		num: overrides.num || 1,
 	};
-
 	const result = await sql`
 		INSERT INTO questions (eval_id, text, type, options, correct_option, num)
-		VALUES (${defaultQuestion.evalId}, ${defaultQuestion.text}, ${defaultQuestion.type}, ${JSON.stringify(defaultQuestion.options)}::jsonb, ${defaultQuestion.correctOption}, ${defaultQuestion.num})
+		VALUES (${question.evalId}, ${question.text}, ${question.type}, ${question.options ? JSON.stringify(question.options) : null}::jsonb, ${question.correctOption}, ${question.num})
 		RETURNING *
 	`.execute(testDb);
-
 	return result.rows[0] as {
 		id: number;
 		evalId: number;
 		text: string;
 		num: number;
-		type: "multiple_choice";
-		options: string[];
-		correctOption: number;
+		type: "multiple_choice" | "short_answer";
+		options: string[] | null;
+		correctOption: number | null;
 	};
 }
 
@@ -211,7 +216,7 @@ export async function createTestFlashcard(
 		justification: string;
 	}> = {},
 ) {
-	const uniqueId = `${Date.now()}-${Math.random().toString(36).substr(2, 9)}-${process.hrtime.bigint()}`;
+	const uniqueId = getUniqueId();
 	const defaultFlashcard = {
 		chapterId,
 		userId: userId || null,
@@ -243,7 +248,7 @@ export async function createTestSession(
 ) {
 	const userId =
 		typeof userOrUserId === "string" ? userOrUserId : userOrUserId.id;
-	const uniqueId = `${Date.now()}-${Math.random().toString(36).substr(2, 9)}-${process.hrtime.bigint()}`;
+	const uniqueId = getUniqueId();
 	const now = new Date();
 	const defaultSession = {
 		id: `test-session-${uniqueId}`,
@@ -275,4 +280,77 @@ export async function createTestSession(
 		user_id: string;
 		title_id: number | null;
 	};
+}
+
+export async function createTestAnswer(
+	questionId: number,
+	userId: string,
+	overrides: Partial<{
+		answerText: string;
+		score: number | null;
+		feedback: string | null;
+	}> = {},
+) {
+	const uniqueId = getUniqueId();
+	const defaultAnswer = {
+		questionId,
+		userId,
+		answerText: overrides.answerText || `Test answer ${uniqueId}`,
+		score: overrides.score !== undefined ? overrides.score : 85,
+		feedback:
+			overrides.feedback !== undefined ? overrides.feedback : "Good answer!",
+	};
+
+	const result = await testDb
+		.insertInto("answers")
+		.values(defaultAnswer)
+		.returningAll()
+		.executeTakeFirstOrThrow();
+
+	return result;
+}
+
+export async function createTestSubscription(
+	userId: string,
+	overrides: Partial<{
+		stripeSubscriptionId: string;
+		planType: string;
+		status: string;
+		currentPeriodStart: Date;
+		currentPeriodEnd: Date;
+		cancellationDate: Date | null;
+		paymentMethodId: string | null;
+	}> = {},
+) {
+	const uniqueId = getUniqueId();
+	const now = new Date();
+	const defaultSubscription = {
+		userId,
+		stripeSubscriptionId:
+			overrides.stripeSubscriptionId || `sub_test_${uniqueId}`,
+		planType: overrides.planType || "monthly",
+		status: overrides.status || "active",
+		currentPeriodStart: overrides.currentPeriodStart || now,
+		currentPeriodEnd:
+			overrides.currentPeriodEnd ||
+			new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000), // 30 days from now
+		cancellationDate:
+			overrides.cancellationDate !== undefined
+				? overrides.cancellationDate
+				: null,
+		paymentMethodId:
+			overrides.paymentMethodId !== undefined
+				? overrides.paymentMethodId
+				: `pm_test_${uniqueId}`,
+		createdAt: now,
+		updatedAt: now,
+	};
+
+	const result = await testDb
+		.insertInto("subscriptions")
+		.values(defaultSubscription)
+		.returningAll()
+		.executeTakeFirstOrThrow();
+
+	return result;
 }

@@ -4,6 +4,10 @@ This project is a comprehensive learning platform powered by LLMs that generates
 
 ## Software Stack
 
+### Coding Style
+- Comments should not say what code does. Code says what code does. Comments should be used sparingly and only to explain business logic when it is not obvious.
+- Blank lines should be used to group blocks of code that do different purposes. They should not be used to separate lines of code that are part of the same sequence. In tests, blank lines should separate the arrange, act, and assert stages.
+
 ### Runtime Environment
 - **Bun**: Fast JavaScript runtime, package manager, bundler, and test runner all in one
 
