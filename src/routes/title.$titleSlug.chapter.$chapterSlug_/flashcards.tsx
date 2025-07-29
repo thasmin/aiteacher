@@ -1,8 +1,8 @@
 import * as Popover from "@radix-ui/react-popover";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { AnimatePresence, motion } from "framer-motion";
 import { marked } from "marked";
+import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
 import Layout from "../../components/Layout";
 import { useTRPC } from "../../trpc/react";

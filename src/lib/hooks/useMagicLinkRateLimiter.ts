@@ -6,13 +6,13 @@ import { authClient } from "../authClient";
 const COOLDOWN_PERIOD_MS = 30 * 1000; // 1 minute cooldown between requests
 const LAST_SENT_TIME_KEY = "magic_link_last_sent_time";
 
-export enum RateLimitStatus {
+enum RateLimitStatus {
 	SUCCESS = "success",
 	COOLDOWN = "cooldown",
 	EMPTY_EMAIL = "empty_email",
 }
 
-export interface RateLimitResult {
+interface RateLimitResult {
 	status: RateLimitStatus;
 	message: string;
 }
@@ -41,7 +41,7 @@ const calculateCooldownRemaining = (): number => {
 	return Math.max(0, COOLDOWN_PERIOD_MS - elapsed);
 };
 
-export const useMagicLinkRateLimiter = () => {
+const useMagicLinkRateLimiter = () => {
 	const [cooldownRemaining, setCooldownRemaining] = useState<number>(0);
 
 	useEffect(() => {

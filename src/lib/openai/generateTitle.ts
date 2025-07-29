@@ -2,7 +2,7 @@ import { redirect } from "@tanstack/react-router";
 import { getSession } from "../auth";
 import { latitude } from "./common";
 
-export interface Title {
+interface Title {
 	title: string;
 	chapters: {
 		title: string;

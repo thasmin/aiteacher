@@ -1,0 +1,19 @@
+{
+	"entry": [
+		"src/dev-servers.ts",
+		"src/router.{ts,tsx}",
+		"src/routes/**/*.{ts,tsx}",
+		"src/workers/publishLessonQueueJobs.ts",
+		"postgres/run-migrations.ts",
+		"postgres/create-migration.ts"
+	],
+	"ignore": ["src/routeTree.gen.ts"],
+	"ignoreDependencies": [
+		"@biomejs/biome",
+		"@trpc/react-query",
+		"tailwindcss",
+		"@tailwindcss/typography",
+		"vite-react"
+	],
+	"project": ["**/*.{js,ts,tsx}"]
+}

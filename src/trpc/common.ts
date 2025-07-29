@@ -3,7 +3,7 @@ import { TRPCError } from "@trpc/server";
 import { auth } from "../lib/auth";
 import { publicProcedure } from "./init";
 
-export const toUser = (
+const toUser = (
 	session: NonNullable<Awaited<ReturnType<typeof auth.api.getSession>>>,
 ) => {
 	return {

@@ -1,16 +1,8 @@
-import { TRPCError } from "@trpc/server";
 import dayjs from "dayjs";
 import z from "zod";
-import { getSession } from "../lib/auth";
 import db from "../lib/db/db";
-import { createTRPCRouter, publicProcedure } from "./init";
-
-export const adminProcedure = publicProcedure.use(async ({ ctx, next }) => {
-	const session = await getSession();
-	if (!session || session.role !== "admin")
-		throw new TRPCError({ code: "UNAUTHORIZED" });
-	return next({ ctx: { ...ctx, session } });
-});
+import { adminProcedure } from "./common";
+import { createTRPCRouter } from "./init";
 
 interface ChapterWithLOs {
 	id: number;

@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
-import { AnimatePresence, motion } from "framer-motion";
 import { marked } from "marked";
+import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState } from "react";
 import z from "zod";
 import { notifyBugsnag } from "../../../postgres/utils";

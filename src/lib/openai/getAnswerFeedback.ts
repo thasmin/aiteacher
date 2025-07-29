@@ -2,7 +2,7 @@ import { getSession } from "../auth";
 import db from "../db/db";
 import { latitude } from "./common";
 
-export interface AnswerFeedback {
+interface AnswerFeedback {
 	answerId: number;
 	text: string;
 	score: number | null;

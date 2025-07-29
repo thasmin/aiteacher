@@ -4,7 +4,7 @@ import { notifyBugsnag } from "../../postgres/utils";
 import db from "../lib/db/db";
 import createEvaluation from "../lib/openai/createEvaluation";
 import getAnswerFeedback from "../lib/openai/getAnswerFeedback";
-import { generateQuestions } from "../lib/openai/getQuestion";
+import generateQuestions from "../lib/openai/getQuestion";
 import { getBoss } from "../workers/pgBoss";
 import { checkAllLearningObjectivesCompleted } from "./chapters";
 import { authedProcedure } from "./common";

@@ -104,7 +104,7 @@ export const syncUserSubscriptions = async (
 	}
 };
 
-export interface TitlePriceInfo {
+interface TitlePriceInfo {
 	id: number;
 	name: string;
 	price: number;

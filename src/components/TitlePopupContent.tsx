@@ -1,8 +1,8 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { Link } from "@tanstack/react-router";
 import clsx from "clsx";
-import { AnimatePresence, motion } from "framer-motion";
 import type { SqlBool } from "kysely";
+import { AnimatePresence, motion } from "motion/react";
 import type React from "react";
 import { useEffect, useRef, useState } from "react";
 import { ArrowIcon, CheckIcon, NoCheckIcon } from "../lib/icons";

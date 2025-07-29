@@ -168,7 +168,7 @@ interface LastActivity {
 	loId?: number;
 }
 
-export async function getProgress(slug: string, userId: string) {
+async function getProgress(slug: string, userId: string) {
 	const { titleId, titleName } = await db
 		.selectFrom("titles")
 		.where("slug", "=", slug)

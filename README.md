@@ -31,6 +31,7 @@ This project is a comprehensive learning platform powered by LLMs that generates
 - **TypeScript**: Strongly typed programming language that builds on JavaScript
 - **Vite**: Next-generation frontend tooling for faster development
 - **Biome**: Fast linter and formatter for JavaScript and TypeScript
+- **Knip**: Tool for finding unused files, dependencies, and exports to keep the codebase clean
 
 ## Database Stack
 
@@ -121,6 +122,12 @@ bun run dev
 ```bash
 bun run create-migration <migration-name>
 bun run migrate
+```
+
+### Code Quality
+```bash
+# Find unused files, dependencies, and exports
+bunx knip
 ```
 
 ### Testing

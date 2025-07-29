@@ -1,9 +1,8 @@
 import { sql } from "kysely";
-import { getSession } from "../auth";
 import db from "../db/db";
 import { latitude } from "./common";
 
-export interface Question {
+interface Question {
 	id: number;
 	text: string;
 	type: "short_answer" | "multiple_choice";
@@ -22,45 +21,7 @@ interface LLMResponse {
 	}[];
 }
 
-export default async function getQuestions(loId: number): Promise<Question[]> {
-	const session = await getSession();
-	if (!session) throw new Error("error getting questions: no session found");
-
-	// The student needs to answer the question before getting a new one
-	const dbQuestions = await db
-		.selectFrom("questions as q")
-		.leftJoin("answers as a", "q.id", "a.questionId")
-		.innerJoin("evaluations as e", "q.evalId", "e.id")
-		.innerJoin("learningObjectives as lo", "e.loId", "lo.id")
-		.where("lo.id", "=", loId)
-		.where("a.score", "is", null)
-		.select([
-			"e.id as evalId",
-			"q.id as questionId",
-			"q.text as questionText",
-			"q.type as questionType",
-			"q.options",
-			"q.correctOption",
-			"a.score",
-			"a.feedback",
-		])
-		.execute();
-	if (dbQuestions.length > 0)
-		return dbQuestions
-			.filter((q) => q.score === null)
-			.map((q) => ({
-				id: q.questionId,
-				text: q.questionText,
-				type: q.questionType,
-				options:
-					q.questionType === "multiple_choice" ? (q.options as string[]) : null,
-				correctOption:
-					q.questionType === "multiple_choice" ? q.correctOption : null,
-			}));
-	return generateQuestions(loId, session.userId);
-}
-
-export async function generateQuestions(
+export default async function generateQuestions(
 	loId: number,
 	userId: string,
 ): Promise<Question[]> {

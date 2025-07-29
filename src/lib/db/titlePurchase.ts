@@ -1,7 +1,7 @@
 import { notifyBugsnag } from "../../../postgres/utils";
 import db from "./db";
 
-export interface TitlePurchaseData {
+interface TitlePurchaseData {
 	userId: string;
 	titleId: number;
 	stripeCheckoutSessionId?: string;
@@ -11,7 +11,7 @@ export interface TitlePurchaseData {
 	status: "pending" | "complete" | "failed" | "refunded";
 }
 
-export interface TitlePurchase {
+interface TitlePurchase {
 	id: number;
 	userId: string;
 	titleId: number;
@@ -74,6 +74,8 @@ export const saveTitlePurchase = async (
 	}
 };
 
+/*
+// commenting out until stripe functionality is finalized
 export const getUserTitlePurchases = async (
 	userId: string,
 ): Promise<TitlePurchase[]> => {
@@ -100,6 +102,7 @@ export const getUserTitlePurchases = async (
 		throw error;
 	}
 };
+*/
 
 export const getUserTitlePurchase = async (
 	userId: string,
@@ -152,6 +155,8 @@ export const hasUserPurchasedTitle = async (
 	}
 };
 
+/*
+// commenting out until stripe functionality is finalized
 export const updateTitlePurchaseStatus = async (
 	checkoutSessionId: string,
 	status: "complete" | "failed" | "refunded",
@@ -175,3 +180,4 @@ export const updateTitlePurchaseStatus = async (
 		throw error;
 	}
 };
+*/

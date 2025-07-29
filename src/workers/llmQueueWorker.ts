@@ -1,7 +1,7 @@
 import z from "zod";
 import { log, logError } from "../../postgres/utils";
 import db from "../lib/db/db";
-import { generateQuestions } from "../lib/openai/getQuestion";
+import generateQuestions from "../lib/openai/getQuestion";
 import { generateFlashcardsForUser } from "../trpc/chapters";
 import { getBoss } from "./pgBoss";
 

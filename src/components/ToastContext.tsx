@@ -2,9 +2,9 @@ import * as RadixToast from "@radix-ui/react-toast";
 import type React from "react";
 import { createContext, useContext, useRef, useState } from "react";
 
-export type ToastType = "default" | "success" | "error";
+type ToastType = "default" | "success" | "error";
 
-export type ToastContextType = {
+type ToastContextType = {
 	show: (
 		message: string,
 		options?: { type?: ToastType; duration?: number },
