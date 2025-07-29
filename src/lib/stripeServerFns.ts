@@ -143,6 +143,6 @@ export const isSubscribed = createServerFn({ method: "GET" }).handler(
 	async () => {
 		const session = await getSession();
 		if (!session) return false;
-		return isUserSubscribed(session.userId).then((u) => u.isSubscribed);
+		return isUserSubscribed(session.id).then((u) => u.isSubscribed);
 	},
 );

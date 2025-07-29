@@ -21,7 +21,7 @@ describe("Database - Subscription", () => {
 			const user = await createTestUser();
 			const subscriptionData: SubscriptionData = {
 				userId: user.id,
-				stripeSubscriptionId: "sub_test_new",
+				stripeSubscriptionId: `${user.id}sub_test_new`,
 				planType: "monthly",
 				status: "active",
 				currentPeriodStart: new Date("2024-01-01"),
@@ -37,7 +37,7 @@ describe("Database - Subscription", () => {
 			const savedSubscription = await getUserSubscription(user.id);
 			expect(savedSubscription).toMatchObject({
 				userId: user.id,
-				stripeSubscriptionId: "sub_test_new",
+				stripeSubscriptionId: `${user.id}sub_test_new`,
 				planType: "monthly",
 				status: "active",
 				paymentMethodId: "pm_test_123",
@@ -47,13 +47,13 @@ describe("Database - Subscription", () => {
 		it("should update existing subscription when stripe subscription ID already exists", async () => {
 			const user = await createTestUser();
 			const existingSubscription = await createTestSubscription(user.id, {
-				stripeSubscriptionId: "sub_test_existing",
+				stripeSubscriptionId: `${user.id}sub_test_existing`,
 				planType: "monthly",
 				status: "active",
 			});
 			const updatedData: SubscriptionData = {
 				userId: user.id,
-				stripeSubscriptionId: "sub_test_existing",
+				stripeSubscriptionId: `${user.id}sub_test_existing`,
 				planType: "yearly",
 				status: "past_due",
 				currentPeriodStart: new Date("2024-02-01"),
@@ -69,7 +69,7 @@ describe("Database - Subscription", () => {
 			expect(updatedSubscription).toMatchObject({
 				id: existingSubscription.id,
 				userId: user.id,
-				stripeSubscriptionId: "sub_test_existing",
+				stripeSubscriptionId: `${user.id}sub_test_existing`,
 				planType: "yearly",
 				status: "past_due",
 				paymentMethodId: "pm_test_updated",
@@ -80,7 +80,7 @@ describe("Database - Subscription", () => {
 			const user = await createTestUser();
 			const subscriptionData: SubscriptionData = {
 				userId: user.id,
-				stripeSubscriptionId: "sub_test_null_fields",
+				stripeSubscriptionId: `${user.id}sub_test_null_fields`,
 				planType: "monthly",
 				status: "active",
 				currentPeriodStart: new Date("2024-01-01"),
@@ -95,7 +95,7 @@ describe("Database - Subscription", () => {
 			const savedSubscription = await getUserSubscription(user.id);
 			expect(savedSubscription).toMatchObject({
 				userId: user.id,
-				stripeSubscriptionId: "sub_test_null_fields",
+				stripeSubscriptionId: `${user.id}sub_test_null_fields`,
 				cancellationDate: null,
 				paymentMethodId: null,
 			});
@@ -105,7 +105,7 @@ describe("Database - Subscription", () => {
 			const user = await createTestUser();
 			const subscriptionData: SubscriptionData = {
 				userId: user.id,
-				stripeSubscriptionId: "sub_test_undefined_fields",
+				stripeSubscriptionId: `${user.id}sub_test_undefined_fields`,
 				planType: "monthly",
 				status: "active",
 				currentPeriodStart: new Date("2024-01-01"),
@@ -118,7 +118,7 @@ describe("Database - Subscription", () => {
 			const savedSubscription = await getUserSubscription(user.id);
 			expect(savedSubscription).toMatchObject({
 				userId: user.id,
-				stripeSubscriptionId: "sub_test_undefined_fields",
+				stripeSubscriptionId: `${user.id}sub_test_undefined_fields`,
 				cancellationDate: null,
 				paymentMethodId: null,
 			});
@@ -153,7 +153,7 @@ describe("Database - Subscription", () => {
 			const beforeSave = new Date();
 			const subscriptionData: SubscriptionData = {
 				userId: user.id,
-				stripeSubscriptionId: "sub_test_timestamp",
+				stripeSubscriptionId: `${user.id}sub_test_timestamp`,
 				planType: "monthly",
 				status: "active",
 				currentPeriodStart: new Date("2024-01-01"),
@@ -176,13 +176,13 @@ describe("Database - Subscription", () => {
 		it("should set updatedAt timestamp when updating existing subscription", async () => {
 			const user = await createTestUser();
 			const existingSubscription = await createTestSubscription(user.id, {
-				stripeSubscriptionId: "sub_test_update_timestamp",
+				stripeSubscriptionId: `${user.id}sub_test_update_timestamp`,
 			});
 			await new Promise((resolve) => setTimeout(resolve, 10));
 			const beforeUpdate = new Date();
 			const updatedData: SubscriptionData = {
 				userId: user.id,
-				stripeSubscriptionId: "sub_test_update_timestamp",
+				stripeSubscriptionId: `${user.id}sub_test_update_timestamp`,
 				planType: "yearly",
 				status: "active",
 				currentPeriodStart: new Date("2024-01-01"),
@@ -210,7 +210,7 @@ describe("Database - Subscription", () => {
 		it("should return user subscription when it exists", async () => {
 			const user = await createTestUser();
 			const subscription = await createTestSubscription(user.id, {
-				stripeSubscriptionId: "sub_test_get",
+				stripeSubscriptionId: `${user.id}sub_test_get`,
 				planType: "yearly",
 				status: "active",
 				paymentMethodId: "pm_test_get",
@@ -222,7 +222,7 @@ describe("Database - Subscription", () => {
 			expect(result).toMatchObject({
 				id: subscription.id,
 				userId: user.id,
-				stripeSubscriptionId: "sub_test_get",
+				stripeSubscriptionId: `${user.id}sub_test_get`,
 				planType: "yearly",
 				status: "active",
 				paymentMethodId: "pm_test_get",
@@ -240,12 +240,12 @@ describe("Database - Subscription", () => {
 		it("should return most recent subscription when user has multiple", async () => {
 			const user = await createTestUser();
 			await createTestSubscription(user.id, {
-				stripeSubscriptionId: "sub_test_old",
+				stripeSubscriptionId: `${user.id}sub_test_old`,
 				planType: "monthly",
 			});
 			await new Promise((resolve) => setTimeout(resolve, 10));
 			const recentSubscription = await createTestSubscription(user.id, {
-				stripeSubscriptionId: "sub_test_recent",
+				stripeSubscriptionId: `${user.id}sub_test_recent`,
 				planType: "yearly",
 			});
 
@@ -253,7 +253,7 @@ describe("Database - Subscription", () => {
 
 			expect(result).toBeDefined();
 			expect(result?.id).toBe(recentSubscription.id);
-			expect(result?.stripeSubscriptionId).toBe("sub_test_recent");
+			expect(result?.stripeSubscriptionId).toBe(`${user.id}sub_test_recent`);
 			expect(result?.planType).toBe("yearly");
 		});
 

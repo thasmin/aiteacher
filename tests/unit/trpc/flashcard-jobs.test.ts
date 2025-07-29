@@ -87,7 +87,7 @@ describe("Flashcard Job Generation", () => {
 			await caller.answerQuestions([
 				{
 					questionId: question.id,
-					answer: question.correctOption.toString(),
+					answer: question.correctOption?.toString() ?? "0",
 				},
 			]);
 
@@ -134,7 +134,7 @@ describe("Flashcard Job Generation", () => {
 			await caller.answerQuestions([
 				{
 					questionId: question.id,
-					answer: question.correctOption.toString(),
+					answer: question.correctOption?.toString() ?? "0",
 				},
 			]);
 			const { getBoss } = await import("../../../src/workers/pgBoss");
@@ -194,7 +194,7 @@ describe("Flashcard Job Generation", () => {
 			await caller.answerQuestions([
 				{
 					questionId: question.id,
-					answer: question.correctOption.toString(),
+					answer: question.correctOption?.toString() ?? "0",
 				},
 			]);
 
@@ -241,7 +241,7 @@ describe("Flashcard Job Generation", () => {
 			await caller.answerQuestions([
 				{
 					questionId: question.id,
-					answer: question.correctOption.toString(),
+					answer: question.correctOption?.toString() ?? "0",
 				},
 			]);
 
