@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { createFileRoute, redirect } from "@tanstack/react-router";
+import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
 import { createServerFn, useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import z from "zod";
@@ -13,13 +13,15 @@ const saveTitle = createServerFn({
 })
 	.validator(
 		z.object({
-			ord: z.number(),
 			slug: z.string(),
+			name: z.string().min(1, "Name is required"),
+			newSlug: z.string().min(1, "Slug is required"),
+			ord: z.number(),
 			color: z.string(),
 			tags: z.array(z.string()),
 		}),
 	)
-	.handler(async ({ data: { slug, ord, color, tags } }) => {
+	.handler(async ({ data: { slug, name, newSlug, ord, color, tags } }) => {
 		const title = await db
 			.selectFrom("titles")
 			.where("slug", "=", slug)
@@ -28,10 +30,14 @@ const saveTitle = createServerFn({
 		if (!title) return { success: false as const, message: "Title not found" };
 		await db
 			.updateTable("titles")
-			.set({ ord, color, tags })
+			.set({ name, slug: newSlug, ord, color, tags })
 			.where("slug", "=", slug)
 			.execute();
-		return { success: true as const, message: "Title updated successfully" };
+		return {
+			success: true as const,
+			message: "Title updated successfully",
+			newSlug,
+		};
 	});
 
 const generateSqlScript = createServerFn({ method: "GET" })
@@ -112,6 +118,7 @@ export const Route = createFileRoute("/admin/title/$slug/edit")({
 
 function RouteComponent() {
 	const params = Route.useParams();
+	const router = useRouter();
 	const trpc = useTRPC();
 	const titleData = useQuery(
 		trpc.titles.bySlug.queryOptions({ slug: params.slug }),
@@ -137,6 +144,13 @@ function RouteComponent() {
 		mutationFn: saveTitle,
 		onSuccess: (data) => {
 			toast.show(data.message, { type: data.success ? "success" : "error" });
+			if (data.success && params.slug !== data.newSlug) {
+				router.navigate({
+					to: "/admin/title/$slug/edit",
+					params: { slug: data.newSlug },
+					replace: true,
+				});
+			}
 		},
 	});
 	const handleEditSubmit = (e: React.FormEvent<HTMLFormElement>) => {
@@ -144,6 +158,8 @@ function RouteComponent() {
 		const formData = Object.fromEntries(new FormData(e.currentTarget));
 		const validated = z
 			.object({
+				name: z.string().min(1, "Name is required"),
+				newSlug: z.string().min(1, "Slug is required"),
 				ord: z
 					.string()
 					.regex(/^\d+$/)
@@ -188,6 +204,28 @@ function RouteComponent() {
 			<form onSubmit={handleEditSubmit}>
 				<table>
 					<tbody>
+						<tr>
+							<th className="p-2 text-left">Name</th>
+							<td className="p-2">
+								<input
+									type="text"
+									name="name"
+									defaultValue={title?.name}
+									className="w-sm border p-1 rounded bg-white"
+								/>
+							</td>
+						</tr>
+						<tr>
+							<th className="p-2 text-left">Slug</th>
+							<td className="p-2">
+								<input
+									type="text"
+									name="newSlug"
+									defaultValue={params.slug}
+									className="w-sm border p-1 rounded bg-white"
+								/>
+							</td>
+						</tr>
 						<tr>
 							<th className="p-2 text-left">Number</th>
 							<td className="p-2">
