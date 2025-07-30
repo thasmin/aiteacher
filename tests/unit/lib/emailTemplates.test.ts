@@ -13,9 +13,9 @@ describe("Email Templates", () => {
 			const result = generateMagicLinkEmail(testUrl);
 
 			expect(result).toContain("<!DOCTYPE html>");
-			expect(result).toContain("<title>Matter Sign-in</title>");
+			expect(result).toContain("<title>Knowledge Gap Guide Sign-in</title>");
 			expect(result).toContain(`href="${testUrl}"`);
-			expect(result).toContain("Sign in to Matter");
+			expect(result).toContain("Sign in to Knowledge Gap Guide");
 			expect(result).toContain("This link will expire in 15 minutes");
 		});
 
@@ -24,7 +24,7 @@ describe("Email Templates", () => {
 			const currentYear = new Date().getFullYear();
 			const result = generateMagicLinkEmail(testUrl);
 
-			expect(result).toContain(`© ${currentYear} Matter. All rights reserved.`);
+			expect(result).toContain(`© ${currentYear} Axelby. All rights reserved.`);
 		});
 
 		it("should include proper styling and structure", () => {
@@ -61,7 +61,9 @@ describe("Email Templates", () => {
 			const testUrl = "https://example.com/magic-link?token=abc123";
 			const result = generateMagicLinkEmailText(testUrl);
 
-			expect(result).toContain(`Click here to sign in to Matter: ${testUrl}`);
+			expect(result).toContain(
+				`Click here to sign in to Knowledge Gap Guide: ${testUrl}`,
+			);
 			expect(result).toContain("This link will expire in 15 minutes");
 			expect(result).toContain("please ignore this email");
 		});
@@ -71,7 +73,7 @@ describe("Email Templates", () => {
 			const currentYear = new Date().getFullYear();
 			const result = generateMagicLinkEmailText(testUrl);
 
-			expect(result).toContain(`© ${currentYear} Matter. All rights reserved.`);
+			expect(result).toContain(`© ${currentYear} Axelby. All rights reserved.`);
 		});
 
 		it("should include automated message disclaimer", () => {
@@ -98,7 +100,9 @@ describe("Email Templates", () => {
 			const result = generateOtpEmail(testOtp);
 
 			expect(result).toContain("<!DOCTYPE html>");
-			expect(result).toContain("<title>Matter Sign-in Code</title>");
+			expect(result).toContain(
+				"<title>Knowledge Gap Guide Sign-in Code</title>",
+			);
 			expect(result).toContain(`<div class="otp-code">${testOtp}</div>`);
 			expect(result).toContain("verification code");
 		});
@@ -108,7 +112,7 @@ describe("Email Templates", () => {
 			const currentYear = new Date().getFullYear();
 			const result = generateOtpEmail(testOtp);
 
-			expect(result).toContain(`© ${currentYear} Matter. All rights reserved.`);
+			expect(result).toContain(`© ${currentYear} Axelby. All rights reserved.`);
 		});
 
 		it("should include proper styling for OTP code", () => {
@@ -162,7 +166,9 @@ describe("Email Templates", () => {
 			const testOtp = "123456";
 			const result = generateOtpEmailText(testOtp);
 
-			expect(result).toContain(`Your Matter verification code is: ${testOtp}`);
+			expect(result).toContain(
+				`Your Knowledge Gap Guide verification code is: ${testOtp}`,
+			);
 			expect(result).toContain("Enter this code on the sign-in page");
 			expect(result).toContain("complete your authentication");
 		});
@@ -172,7 +178,7 @@ describe("Email Templates", () => {
 			const currentYear = new Date().getFullYear();
 			const result = generateOtpEmailText(testOtp);
 
-			expect(result).toContain(`© ${currentYear} Matter. All rights reserved.`);
+			expect(result).toContain(`© ${currentYear} Axelby. All rights reserved.`);
 		});
 
 		it("should include security warnings", () => {
@@ -203,10 +209,10 @@ describe("Email Templates", () => {
 			const alphanumericResult = generateOtpEmailText(alphanumericOtp);
 
 			expect(numericResult).toContain(
-				`Your Matter verification code is: ${numericOtp}`,
+				`Your Knowledge Gap Guide verification code is: ${numericOtp}`,
 			);
 			expect(alphanumericResult).toContain(
-				`Your Matter verification code is: ${alphanumericOtp}`,
+				`Your Knowledge Gap Guide verification code is: ${alphanumericOtp}`,
 			);
 		});
 	});
@@ -222,7 +228,7 @@ describe("Email Templates", () => {
 			const otpHtml = generateOtpEmail(testOtp);
 			const otpText = generateOtpEmailText(testOtp);
 
-			const expectedYear = `© ${currentYear} Matter. All rights reserved.`;
+			const expectedYear = `© ${currentYear} Axelby. All rights reserved.`;
 
 			expect(magicLinkHtml).toContain(expectedYear);
 			expect(magicLinkText).toContain(expectedYear);

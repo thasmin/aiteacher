@@ -6,19 +6,19 @@ export const Route = createFileRoute("/privacy")({
 });
 
 function RouteComponent() {
-	const siteUrl = process.env.WEBSITE_URL || "https://matter.study";
+	const siteUrl = process.env.WEBSITE_URL || "https://knowledgegap.guide";
 	return (
 		<Layout>
-			<h1>Privacy Policy for Matter</h1>
+			<h1>Privacy Policy for Knowledge Gap Guide</h1>
 			<p>Last Updated: June 5, 2025</p>
 
 			<h2>1. Introduction</h2>
 			<p>
 				Axelby LLC (“we,” “us,” “our”), a Texas limited liability company,
-				operates Matter (the “Service”) at <a href={siteUrl}>{siteUrl}</a>. This
-				Privacy Policy explains how we collect, use, disclose, and protect
-				personal data when you access or use the Service in the United States
-				and Canada.
+				operates Knowledge Gap Guide (the “Service”) at{" "}
+				<a href={siteUrl}>{siteUrl}</a>. This Privacy Policy explains how we
+				collect, use, disclose, and protect personal data when you access or use
+				the Service in the United States and Canada.
 			</p>
 
 			<h2>2. Information We Collect</h2>

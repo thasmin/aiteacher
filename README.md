@@ -1,4 +1,4 @@
-# AI Teacher - LLM Coding Assistant
+# Knowledge Gap Guide - LLM Coding Assistant
 
 This project is a comprehensive learning platform powered by LLMs that generates custom content for each user. It uses modern web technologies and integrates with various services to provide a seamless learning experience.
 

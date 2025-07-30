@@ -6,17 +6,17 @@ export const Route = createFileRoute("/tos")({
 });
 
 function RouteComponent() {
-	const siteUrl = process.env.WEBSITE_URL || "https://matter.study";
+	const siteUrl = process.env.WEBSITE_URL || "https://knowledgegap.guide";
 	return (
 		<Layout>
-			<h1>Terms of Service for Matter</h1>
+			<h1>Terms of Service for Knowledge Gap Guide</h1>
 			<p>Effective Date: June 5, 2025</p>
 
 			<h2>1. Acceptance of Terms</h2>
 			<p>
-				By accessing or using Matter (“Service”) provided by Axelby LLC, you
-				agree to these Terms of Service (“Terms”). If you do not agree, do not
-				use the Service.
+				By accessing or using Knowledge Gap Guide (“Service”) provided by Axelby
+				LLC, you agree to these Terms of Service (“Terms”). If you do not agree,
+				do not use the Service.
 			</p>
 
 			<h2>2. Changes to Terms</h2>

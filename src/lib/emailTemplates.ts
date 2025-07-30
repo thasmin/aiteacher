@@ -5,7 +5,7 @@ export function generateMagicLinkEmail(url: string): string {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Matter Sign-in</title>
+  <title>Knowledge Gap Guide Sign-in</title>
   <style>
     body {
       font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
@@ -72,17 +72,17 @@ export function generateMagicLinkEmail(url: string): string {
 <body>
   <div class="email-container">
     <div class="header">
-      <h1>Matter</h1>
+      <h1>Knowledge Gap Guide</h1>
     </div>
     <div class="content">
       <p>Hello,</p>
-      <p>Thank you for using Matter! To sign in to your account, please click the button below:</p>
-      <a href="${url}" class="button">Sign in to Matter</a>
+      <p>Thank you for using Knowledge Gap Guide! To sign in to your account, please click the button below:</p>
+      <a href="${url}" class="button">Sign in to Knowledge Gap Guide</a>
       <p>This link will expire in 15 minutes. If you didn't request this sign-in link, please ignore this email.</p>
       <p>If the button doesn't work, you can copy and paste the following URL into your browser:</p>
     </div>
     <div class="footer">
-      <p>© ${new Date().getFullYear()} Matter. All rights reserved.</p>
+      <p>© ${new Date().getFullYear()} Axelby. All rights reserved.</p>
       <p>This is an automated message, please do not reply to this email.</p>
     </div>
   </div>
@@ -91,11 +91,11 @@ export function generateMagicLinkEmail(url: string): string {
 }
 
 export function generateMagicLinkEmailText(url: string): string {
-	return `Click here to sign in to Matter: ${url}.
+	return `Click here to sign in to Knowledge Gap Guide: ${url}.
 
 This link will expire in 15 minutes. If you didn't request this sign-in link, please ignore this email.
 
-© ${new Date().getFullYear()} Matter. All rights reserved.
+© ${new Date().getFullYear()} Axelby. All rights reserved.
 This is an automated message, please do not reply to this email.`;
 }
 
@@ -106,7 +106,7 @@ export function generateOtpEmail(otp: string): string {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Matter Sign-in Code</title>
+  <title>Knowledge Gap Guide Sign-in Code</title>
   <style>
     body {
       font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
@@ -184,11 +184,11 @@ export function generateOtpEmail(otp: string): string {
 <body>
   <div class="email-container">
     <div class="header">
-      <h1>Matter</h1>
+      <h1>Knowledge Gap Guide</h1>
     </div>
     <div class="content">
       <p>Hello,</p>
-      <p>Thank you for using Matter! Here's your verification code to sign in to your account:</p>
+      <p>Thank you for using Knowledge Gap Guide! Here's your verification code to sign in to your account:</p>
       <div class="otp-code">${otp}</div>
       <p>Enter this code on the sign-in page to complete your authentication.</p>
       <div class="warning">
@@ -197,7 +197,7 @@ export function generateOtpEmail(otp: string): string {
       <p>For your security, never share this code with anyone.</p>
     </div>
     <div class="footer">
-      <p>© ${new Date().getFullYear()} Matter. All rights reserved.</p>
+      <p>© ${new Date().getFullYear()} Axelby. All rights reserved.</p>
       <p>This is an automated message, please do not reply to this email.</p>
     </div>
   </div>
@@ -206,7 +206,7 @@ export function generateOtpEmail(otp: string): string {
 }
 
 export function generateOtpEmailText(otp: string): string {
-	return `Your Matter verification code is: ${otp}
+	return `Your Knowledge Gap Guide verification code is: ${otp}
 
 Enter this code on the sign-in page to complete your authentication.
 
@@ -214,6 +214,6 @@ This code will expire in 5 minutes. If you didn't request this code, please igno
 
 For your security, never share this code with anyone.
 
-© ${new Date().getFullYear()} Matter. All rights reserved.
+© ${new Date().getFullYear()} Axelby. All rights reserved.
 This is an automated message, please do not reply to this email.`;
 }

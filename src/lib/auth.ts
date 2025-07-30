@@ -36,7 +36,7 @@ const facebook =
 		: undefined;
 
 export const auth = betterAuth({
-	appName: "Matter",
+	appName: "Knowledge Gap Guide",
 	database: { type: "postgres", dialect },
 	session: {
 		modelName: "sessions",
@@ -208,9 +208,9 @@ export const auth = betterAuth({
 					return;
 				}
 				await transporter.sendMail({
-					from: '"Matter" <dan@axelby.com>',
+					from: '"Knowledge Gap Guide" <dan@axelby.com>',
 					to: email,
-					subject: "Your Matter Sign-in Link",
+					subject: "Your Knowledge Gap Guide Sign-in Link",
 					text: generateMagicLinkEmailText(url),
 					html: generateMagicLinkEmail(url),
 				});
@@ -250,9 +250,9 @@ export const auth = betterAuth({
 					return;
 				}
 				await transporter.sendMail({
-					from: '"Matter" <dan@axelby.com>',
+					from: '"Knowledge Gap Guide" <dan@axelby.com>',
 					to: email,
-					subject: "Your Matter Sign-in Code",
+					subject: "Your Knowledge Gap Guide Sign-in Code",
 					text: generateOtpEmailText(otp),
 					html: generateOtpEmail(otp),
 				});
