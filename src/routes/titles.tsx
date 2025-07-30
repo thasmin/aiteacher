@@ -90,7 +90,7 @@ function RouteComponent() {
 
 	return (
 		<Layout title="Available Courses" icons="titles">
-			<div className="w-dvw lg:w-4xl flex flex-wrap gap-12 mb-10">
+			<div className="flex flex-wrap gap-12 mb-10">
 				{titlesQuery.isLoading && (
 					<div className="w-full text-center text-gray-500">Loading...</div>
 				)}

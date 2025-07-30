@@ -1,5 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
-import { createFileRoute, redirect } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { createServerFn, useServerFn } from "@tanstack/react-start";
 import z from "zod";
 import Layout from "../../components/Layout";
@@ -135,6 +135,9 @@ function RouteComponent() {
 
 	return (
 		<Layout>
+			<Link to="/admin/titles" className="block text-blue-500 mb-4">
+				&larr; Back to Titles
+			</Link>
 			<div>
 				<h1 className="text-2xl mb-2">New Title</h1>
 				{generateTitleMutation.isPending && (

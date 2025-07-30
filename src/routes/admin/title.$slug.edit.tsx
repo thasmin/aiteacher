@@ -1,5 +1,10 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
+import {
+	createFileRoute,
+	Link,
+	redirect,
+	useRouter,
+} from "@tanstack/react-router";
 import { createServerFn, useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import z from "zod";
@@ -62,7 +67,7 @@ const generateSqlScript = createServerFn({ method: "GET" })
 		for (const chapter of chapters) {
 			sql.push(
 				`INSERT INTO chapters (title_id, num, name, slug, description, question)
-  SELECT id, '${chapter.num}', '${chapter.name}', '${chapter.slug}', '${chapter.description}', '${chapter.question}' FROM titles WHERE slug = '${slug}';`,
+  SELECT id, '${chapter.num}', '${chapter.name}', '${chapter.slug}', '${chapter.description.replaceAll("'", "''")}', '${chapter.question.replaceAll("'", "''")}' FROM titles WHERE slug = '${slug}';`,
 			);
 		}
 		const los = await db
@@ -78,7 +83,20 @@ const generateSqlScript = createServerFn({ method: "GET" })
 		for (const lo of los) {
 			sql.push(
 				`INSERT INTO learning_objectives (chapter_id, name, description, num)
-  SELECT c.id, '${lo.name}', '${lo.description}', '${lo.num}' FROM chapters c JOIN titles t ON c.title_id = t.id WHERE t.slug = '${slug}' AND c.slug = '${lo.chapterSlug}';`,
+  SELECT c.id, '${lo.name}', '${lo.description.replaceAll("'", "''")}', '${lo.num}' FROM chapters c JOIN titles t ON c.title_id = t.id WHERE t.slug = '${slug}' AND c.slug = '${lo.chapterSlug}';`,
+			);
+		}
+		const flashcards = await db
+			.selectFrom("flashcards as f")
+			.innerJoin("chapters as c", "c.id", "f.chapterId")
+			.where("c.titleId", "=", title.id)
+			.where("f.userId", "is", null)
+			.select(["f.front", "f.back", "c.slug as chapterSlug"])
+			.execute();
+		for (const flashcard of flashcards) {
+			sql.push(
+				`INSERT INTO flashcards (chapter_id, front, back)
+	SELECT c.id, '${flashcard.front.replaceAll("'", "''")}', '${flashcard.back.replaceAll("'", "''")}' FROM chapters c JOIN titles t ON c.title_id = t.id WHERE t.slug = '${slug}' AND c.slug = '${flashcard.chapterSlug}';`,
 			);
 		}
 		return { success: true as const, sql };
@@ -200,6 +218,9 @@ function RouteComponent() {
 
 	return (
 		<Layout>
+			<Link to="/admin/titles" className="block text-blue-500 mb-4">
+				&larr; Back to Titles
+			</Link>
 			<h1 className="text-2xl">Editing {title?.name}</h1>
 			<form onSubmit={handleEditSubmit}>
 				<table>
