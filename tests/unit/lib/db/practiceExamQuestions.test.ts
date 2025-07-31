@@ -1,5 +1,4 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import db from "../../../../src/lib/db/db";
 import {
 	createPracticeExamQuestion,
 	searchSimilarQuestions,
@@ -7,6 +6,7 @@ import {
 } from "../../../../src/lib/db/practiceExamQuestions";
 import { createTestTitle } from "../../../db/helpers";
 import { setupTestDatabase } from "../../../db/setup-test-db";
+import { testDb } from "../../../db/test-db";
 
 describe("Practice Exam Questions", () => {
 	beforeAll(async () => {
@@ -134,7 +134,7 @@ describe("Practice Exam Questions", () => {
 		await updateQuestionEmbedding(question.id, newQuestionText);
 
 		// Verify the embedding was updated
-		const updatedQuestion = await db
+		const updatedQuestion = await testDb
 			.selectFrom("practiceExamQuestions")
 			.selectAll()
 			.where("id", "=", question.id)

@@ -1,5 +1,7 @@
 import { sql } from "kysely";
+import { notifyBugsnag } from "../../../postgres/utils";
 import db from "../db/db";
+import { searchSimilarQuestions } from "../db/practiceExamQuestions";
 import { latitude } from "./common";
 
 interface Question {
@@ -9,8 +11,11 @@ interface Question {
 	options: string[] | null;
 }
 
-interface LLMResponse {
+interface LessonResponse {
 	lesson: string;
+}
+
+interface QuestionsResponse {
 	shortAnswerQuestion: {
 		text: string;
 	};
@@ -95,22 +100,82 @@ export default async function generateQuestions(
 		].join("\n");
 	}
 
-	const result = await latitude.prompts.run("get-questions", {
-		parameters: { titleName, chapterName, loName, loDescription, scoreMessage },
+	// First, get the title ID for finding similar practice questions
+	const titleInfo = await db
+		.selectFrom("learningObjectives as lo")
+		.innerJoin("chapters as c", "lo.chapterId", "c.id")
+		.innerJoin("titles as t", "c.titleId", "t.id")
+		.where("lo.id", "=", loId)
+		.select(["t.id as titleId"])
+		.executeTakeFirstOrThrow();
+
+	// Step 1: Generate lesson content first
+	const lessonResult = await latitude.prompts.run("generate-lesson", {
+		parameters: {
+			titleName,
+			chapterName,
+			loName,
+			loDescription,
+			scoreMessage,
+		},
 	});
-	const parsed =
-		result?.response.streamType === "object"
-			? (result.response.object as LLMResponse)
+
+	const lessonParsed =
+		lessonResult?.response.streamType === "object"
+			? (lessonResult.response.object as LessonResponse)
 			: null;
-	if (!parsed) throw new Error("getQuestions: No response from Latitude");
+	if (!lessonParsed)
+		throw new Error("getQuestions: No lesson response from Latitude");
+
+	// Step 2: Use the lesson content to find similar practice questions
+	let exampleQuestions = "";
+	try {
+		const similarQuestions = await searchSimilarQuestions(
+			lessonParsed.lesson,
+			titleInfo.titleId,
+			5,
+		);
+
+		if (similarQuestions.length > 0) {
+			exampleQuestions = [
+				"Here are some example practice questions from the database that are similar to this topic:",
+				...similarQuestions.map(
+					(q, index) =>
+						`Example ${index + 1}:\nQuestion: ${q.questionText}\nA) ${q.answerA}\nB) ${q.answerB}\nC) ${q.answerC}\nD) ${q.answerD}\nE) ${q.answerE}\nCorrect Answer: ${String.fromCharCode(64 + q.correctAnswer)} (${q.correctAnswer === 1 ? q.answerA : q.correctAnswer === 2 ? q.answerB : q.correctAnswer === 3 ? q.answerC : q.correctAnswer === 4 ? q.answerD : q.answerE})`,
+				),
+				"Please use these as inspiration for the style and quality of questions to generate.",
+			].join("\n\n");
+		}
+	} catch (error) {
+		notifyBugsnag("Could not fetch similar practice questions:", error);
+		// Continue without examples if there's an error
+	}
+
+	// Step 3: Generate questions using the example questions
+	const questionsResult = await latitude.prompts.run("generate-questions", {
+		parameters: {
+			titleName,
+			chapterName,
+			loName,
+			loDescription,
+			exampleQuestions,
+		},
+	});
+
+	const questionsParsed =
+		questionsResult?.response.streamType === "object"
+			? (questionsResult.response.object as QuestionsResponse)
+			: null;
+	if (!questionsParsed)
+		throw new Error("getQuestions: No questions response from Latitude");
 
 	const evalId = await db.transaction().execute(async (trx) => {
 		const { id: evalId } = await trx
 			.insertInto("evaluations")
-			.values({ loId, userId, lesson: parsed.lesson })
+			.values({ loId, userId, lesson: lessonParsed.lesson })
 			.returning("id")
 			.executeTakeFirstOrThrow();
-		for (const question of parsed.multipleChoiceQuestions) {
+		for (const question of questionsParsed.multipleChoiceQuestions) {
 			await trx
 				.insertInto("questions")
 				.values({
@@ -129,7 +194,7 @@ export default async function generateQuestions(
 			.insertInto("questions")
 			.values({
 				evalId,
-				text: parsed.shortAnswerQuestion.text,
+				text: questionsParsed.shortAnswerQuestion.text,
 				type: "short_answer",
 			})
 			.returning("id")
