@@ -1,6 +1,6 @@
 {
 	"entry": [
-		"src/dev-servers.ts",
+		"dev-servers.ts",
 		"src/router.{ts,tsx}",
 		"src/routes/**/*.{ts,tsx}",
 		"src/workers/publishLessonQueueJobs.ts",
