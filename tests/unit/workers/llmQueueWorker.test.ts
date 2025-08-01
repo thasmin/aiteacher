@@ -8,11 +8,14 @@ import {
 } from "../../db/helpers";
 import { setupTestDatabase } from "../../db/setup-test-db";
 import { testDb } from "../../db/test-db";
-import { mockLatitudeSuccess } from "../../mocks/latitude";
 
 const mockGenerateFlashcardsForUser = vi.fn();
 vi.mock("../../../src/trpc/chapters", () => ({
 	generateFlashcardsForUser: mockGenerateFlashcardsForUser,
+}));
+const mockGenerateQuestions = vi.fn();
+vi.mock("../../../src/lib/openai/getQuestion", () => ({
+	default: mockGenerateQuestions,
 }));
 
 const { queryFlashcards, handleJob } = await import(
@@ -26,26 +29,6 @@ describe("LLM Queue Worker - Flashcard Jobs", () => {
 
 	beforeEach(async () => {
 		vi.clearAllMocks();
-
-		// Mock the Latitude API response for get-questions prompt
-		mockLatitudeSuccess({
-			response: {
-				streamType: "object",
-				object: {
-					lesson: "This is a test lesson about the learning objective.",
-					shortAnswerQuestion: {
-						text: "What is the main concept of this learning objective?",
-					},
-					multipleChoiceQuestions: [
-						{
-							text: "Which of the following best describes this concept?",
-							options: ["Option A", "Option B", "Option C", "Option D"],
-							correctOption: 0,
-						},
-					],
-				},
-			},
-		});
 	});
 
 	describe("queryFlashcards", () => {
@@ -142,7 +125,7 @@ describe("LLM Queue Worker - Flashcard Jobs", () => {
 			);
 		});
 
-		it("should handle lessons jobs (existing functionality)", async () => {
+		it("should handle lessons jobs", async () => {
 			const user = await createTestUser();
 			const title = await createTestTitle();
 			const chapter = await createTestChapter(title.id);

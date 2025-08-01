@@ -46,9 +46,6 @@ describe("Enhanced Question Generation with Two-Step Process", () => {
 					response: {
 						streamType: "object",
 						object: {
-							shortAnswerQuestion: {
-								text: "What is the main concept?",
-							},
 							multipleChoiceQuestions: [
 								{
 									text: "Which of the following is correct?",

@@ -19,9 +19,6 @@ vi.mock("../../../../src/lib/openai/common", () => ({
 					streamType: "object",
 					object: {
 						lesson: "This is a test lesson about the learning objective.",
-						shortAnswerQuestion: {
-							text: "What is the main concept?",
-						},
 						multipleChoiceQuestions: [
 							{
 								text: "Which of the following is correct?",
