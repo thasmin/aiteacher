@@ -148,7 +148,7 @@ describe("Enhanced Question Generation with Two-Step Process", () => {
 			answerC: "No testing needed",
 			answerD: "Random testing",
 			answerE: "Manual testing only",
-			correctAnswer: 2,
+			correctAnswer: [2],
 		});
 		await createPracticeExamQuestion({
 			titleId: title.id,
@@ -158,7 +158,7 @@ describe("Enhanced Question Generation with Two-Step Process", () => {
 			answerC: "Academic studies",
 			answerD: "Research papers",
 			answerE: "Abstract ideas",
-			correctAnswer: 2,
+			correctAnswer: [2],
 		});
 		await testDb
 			.insertInto("chapterAssessments")

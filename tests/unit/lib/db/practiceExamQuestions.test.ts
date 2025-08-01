@@ -28,7 +28,7 @@ describe("Practice Exam Questions", () => {
 			answerC: "Paris",
 			answerD: "Madrid",
 			answerE: "Rome",
-			correctAnswer: 3,
+			correctAnswer: [3],
 		};
 
 		const question = await createPracticeExamQuestion(questionData);
@@ -37,7 +37,7 @@ describe("Practice Exam Questions", () => {
 		expect(question.id).toBeDefined();
 		expect(question.questionText).toBe(questionData.questionText);
 		expect(question.titleId).toBe(title.id);
-		expect(question.correctAnswer).toBe(3);
+		expect(question.correctAnswer).toEqual([3]);
 		expect(question.embedding).toBeDefined();
 		// PostgreSQL returns vector as string, not array
 		expect(typeof question.embedding).toBe("string");
@@ -60,7 +60,7 @@ describe("Practice Exam Questions", () => {
 				answerC: "Hamburg",
 				answerD: "Frankfurt",
 				answerE: "Cologne",
-				correctAnswer: 2,
+				correctAnswer: [2],
 			},
 			{
 				titleId: title.id,
@@ -70,7 +70,7 @@ describe("Practice Exam Questions", () => {
 				answerC: "JavaScript",
 				answerD: "C++",
 				answerE: "Ruby",
-				correctAnswer: 3,
+				correctAnswer: [3],
 			},
 		];
 
@@ -121,7 +121,7 @@ describe("Practice Exam Questions", () => {
 			answerC: "C",
 			answerD: "D",
 			answerE: "E",
-			correctAnswer: 1,
+			correctAnswer: [1],
 		};
 
 		const question = await createPracticeExamQuestion(questionData);

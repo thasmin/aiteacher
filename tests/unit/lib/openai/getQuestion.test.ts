@@ -63,7 +63,7 @@ describe("Enhanced Question Generation", () => {
 			answerC: "Testing user interfaces",
 			answerD: "Testing databases",
 			answerE: "Testing networks",
-			correctAnswer: 1,
+			correctAnswer: [1],
 		});
 		await createPracticeExamQuestion({
 			titleId: title.id,
@@ -73,7 +73,7 @@ describe("Enhanced Question Generation", () => {
 			answerC: "Testing user interfaces",
 			answerD: "Testing databases",
 			answerE: "Testing networks",
-			correctAnswer: 2,
+			correctAnswer: [2],
 		});
 		await testDb
 			.insertInto("chapterAssessments")
@@ -112,6 +112,7 @@ describe("Enhanced Question Generation", () => {
 					chapterName: "Test Chapter",
 					loName: "Test Learning Objective",
 					loDescription: "Learn about testing concepts",
+					lesson: expect.any(String),
 					exampleQuestions: expect.stringContaining(
 						"Here are some example practice questions",
 					),
@@ -303,7 +304,7 @@ describe("Enhanced Question Generation", () => {
 			answerC: "Simple statistics",
 			answerD: "Data cleaning",
 			answerE: "Data visualization",
-			correctAnswer: 2,
+			correctAnswer: [2],
 		});
 		await testDb
 			.insertInto("chapterAssessments")
@@ -336,9 +337,6 @@ describe("Enhanced Question Generation", () => {
 						response: {
 							streamType: "object",
 							object: {
-								shortAnswerQuestion: {
-									text: "What is the main concept?",
-								},
 								multipleChoiceQuestions: [
 									{
 										text: "Which of the following is correct?",
@@ -410,9 +408,6 @@ describe("Enhanced Question Generation", () => {
 						response: {
 							streamType: "object",
 							object: {
-								shortAnswerQuestion: {
-									text: "What is the main concept?",
-								},
 								multipleChoiceQuestions: [
 									{
 										text: "Which of the following is correct?",

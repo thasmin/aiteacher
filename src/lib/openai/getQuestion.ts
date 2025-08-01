@@ -135,7 +135,7 @@ export default async function generateQuestions(
 				"Here are some example practice questions from the database that are similar to this topic:",
 				...similarQuestions.map(
 					(q, index) =>
-						`Example ${index + 1}:\nQuestion: ${q.questionText}\nA) ${q.answerA}\nB) ${q.answerB}\nC) ${q.answerC}\nD) ${q.answerD}\nE) ${q.answerE}\nCorrect Answer: ${String.fromCharCode(64 + q.correctAnswer)} (${q.correctAnswer === 1 ? q.answerA : q.correctAnswer === 2 ? q.answerB : q.correctAnswer === 3 ? q.answerC : q.correctAnswer === 4 ? q.answerD : q.answerE})`,
+						`Example ${index + 1}:\nQuestion: ${q.questionText}\nA) ${q.answerA}\nB) ${q.answerB}\nC) ${q.answerC}\nD) ${q.answerD}\nE) ${q.answerE}\nCorrect Answer: ${q.correctAnswer.map((a) => String.fromCharCode(64 + a)).join(", ")}`,
 				),
 				"Please use these as inspiration for the style and quality of questions to generate.",
 			].join("\n\n");

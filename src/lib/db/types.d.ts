@@ -231,7 +231,7 @@ export interface PracticeExamQuestions {
 	answerC: string;
 	answerD: string;
 	answerE: string;
-	correctAnswer: number;
+	correctAnswer: number[];
 	embedding: number[] | null;
 	createdAt: GeneratedAlways<Timestamp>;
 	updatedAt: Timestamp;

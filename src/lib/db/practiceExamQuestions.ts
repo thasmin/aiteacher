@@ -91,7 +91,7 @@ export async function createPracticeExamQuestion(data: {
 	answerC: string;
 	answerD: string;
 	answerE: string;
-	correctAnswer: number;
+	correctAnswer: number[];
 }) {
 	const embedding = await generateEmbedding(data.questionText);
 	return db
