@@ -222,6 +222,21 @@ export interface PGBossJob {
 	state: "created" | "retry" | "active" | "completed" | "cancelled" | "failed";
 }
 
+export interface PracticeExamQuestions {
+	id: GeneratedAlways<number>;
+	titleId: number;
+	questionText: string;
+	answerA: string;
+	answerB: string;
+	answerC: string;
+	answerD: string;
+	answerE: string;
+	correctAnswer: number[];
+	embedding: number[] | null;
+	createdAt: GeneratedAlways<Timestamp>;
+	updatedAt: Timestamp;
+}
+
 export interface DB {
 	account: Account;
 	answers: Answers;
@@ -245,4 +260,5 @@ export interface DB {
 	users: Users;
 	verification: Verification;
 	"pgboss.job": PGBossJob;
+	practiceExamQuestions: PracticeExamQuestions;
 }
