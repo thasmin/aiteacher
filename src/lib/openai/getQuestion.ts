@@ -16,9 +16,6 @@ interface LessonResponse {
 }
 
 interface QuestionsResponse {
-	shortAnswerQuestion: {
-		text: string;
-	};
 	multipleChoiceQuestions: {
 		text: string;
 		options: string[];
@@ -100,7 +97,6 @@ export default async function generateQuestions(
 		].join("\n");
 	}
 
-	// First, get the title ID for finding similar practice questions
 	const titleInfo = await db
 		.selectFrom("learningObjectives as lo")
 		.innerJoin("chapters as c", "lo.chapterId", "c.id")
@@ -119,7 +115,6 @@ export default async function generateQuestions(
 			scoreMessage,
 		},
 	});
-
 	const lessonParsed =
 		lessonResult?.response.streamType === "object"
 			? (lessonResult.response.object as LessonResponse)
@@ -135,7 +130,6 @@ export default async function generateQuestions(
 			titleInfo.titleId,
 			5,
 		);
-
 		if (similarQuestions.length > 0) {
 			exampleQuestions = [
 				"Here are some example practice questions from the database that are similar to this topic:",
@@ -158,6 +152,7 @@ export default async function generateQuestions(
 			chapterName,
 			loName,
 			loDescription,
+			lesson: lessonParsed.lesson,
 			exampleQuestions,
 		},
 	});
@@ -188,18 +183,6 @@ export default async function generateQuestions(
 				.returning("id")
 				.executeTakeFirstOrThrow();
 		}
-		// testing not using the short answer question
-		/*
-		await trx
-			.insertInto("questions")
-			.values({
-				evalId,
-				text: questionsParsed.shortAnswerQuestion.text,
-				type: "short_answer",
-			})
-			.returning("id")
-			.executeTakeFirstOrThrow();
-		*/
 		return evalId;
 	});
 
