@@ -8,10 +8,10 @@ DROP CONSTRAINT practice_exam_questions_correct_answer_check;
 ALTER TABLE practice_exam_questions 
 ALTER COLUMN correct_answer TYPE integer[] USING ARRAY[correct_answer];
 
--- Add constraint to ensure all values in array are between 1 and 5
+-- Add constraint to ensure all values in array are between 0 and 4
 ALTER TABLE practice_exam_questions 
 ADD CONSTRAINT practice_exam_questions_correct_answer_check 
 CHECK (
-  array_length(correct_answer, 1) > 0 AND 
-  correct_answer <@ ARRAY[1,2,3,4,5]
+  array_length(correct_answer, 1) >= 1 AND 
+  correct_answer <@ ARRAY[0,1,2,3,4]
 );
