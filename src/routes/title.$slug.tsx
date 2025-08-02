@@ -4,7 +4,6 @@ import { createFileRoute } from "@tanstack/react-router";
 import clsx from "clsx";
 import { useCallback, useEffect, useState } from "react";
 import { z } from "zod";
-import Folder from "../components/Folder";
 import Layout from "../components/Layout";
 import Paywall from "../components/Paywall";
 import TitlePopupContent from "../components/TitlePopupContent";
@@ -70,14 +69,20 @@ function RouteComponent() {
 	return (
 		<Layout title={titleQuery.data?.name} icons="titles" backTo="/titles">
 			<div className="flex flex-wrap gap-5 md:gap-7 isolate justify-center md:justify-start">
-				<Folder
-					className="z-10"
-					viewTransitionName={
-						titleQuery.data ? `folder-title-${titleQuery.data.id}` : undefined
-					}
-					color={titleQuery.data?.color ?? ""}
-					label={titleQuery.data?.name}
-				/>
+				<div
+					className="grid rounded-[2rem] p-2.5 shadow-lg w-[180px] md:w-[210px] h-[240px] md:h-[300px] isolate"
+					style={{
+						background: `repeating-linear-gradient(45deg,${titleQuery.data?.color}80 0 10px,#fdf6f0 10px 20px)`,
+						viewTransitionName: `folder-title-${titleQuery.data?.id}`,
+					}}
+				>
+					<div className="col-start-1 row-start-1 bg-white rounded-2xl w-full h-full border border-gray-200 flex flex-col justify-end p-4 gap-2 z-20">
+						<p className="text-xs text-gray-500">
+							{titleQuery.data?.tags.join(", ")}
+						</p>
+						<p className="font-bold">{titleQuery.data?.name}</p>
+					</div>
+				</div>
 				{assessmentsQuery.data?.map((chapter, index) => (
 					<Dialog.Root
 						key={chapter.id}
@@ -99,7 +104,7 @@ function RouteComponent() {
 									"w-[160px] md:w-[200px] h-[240px] md:h-[300px]",
 									"px-3 md:px-6 py-5 md:py-10",
 									"text-left bg-white rounded-[2rem] flex flex-col gap-2 relative transition-all duration-300",
-									"hover:shadow-lg",
+									"hover:shadow-lg transition-all duration-500 hover:rotate-2",
 									{ "opacity-0": selectedChapterSlug === chapter.slug },
 								)}
 							>

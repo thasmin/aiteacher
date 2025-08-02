@@ -3,6 +3,10 @@
 @import "tailwindcss";
 @plugin "@tailwindcss/typography";
 
+@theme {
+  --font-sans: "Geist", "sans-serif";
+}
+
 button {
 	@apply cursor-pointer;
 }

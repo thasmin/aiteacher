@@ -140,6 +140,7 @@ const Layout = ({ title, icons = "todo", backTo, children }: Props) => {
 						</DropdownMenu.Root>
 					)}
 
+					{/*
 					<div className="flex gap-1 bg-white p-1 rounded-xl">
 						<div
 							className={clsx(
@@ -160,6 +161,7 @@ const Layout = ({ title, icons = "todo", backTo, children }: Props) => {
 							</svg>
 						</div>
 					</div>
+					*/}
 				</div>
 			</header>
 			<main className="relative p-2 md:p-4 flex-1 max-w-full md:max-w-6xl mx-auto">

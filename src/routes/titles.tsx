@@ -2,10 +2,8 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import clsx from "clsx";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { z } from "zod";
-import Folder from "../components/Folder";
 import Layout from "../components/Layout";
 import {
 	checkTitlePurchase,
@@ -75,62 +73,36 @@ function RouteComponent() {
 		}).format(price);
 	};
 
-	const [hoveredCard, setHoveredCard] = useState(-1);
-	// these need to be literals so tailwindcss can pick them up
-	const translateClassNames = [
-		"translate-x-2",
-		"translate-x-4",
-		"translate-x-6",
-		"translate-x-8",
-		"translate-x-10",
-		"translate-x-12",
-		"translate-x-14",
-		"translate-x-16",
-	];
-
 	return (
 		<Layout title="Available Courses" icons="titles">
-			<div className="flex flex-wrap gap-12 mb-10">
+			<div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6 md:gap-12 mb-10 mx-1">
 				{titlesQuery.isLoading && (
 					<div className="w-full text-center text-gray-500">Loading...</div>
 				)}
 				{titlesQuery.data?.map((title) => (
 					<Link
+						key={title.id}
 						to="/title/$slug"
 						params={{ slug: title.slug }}
-						key={title.id}
-						className="w-[160px] md:w-[200px] h-[240px] md:h-[300px] relative flex flex-col justify-end isolate"
-						onMouseEnter={() => setHoveredCard(title.id)}
-						onMouseLeave={() => setHoveredCard(-1)}
 						viewTransition
+						preload="intent"
+						className="grid rounded-[2rem] p-2.5 shadow-lg w-[180px] md:w-[210px] h-[240px] md:h-[300px] isolate hover:shadow-2xl transition-all duration-500 hover:rotate-2"
+						style={{
+							background: `repeating-linear-gradient(45deg,${title.color}80 0 10px,#fdf6f0 10px 20px)`,
+							viewTransitionName: `folder-title-${title.id}`,
+						}}
 					>
-						<div className="absolute inset-2">
-							<div className="relative w-full h-full isolate">
-								{title.chapters.map((chapter, index) => (
-									<div
-										key={index}
-										className={clsx(
-											"absolute rounded-2xl bg-white w-full h-full transition-all",
-											{
-												[translateClassNames[index < 8 ? index : 7]]:
-													hoveredCard === title.id,
-												"shadow-folderpaper": hoveredCard === title.id,
-											},
-										)}
-										style={{
-											zIndex: 10 - index,
-											viewTransitionName: `chapter-${chapter.id}`,
-										}}
-									/>
-								))}
-							</div>
+						<div className="col-start-1 row-start-1 bg-white rounded-2xl w-full h-full border border-gray-200 flex flex-col justify-end p-4 gap-2 z-20">
+							<p className="text-xs text-gray-500">{title.tags.join(", ")}</p>
+							<p className="font-bold">{title.name}</p>
 						</div>
-						<Folder
-							viewTransitionName={`folder-title-${title.id}`}
-							color={title.color}
-							label={title.name}
-							tag={title.tags.join(", ")}
-						/>
+						{title.chapters.map((chapter, index) => (
+							<div
+								key={index}
+								className="col-start-1 row-start-1 rounded-2xl bg-white transition-all z-0"
+								style={{ viewTransitionName: `chapter-${chapter.id}` }}
+							/>
+						))}
 					</Link>
 				))}
 			</div>

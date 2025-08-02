@@ -101,7 +101,7 @@ function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
 			<head>
 				<HeadContent />
 			</head>
-			<body className="bg-[#D9D9D9] text-[#1A1D20]">
+			<body className="text-[#1A1D20] bg-gradient-to-b from-[#D9D9D9] to-gray-300">
 				<ToastProvider>{children}</ToastProvider>
 				<TanStackRouterDevtools position="bottom-right" />
 				<ReactQueryDevtools buttonPosition="bottom-right" />
