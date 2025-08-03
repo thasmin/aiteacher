@@ -174,6 +174,7 @@ function RouteComponent() {
 									chapter={chapter}
 									sourceRect={chapterRect}
 									onShowPaywall={() => setShowPaywall(true)}
+									titleColor={titleQuery.data?.color}
 								/>
 							</Dialog.Content>
 						</Dialog.Portal>
