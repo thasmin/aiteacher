@@ -103,6 +103,14 @@ const TitlePopupContent: React.FC<Props> = ({
 		: chapter.los.some((lo) => lo.score)
 			? "in-progress"
 			: "not-started";
+	const nextStep =
+		status === "not-started"
+			? "Assess your knowledge"
+			: status === "complete"
+				? "All done!"
+				: chapter.los.some((lo) => lo.score !== null && lo.score < 90)
+					? "Fill in your knowledge gaps"
+					: "Learn some lessons";
 	return (
 		<AnimatePresence>
 			{sourceRect && (
@@ -154,18 +162,7 @@ const TitlePopupContent: React.FC<Props> = ({
 						<div className="text">Chapter {chapter.num}</div>
 						<div className="font-semibold text-2xl">{chapter.name}</div>
 						<div>{chapter.description}</div>
-						<div className="text-sm font-light">
-							Next step:{" "}
-							{!chapter.tookAssessment
-								? "Assess your knowledge"
-								: chapter.los.some((lo) =>
-										lo.score !== null
-											? "Learn some lessons"
-											: chapter.los.every((lo) => lo.score && lo.score >= 90)
-												? "Fill in your knowledge gaps"
-												: "All done!",
-									)}
-						</div>
+						<div className="text-sm font-light">Next step: {nextStep}</div>
 						<div className="mt-2 flex flex-col gap-2">
 							<strong className="mt-2 text-lg">Learning Objectives</strong>
 							<ol className="flex flex-col gap-2 list-decimal">
