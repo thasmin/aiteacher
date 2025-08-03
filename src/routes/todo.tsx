@@ -13,6 +13,7 @@ import GoalsDialog from "../components/GoalsDialog";
 import Layout from "../components/Layout";
 import LoadingModal from "../components/LoadingModal";
 import Paywall from "../components/Paywall";
+import { stripedBorderStyle } from "../lib/clientUtils";
 import { useTRPC } from "../trpc/react";
 
 const CalendarLineChart = React.lazy(
@@ -107,18 +108,171 @@ const PctCircle: React.FC<PctCircleProps> = ({
 	);
 };
 
+interface TodoChapterProps {
+	status: "completed" | "in-progress" | "not-started" | "next-up";
+	nextLoId?: number;
+	titleSlug: string;
+	chapter: {
+		id: number;
+		num: number;
+		name: string;
+		slug: string;
+		los: { id: number; name: string; slug: string; score: number }[];
+		hasAssessment: boolean | number;
+	};
+}
+const TodoChapter: React.FC<TodoChapterProps> = ({
+	status,
+	nextLoId,
+	titleSlug,
+	chapter,
+}) => {
+	const textClasses = {
+		completed: "text-sage",
+		"in-progress": "text-golden",
+		"not-started": "text-gray-light",
+		"next-up": "text-sky-dark",
+	};
+
+	return (
+		<>
+			<div className="flex items-center gap-1">
+				<PctCircle
+					percentage={
+						(chapter.los.filter((lo) => lo.score > 90).length /
+							chapter.los.length) *
+						100
+					}
+					radius={status === "next-up" ? 20 : 12}
+					strokeWidth={status === "next-up" ? 4 : 2}
+					className={clsx("h-10 w-10 top-0 left-0")}
+					text={chapter.num}
+				/>
+				<div className="grow flex items-center gap-5">
+					<div className="font-semibold">{chapter.name}</div>
+					<div className={clsx("text-xs", textClasses[status])}>
+						{status.replaceAll("-", " ")}
+					</div>
+				</div>
+				{status === "completed" && (
+					<Link
+						to="/title/$titleSlug/chapter/$chapterSlug/flashcards"
+						params={{
+							titleSlug,
+							chapterSlug: chapter.slug,
+						}}
+						className="border-sage border-2 text-sage rounded-3xl p-2 text-sm font-semibold mx-1"
+					>
+						Review
+					</Link>
+				)}
+				{status === "next-up" && chapter.hasAssessment && (
+					<Link
+						className="mx-3 bg-sky-dark text-white rounded-3xl font-bold p-2.5"
+						to="/title/$titleSlug/chapter/$chapterSlug/lesson/$loSlug"
+						params={{
+							titleSlug,
+							chapterSlug: chapter.slug,
+							loSlug:
+								chapter.los.find((lo) => lo.id === nextLoId)?.slug ??
+								chapter.los[0].slug,
+						}}
+					>
+						Study
+					</Link>
+				)}
+				{status === "next-up" && !chapter.hasAssessment && (
+					<Link
+						className="mx-3 bg-sky-dark text-white rounded-3xl font-bold p-2.5"
+						to="/title/$titleSlug/chapter/$chapterSlug"
+						params={{
+							titleSlug,
+							chapterSlug: chapter.slug,
+						}}
+					>
+						Study
+					</Link>
+				)}
+				{status === "in-progress" && (
+					<Link
+						className="mx-2 bg-golden rounded-full p-2 text-sm font-semibold"
+						to="/title/$titleSlug/chapter/$chapterSlug/lesson/$loSlug"
+						params={{
+							titleSlug,
+							chapterSlug: chapter.slug,
+							loSlug:
+								chapter.los.find((lo) => lo.score < 90)?.slug ??
+								chapter.los[0].slug,
+						}}
+					>
+						Study
+					</Link>
+				)}
+				{status === "not-started" && (
+					<Link
+						className="mx-2 border-gray-dark border-2 text-gray-dark bg-white rounded-full p-2 text-sm font-semibold"
+						to="/title/$titleSlug/chapter/$chapterSlug"
+						params={{
+							titleSlug,
+							chapterSlug: chapter.slug,
+						}}
+					>
+						Start
+					</Link>
+				)}
+			</div>
+
+			{(status === "next-up" || status === "in-progress") &&
+				chapter.hasAssessment && (
+					<div className="mt-2 mx-3 flex flex-col gap-2">
+						<div className="text-black text-center">Learning Objectives</div>
+						<ol className="flex flex-col gap-2">
+							{chapter.los.map((lo) => (
+								<li
+									key={lo.id}
+									className={clsx(
+										"flex items-center gap-1 pl-2 justify-between font-light",
+										lo.id === nextLoId && "p-1",
+										lo.id === nextLoId
+											? "bg-sky-dark/15 rounded-full shadow-inner"
+											: "text-sky-dark px-1",
+									)}
+								>
+									{lo.name}
+									<Link
+										className={clsx(
+											"text-xs p-2 rounded-full text-sky-dark bg-white border-sky-dark border-2 font-semibold",
+										)}
+										to="/title/$titleSlug/chapter/$chapterSlug/lesson/$loSlug"
+										params={{
+											titleSlug,
+											chapterSlug: chapter.slug,
+											loSlug: lo.slug,
+										}}
+									>
+										{lo.score >= 90 ? "Review" : "Study"}
+									</Link>
+								</li>
+							))}
+						</ol>
+					</div>
+				)}
+		</>
+	);
+};
+
 function RouteComponent() {
 	const { progress } = Route.useLoaderData();
 	const [showPaywall, setShowPaywall] = useState(false);
 	const [showGoalsDialog, setShowGoalsDialog] = useState(false);
 
 	const trpc = useTRPC();
-	const { data: goalData } = useQuery({
-		...trpc.goals.getGoal.queryOptions({ titleId: progress.title.id }),
-	});
-	const { data: historyQueryData } = useQuery({
-		...trpc.session.getHistory.queryOptions({ titleId: progress.title.id }),
-	});
+	const { data: goalData } = useQuery(
+		trpc.goals.getGoal.queryOptions({ titleId: progress.title.id }),
+	);
+	const { data: historyQueryData } = useQuery(
+		trpc.session.getHistory.queryOptions({ titleId: progress.title.id }),
+	);
 
 	type Status = "completed" | "in-progress" | "not-started" | "next-up";
 	const statuses: Status[] = progress.chapters.map((chapter) => {
@@ -138,17 +292,11 @@ function RouteComponent() {
 			(lo) => lo.score < 90,
 		)?.id;
 	}
-	const textClasses = {
-		completed: "text-[#74A12E]",
-		"in-progress": "text-[#FFB30F]",
-		"not-started": "text-[#CED4DA]",
-		"next-up": "text-[#5599B4]",
-	};
 	const borderClasses = {
-		completed: "border border-[#74A12E]",
-		"in-progress": "border border-[#FFB30F]",
-		"not-started": "border border-[#CED4DA]",
-		"next-up": "border-2 border-[#5599B4] shadow-lg",
+		completed: "border border-sage",
+		"in-progress": "border border-golden",
+		"not-started": "border border-gray-light",
+		"next-up": "border-2 border-sky-dark shadow-lg",
 	};
 
 	const targetDate = goalData?.targetDate
@@ -203,7 +351,7 @@ function RouteComponent() {
 						<h1 className="text-2xl font-bold">Your Calendar</h1>
 						<button
 							type="button"
-							className="text-sm text-[#5599B4] border-2 border-[#5599B4] rounded-full px-4 py-2 font-semibold"
+							className="text-sm text-sky-dark border-2 border-sky-dark rounded-full px-4 py-2 font-semibold"
 							onClick={() => setShowGoalsDialog(true)}
 						>
 							Set Goals
@@ -214,7 +362,7 @@ function RouteComponent() {
 						fallback={
 							<div className="w-full h-[180px] flex items-center justify-center">
 								<svg
-									className="animate-spin h-8 w-8 text-[#5599B4]"
+									className="animate-spin h-8 w-8 text-sky-dark"
 									fill="none"
 									viewBox="0 0 24 24"
 								>
@@ -252,141 +400,30 @@ function RouteComponent() {
 										borderClasses[statuses[index]],
 										statuses[index] !== "next-up" && "mx-2 opacity-80",
 										statuses[index] === "next-up" ? "py-2" : "py-0.5",
-										statuses[index] === "completed" && "bg-[#74A12E]/5",
+										statuses[index] === "completed" && "bg-sage/5",
 									)}
+									style={
+										statuses[index] === "next-up"
+											? { ...stripedBorderStyle("#71BBD1") }
+											: {}
+									}
 								>
-									<div className="flex items-center gap-1">
-										<PctCircle
-											percentage={
-												(chapter.los.filter((lo) => lo.score > 90).length /
-													chapter.los.length) *
-												100
-											}
-											radius={statuses[index] === "next-up" ? 20 : 12}
-											strokeWidth={statuses[index] === "next-up" ? 4 : 2}
-											className={clsx("h-10 w-10 top-0 left-0")}
-											text={chapter.num}
+									<div
+										className={
+											statuses[index] === "next-up"
+												? "bg-white p-2 rounded-xl"
+												: ""
+										}
+									>
+										<TodoChapter
+											status={statuses[index]}
+											titleSlug={progress.title.slug}
+											chapter={chapter}
+											nextLoId={nextLoId}
 										/>
-										<div className="grow flex items-center gap-5">
-											<div className="font-semibold">{chapter.name}</div>
-											<div
-												className={clsx(
-													"text-xs",
-													textClasses[statuses[index]],
-												)}
-											>
-												{statuses[index].replaceAll("-", " ")}
-											</div>
-										</div>
-										{statuses[index] === "completed" && (
-											<Link
-												to="/title/$titleSlug/chapter/$chapterSlug/flashcards"
-												params={{
-													titleSlug: progress.title.slug,
-													chapterSlug: chapter.slug,
-												}}
-												className="border-[#74A12E] border-2 text-[#74A12E] rounded-3xl p-2 text-sm font-semibold mx-1"
-											>
-												Review
-											</Link>
-										)}
-										{statuses[index] === "next-up" && chapter.hasAssessment && (
-											<Link
-												className="mx-3 bg-[#5599B4] text-white rounded-3xl font-bold p-2.5"
-												to="/title/$titleSlug/chapter/$chapterSlug/lesson/$loSlug"
-												params={{
-													titleSlug: progress.title.slug,
-													chapterSlug: chapter.slug,
-													loSlug:
-														chapter.los.find((lo) => lo.id === nextLoId)
-															?.slug ?? chapter.los[0].slug,
-												}}
-											>
-												Study
-											</Link>
-										)}
-										{statuses[index] === "next-up" &&
-											!chapter.hasAssessment && (
-												<Link
-													className="mx-3 bg-[#5599B4] text-white rounded-3xl font-bold p-2.5"
-													to="/title/$titleSlug/chapter/$chapterSlug"
-													params={{
-														titleSlug: progress.title.slug,
-														chapterSlug: chapter.slug,
-													}}
-												>
-													Study
-												</Link>
-											)}
-										{statuses[index] === "in-progress" && (
-											<Link
-												className="mx-2 bg-[#FFB30F] rounded-full p-2 text-sm font-semibold"
-												to="/title/$titleSlug/chapter/$chapterSlug/lesson/$loSlug"
-												params={{
-													titleSlug: progress.title.slug,
-													chapterSlug: chapter.slug,
-													loSlug:
-														chapter.los.find((lo) => lo.score < 90)?.slug ??
-														chapter.los[0].slug,
-												}}
-											>
-												Study
-											</Link>
-										)}
-										{statuses[index] === "not-started" && (
-											<Link
-												className="mx-2 border-[#6C757D] border-2 text-[#6C757D] bg-white rounded-full p-2 text-sm font-semibold"
-												to="/title/$titleSlug/chapter/$chapterSlug"
-												params={{
-													titleSlug: progress.title.slug,
-													chapterSlug: chapter.slug,
-												}}
-											>
-												Start
-											</Link>
-										)}
 									</div>
-
-									{(statuses[index] === "next-up" ||
-										statuses[index] === "in-progress") &&
-										chapter.hasAssessment && (
-											<div className="mt-2 mx-3 flex flex-col gap-2">
-												<div className="text-black text-center">
-													Learning Objectives
-												</div>
-												<ol className="flex flex-col gap-2">
-													{chapter.los.map((lo) => (
-														<li
-															key={lo.id}
-															className={clsx(
-																"flex items-center gap-1 pl-2 justify-between font-light",
-																lo.id === nextLoId && "p-1",
-																lo.id === nextLoId
-																	? "bg-[#5599B4]/15 rounded-full shadow-inner"
-																	: "text-[#5599B4] px-1",
-															)}
-														>
-															{lo.name}
-															<Link
-																className={clsx(
-																	"text-xs p-2 rounded-full text-[#5599B4] bg-white border-[#5599B4] border-2 font-semibold",
-																)}
-																to="/title/$titleSlug/chapter/$chapterSlug/lesson/$loSlug"
-																params={{
-																	titleSlug: progress.title.slug,
-																	chapterSlug: chapter.slug,
-																	loSlug: lo.slug,
-																}}
-															>
-																{lo.score >= 90 ? "Review" : "Study"}
-															</Link>
-														</li>
-													))}
-												</ol>
-											</div>
-										)}
 								</li>
-								<div className="h-0.5 bg-[#F0F0F0] my-0.5" />
+								<div className="h-0.5 bg-gray-light my-0.5" />
 							</Fragment>
 						))}
 					</ol>

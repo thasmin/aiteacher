@@ -4,8 +4,9 @@ import clsx from "clsx";
 import type { SqlBool } from "kysely";
 import { AnimatePresence, motion } from "motion/react";
 import type React from "react";
-import { useEffect, useRef, useState } from "react";
-import { ArrowIcon, CheckIcon, NoCheckIcon } from "../lib/icons";
+import { useEffect, useState } from "react";
+import { stripedBorderStyle } from "../lib/clientUtils";
+import { ArrowIcon, CheckIcon } from "../lib/icons";
 
 const useIsMobile = () => {
 	const [isMobile, setIsMobile] = useState<boolean>(false);
@@ -38,68 +39,28 @@ interface Props {
 	};
 	sourceRect: DOMRect | null;
 	onShowPaywall: () => void;
+	titleColor?: string;
 }
 const TitlePopupContent: React.FC<Props> = ({
 	hasSession,
 	chapter,
 	sourceRect,
 	onShowPaywall,
+	titleColor = "#3B82F6",
 }) => {
 	const isMobile = useIsMobile();
-	const lastDimensions = useRef<{ rectWidth: number; cardWidth: number }>({
-		rectWidth: 0,
-		cardWidth: 0,
-	});
 
 	const cardWidth = !sourceRect
 		? 0
 		: isMobile
-			? window.innerWidth - 4 * 16 - 80 // 100% - 4rem - fudge for rotation
+			? window.innerWidth - 4 * 16 // 100% - 4rem
 			: (window.innerHeight * 0.75 * sourceRect.width) / sourceRect.height;
-	if (sourceRect)
-		lastDimensions.current = { rectWidth: sourceRect.width, cardWidth };
-
-	// note left is card right - 25px for overlap and rotation fudge
-	const noteLeftFull = `calc(50% - ${lastDimensions.current.rectWidth * 1.5}px + ${lastDimensions.current.cardWidth}px - 25px)`;
-	const postIt = isMobile
-		? {
-				initial: {
-					top: "100%",
-					left: "10%",
-					scale: 0.5,
-				},
-				animate: {
-					top: "calc(100% - 250px - 2rem)",
-					left: "calc(50% - 125px)",
-					scale: 1,
-					rotate: 2,
-				},
-			}
-		: {
-				initial: {
-					top: "0%",
-					left: noteLeftFull,
-					scale: 0.5,
-				},
-				animate: {
-					top: "35%",
-					left: noteLeftFull,
-					scale: 1,
-					rotate: 2,
-				},
-				exit: {
-					top: "100%",
-					left: noteLeftFull,
-					scale: 1,
-					rotate: 0,
-				},
-			};
 
 	const cardInitial = sourceRect
 		? {
 				top: sourceRect.top,
 				left: sourceRect.left,
-				width: sourceRect.width,
+				width: cardWidth,
 				height: "50%",
 				borderRadius: "2rem",
 			}
@@ -113,10 +74,12 @@ const TitlePopupContent: React.FC<Props> = ({
 			? {
 					initial: cardInitial,
 					animate: {
-						top: "6rem",
-						left: "2rem",
-						width: window.innerWidth - 4 * 16, // 100% - 4rem
-						height: "60%",
+						top: "50%",
+						left: "50%",
+						width: cardWidth,
+						height: "80%",
+						translateX: "-50%",
+						translateY: "-50%",
 						rotate: -2,
 						borderRadius: "3rem",
 					},
@@ -124,10 +87,12 @@ const TitlePopupContent: React.FC<Props> = ({
 			: {
 					initial: cardInitial,
 					animate: {
-						top: "12.5%",
-						left: `calc(50% - ${sourceRect.width * 1.5}px)`,
+						top: "50%",
+						left: "50%",
 						width: cardWidth,
 						height: "75%",
+						translateX: "-50%",
+						translateY: "-50%",
 						rotate: -2,
 						borderRadius: "3rem",
 					},
@@ -138,46 +103,87 @@ const TitlePopupContent: React.FC<Props> = ({
 		: chapter.los.some((lo) => lo.score)
 			? "in-progress"
 			: "not-started";
+	const nextStep =
+		status === "not-started"
+			? "Assess your knowledge"
+			: status === "complete"
+				? "All done!"
+				: chapter.los.some((lo) => lo.score !== null && lo.score < 90)
+					? "Fill in your knowledge gaps"
+					: "Learn some lessons";
 	return (
-		<>
-			<AnimatePresence>
-				{sourceRect && (
-					<motion.div
-						className="bg-[#FFFD84] fixed p-3 w-[250px] h-[250px] z-40 flex flex-col gap-3 tracking-tight rounded-xl"
-						initial={postIt.initial}
-						animate={postIt.animate}
-						exit={postIt.exit}
+		<AnimatePresence>
+			{sourceRect && (
+				<motion.div
+					className="fixed z-30 p-2.5 rounded-4xl"
+					style={stripedBorderStyle(titleColor)}
+					key={chapter.id}
+					initial={card.initial}
+					animate={card.animate}
+					exit={card.initial}
+				>
+					<div
+						style={{ width: cardWidth }}
+						className="max-w-full bg-white rounded-[2.5rem] w-full h-full border border-gray-200 px-10 py-10 flex flex-col gap-4 overflow-scroll"
 					>
-						<strong>To do:</strong>
-						<div className="flex gap-1 items-center">
-							<div className="bg-white rounded w-5 h-5 flex items-center justify-center">
-								{chapter.tookAssessment ? <CheckIcon /> : <NoCheckIcon />}
-							</div>
-							<div>Assess your knowledge</div>
-						</div>
-						<div className="flex gap-1 items-center">
-							<div className="bg-white rounded w-5 h-5 flex items-center justify-center">
-								{chapter.los.some((lo) => lo.score !== null) ? (
-									<CheckIcon />
-								) : (
-									<NoCheckIcon />
+						{chapter.score && (
+							<div
+								className={clsx(
+									{
+										"bg-[#EEFFCB]": status === "complete",
+										"bg-[#78D8FF]": status === "in-progress",
+									},
+									"absolute top-3 right-3 w-12 h-12 rounded-full text-4xl flex items-center justify-center",
+								)}
+							>
+								{status === "complete" && (
+									<svg className="w-8 h-8 fill-none" viewBox="0 0 24 24">
+										<path
+											d="M6 12.5L10 16.5L18 8.5"
+											stroke="currentColor"
+											strokeWidth="2"
+											strokeLinecap="round"
+											strokeLinejoin="round"
+										/>
+									</svg>
+								)}
+								{status === "in-progress" && (
+									<svg className="w-8 h-8 fill-none" viewBox="0 0 24 24">
+										<path
+											d="M12 5v10 M8 15l4 4 4-4"
+											stroke="currentColor"
+											strokeWidth="2"
+											strokeLinecap="round"
+										/>
+									</svg>
 								)}
 							</div>
-							<div>Learn some lessons</div>
+						)}
+						<div className="text">Chapter {chapter.num}</div>
+						<div className="font-semibold text-2xl">{chapter.name}</div>
+						<div>{chapter.description}</div>
+						<div className="text-sm font-light">Next step: {nextStep}</div>
+						<div className="mt-2 flex flex-col gap-2">
+							<strong className="mt-2 text-lg">Learning Objectives</strong>
+							<ol className="flex flex-col gap-2 list-decimal">
+								{chapter.los.map((lo) => (
+									<li key={lo.id} className="list-item">
+										<div className="flex gap-1 justify-between items-center text-sm">
+											<div>{lo.name}</div>
+											<div className="bg-white rounded w-8 h-8 flex items-center justify-center">
+												{(lo.score ?? 0) > 90 && <CheckIcon />}
+											</div>
+										</div>
+									</li>
+								))}
+							</ol>
 						</div>
-						<div className="flex gap-1 items-center">
-							<div className="bg-white rounded w-5 h-5 flex items-center justify-center">
-								{chapter.los.every((lo) => lo.score && lo.score >= 90) ? (
-									<CheckIcon />
-								) : (
-									<NoCheckIcon />
-								)}
-							</div>
-							<div>Fill in your knowledge gaps</div>
-						</div>
+					</div>
+
+					<div className="absolute -bottom-3.5 left-0 right-0 py-1 mx-15 text-white text-xl">
 						{chapter.hasAccess && (
 							<Link
-								className="absolute -bottom-5 left-0 right-0 py-1 mx-15 text-white bg-black rounded-full text-center text-xl flex gap-2 items-center justify-center"
+								className="bg-black rounded-full text-center flex gap-2 items-center justify-center"
 								to={"/title/$titleSlug/chapter/$chapterSlug"}
 								params={{
 									titleSlug: chapter.titleSlug,
@@ -190,7 +196,7 @@ const TitlePopupContent: React.FC<Props> = ({
 						)}
 						{!hasSession && (
 							<Link
-								className="absolute -bottom-5 left-0 right-0 py-1 mx-15 text-white bg-black rounded-full text-center text-xl flex gap-2 items-center justify-center"
+								className="bg-black rounded-full text-center flex gap-2 items-center justify-center"
 								to={"/login"}
 								search={{
 									back: `/title/${chapter.titleSlug}/chapter/${chapter.slug}`,
@@ -203,79 +209,15 @@ const TitlePopupContent: React.FC<Props> = ({
 							<Dialog.Close
 								type="button"
 								onClick={onShowPaywall}
-								className="absolute -bottom-5 left-0 right-0 py-1 mx-15 text-white bg-black rounded-full text-center text-xl flex gap-2 items-center justify-center"
+								className="bg-black rounded-full text-center flex gap-2 items-center justify-center"
 							>
 								Unlock
 							</Dialog.Close>
 						)}
-					</motion.div>
-				)}
-			</AnimatePresence>
-
-			<AnimatePresence>
-				{sourceRect && (
-					<motion.div
-						key={chapter.id}
-						className="fixed bg-white pointer-events-none z-30 px-10 py-10 overflow-hidden"
-						initial={card.initial}
-						animate={card.animate}
-						exit={card.initial}
-					>
-						<div style={{ width: cardWidth }} className="max-w-full">
-							{chapter.score && (
-								<div
-									className={clsx(
-										{
-											"bg-[#EEFFCB]": status === "complete",
-											"bg-[#78D8FF]": status === "in-progress",
-										},
-										"absolute top-3 right-3 w-12 h-12 rounded-full text-4xl flex items-center justify-center",
-									)}
-								>
-									{status === "complete" && (
-										<svg className="w-8 h-8 fill-none" viewBox="0 0 24 24">
-											<path
-												d="M6 12.5L10 16.5L18 8.5"
-												stroke="currentColor"
-												strokeWidth="2"
-												strokeLinecap="round"
-												strokeLinejoin="round"
-											/>
-										</svg>
-									)}
-									{status === "in-progress" && (
-										<svg className="w-8 h-8 fill-none" viewBox="0 0 24 24">
-											<path
-												d="M12 5v10 M8 15l4 4 4-4"
-												stroke="currentColor"
-												strokeWidth="2"
-												strokeLinecap="round"
-											/>
-										</svg>
-									)}
-								</div>
-							)}
-							<div className="text">Chapter {chapter.num}</div>
-							<div className="font-semibold text-2xl">{chapter.name}</div>
-							<div className="mt-4 text">{chapter.description}</div>
-							<div className="flex flex-col gap-3 mt-8">
-								{chapter.los.map((lo) => (
-									<div
-										key={lo.id}
-										className="flex gap-1 justify-between items-center text-sm"
-									>
-										<div>{lo.name}</div>
-										<div className="bg-white rounded w-8 h-8 flex items-center justify-center">
-											{(lo.score ?? 0) > 90 && <CheckIcon />}
-										</div>
-									</div>
-								))}
-							</div>
-						</div>
-					</motion.div>
-				)}
-			</AnimatePresence>
-		</>
+					</div>
+				</motion.div>
+			)}
+		</AnimatePresence>
 	);
 };
 

@@ -50,7 +50,7 @@ const GoalsDialog: React.FC<GoalsDialogProps> = ({
 	const calculateLOsPerDay = () => {
 		const days = calculateDays();
 		if (days === 0) return 0;
-		return Math.ceil(remainingLOs / days);
+		return Math.ceil((10 * remainingLOs) / days) / 10;
 	};
 
 	useEffect(() => {
@@ -95,7 +95,7 @@ const GoalsDialog: React.FC<GoalsDialogProps> = ({
 								Set Your Study Goals
 							</Dialog.Title>
 							<Dialog.Description className="font-light text-gray-600">
-								Choose a target date to complete all learning objectives
+								Choose a target date to complete all lessons
 							</Dialog.Description>
 						</div>
 
@@ -130,8 +130,7 @@ const GoalsDialog: React.FC<GoalsDialogProps> = ({
 										<li className="flex items-center gap-2">
 											<CheckIcon />
 											<span>
-												<strong>{remainingLOs}</strong> total learning
-												objectives
+												<strong>{remainingLOs}</strong> total lessons
 											</span>
 										</li>
 										<li className="flex items-center gap-2">
@@ -144,8 +143,8 @@ const GoalsDialog: React.FC<GoalsDialogProps> = ({
 										<li className="flex items-center gap-2">
 											<CheckIcon />
 											<span className="font-semibold text-[#5599B4]">
-												Study <strong>{calculateLOsPerDay()}</strong> learning
-												objectives per day
+												Study <strong>{calculateLOsPerDay()}</strong> lessons
+												per day
 											</span>
 										</li>
 									</ul>

@@ -76,6 +76,7 @@ export const sessionRouter = createTRPCRouter({
 					)
 					.as("hasAssessment"),
 			])
+			.orderBy("c.num", "asc")
 			.execute();
 
 		const loProgressQuery = db
