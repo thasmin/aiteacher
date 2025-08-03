@@ -113,12 +113,12 @@ function RouteComponent() {
 	const [showGoalsDialog, setShowGoalsDialog] = useState(false);
 
 	const trpc = useTRPC();
-	const { data: goalData } = useQuery({
-		...trpc.goals.getGoal.queryOptions({ titleId: progress.title.id }),
-	});
-	const { data: historyQueryData } = useQuery({
-		...trpc.session.getHistory.queryOptions({ titleId: progress.title.id }),
-	});
+	const { data: goalData } = useQuery(
+		trpc.goals.getGoal.queryOptions({ titleId: progress.title.id }),
+	);
+	const { data: historyQueryData } = useQuery(
+		trpc.session.getHistory.queryOptions({ titleId: progress.title.id }),
+	);
 
 	type Status = "completed" | "in-progress" | "not-started" | "next-up";
 	const statuses: Status[] = progress.chapters.map((chapter) => {
@@ -139,16 +139,16 @@ function RouteComponent() {
 		)?.id;
 	}
 	const textClasses = {
-		completed: "text-[#74A12E]",
-		"in-progress": "text-[#FFB30F]",
-		"not-started": "text-[#CED4DA]",
-		"next-up": "text-[#5599B4]",
+		completed: "text-sage",
+		"in-progress": "text-golden",
+		"not-started": "text-gray-light",
+		"next-up": "text-sky",
 	};
 	const borderClasses = {
-		completed: "border border-[#74A12E]",
-		"in-progress": "border border-[#FFB30F]",
-		"not-started": "border border-[#CED4DA]",
-		"next-up": "border-2 border-[#5599B4] shadow-lg",
+		completed: "border border-sage",
+		"in-progress": "border border-golden",
+		"not-started": "border border-gray-light",
+		"next-up": "border-2 border-sky shadow-lg",
 	};
 
 	const targetDate = goalData?.targetDate
@@ -203,7 +203,7 @@ function RouteComponent() {
 						<h1 className="text-2xl font-bold">Your Calendar</h1>
 						<button
 							type="button"
-							className="text-sm text-[#5599B4] border-2 border-[#5599B4] rounded-full px-4 py-2 font-semibold"
+							className="text-sm text-sky border-2 border-sky rounded-full px-4 py-2 font-semibold"
 							onClick={() => setShowGoalsDialog(true)}
 						>
 							Set Goals
@@ -214,7 +214,7 @@ function RouteComponent() {
 						fallback={
 							<div className="w-full h-[180px] flex items-center justify-center">
 								<svg
-									className="animate-spin h-8 w-8 text-[#5599B4]"
+									className="animate-spin h-8 w-8 text-sky"
 									fill="none"
 									viewBox="0 0 24 24"
 								>
@@ -252,7 +252,7 @@ function RouteComponent() {
 										borderClasses[statuses[index]],
 										statuses[index] !== "next-up" && "mx-2 opacity-80",
 										statuses[index] === "next-up" ? "py-2" : "py-0.5",
-										statuses[index] === "completed" && "bg-[#74A12E]/5",
+										statuses[index] === "completed" && "bg-sage/5",
 									)}
 								>
 									<div className="flex items-center gap-1">
@@ -285,14 +285,14 @@ function RouteComponent() {
 													titleSlug: progress.title.slug,
 													chapterSlug: chapter.slug,
 												}}
-												className="border-[#74A12E] border-2 text-[#74A12E] rounded-3xl p-2 text-sm font-semibold mx-1"
+												className="border-sage border-2 text-sage rounded-3xl p-2 text-sm font-semibold mx-1"
 											>
 												Review
 											</Link>
 										)}
 										{statuses[index] === "next-up" && chapter.hasAssessment && (
 											<Link
-												className="mx-3 bg-[#5599B4] text-white rounded-3xl font-bold p-2.5"
+												className="mx-3 bg-sky text-white rounded-3xl font-bold p-2.5"
 												to="/title/$titleSlug/chapter/$chapterSlug/lesson/$loSlug"
 												params={{
 													titleSlug: progress.title.slug,
@@ -308,7 +308,7 @@ function RouteComponent() {
 										{statuses[index] === "next-up" &&
 											!chapter.hasAssessment && (
 												<Link
-													className="mx-3 bg-[#5599B4] text-white rounded-3xl font-bold p-2.5"
+													className="mx-3 bg-sky text-white rounded-3xl font-bold p-2.5"
 													to="/title/$titleSlug/chapter/$chapterSlug"
 													params={{
 														titleSlug: progress.title.slug,
@@ -320,7 +320,7 @@ function RouteComponent() {
 											)}
 										{statuses[index] === "in-progress" && (
 											<Link
-												className="mx-2 bg-[#FFB30F] rounded-full p-2 text-sm font-semibold"
+												className="mx-2 bg-golden rounded-full p-2 text-sm font-semibold"
 												to="/title/$titleSlug/chapter/$chapterSlug/lesson/$loSlug"
 												params={{
 													titleSlug: progress.title.slug,
@@ -335,7 +335,7 @@ function RouteComponent() {
 										)}
 										{statuses[index] === "not-started" && (
 											<Link
-												className="mx-2 border-[#6C757D] border-2 text-[#6C757D] bg-white rounded-full p-2 text-sm font-semibold"
+												className="mx-2 border-gray-dark border-2 text-gray-dark bg-white rounded-full p-2 text-sm font-semibold"
 												to="/title/$titleSlug/chapter/$chapterSlug"
 												params={{
 													titleSlug: progress.title.slug,
@@ -362,14 +362,14 @@ function RouteComponent() {
 																"flex items-center gap-1 pl-2 justify-between font-light",
 																lo.id === nextLoId && "p-1",
 																lo.id === nextLoId
-																	? "bg-[#5599B4]/15 rounded-full shadow-inner"
-																	: "text-[#5599B4] px-1",
+																	? "bg-sky/15 rounded-full shadow-inner"
+																	: "text-sky px-1",
 															)}
 														>
 															{lo.name}
 															<Link
 																className={clsx(
-																	"text-xs p-2 rounded-full text-[#5599B4] bg-white border-[#5599B4] border-2 font-semibold",
+																	"text-xs p-2 rounded-full text-sky bg-white border-sky border-2 font-semibold",
 																)}
 																to="/title/$titleSlug/chapter/$chapterSlug/lesson/$loSlug"
 																params={{
@@ -386,7 +386,7 @@ function RouteComponent() {
 											</div>
 										)}
 								</li>
-								<div className="h-0.5 bg-[#F0F0F0] my-0.5" />
+								<div className="h-0.5 bg-gray-light my-0.5" />
 							</Fragment>
 						))}
 					</ol>

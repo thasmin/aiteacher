@@ -32,12 +32,12 @@ const CalendarLineChart: React.FC<Props> = ({
 		markers.push({
 			axis: "x",
 			value: targetDate,
-			lineStyle: { stroke: "#74A12E", strokeWidth: 2 },
+			lineStyle: { stroke: "#91C7AD", strokeWidth: 2 },
 			legend: "Goal Date",
 			legendPosition: "right",
 			legendOrientation: "vertical",
 			textStyle: {
-				fill: "#74A12E",
+				fill: "#91C7AD",
 				fontSize: 12,
 				fontWeight: "bold",
 			},
@@ -91,8 +91,8 @@ const CalendarLineChart: React.FC<Props> = ({
 			enableSlices="x"
 			defs={[
 				linearGradientDef("area", [
-					{ offset: 0, color: "#5599B4", opacity: 1.0 },
-					{ offset: 100, color: "#5599B4", opacity: 0.25 },
+					{ offset: 0, color: "#71BBD1", opacity: 1.0 },
+					{ offset: 100, color: "#71BBD1", opacity: 0.25 },
 				]),
 				{
 					id: "transparent",
@@ -105,7 +105,7 @@ const CalendarLineChart: React.FC<Props> = ({
 				{ match: { id: "Lessons" }, id: "area" },
 				{ match: { id: "Target" }, id: "transparent" },
 			]}
-			colors={["#5599B4", "#cccccc"]}
+			colors={["#71BBD1", "#cccccc"]}
 			lineWidth={3}
 			areaOpacity={0.2}
 			enablePoints={false}

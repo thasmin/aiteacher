@@ -5,6 +5,20 @@
 
 @theme {
   --font-sans: "Geist", "sans-serif";
+
+	--color-golden: #FFBB21;
+	--color-orchid: #EB91E2;
+	--color-coral: #FF928C;
+	--color-blush: #FAB2B6;
+	--color-petal: #FDDFEB;
+	--color-mist: #C6DCE2;
+	--color-sage: #91C7AD;
+	--color-teal: #7DBEB0;
+	--color-sky: #71BBD1;
+	--color-lilac: #A8A9F0;
+	--color-mint: #B8E3D8;
+	--color-gray-light: #CED4DA;
+	--color-gray-dark: #6C757D;
 }
 
 button {
