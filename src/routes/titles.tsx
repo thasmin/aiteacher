@@ -5,6 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useEffect } from "react";
 import { z } from "zod";
 import Layout from "../components/Layout";
+import { stripedBorderStyle } from "../lib/clientUtils";
 import {
 	checkTitlePurchase,
 	createTitleCheckoutUrl,
@@ -88,7 +89,7 @@ function RouteComponent() {
 						preload="intent"
 						className="grid rounded-[2rem] p-2.5 shadow-lg w-[180px] md:w-[210px] h-[240px] md:h-[300px] isolate hover:shadow-2xl transition-all duration-500 hover:rotate-2"
 						style={{
-							background: `repeating-linear-gradient(45deg,${title.color}80 0 10px,#fdf6f0 10px 20px)`,
+							...stripedBorderStyle(title.color),
 							viewTransitionName: `folder-title-${title.id}`,
 						}}
 					>

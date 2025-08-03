@@ -5,6 +5,7 @@ import type { SqlBool } from "kysely";
 import { AnimatePresence, motion } from "motion/react";
 import type React from "react";
 import { useEffect, useState } from "react";
+import { stripedBorderStyle } from "../lib/clientUtils";
 import { ArrowIcon, CheckIcon } from "../lib/icons";
 
 const useIsMobile = () => {
@@ -107,9 +108,7 @@ const TitlePopupContent: React.FC<Props> = ({
 			{sourceRect && (
 				<motion.div
 					className="fixed z-30 p-2.5 rounded-4xl"
-					style={{
-						background: `repeating-linear-gradient(45deg,${titleColor}80 0 10px,#fdf6f0 10px 20px)`,
-					}}
+					style={stripedBorderStyle(titleColor)}
 					key={chapter.id}
 					initial={card.initial}
 					animate={card.animate}

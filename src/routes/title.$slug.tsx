@@ -7,7 +7,7 @@ import { z } from "zod";
 import Layout from "../components/Layout";
 import Paywall from "../components/Paywall";
 import TitlePopupContent from "../components/TitlePopupContent";
-import { scoreBG } from "../lib/clientUtils";
+import { scoreBG, stripedBorderStyle } from "../lib/clientUtils";
 import { useTRPC } from "../trpc/react";
 
 export const Route = createFileRoute("/title/$slug")({
@@ -72,7 +72,7 @@ function RouteComponent() {
 				<div
 					className="grid rounded-[2rem] p-2.5 shadow-lg w-[180px] md:w-[210px] h-[240px] md:h-[300px] isolate"
 					style={{
-						background: `repeating-linear-gradient(45deg,${titleQuery.data?.color}80 0 10px,#fdf6f0 10px 20px)`,
+						...stripedBorderStyle(titleQuery.data?.color ?? "#fdf6f0"),
 						viewTransitionName: `folder-title-${titleQuery.data?.id}`,
 					}}
 				>
