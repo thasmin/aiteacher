@@ -10,7 +10,8 @@ export const Route = createFileRoute("/login")({
 	component: RouteComponent,
 	validateSearch: z.object({ back: z.string().optional() }),
 	loader: async ({ context: { session } }) => {
-		if (session) throw redirect({ href: "/" });
+		if (session && !session.isAnonymous) throw redirect({ href: "/" });
+		return { session };
 	},
 });
 
@@ -64,6 +65,9 @@ const GuestIcon = () => (
 
 function RouteComponent() {
 	const router = useRouter();
+	const toast = useToast();
+	const { session } = Route.useLoaderData();
+
 	const [email, setEmail] = useState("");
 	const [otp, setOtp] = useState("");
 	const [isLoadingMagicLink, setIsLoadingMagicLink] = useState(false);
@@ -72,9 +76,7 @@ function RouteComponent() {
 	const [showOtpInput, setShowOtpInput] = useState(false);
 	const { back: backToUrl } = Route.useSearch();
 	const callbackURL = backToUrl ?? "/todo";
-	const toast = useToast();
 
-	// Use our custom rate limiter hook
 	const { cooldownRemaining, isCoolingDown, sendMagicLink } =
 		useMagicLinkRateLimiter();
 
@@ -149,7 +151,7 @@ function RouteComponent() {
 				<div className="bg-white p-8 rounded-lg shadow-lg w-full max-w-md">
 					<h2 className="text-2xl font-bold mb-6 text-center">Welcome Back</h2>
 					<p className="text-gray-600 mb-8 text-center">
-						Sign in to continue to your account
+						Sign in to create to your account
 					</p>
 
 					<div className="space-y-4">
@@ -319,25 +321,27 @@ function RouteComponent() {
 							)}
 						</div>
 
-						<div className="mt-6 pt-3 border-t border-gray-200">
-							<div>
-								<button
-									type="button"
-									className="flex items-center justify-center w-full py-2.5 px-4 rounded-lg bg-gray-100 text-gray-700 font-medium transition-colors hover:bg-gray-200 focus:outline-none focus:ring-2 focus:ring-gray-300 focus:ring-opacity-50"
-									onClick={() =>
-										authClient.signIn
-											.anonymous()
-											.then(() => router.navigate({ to: "/titles" }))
-									}
-								>
-									<GuestIcon />
-									Continue as Guest
-								</button>
+						{!session && (
+							<div className="mt-6 pt-3 border-t border-gray-200">
+								<div>
+									<button
+										type="button"
+										className="flex items-center justify-center w-full py-2.5 px-4 rounded-lg bg-gray-100 text-gray-700 font-medium transition-colors hover:bg-gray-200 focus:outline-none focus:ring-2 focus:ring-gray-300 focus:ring-opacity-50"
+										onClick={() =>
+											authClient.signIn
+												.anonymous()
+												.then(() => router.navigate({ to: "/titles" }))
+										}
+									>
+										<GuestIcon />
+										Continue as Guest
+									</button>
+								</div>
+								<div className="text-sm text-center">
+									Your progress will be saved.
+								</div>
 							</div>
-							<div className="text-sm text-center">
-								Your progress will be saved.
-							</div>
-						</div>
+						)}
 					</div>
 				</div>
 			</div>

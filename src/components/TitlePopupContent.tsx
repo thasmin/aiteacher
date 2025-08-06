@@ -20,7 +20,7 @@ const useIsMobile = () => {
 };
 
 interface Props {
-	hasSession: boolean;
+	session: { isAnonymous: boolean } | null;
 	chapter: {
 		id: number;
 		num: number;
@@ -42,7 +42,7 @@ interface Props {
 	titleColor?: string;
 }
 const TitlePopupContent: React.FC<Props> = ({
-	hasSession,
+	session,
 	chapter,
 	sourceRect,
 	onShowPaywall,
@@ -54,7 +54,10 @@ const TitlePopupContent: React.FC<Props> = ({
 		? 0
 		: isMobile
 			? window.innerWidth - 4 * 16 // 100% - 4rem
-			: (window.innerHeight * 0.75 * sourceRect.width) / sourceRect.height;
+			: Math.max(
+					window.innerHeight * 0.75,
+					(window.innerHeight * 0.75 * sourceRect.width) / sourceRect.height,
+				);
 
 	const cardInitial = sourceRect
 		? {
@@ -180,10 +183,10 @@ const TitlePopupContent: React.FC<Props> = ({
 						</div>
 					</div>
 
-					<div className="absolute -bottom-3.5 left-0 right-0 py-1 mx-15 text-white text-xl">
+					<div className="absolute -bottom-3.5 left-0 right-0 py-1 mx-15 text-white text-xl flex justify-center">
 						{chapter.hasAccess && (
 							<Link
-								className="bg-black rounded-full text-center flex gap-2 items-center justify-center"
+								className="bg-black rounded-full text-center flex gap-2 items-center justify-center px-6 md:px-10"
 								to={"/title/$titleSlug/chapter/$chapterSlug"}
 								params={{
 									titleSlug: chapter.titleSlug,
@@ -194,10 +197,10 @@ const TitlePopupContent: React.FC<Props> = ({
 								<ArrowIcon />
 							</Link>
 						)}
-						{!hasSession && (
+						{!session && (
 							<Link
-								className="bg-black rounded-full text-center flex gap-2 items-center justify-center"
-								to={"/login"}
+								className="bg-black rounded-full text-center flex gap-2 items-center justify-center px-6 md:px-10"
+								to="/login"
 								search={{
 									back: `/title/${chapter.titleSlug}/chapter/${chapter.slug}`,
 								}}
@@ -205,11 +208,20 @@ const TitlePopupContent: React.FC<Props> = ({
 								Login
 							</Link>
 						)}
-						{hasSession && !chapter.hasAccess && (
+						{session?.isAnonymous && !chapter.hasAccess && (
+							<Link
+								to="/login"
+								search={{ back: `/title/${chapter.titleSlug}` }}
+								className="bg-black rounded-full text-center flex gap-2 items-center justify-center px-6 md:px-10"
+							>
+								Upgrade
+							</Link>
+						)}
+						{session && !session.isAnonymous && !chapter.hasAccess && (
 							<Dialog.Close
 								type="button"
 								onClick={onShowPaywall}
-								className="bg-black rounded-full text-center flex gap-2 items-center justify-center"
+								className="bg-black rounded-full text-center flex gap-2 items-center justify-center px-6 md:px-10"
 							>
 								Unlock
 							</Dialog.Close>

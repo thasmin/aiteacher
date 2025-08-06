@@ -1,14 +1,25 @@
 // biome-ignore-all lint/suspicious/noConsole: allow logging TODO to console
 import * as Dialog from "@radix-ui/react-dialog";
+import { useQuery } from "@tanstack/react-query";
 import { CheckIcon } from "../lib/icons";
+import { useTRPC } from "../trpc/react";
 
 interface Props {
 	show: boolean;
 	onClose?: () => void;
-	titleName?: string;
+	titleId: number;
+	titleName: string;
 }
 
-const Paywall: React.FC<Props> = ({ show, onClose, titleName }) => {
+const Paywall: React.FC<Props> = ({ show, onClose, titleId, titleName }) => {
+	const trpc = useTRPC();
+	const query = useQuery(
+		trpc.billing.titleCheckoutUrl.queryOptions(
+			{ titleId: titleId ?? 0 },
+			{ enabled: show && !!titleId },
+		),
+	);
+
 	if (!titleName) return null;
 
 	return (
@@ -41,7 +52,7 @@ const Paywall: React.FC<Props> = ({ show, onClose, titleName }) => {
 							<div className="p-5 rounded-3xl flex-1 bg-[#F7F7F7] border-2 border-[#165DFB]">
 								<div className="flex justify-between items-center mb-2">
 									<h3 className="font-semibold text-xl">Monthly</h3>
-									<span className="text-lg font-semibold">$9.99</span>
+									<span className="text-lg font-semibold">$75 / mo</span>
 								</div>
 								<p className="text-sm text-gray-600 mb-3">
 									Full access to all courses and features
@@ -67,15 +78,14 @@ const Paywall: React.FC<Props> = ({ show, onClose, titleName }) => {
 							<div className="p-5 rounded-3xl flex-1 bg-[#F7F7F7]">
 								<div className="flex justify-between items-center mb-2">
 									<h3 className="font-semibold text-xl">Single Course</h3>
-									<span className="text-lg font-semibold">$19.99</span>
+									<span className="text-lg font-semibold">$100</span>
 								</div>
 								<p className="text-sm text-gray-600 mb-3">
-									Full access to all courses and features
+									Full access to one course
 								</p>
-								<button
-									type="button"
+								<a
+									href={query.data ?? ""}
 									className="w-full bg-gray-800 text-white font-medium p-2.5 mt-6 rounded-full flex items-center justify-center gap-1"
-									onClick={() => console.log("TODO: purchase course")}
 								>
 									<div className="text-base font-light">Purchase Course</div>
 									<svg className="w-4 h-6 fill-none" viewBox="0 0 17 17">
@@ -87,7 +97,7 @@ const Paywall: React.FC<Props> = ({ show, onClose, titleName }) => {
 											strokeLinecap="round"
 										/>
 									</svg>
-								</button>
+								</a>
 							</div>
 						</div>
 

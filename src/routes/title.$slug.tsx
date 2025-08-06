@@ -170,7 +170,7 @@ function RouteComponent() {
 									progress.
 								</Dialog.Description>
 								<TitlePopupContent
-									hasSession={!!session}
+									session={session}
 									chapter={chapter}
 									sourceRect={chapterRect}
 									onShowPaywall={() => setShowPaywall(true)}
@@ -185,7 +185,8 @@ function RouteComponent() {
 			<Paywall
 				show={showPaywall}
 				onClose={() => setShowPaywall(false)}
-				titleName={titleQuery.data?.name}
+				titleId={titleQuery.data?.id ?? 0}
+				titleName={titleQuery.data?.name ?? ""}
 			/>
 		</Layout>
 	);

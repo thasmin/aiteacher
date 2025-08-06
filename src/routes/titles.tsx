@@ -41,7 +41,7 @@ function RouteComponent() {
 
 	useEffect(() => {
 		if (search.purchase === "success" && search.titleId) {
-			alert("Thank you for your purchase! You now have access to this title.");
+			alert("Thank you for your purchase! You now have access to this course.");
 		} else if (search.purchase === "cancel" && search.titleId) {
 			alert("Purchase was canceled. You can try again later.");
 		}

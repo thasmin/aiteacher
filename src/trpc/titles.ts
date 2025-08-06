@@ -283,7 +283,7 @@ async function getProgress(slug: string, userId: string) {
 		.where("lo.chapterId", "=", lastActivity.chapterId)
 		.select(["lo.id", "lo.name", "lo.slug", "e.score as score"])
 		.execute();
-	const common = { lastActivity, titleName, lastChapterLOs };
+	const common = { lastActivity, titleId, titleName, lastChapterLOs };
 
 	// find lo inside same chapter that has low score
 	const lowScoreLOs = await db
