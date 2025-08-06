@@ -3,13 +3,13 @@
 	"configurations": [
 		{
 			"name": "Web server",
-			"command": "bun run web",
+			"command": "bun run --bun web",
 			"request": "launch",
 			"type": "node-terminal"
 		},
 		{
 			"name": "LLM Queue Worker",
-			"command": "bun run llm-queue-worker",
+			"command": "bun run --bun llm-queue-worker",
 			"type": "node-terminal",
 			"request": "launch"
 		}

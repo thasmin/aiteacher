@@ -1,4 +1,5 @@
 import Stripe from "stripe";
+import z from "zod";
 import { logError, notifyBugsnag } from "../../postgres/utils";
 import db from "./db/db";
 import {
@@ -113,6 +114,7 @@ export const syncUserSubscriptions = async (
 
 interface TitlePriceInfo {
 	id: number;
+	slug: string;
 	name: string;
 	price: number;
 	currency: string;
@@ -124,7 +126,7 @@ export const getTitlePriceInfo = async (
 ): Promise<TitlePriceInfo | null> => {
 	return db
 		.selectFrom("titles")
-		.select(["id", "name", "price", "currency", "stripeProductId"])
+		.select(["id", "slug", "name", "price", "currency", "stripeProductId"])
 		.where("id", "=", titleId)
 		.executeTakeFirstOrThrow();
 };
@@ -195,8 +197,8 @@ export const getTitleCheckoutUrl = async (userId: string, titleId: number) => {
 			titleId: titleId.toString(),
 			userId: userId.toString(),
 		},
-		success_url: `${process.env.WEBSITE_URL}/titles?purchase=success&titleId=${titleId}`,
-		cancel_url: `${process.env.WEBSITE_URL}/titles?purchase=cancel&titleId=${titleId}`,
+		success_url: `${process.env.WEBSITE_URL}/title/${titlePriceInfo.slug}?purchase=success`,
+		cancel_url: `${process.env.WEBSITE_URL}/title/${titlePriceInfo.slug}?purchase=cancel`,
 	});
 
 	await saveTitlePurchase({
@@ -220,12 +222,20 @@ export const handleTitlePurchaseWebhookEvent = async (event: Stripe.Event) => {
 			const session = event.data.object as Stripe.Checkout.Session;
 			// Only process one-time payments, not subscriptions
 			if (session.mode !== "payment") return;
-			const titleId = session.metadata?.titleId
-				? Number.parseInt(session.metadata.titleId, 10)
-				: null;
-			const userId = session.metadata?.userId
-				? Number.parseInt(session.metadata.userId, 10)
-				: null;
+			const metadata = z
+				.object({
+					titleId: z.string().regex(/^\d+$/),
+					userId: z.string(),
+				})
+				.safeParse(session.metadata);
+			if (!metadata.success) {
+				notifyBugsnag(
+					"Invalid metadata in checkout session",
+					new Error(JSON.stringify(metadata.error.issues)),
+				);
+				return;
+			}
+			const { titleId, userId } = metadata.data;
 			if (!titleId || !userId) {
 				notifyBugsnag("Missing titleId or userId in session metadata");
 				return;

@@ -7,12 +7,16 @@ import { z } from "zod";
 import Layout from "../components/Layout";
 import Paywall from "../components/Paywall";
 import TitlePopupContent from "../components/TitlePopupContent";
+import { useToast } from "../components/ToastContext";
 import { scoreBG, stripedBorderStyle } from "../lib/clientUtils";
 import { useTRPC } from "../trpc/react";
 
 export const Route = createFileRoute("/title/$slug")({
 	component: RouteComponent,
-	validateSearch: z.object({ chapter: z.string().optional() }),
+	validateSearch: z.object({
+		purchase: z.enum(["success", "cancel"]).optional(),
+		chapter: z.string().optional(),
+	}),
 	params: z.object({ slug: z.string() }),
 	loader: async ({ context: { queryClient, trpc, session }, params }) => {
 		await Promise.all([
@@ -30,6 +34,30 @@ export const Route = createFileRoute("/title/$slug")({
 function RouteComponent() {
 	const { slug } = Route.useParams();
 	const { session } = Route.useLoaderData();
+
+	const toast = useToast();
+	const search = Route.useSearch();
+	const navigate = Route.useNavigate();
+	useEffect(() => {
+		if (!search.purchase) return;
+		if (search.purchase === "success") {
+			toast.show(
+				"Thank you for your purchase! You now have access to this course.",
+				{ type: "success" },
+			);
+		} else if (search.purchase === "cancel") {
+			toast.show("Purchase was canceled. You can try again later.", {
+				type: "error",
+			});
+		}
+		navigate({
+			search: (prev) => {
+				const { purchase: _purchase, ...rest } = prev;
+				return rest;
+			},
+		});
+	}, [search.purchase, navigate, toast]);
+
 	const trpc = useTRPC();
 	const titleQuery = useQuery(trpc.titles.bySlug.queryOptions({ slug }));
 	const assessmentsQuery = useQuery(
@@ -47,7 +75,6 @@ function RouteComponent() {
 		setChapterRect(el.getBoundingClientRect());
 	}, []);
 
-	const navigate = Route.useNavigate();
 	const { chapter: startChapterSlug } = Route.useSearch();
 	useEffect(() => {
 		if (!startChapterSlug || selectedChapterSlug !== "") return;
