@@ -1,8 +1,9 @@
 // biome-ignore-all lint/suspicious/noConsole: allow logging TODO to console
 import * as Dialog from "@radix-ui/react-dialog";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { CheckIcon } from "../lib/icons";
 import { useTRPC } from "../trpc/react";
+import { useToast } from "./ToastContext";
 
 interface Props {
 	show: boolean;
@@ -13,12 +14,29 @@ interface Props {
 
 const Paywall: React.FC<Props> = ({ show, onClose, titleId, titleName }) => {
 	const trpc = useTRPC();
-	const query = useQuery(
-		trpc.billing.titleCheckoutUrl.queryOptions(
-			{ titleId: titleId ?? 0 },
-			{ enabled: show && !!titleId },
-		),
+	const toast = useToast();
+
+	const createPurchaseUrl = useMutation(
+		trpc.billing.titleCheckoutUrl.mutationOptions(),
 	);
+	const handlePurchase = async () => {
+		toast.show("Redirecting to checkout...", { type: "loading" });
+		const checkoutUrl = await createPurchaseUrl.mutateAsync({ titleId });
+		if (!checkoutUrl)
+			return toast.show("Failed to get checkout URL", { type: "error" });
+		window.location.href = checkoutUrl;
+	};
+
+	const createSubscriptionUrl = useMutation(
+		trpc.billing.subscriptionUrl.mutationOptions(),
+	);
+	const handleSubscribe = async () => {
+		toast.show("Redirecting to checkout...", { type: "loading" });
+		const checkoutUrl = await createSubscriptionUrl.mutateAsync();
+		if (!checkoutUrl)
+			return toast.show("Failed to get checkout URL", { type: "error" });
+		window.location.href = checkoutUrl;
+	};
 
 	if (!titleName) return null;
 
@@ -60,11 +78,10 @@ const Paywall: React.FC<Props> = ({ show, onClose, titleId, titleName }) => {
 								<button
 									type="button"
 									className="w-full bg-[#165DFB] text-white p-2.5 mt-6 rounded-full flex items-center justify-center gap-1"
-									onClick={() => console.log("TODO: purchase subscription")}
+									onClick={handleSubscribe}
 								>
 									<div className="font-light">Subscribe Now</div>
 									<svg className="w-4 h-6 fill-none" viewBox="0 0 17 17">
-										<title>right arrow</title>
 										<path
 											d="M9.13824 3.55555L13.5827 8.22221M13.5827 8.22221L9.13824 12.8889M13.5827 8.22221L2.91602 8.22221"
 											stroke="white"
@@ -83,9 +100,10 @@ const Paywall: React.FC<Props> = ({ show, onClose, titleId, titleName }) => {
 								<p className="text-sm text-gray-600 mb-3">
 									Full access to one course
 								</p>
-								<a
-									href={query.data ?? ""}
+								<button
+									type="button"
 									className="w-full bg-gray-800 text-white font-medium p-2.5 mt-6 rounded-full flex items-center justify-center gap-1"
+									onClick={handlePurchase}
 								>
 									<div className="text-base font-light">Purchase Course</div>
 									<svg className="w-4 h-6 fill-none" viewBox="0 0 17 17">
@@ -97,7 +115,7 @@ const Paywall: React.FC<Props> = ({ show, onClose, titleId, titleName }) => {
 											strokeLinecap="round"
 										/>
 									</svg>
-								</a>
+								</button>
 							</div>
 						</div>
 
@@ -117,6 +135,10 @@ const Paywall: React.FC<Props> = ({ show, onClose, titleId, titleName }) => {
 									<span className="text-sm">
 										Interactive assessments and quizzes
 									</span>
+								</li>
+								<li className="flex items-center gap-2">
+									<CheckIcon />
+									<span className="text-sm">Personalized flashcards</span>
 								</li>
 								<li className="flex items-center gap-2">
 									<CheckIcon />

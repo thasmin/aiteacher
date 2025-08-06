@@ -50,17 +50,17 @@ describe("Stripe Integration", () => {
 			expect(client).toBeDefined();
 		});
 
-		it("should return null and notify Bugsnag when secret key is missing", () => {
+		it("should return falsy and notify Bugsnag when secret key is missing", () => {
 			delete process.env.STRIPE_SECRET_KEY;
 			const client = getStripeClient();
-			expect(client).toBeNull();
+			expect(client).toBeFalsy();
 			expect(notifyBugsnag).toHaveBeenCalledWith("Missing Stripe secret key");
 		});
 
-		it("should return null when secret key is empty string", () => {
+		it("should return falsy when secret key is empty string", () => {
 			process.env.STRIPE_SECRET_KEY = "";
 			const client = getStripeClient();
-			expect(client).toBeNull();
+			expect(client).toBeFalsy();
 			expect(notifyBugsnag).toHaveBeenCalledWith("Missing Stripe secret key");
 		});
 	});

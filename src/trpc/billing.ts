@@ -16,7 +16,7 @@ export const billingRouter = createTRPCRouter({
 		return isUserSubscribed(session.userId);
 	}),
 
-	subscriptionUrl: authedProcedure.query(async ({ ctx: { session } }) => {
+	subscriptionUrl: authedProcedure.mutation(async ({ ctx: { session } }) => {
 		const url = await getSubscriptionCheckoutUrl(session.userId);
 		if (!url)
 			throw new TRPCError({
@@ -65,7 +65,7 @@ export const billingRouter = createTRPCRouter({
 
 	titleCheckoutUrl: authedProcedure
 		.input(z.object({ titleId: z.number() }))
-		.query(async ({ input: { titleId }, ctx: { session } }) => {
+		.mutation(async ({ input: { titleId }, ctx: { session } }) => {
 			const result = getTitleCheckoutUrl(session.userId, titleId);
 			if (!result)
 				throw new TRPCError({
