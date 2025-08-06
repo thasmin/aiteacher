@@ -2,10 +2,22 @@
 	"version": "0.2.0",
 	"configurations": [
 		{
-			"command": "bun --bun run dev",
-			"name": "Development server",
+			"name": "Web server",
+			"command": "bun run web",
 			"request": "launch",
 			"type": "node-terminal"
+		},
+		{
+			"name": "LLM Queue Worker",
+			"command": "bun run llm-queue-worker",
+			"type": "node-terminal",
+			"request": "launch"
+		}
+	],
+	"compounds": [
+		{
+			"name": "Dev",
+			"configurations": ["Web server", "LLM Queue Worker"]
 		}
 	]
 }
