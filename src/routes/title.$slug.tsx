@@ -212,8 +212,7 @@ function RouteComponent() {
 			<Paywall
 				show={showPaywall}
 				onClose={() => setShowPaywall(false)}
-				titleId={titleQuery.data?.id ?? 0}
-				titleName={titleQuery.data?.name ?? ""}
+				title={titleQuery.data}
 			/>
 		</Layout>
 	);

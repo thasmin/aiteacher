@@ -16,15 +16,20 @@ export const billingRouter = createTRPCRouter({
 		return isUserSubscribed(session.userId);
 	}),
 
-	subscriptionUrl: authedProcedure.mutation(async ({ ctx: { session } }) => {
-		const url = await getSubscriptionCheckoutUrl(session.userId);
-		if (!url)
-			throw new TRPCError({
-				code: "INTERNAL_SERVER_ERROR",
-				message: "Failed to create subscription checkout URL",
-			});
-		return url;
-	}),
+	subscriptionUrl: authedProcedure
+		.input(z.object({ returnToTitleSlug: z.string().optional() }))
+		.mutation(async ({ input: { returnToTitleSlug }, ctx: { session } }) => {
+			const url = await getSubscriptionCheckoutUrl(
+				session.userId,
+				returnToTitleSlug,
+			);
+			if (!url)
+				throw new TRPCError({
+					code: "INTERNAL_SERVER_ERROR",
+					message: "Failed to create subscription checkout URL",
+				});
+			return url;
+		}),
 
 	billingPortalUrl: authedProcedure.query(async ({ ctx: { session } }) => {
 		const stripeCustomerId = await db

@@ -16,7 +16,7 @@ async function getAllTitles() {
 async function getTitle(slug: string) {
 	return db
 		.selectFrom("titles")
-		.select(["id", "name", "ord", "color", "tags"])
+		.select(["id", "slug", "name", "ord", "color", "tags"])
 		.where("slug", "=", slug)
 		.executeTakeFirst();
 }

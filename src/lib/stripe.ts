@@ -277,6 +277,42 @@ export const handleTitlePurchaseWebhookEvent = async (event: Stripe.Event) => {
 			}
 			break;
 		}
+
+		case "customer.subscription.created": {
+			const subscription = event.data.object as Stripe.Subscription;
+			const customerId = subscription.customer;
+			if (!customerId || typeof customerId !== "string")
+				return notifyBugsnag("Invalid customer ID in subscription event");
+			const userId = await db
+				.selectFrom("users")
+				.select("id")
+				.where("stripeCustomerId", "=", customerId)
+				.executeTakeFirst()
+				.then((user) => user?.id);
+			if (!userId)
+				return notifyBugsnag(
+					`No user found for Stripe customer ID: ${customerId}`,
+				);
+			const planType =
+				subscription.items.data[0]?.price.nickname ||
+				subscription.items.data[0]?.price.id ||
+				"unknown";
+			await saveSubscription({
+				userId,
+				stripeSubscriptionId: subscription.id,
+				planType,
+				status: subscription.status,
+				currentPeriodStart: new Date(
+					subscription.items.data[0]?.current_period_start * 1000,
+				),
+				currentPeriodEnd: new Date(
+					subscription.items.data[0]?.current_period_end * 1000,
+				),
+				cancellationDate: null,
+				paymentMethodId: subscription.default_payment_method as string,
+			});
+			break;
+		}
 	}
 };
 
@@ -341,7 +377,10 @@ export const getFullAccessSubscriptionProduct = async (): Promise<{
 	}
 };
 
-export const getSubscriptionCheckoutUrl = async (userId: string) => {
+export const getSubscriptionCheckoutUrl = async (
+	userId: string,
+	returnToTitleSlug?: string,
+) => {
 	const stripe = getStripeClient();
 	if (!stripe) return null;
 
@@ -385,6 +424,12 @@ export const getSubscriptionCheckoutUrl = async (userId: string) => {
 			.execute();
 	}
 
+	const successUrl = returnToTitleSlug
+		? `${process.env.WEBSITE_URL}/title/${returnToTitleSlug}?purchase=success`
+		: `${process.env.WEBSITE_URL}/titles?purchase=success`;
+	const cancelUrl = returnToTitleSlug
+		? `${process.env.WEBSITE_URL}/title/${returnToTitleSlug}?purchase=cancel`
+		: `${process.env.WEBSITE_URL}/titles?purchase=cancel`;
 	try {
 		const session = await stripe.checkout.sessions.create({
 			customer: customerId,
@@ -392,8 +437,8 @@ export const getSubscriptionCheckoutUrl = async (userId: string) => {
 			ui_mode: "hosted",
 			payment_method_types: ["card"],
 			line_items: [{ quantity: 1, price: subscriptionProduct.priceId }],
-			success_url: `${process.env.WEBSITE_URL}?stripe=success`,
-			cancel_url: `${process.env.WEBSITE_URL}?stripe=cancel`,
+			success_url: successUrl,
+			cancel_url: cancelUrl,
 		});
 		return session.url;
 	} catch (error) {

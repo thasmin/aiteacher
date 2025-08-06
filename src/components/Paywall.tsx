@@ -8,11 +8,14 @@ import { useToast } from "./ToastContext";
 interface Props {
 	show: boolean;
 	onClose?: () => void;
-	titleId: number;
-	titleName: string;
+	title?: {
+		id: number;
+		name: string;
+		slug: string;
+	};
 }
 
-const Paywall: React.FC<Props> = ({ show, onClose, titleId, titleName }) => {
+const Paywall: React.FC<Props> = ({ show, onClose, title }) => {
 	const trpc = useTRPC();
 	const toast = useToast();
 
@@ -20,8 +23,11 @@ const Paywall: React.FC<Props> = ({ show, onClose, titleId, titleName }) => {
 		trpc.billing.titleCheckoutUrl.mutationOptions(),
 	);
 	const handlePurchase = async () => {
+		if (!title) return;
 		toast.show("Redirecting to checkout...", { type: "loading" });
-		const checkoutUrl = await createPurchaseUrl.mutateAsync({ titleId });
+		const checkoutUrl = await createPurchaseUrl.mutateAsync({
+			titleId: title.id,
+		});
 		if (!checkoutUrl)
 			return toast.show("Failed to get checkout URL", { type: "error" });
 		window.location.href = checkoutUrl;
@@ -31,14 +37,17 @@ const Paywall: React.FC<Props> = ({ show, onClose, titleId, titleName }) => {
 		trpc.billing.subscriptionUrl.mutationOptions(),
 	);
 	const handleSubscribe = async () => {
+		if (!title) return;
 		toast.show("Redirecting to checkout...", { type: "loading" });
-		const checkoutUrl = await createSubscriptionUrl.mutateAsync();
+		const checkoutUrl = await createSubscriptionUrl.mutateAsync({
+			returnToTitleSlug: title.slug,
+		});
 		if (!checkoutUrl)
 			return toast.show("Failed to get checkout URL", { type: "error" });
 		window.location.href = checkoutUrl;
 	};
 
-	if (!titleName) return null;
+	if (!title) return null;
 
 	return (
 		<Dialog.Root open={show} onOpenChange={(open) => !open && onClose?.()}>
@@ -59,7 +68,7 @@ const Paywall: React.FC<Props> = ({ show, onClose, titleId, titleName }) => {
 
 						<div className="flex flex-col gap-2">
 							<Dialog.Title className="text-2xl font-semibold text-gray-900">
-								Unlock {titleName}
+								Unlock {title.name}
 							</Dialog.Title>
 							<Dialog.Description className="font-light">
 								Get unlimited access to all content

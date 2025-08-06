@@ -55,9 +55,16 @@ function RouteComponent() {
 		<Layout title={data.common ? `${data.common.titleName} Progress` : ""}>
 			<Paywall
 				show={showPaywall}
-				titleId={data.common?.titleId ?? 0}
-				titleName={data.common?.titleName ?? ""}
 				onClose={() => setShowPaywall(false)}
+				title={
+					data.common
+						? {
+								id: data.common.titleId,
+								name: data.common.titleName,
+								slug,
+							}
+						: undefined
+				}
 			/>
 
 			<div className="max-w-3xl mx-auto">

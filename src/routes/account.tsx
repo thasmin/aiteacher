@@ -40,7 +40,7 @@ function RouteComponent() {
 	);
 	const handleSubscribe = async () => {
 		try {
-			window.location.href = await createSubscriptionUrl.mutateAsync();
+			window.location.href = await createSubscriptionUrl.mutateAsync({});
 		} catch (e) {
 			notifyBugsnag("Error fetching subscription URL:", e);
 			toast.show("Failed to open subscription page. Please try again later.", {
