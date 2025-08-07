@@ -71,7 +71,7 @@ export const billingRouter = createTRPCRouter({
 	titleCheckoutUrl: authedProcedure
 		.input(z.object({ titleId: z.number() }))
 		.mutation(async ({ input: { titleId }, ctx: { session } }) => {
-			const result = getTitleCheckoutUrl(session.userId, titleId);
+			const result = await getTitleCheckoutUrl(session.userId, titleId);
 			if (!result)
 				throw new TRPCError({
 					code: "INTERNAL_SERVER_ERROR",

@@ -151,7 +151,7 @@ function RouteComponent() {
 				<div className="bg-white p-8 rounded-lg shadow-lg w-full max-w-md">
 					<h2 className="text-2xl font-bold mb-6 text-center">Welcome Back</h2>
 					<p className="text-gray-600 mb-8 text-center">
-						Sign in to create to your account
+						Sign in to create your account
 					</p>
 
 					<div className="space-y-4">

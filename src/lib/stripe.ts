@@ -1,5 +1,4 @@
 import Stripe from "stripe";
-import z from "zod";
 import { logError, notifyBugsnag } from "../../postgres/utils";
 import db from "./db/db";
 import {
@@ -222,25 +221,6 @@ export const handleTitlePurchaseWebhookEvent = async (event: Stripe.Event) => {
 			const session = event.data.object as Stripe.Checkout.Session;
 			// Only process one-time payments, not subscriptions
 			if (session.mode !== "payment") return;
-			const metadata = z
-				.object({
-					titleId: z.string().regex(/^\d+$/),
-					userId: z.string(),
-				})
-				.safeParse(session.metadata);
-			if (!metadata.success) {
-				notifyBugsnag(
-					"Invalid metadata in checkout session",
-					new Error(JSON.stringify(metadata.error.issues)),
-				);
-				return;
-			}
-			const { titleId, userId } = metadata.data;
-			if (!titleId || !userId) {
-				notifyBugsnag("Missing titleId or userId in session metadata");
-				return;
-			}
-
 			const paymentIntentId =
 				typeof session.payment_intent === "string"
 					? session.payment_intent
