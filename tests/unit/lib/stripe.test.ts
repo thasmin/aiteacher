@@ -361,6 +361,7 @@ describe("Stripe Integration", () => {
 		it("should return title price information", async () => {
 			const title = await createTestTitle({
 				name: "Test Course",
+				slug: "test-course",
 				price: 2999,
 				currency: "usd",
 			});
@@ -377,6 +378,7 @@ describe("Stripe Integration", () => {
 			expect(result).toEqual({
 				id: title.id,
 				name: "Test Course",
+				slug: "test-course",
 				price: 2999,
 				currency: "usd",
 				stripeProductId: "prod_test123",
@@ -386,6 +388,7 @@ describe("Stripe Integration", () => {
 		it("should handle title with null stripe product ID", async () => {
 			const title = await createTestTitle({
 				name: "Free Course",
+				slug: "free-course",
 				price: 0,
 				currency: "usd",
 			});
@@ -395,6 +398,7 @@ describe("Stripe Integration", () => {
 			expect(result).toEqual({
 				id: title.id,
 				name: "Free Course",
+				slug: "free-course",
 				price: 0,
 				currency: "usd",
 				stripeProductId: null,
