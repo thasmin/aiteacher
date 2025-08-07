@@ -1,7 +1,12 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+	clearFullAccessProductCache,
+	getFullAccessSubscriptionProduct,
 	getStripeClient,
+	getSubscriptionCheckoutUrl,
+	getTitleCheckoutUrl,
 	getTitlePriceInfo,
+	handleTitlePurchaseWebhookEvent,
 	isUserSubscribed,
 	syncUserSubscriptions,
 } from "../../../src/lib/stripe";
@@ -15,6 +20,8 @@ const mockStripe = {
 	checkout: {
 		sessions: { create: vi.fn(), list: vi.fn() },
 	},
+	products: { list: vi.fn() },
+	prices: { list: vi.fn() },
 };
 vi.mock("stripe", () => {
 	return { default: vi.fn(() => mockStripe) };
@@ -42,6 +49,8 @@ describe("Stripe Integration", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		process.env.STRIPE_SECRET_KEY = "sk_test_123";
+		// Clear the cache before each test
+		clearFullAccessProductCache();
 	});
 
 	describe("getStripeClient", () => {
@@ -402,6 +411,590 @@ describe("Stripe Integration", () => {
 				price: 0,
 				currency: "usd",
 				stripeProductId: null,
+			});
+		});
+
+		describe("getFullAccessSubscriptionProduct", () => {
+			it("should return product and price info when found", async () => {
+				mockStripe.products.list.mockResolvedValue({
+					data: [
+						{
+							id: "prod_full_access",
+							name: "Full Access Subscription",
+							active: true,
+						},
+					],
+				});
+
+				mockStripe.prices.list.mockResolvedValue({
+					data: [
+						{
+							id: "price_monthly",
+							product: "prod_full_access",
+							active: true,
+							type: "recurring",
+						},
+					],
+				});
+
+				const result = await getFullAccessSubscriptionProduct();
+
+				expect(result).toEqual({
+					productId: "prod_full_access",
+					priceId: "price_monthly",
+				});
+
+				expect(mockStripe.products.list).toHaveBeenCalledWith({
+					active: true,
+					limit: 100,
+				});
+				expect(mockStripe.prices.list).toHaveBeenCalledWith({
+					product: "prod_full_access",
+					active: true,
+					type: "recurring",
+				});
+			});
+
+			it("should return null and notify Bugsnag when Stripe client is not available", async () => {
+				delete process.env.STRIPE_SECRET_KEY;
+				// Re-import to get fresh module without cache
+				const {
+					getFullAccessSubscriptionProduct:
+						freshGetFullAccessSubscriptionProduct,
+				} = await import("../../../src/lib/stripe");
+				const result = await freshGetFullAccessSubscriptionProduct();
+				expect(result).toBeNull();
+				expect(notifyBugsnag).toHaveBeenCalledWith(
+					"Failed to initialize Stripe client for subscription product",
+				);
+			});
+
+			it("should return null and notify Bugsnag when Full Access product is not found", async () => {
+				mockStripe.products.list.mockResolvedValue({
+					data: [
+						{
+							id: "prod_other",
+							name: "Other Product",
+							active: true,
+						},
+					],
+				});
+
+				// Re-import to get fresh module without cache
+				const {
+					getFullAccessSubscriptionProduct:
+						freshGetFullAccessSubscriptionProduct,
+				} = await import("../../../src/lib/stripe");
+				const result = await freshGetFullAccessSubscriptionProduct();
+
+				expect(result).toBeNull();
+				expect(notifyBugsnag).toHaveBeenCalledWith(
+					"Full Access subscription product not found in Stripe",
+				);
+			});
+
+			it("should return null and notify Bugsnag when no active recurring prices found", async () => {
+				mockStripe.products.list.mockResolvedValue({
+					data: [
+						{
+							id: "prod_full_access",
+							name: "Full Access Subscription",
+							active: true,
+						},
+					],
+				});
+
+				mockStripe.prices.list.mockResolvedValue({
+					data: [],
+				});
+
+				clearFullAccessProductCache();
+				const result = await getFullAccessSubscriptionProduct();
+
+				expect(result).toBeNull();
+				expect(notifyBugsnag).toHaveBeenCalledWith(
+					"No active recurring prices found for Full Access product: prod_full_access",
+				);
+			});
+
+			it("should handle errors and notify Bugsnag", async () => {
+				mockStripe.products.list.mockRejectedValue(
+					new Error("Stripe API error"),
+				);
+
+				const result = await getFullAccessSubscriptionProduct();
+
+				expect(result).toBeNull();
+				expect(notifyBugsnag).toHaveBeenCalledWith(
+					"Error fetching Full Access subscription product",
+					expect.any(Error),
+				);
+			});
+
+			it("should use cached result when cache is valid", async () => {
+				// First call
+				mockStripe.products.list.mockResolvedValue({
+					data: [
+						{
+							id: "prod_full_access",
+							name: "Full Access Subscription",
+							active: true,
+						},
+					],
+				});
+
+				mockStripe.prices.list.mockResolvedValue({
+					data: [
+						{
+							id: "price_monthly",
+							product: "prod_full_access",
+							active: true,
+							type: "recurring",
+						},
+					],
+				});
+
+				clearFullAccessProductCache();
+				const result1 = await getFullAccessSubscriptionProduct();
+				expect(result1).toEqual({
+					productId: "prod_full_access",
+					priceId: "price_monthly",
+				});
+
+				// Second call should use cache
+				const result2 = await getFullAccessSubscriptionProduct();
+				expect(result2).toEqual({
+					productId: "prod_full_access",
+					priceId: "price_monthly",
+				});
+
+				// Should only call Stripe API once due to caching
+				expect(mockStripe.products.list).toHaveBeenCalledTimes(1);
+				expect(mockStripe.prices.list).toHaveBeenCalledTimes(1);
+			});
+		});
+
+		describe("getSubscriptionCheckoutUrl", () => {
+			it("should return null when Stripe client is not available", async () => {
+				delete process.env.STRIPE_SECRET_KEY;
+				const result = await getSubscriptionCheckoutUrl("user-123");
+				expect(result).toBeNull();
+			});
+
+			it("should create subscription checkout session successfully", async () => {
+				const user = await createTestUser({
+					stripeCustomerId: "cus_test123",
+				});
+
+				mockStripe.products.list.mockResolvedValue({
+					data: [
+						{
+							id: "prod_full_access",
+							name: "Full Access Subscription",
+							active: true,
+						},
+					],
+				});
+
+				mockStripe.prices.list.mockResolvedValue({
+					data: [
+						{
+							id: "price_monthly",
+							product: "prod_full_access",
+							active: true,
+							type: "recurring",
+						},
+					],
+				});
+
+				mockStripe.checkout.sessions.create.mockResolvedValue({
+					id: "cs_test123",
+					url: "https://checkout.stripe.com/pay/cs_test123",
+				});
+
+				process.env.WEBSITE_URL = "https://example.com";
+
+				const result = await getSubscriptionCheckoutUrl(user.id);
+
+				expect(result).toBe("https://checkout.stripe.com/pay/cs_test123");
+				expect(mockStripe.checkout.sessions.create).toHaveBeenCalledWith({
+					customer: "cus_test123",
+					mode: "subscription",
+					ui_mode: "hosted",
+					payment_method_types: ["card"],
+					line_items: [{ quantity: 1, price: "price_monthly" }],
+					success_url: "https://example.com/titles?purchase=success",
+					cancel_url: "https://example.com/titles?purchase=cancel",
+				});
+			});
+
+			it("should create subscription checkout session with return title slug", async () => {
+				const user = await createTestUser({
+					email: `test-${Date.now()}@example.com`,
+					stripeCustomerId: "cus_test123",
+				});
+
+				mockStripe.products.list.mockResolvedValue({
+					data: [
+						{
+							id: "prod_full_access",
+							name: "Full Access Subscription",
+							active: true,
+						},
+					],
+				});
+
+				mockStripe.prices.list.mockResolvedValue({
+					data: [
+						{
+							id: "price_monthly",
+							product: "prod_full_access",
+							active: true,
+							type: "recurring",
+						},
+					],
+				});
+
+				mockStripe.checkout.sessions.create.mockResolvedValue({
+					id: "cs_test123",
+					url: "https://checkout.stripe.com/pay/cs_test123",
+				});
+
+				process.env.WEBSITE_URL = "https://example.com";
+
+				const result = await getSubscriptionCheckoutUrl(user.id, "test-course");
+
+				expect(result).toBe("https://checkout.stripe.com/pay/cs_test123");
+				expect(mockStripe.checkout.sessions.create).toHaveBeenCalledWith({
+					customer: "cus_test123",
+					mode: "subscription",
+					ui_mode: "hosted",
+					payment_method_types: ["card"],
+					line_items: [{ quantity: 1, price: "price_monthly" }],
+					success_url: "https://example.com/title/test-course?purchase=success",
+					cancel_url: "https://example.com/title/test-course?purchase=cancel",
+				});
+			});
+
+			it("should handle customer creation when no existing customer", async () => {
+				const user = await createTestUser({
+					email: `test-customer-creation-${Math.random().toString(36)}-${Date.now()}@example.com`,
+					stripeCustomerId: "",
+				});
+
+				mockStripe.customers.search.mockResolvedValue({ data: [] });
+				mockStripe.customers.create.mockResolvedValue({
+					id: "cus_new123",
+				});
+
+				mockStripe.products.list.mockResolvedValue({
+					data: [
+						{
+							id: "prod_full_access",
+							name: "Full Access Subscription",
+							active: true,
+						},
+					],
+				});
+
+				mockStripe.prices.list.mockResolvedValue({
+					data: [
+						{
+							id: "price_monthly",
+							product: "prod_full_access",
+							active: true,
+							type: "recurring",
+						},
+					],
+				});
+
+				mockStripe.checkout.sessions.create.mockResolvedValue({
+					id: "cs_test123",
+					url: "https://checkout.stripe.com/pay/cs_test123",
+				});
+
+				process.env.WEBSITE_URL = "https://example.com";
+
+				const result = await getSubscriptionCheckoutUrl(user.id);
+
+				expect(result).toBe("https://checkout.stripe.com/pay/cs_test123");
+				expect(mockStripe.customers.search).toHaveBeenCalledWith({
+					query: `email:"${user.email}"`,
+				});
+				expect(mockStripe.customers.create).toHaveBeenCalledWith({
+					email: user.email,
+				});
+			});
+
+			it("should return null and notify Bugsnag when subscription product is not available", async () => {
+				const user = await createTestUser({
+					email: `test-${Date.now()}@example.com`,
+					stripeCustomerId: "cus_test123",
+				});
+
+				mockStripe.products.list.mockResolvedValue({ data: [] });
+
+				const result = await getSubscriptionCheckoutUrl(user.id);
+
+				expect(result).toBeNull();
+				expect(notifyBugsnag).toHaveBeenCalledWith(
+					"Failed to get Full Access subscription product",
+				);
+			});
+
+			it("should handle checkout session creation errors", async () => {
+				const user = await createTestUser({
+					email: `test-${Date.now()}@example.com`,
+					stripeCustomerId: "cus_test123",
+				});
+
+				mockStripe.products.list.mockResolvedValue({
+					data: [
+						{
+							id: "prod_full_access",
+							name: "Full Access Subscription",
+							active: true,
+						},
+					],
+				});
+
+				mockStripe.prices.list.mockResolvedValue({
+					data: [
+						{
+							id: "price_monthly",
+							product: "prod_full_access",
+							active: true,
+							type: "recurring",
+						},
+					],
+				});
+
+				mockStripe.checkout.sessions.create.mockRejectedValue(
+					new Error("Stripe checkout error"),
+				);
+
+				const result = await getSubscriptionCheckoutUrl(user.id);
+
+				expect(result).toBeNull();
+				expect(notifyBugsnag).toHaveBeenCalledWith(
+					"Error creating subscription checkout session",
+					expect.any(Error),
+				);
+			});
+		});
+
+		describe("getTitleCheckoutUrl", () => {
+			it("should use title slug in success and cancel URLs", async () => {
+				const user = await createTestUser({
+					email: `test-${Date.now()}@example.com`,
+					stripeCustomerId: "cus_test123",
+				});
+
+				const title = await createTestTitle({
+					name: "Test Course",
+					slug: "test-course",
+					price: 2999,
+					currency: "usd",
+				});
+
+				mockStripe.checkout.sessions.create.mockResolvedValue({
+					id: "cs_test123",
+					url: "https://checkout.stripe.com/pay/cs_test123",
+				});
+
+				process.env.WEBSITE_URL = "https://example.com";
+
+				const result = await getTitleCheckoutUrl(user.id, title.id);
+
+				expect(result).toBe("https://checkout.stripe.com/pay/cs_test123");
+				expect(mockStripe.checkout.sessions.create).toHaveBeenCalledWith(
+					expect.objectContaining({
+						success_url:
+							"https://example.com/title/test-course?purchase=success",
+						cancel_url: "https://example.com/title/test-course?purchase=cancel",
+					}),
+				);
+			});
+
+			it("should handle customer search errors gracefully", async () => {
+				const user = await createTestUser({
+					email: `test-search-error-${Math.random().toString(36)}-${Date.now()}@example.com`,
+					stripeCustomerId: "",
+				});
+
+				const title = await createTestTitle({
+					name: "Test Course",
+					slug: "test-course",
+					price: 2999,
+					currency: "usd",
+				});
+
+				// Mock the checkout session creation to succeed despite the search error
+				mockStripe.checkout.sessions.create.mockResolvedValue({
+					id: "cs_test123",
+					url: "https://checkout.stripe.com/pay/cs_test123",
+				});
+
+				mockStripe.customers.search.mockRejectedValue(
+					new Error("Customer search failed"),
+				);
+
+				const result = await getTitleCheckoutUrl(user.id, title.id);
+
+				expect(result).toBeNull();
+				expect(notifyBugsnag).toHaveBeenCalledWith(
+					"Failed to search for Stripe customer",
+					expect.any(Error),
+				);
+			});
+
+			it("should handle customer creation errors gracefully", async () => {
+				const user = await createTestUser({
+					email: `test-create-error-${Math.random().toString(36)}-${Date.now()}@example.com`,
+					stripeCustomerId: "",
+				});
+
+				const title = await createTestTitle({
+					name: "Test Course",
+					slug: "test-course",
+					price: 2999,
+					currency: "usd",
+				});
+
+				// Mock the checkout session creation to succeed despite the create error
+				mockStripe.checkout.sessions.create.mockResolvedValue({
+					id: "cs_test123",
+					url: "https://checkout.stripe.com/pay/cs_test123",
+				});
+
+				mockStripe.customers.search.mockResolvedValue({ data: [] });
+				mockStripe.customers.create.mockRejectedValue(
+					new Error("Customer creation failed"),
+				);
+
+				const result = await getTitleCheckoutUrl(user.id, title.id);
+
+				expect(result).toBeNull();
+				expect(notifyBugsnag).toHaveBeenCalledWith(
+					"Failed to create Stripe customer",
+					expect.any(Error),
+				);
+			});
+		});
+
+		describe("handleTitlePurchaseWebhookEvent", () => {
+			it("should handle customer.subscription.created event", async () => {
+				const stripeCustomerId = `cus_test${Date.now()}`;
+				const user = await createTestUser({
+					stripeCustomerId,
+				});
+
+				const event = {
+					type: "customer.subscription.created",
+					data: {
+						object: {
+							id: "sub_test123",
+							customer: stripeCustomerId,
+							status: "active",
+							items: {
+								data: [
+									{
+										price: {
+											nickname: "monthly",
+											id: "price_123",
+										},
+										current_period_start: Math.floor(Date.now() / 1000),
+										current_period_end: Math.floor(
+											(Date.now() + 30 * 24 * 60 * 60 * 1000) / 1000,
+										),
+									},
+								],
+							},
+							default_payment_method: "pm_test123",
+						},
+					},
+				};
+
+				await handleTitlePurchaseWebhookEvent(event as any);
+
+				expect(saveSubscription).toHaveBeenCalledWith({
+					userId: user.id,
+					stripeSubscriptionId: "sub_test123",
+					planType: "monthly",
+					status: "active",
+					currentPeriodStart: expect.any(Date),
+					currentPeriodEnd: expect.any(Date),
+					cancellationDate: null,
+					paymentMethodId: "pm_test123",
+				});
+			});
+
+			it("should handle customer.subscription.created with invalid customer ID", async () => {
+				const event = {
+					type: "customer.subscription.created",
+					data: {
+						object: {
+							id: "sub_test123",
+							customer: null,
+							status: "active",
+							items: {
+								data: [
+									{
+										price: {
+											nickname: "monthly",
+											id: "price_123",
+										},
+										current_period_start: Math.floor(Date.now() / 1000),
+										current_period_end: Math.floor(
+											(Date.now() + 30 * 24 * 60 * 60 * 1000) / 1000,
+										),
+									},
+								],
+							},
+							default_payment_method: "pm_test123",
+						},
+					},
+				};
+
+				await handleTitlePurchaseWebhookEvent(event as any);
+
+				expect(notifyBugsnag).toHaveBeenCalledWith(
+					"Invalid customer ID in subscription event",
+				);
+			});
+
+			it("should handle customer.subscription.created with non-existent user", async () => {
+				const event = {
+					type: "customer.subscription.created",
+					data: {
+						object: {
+							id: "sub_test123",
+							customer: "cus_nonexistent",
+							status: "active",
+							items: {
+								data: [
+									{
+										price: {
+											nickname: "monthly",
+											id: "price_123",
+										},
+										current_period_start: Math.floor(Date.now() / 1000),
+										current_period_end: Math.floor(
+											(Date.now() + 30 * 24 * 60 * 60 * 1000) / 1000,
+										),
+									},
+								],
+							},
+							default_payment_method: "pm_test123",
+						},
+					},
+				};
+
+				await handleTitlePurchaseWebhookEvent(event as any);
+
+				expect(notifyBugsnag).toHaveBeenCalledWith(
+					"No user found for Stripe customer ID: cus_nonexistent",
+				);
 			});
 		});
 	});

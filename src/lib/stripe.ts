@@ -9,11 +9,15 @@ import {
 import { saveTitlePurchase } from "./db/titlePurchase";
 
 // Cache for subscription product information
-let fullAccessProductCache: {
+export let fullAccessProductCache: {
 	productId: string;
 	priceId: string;
 	cachedAt: number;
 } | null = null;
+
+export const clearFullAccessProductCache = () => {
+	fullAccessProductCache = null;
+};
 
 const CACHE_DURATION = 1000 * 60 * 60; // 1 hour in milliseconds
 
@@ -311,10 +315,12 @@ export const getFullAccessSubscriptionProduct = async (): Promise<{
 	}
 
 	const stripe = getStripeClient();
-	if (!stripe)
-		return notifyBugsnag(
+	if (!stripe) {
+		notifyBugsnag(
 			"Failed to initialize Stripe client for subscription product",
 		);
+		return null;
+	}
 
 	try {
 		const products = await stripe.products.list({
@@ -324,20 +330,22 @@ export const getFullAccessSubscriptionProduct = async (): Promise<{
 		const fullAccessProduct = products.data.find((product) =>
 			product.name.toLowerCase().includes("full access"),
 		);
-		if (!fullAccessProduct)
-			return notifyBugsnag(
-				"Full Access subscription product not found in Stripe",
-			);
+		if (!fullAccessProduct) {
+			notifyBugsnag("Full Access subscription product not found in Stripe");
+			return null;
+		}
 
 		const prices = await stripe.prices.list({
 			product: fullAccessProduct.id,
 			active: true,
 			type: "recurring",
 		});
-		if (prices.data.length === 0)
-			return notifyBugsnag(
+		if (prices.data.length === 0) {
+			notifyBugsnag(
 				`No active recurring prices found for Full Access product: ${fullAccessProduct.id}`,
 			);
+			return null;
+		}
 
 		const price = prices.data[0];
 		fullAccessProductCache = {
@@ -350,10 +358,8 @@ export const getFullAccessSubscriptionProduct = async (): Promise<{
 			priceId: price.id,
 		};
 	} catch (error) {
-		return notifyBugsnag(
-			"Error fetching Full Access subscription product",
-			error,
-		);
+		notifyBugsnag("Error fetching Full Access subscription product", error);
+		return null;
 	}
 };
 
@@ -371,8 +377,10 @@ export const getSubscriptionCheckoutUrl = async (
 		.executeTakeFirstOrThrow();
 
 	const subscriptionProduct = await getFullAccessSubscriptionProduct();
-	if (!subscriptionProduct)
-		return notifyBugsnag("Failed to get Full Access subscription product");
+	if (!subscriptionProduct) {
+		notifyBugsnag("Failed to get Full Access subscription product");
+		return null;
+	}
 
 	let customerId = user.stripeCustomerId;
 	if (!customerId) {
@@ -422,6 +430,7 @@ export const getSubscriptionCheckoutUrl = async (
 		});
 		return session.url;
 	} catch (error) {
-		return notifyBugsnag("Error creating subscription checkout session", error);
+		notifyBugsnag("Error creating subscription checkout session", error);
+		return null;
 	}
 };
