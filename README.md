@@ -145,7 +145,7 @@ Key test files:
 
 Run tests with:
 ```bash
-bun run test:run
+bun run test run
 ```
 
 ## Deployment

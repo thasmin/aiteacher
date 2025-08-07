@@ -13,10 +13,8 @@
 		"llm-queue-worker": "bun run --bun src/workers/llmQueueWorker.ts",
 		"publish-test-lesson-jobs": "bun run --bun src/workers/publishLessonQueueJobs.ts",
 		"test": "vitest",
-		"test:ui": "vitest --ui",
-		"test:run": "vitest run",
-		"test:coverage": "vitest run --coverage",
-		"knip": "knip"
+		"knip": "knip",
+		"stripe-listen": "stripe listen -f localhost:7332/api/stripe-webhook"
 	},
 	"dependencies": {
 		"@better-auth/expo": "^1.3.4",
