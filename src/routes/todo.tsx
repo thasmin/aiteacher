@@ -330,7 +330,11 @@ function RouteComponent() {
 
 	return (
 		<Layout title="Your To-Do List">
-			<Paywall show={showPaywall} onClose={() => setShowPaywall(false)} />
+			<Paywall
+				show={showPaywall}
+				onClose={() => setShowPaywall(false)}
+				title={progress.title}
+			/>
 
 			<GoalsDialog
 				show={showGoalsDialog}

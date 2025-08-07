@@ -1,27 +1,12 @@
 // biome-ignore-all lint/correctness/noUnusedVariables: leaving commented purchase code temporarily
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useServerFn } from "@tanstack/react-start";
-import { useEffect } from "react";
-import { z } from "zod";
 import Layout from "../components/Layout";
 import { stripedBorderStyle } from "../lib/clientUtils";
-import {
-	checkTitlePurchase,
-	createTitleCheckoutUrl,
-	getTitlePurchaseDetails,
-} from "../lib/stripeServerFns";
 import { useTRPC } from "../trpc/react";
 
 export const Route = createFileRoute("/titles")({
 	component: RouteComponent,
-	validateSearch: z.object({
-		purchase: z.enum(["success", "cancel"]).optional(),
-		titleId: z
-			.string()
-			.optional()
-			.transform((val) => (val ? Number.parseInt(val, 10) : undefined)),
-	}),
 	loader: async ({ context: { queryClient, session, trpc } }) => {
 		await queryClient.ensureQueryData(
 			trpc.titles.listWithChapters.queryOptions(),
@@ -33,46 +18,6 @@ export const Route = createFileRoute("/titles")({
 function RouteComponent() {
 	const trpc = useTRPC();
 	const titlesQuery = useQuery(trpc.titles.listWithChapters.queryOptions());
-
-	const search = Route.useSearch();
-	const _checkPurchaseServerFn = useServerFn(checkTitlePurchase);
-	const _getTitlePurchaseDetailsServerFn = useServerFn(getTitlePurchaseDetails);
-	const createTitleCheckoutUrlServerFn = useServerFn(createTitleCheckoutUrl);
-
-	useEffect(() => {
-		if (search.purchase === "success" && search.titleId) {
-			alert("Thank you for your purchase! You now have access to this title.");
-		} else if (search.purchase === "cancel" && search.titleId) {
-			alert("Purchase was canceled. You can try again later.");
-		}
-	}, [search.purchase, search.titleId]);
-
-	const { mutate: purchaseTitle, isPending: isPurchasing } = useMutation({
-		mutationKey: ["purchaseTitle"],
-		mutationFn: async (titleId: number) => {
-			const result = await createTitleCheckoutUrlServerFn({
-				data: { titleId },
-			});
-			if (result.success && result.url) {
-				window.location.href = result.url;
-			} else {
-				throw new Error(result.error || "Failed to create checkout URL");
-			}
-		},
-		onError: (error) => {
-			alert(
-				`Error: ${error instanceof Error ? error.message : "Unknown error occurred"}`,
-			);
-		},
-	});
-
-	const _formatPrice = (price?: number, currency?: string) => {
-		if (price === undefined || currency === undefined) return "";
-		return new Intl.NumberFormat("en-US", {
-			style: "currency",
-			currency: currency,
-		}).format(price);
-	};
 
 	return (
 		<Layout title="Available Courses" icons="titles">

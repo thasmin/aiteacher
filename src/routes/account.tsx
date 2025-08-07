@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
 	createFileRoute,
 	Link,
@@ -30,18 +30,17 @@ function RouteComponent() {
 	const queryClient = useQueryClient();
 	const navigate = useNavigate();
 
+	const { session } = Route.useLoaderData();
 	const isSubscribed = useQuery(trpc.billing.isSubscribed.queryOptions());
 
 	const [showDeleteAccount, setShowDeleteAccount] = useState(false);
 
-	const { session } = Route.useLoaderData();
-	if (!session) return <Navigate to="/login" search={{ back: Route.path }} />;
-
+	const createSubscriptionUrl = useMutation(
+		trpc.billing.subscriptionUrl.mutationOptions(),
+	);
 	const handleSubscribe = async () => {
 		try {
-			window.location.href = await queryClient.fetchQuery(
-				trpc.billing.subscriptionUrl.queryOptions(),
-			);
+			window.location.href = await createSubscriptionUrl.mutateAsync({});
 		} catch (e) {
 			notifyBugsnag("Error fetching subscription URL:", e);
 			toast.show("Failed to open subscription page. Please try again later.", {
@@ -69,6 +68,8 @@ function RouteComponent() {
 		queryClient.clear();
 		navigate({ to: "/" });
 	};
+
+	if (!session) return <Navigate to="/login" search={{ back: Route.path }} />;
 
 	return (
 		<Layout icons="account">

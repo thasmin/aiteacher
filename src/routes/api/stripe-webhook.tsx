@@ -47,6 +47,7 @@ export const ServerRoute = createServerFileRoute("/api/stripe-webhook").methods(
 
 				switch (event.type) {
 					case "checkout.session.completed":
+					case "customer.subscription.created":
 					case "payment_intent.payment_failed":
 						await handleTitlePurchaseWebhookEvent(event);
 						break;

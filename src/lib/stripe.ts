@@ -1,5 +1,5 @@
 import Stripe from "stripe";
-import { notifyBugsnag } from "../../postgres/utils";
+import { logError, notifyBugsnag } from "../../postgres/utils";
 import db from "./db/db";
 import {
 	getUserSubscription,
@@ -8,11 +8,21 @@ import {
 } from "./db/subscription";
 import { saveTitlePurchase } from "./db/titlePurchase";
 
+let fullAccessProductCache: {
+	productId: string;
+	priceId: string;
+	cachedAt: number;
+} | null = null;
+
+export const clearFullAccessProductCache = () => {
+	fullAccessProductCache = null;
+};
+
+const CACHE_DURATION = 1000 * 60 * 60; // 1 hour in milliseconds
+
 export const getStripeClient = () => {
-	if (!process.env.STRIPE_SECRET_KEY) {
-		notifyBugsnag("Missing Stripe secret key");
-		return null;
-	}
+	if (!process.env.STRIPE_SECRET_KEY)
+		return notifyBugsnag("Missing Stripe secret key");
 	return new Stripe(process.env.STRIPE_SECRET_KEY);
 };
 
@@ -106,6 +116,7 @@ export const syncUserSubscriptions = async (
 
 interface TitlePriceInfo {
 	id: number;
+	slug: string;
 	name: string;
 	price: number;
 	currency: string;
@@ -117,16 +128,14 @@ export const getTitlePriceInfo = async (
 ): Promise<TitlePriceInfo | null> => {
 	return db
 		.selectFrom("titles")
-		.select(["id", "name", "price", "currency", "stripeProductId"])
+		.select(["id", "slug", "name", "price", "currency", "stripeProductId"])
 		.where("id", "=", titleId)
 		.executeTakeFirstOrThrow();
 };
 
 export const getTitleCheckoutUrl = async (userId: string, titleId: number) => {
-	if (!process.env.STRIPE_SECRET_KEY) {
-		notifyBugsnag("Missing Stripe secret key");
-		return null;
-	}
+	if (!process.env.STRIPE_SECRET_KEY)
+		return notifyBugsnag("Missing Stripe secret key");
 
 	const user = await db
 		.selectFrom("users as u")
@@ -135,33 +144,41 @@ export const getTitleCheckoutUrl = async (userId: string, titleId: number) => {
 		.executeTakeFirstOrThrow();
 
 	const titlePriceInfo = await getTitlePriceInfo(titleId);
-	if (!titlePriceInfo) {
-		notifyBugsnag(`titleId not available for purchase: ${titleId}`);
-		return null;
-	}
+	if (!titlePriceInfo)
+		return notifyBugsnag(`titleId not available for purchase: ${titleId}`);
 
 	const stripe = getStripeClient();
 	if (!stripe) return null;
 
 	let customerId = user.stripeCustomerId;
-	if (!customerId)
-		customerId = await stripe.customers
-			.search({ query: `email:"${user.email}"` })
-			.then((data) => data.data[0]?.id);
 	if (!customerId) {
-		customerId = await stripe.customers
-			.create({ email: user.email })
-			.then((c) => c?.id);
+		try {
+			customerId = await stripe.customers
+				.search({ query: `email:"${user.email}"` })
+				.then((data) => data.data[0]?.id);
+		} catch (error) {
+			logError("Error searching for customer:", error);
+			return notifyBugsnag("Failed to search for Stripe customer", error);
+		}
 	}
-	if (!customerId) throw new Error("Failed to create Stripe customer");
+	if (!customerId) {
+		try {
+			customerId = await stripe.customers
+				.create({ email: user.email })
+				.then((c) => c?.id);
+		} catch (error) {
+			logError("Error creating customer:", error);
+			return notifyBugsnag("Failed to create Stripe customer", error);
+		}
+	}
+	if (!customerId) return notifyBugsnag("Failed to create Stripe customer");
 
-	if (!user.stripeCustomerId) {
+	if (!user.stripeCustomerId)
 		await db
 			.updateTable("users")
 			.set({ stripeCustomerId: customerId })
 			.where("id", "=", userId)
 			.execute();
-	}
 
 	const session = await stripe.checkout.sessions.create({
 		customer: customerId,
@@ -173,9 +190,7 @@ export const getTitleCheckoutUrl = async (userId: string, titleId: number) => {
 				quantity: 1,
 				price_data: {
 					currency: titlePriceInfo.currency,
-					product_data: {
-						name: titlePriceInfo.name,
-					},
+					product_data: { name: titlePriceInfo.name },
 					unit_amount: titlePriceInfo.price,
 				},
 			},
@@ -184,8 +199,8 @@ export const getTitleCheckoutUrl = async (userId: string, titleId: number) => {
 			titleId: titleId.toString(),
 			userId: userId.toString(),
 		},
-		success_url: `${process.env.WEBSITE_URL}/titles?purchase=success&titleId=${titleId}`,
-		cancel_url: `${process.env.WEBSITE_URL}/titles?purchase=cancel&titleId=${titleId}`,
+		success_url: `${process.env.WEBSITE_URL}/title/${titlePriceInfo.slug}?purchase=success`,
+		cancel_url: `${process.env.WEBSITE_URL}/title/${titlePriceInfo.slug}?purchase=cancel`,
 	});
 
 	await saveTitlePurchase({
@@ -209,17 +224,6 @@ export const handleTitlePurchaseWebhookEvent = async (event: Stripe.Event) => {
 			const session = event.data.object as Stripe.Checkout.Session;
 			// Only process one-time payments, not subscriptions
 			if (session.mode !== "payment") return;
-			const titleId = session.metadata?.titleId
-				? Number.parseInt(session.metadata.titleId, 10)
-				: null;
-			const userId = session.metadata?.userId
-				? Number.parseInt(session.metadata.userId, 10)
-				: null;
-			if (!titleId || !userId) {
-				notifyBugsnag("Missing titleId or userId in session metadata");
-				return;
-			}
-
 			const paymentIntentId =
 				typeof session.payment_intent === "string"
 					? session.payment_intent
@@ -256,5 +260,176 @@ export const handleTitlePurchaseWebhookEvent = async (event: Stripe.Event) => {
 			}
 			break;
 		}
+
+		case "customer.subscription.created": {
+			const subscription = event.data.object as Stripe.Subscription;
+			const customerId = subscription.customer;
+			if (!customerId || typeof customerId !== "string")
+				return notifyBugsnag("Invalid customer ID in subscription event");
+			const userId = await db
+				.selectFrom("users")
+				.select("id")
+				.where("stripeCustomerId", "=", customerId)
+				.executeTakeFirst()
+				.then((user) => user?.id);
+			if (!userId)
+				return notifyBugsnag(
+					`No user found for Stripe customer ID: ${customerId}`,
+				);
+			const planType =
+				subscription.items.data[0]?.price.nickname ||
+				subscription.items.data[0]?.price.id ||
+				"unknown";
+			await saveSubscription({
+				userId,
+				stripeSubscriptionId: subscription.id,
+				planType,
+				status: subscription.status,
+				currentPeriodStart: new Date(
+					subscription.items.data[0]?.current_period_start * 1000,
+				),
+				currentPeriodEnd: new Date(
+					subscription.items.data[0]?.current_period_end * 1000,
+				),
+				cancellationDate: null,
+				paymentMethodId: subscription.default_payment_method as string,
+			});
+			break;
+		}
+	}
+};
+
+export const getFullAccessSubscriptionProduct = async (): Promise<{
+	productId: string;
+	priceId: string;
+} | null> => {
+	if (
+		fullAccessProductCache &&
+		Date.now() - fullAccessProductCache.cachedAt < CACHE_DURATION
+	) {
+		return {
+			productId: fullAccessProductCache.productId,
+			priceId: fullAccessProductCache.priceId,
+		};
+	}
+
+	const stripe = getStripeClient();
+	if (!stripe) {
+		notifyBugsnag(
+			"Failed to initialize Stripe client for subscription product",
+		);
+		return null;
+	}
+
+	try {
+		const products = await stripe.products.list({
+			active: true,
+			limit: 100,
+		});
+		const fullAccessProduct = products.data.find((product) =>
+			product.name.toLowerCase().includes("full access"),
+		);
+		if (!fullAccessProduct) {
+			notifyBugsnag("Full Access subscription product not found in Stripe");
+			return null;
+		}
+
+		const prices = await stripe.prices.list({
+			product: fullAccessProduct.id,
+			active: true,
+			type: "recurring",
+		});
+		if (prices.data.length === 0) {
+			notifyBugsnag(
+				`No active recurring prices found for Full Access product: ${fullAccessProduct.id}`,
+			);
+			return null;
+		}
+
+		const price = prices.data[0];
+		fullAccessProductCache = {
+			productId: fullAccessProduct.id,
+			priceId: price.id,
+			cachedAt: Date.now(),
+		};
+		return {
+			productId: fullAccessProduct.id,
+			priceId: price.id,
+		};
+	} catch (error) {
+		notifyBugsnag("Error fetching Full Access subscription product", error);
+		return null;
+	}
+};
+
+export const getSubscriptionCheckoutUrl = async (
+	userId: string,
+	returnToTitleSlug?: string,
+) => {
+	const stripe = getStripeClient();
+	if (!stripe) return null;
+
+	const user = await db
+		.selectFrom("users as u")
+		.select(["u.email", "u.stripeCustomerId"])
+		.where("id", "=", userId)
+		.executeTakeFirstOrThrow();
+
+	const subscriptionProduct = await getFullAccessSubscriptionProduct();
+	if (!subscriptionProduct) {
+		notifyBugsnag("Failed to get Full Access subscription product");
+		return null;
+	}
+
+	let customerId = user.stripeCustomerId;
+	if (!customerId) {
+		try {
+			customerId = await stripe.customers
+				.search({ query: `email:"${user.email}"` })
+				.then((data) => data.data[0]?.id);
+		} catch (error) {
+			logError("Error searching for customer:", error);
+			return notifyBugsnag("Failed to search for Stripe customer", error);
+		}
+	}
+	if (!customerId) {
+		try {
+			customerId = await stripe.customers
+				.create({ email: user.email })
+				.then((c) => c?.id);
+		} catch (error) {
+			logError("Error creating customer:", error);
+			return notifyBugsnag("Failed to create Stripe customer", error);
+		}
+	}
+	if (!customerId) return notifyBugsnag("Failed to create Stripe customer");
+	if (!user.stripeCustomerId) {
+		await db
+			.updateTable("users")
+			.set({ stripeCustomerId: customerId })
+			.where("id", "=", userId)
+			.execute();
+	}
+
+	const successUrl = returnToTitleSlug
+		? `${process.env.WEBSITE_URL}/title/${returnToTitleSlug}?purchase=success`
+		: `${process.env.WEBSITE_URL}/titles?purchase=success`;
+	const cancelUrl = returnToTitleSlug
+		? `${process.env.WEBSITE_URL}/title/${returnToTitleSlug}?purchase=cancel`
+		: `${process.env.WEBSITE_URL}/titles?purchase=cancel`;
+	try {
+		const session = await stripe.checkout.sessions.create({
+			customer: customerId,
+			mode: "subscription",
+			ui_mode: "hosted",
+			payment_method_types: ["card"],
+			line_items: [{ quantity: 1, price: subscriptionProduct.priceId }],
+			success_url: successUrl,
+			cancel_url: cancelUrl,
+		});
+		return session.url;
+	} catch (error) {
+		notifyBugsnag("Error creating subscription checkout session", error);
+		return null;
 	}
 };

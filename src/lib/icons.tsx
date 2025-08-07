@@ -1,6 +1,3 @@
-export const NoCheckIcon = () => (
-	<div className="bg-white rounded w-5 h-5 flex items-center justify-center" />
-);
 export const CheckIcon = () => (
 	<svg width="18" height="17" viewBox="0 0 18 17" fill="none">
 		<title>check</title>

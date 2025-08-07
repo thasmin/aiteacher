@@ -13,7 +13,7 @@ vi.mock("@tanstack/react-start/server", () => ({ getHeaders: vi.fn() }));
 
 vi.mock("../postgres/utils", async () => {
 	const actual = await vi.importActual("../postgres/utils");
-	return { ...actual, notifyBugsnag: vi.fn() };
+	return { ...actual, notifyBugsnag: vi.fn().mockReturnValue(null) };
 });
 
 vi.mock("../src/lib/openai/common", () => {
