@@ -8,8 +8,7 @@ import {
 } from "./db/subscription";
 import { saveTitlePurchase } from "./db/titlePurchase";
 
-// Cache for subscription product information
-export let fullAccessProductCache: {
+let fullAccessProductCache: {
 	productId: string;
 	priceId: string;
 	cachedAt: number;
