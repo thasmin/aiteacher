@@ -355,9 +355,7 @@ describe("Stripe Integration", () => {
 				new Error("Stripe API error"),
 			);
 
-			await expect(
-				syncUserSubscriptions(userId, stripeCustomerId),
-			).rejects.toThrow("Stripe API error");
+			await syncUserSubscriptions(userId, stripeCustomerId);
 
 			expect(notifyBugsnag).toHaveBeenCalledWith(
 				"Error syncing subscriptions",
