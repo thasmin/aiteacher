@@ -4,8 +4,8 @@ import { betterAuth } from "better-auth";
 import { anonymous, emailOTP, magicLink } from "better-auth/plugins";
 import { reactStartCookies } from "better-auth/react-start";
 import dayjs from "dayjs";
-import nodemailer from "nodemailer";
-import type SMTPConnection from "nodemailer/lib/smtp-connection";
+import { Resend } from "resend";
+import { logError, notifyBugsnag } from "../../postgres/utils";
 import db, { dialect } from "./db/db";
 import {
 	generateMagicLinkEmail,
@@ -13,16 +13,9 @@ import {
 	generateOtpEmail,
 	generateOtpEmailText,
 } from "./emailTemplates";
-import { syncUserSubscriptions } from "./stripe";
+import { getStripeClient, syncUserSubscriptions } from "./stripe";
 
-const transporter = nodemailer.createTransport({
-	host: process.env.SMTP_HOST,
-	port: process.env.SMTP_PORT,
-	auth: {
-		user: process.env.SMTP_USER,
-		pass: process.env.SMTP_PASS,
-	},
-} as SMTPConnection.Options);
+const resend = new Resend(process.env.RESEND_API_KEY);
 
 const { GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET } = process.env;
 const google =
@@ -183,7 +176,7 @@ export const auth = betterAuth({
 			sendMagicLink: async ({ email, url }) => {
 				const RATE_LIMIT_MINUTES = 5;
 				const ipAddress = getRequestIP() || "unknown";
-				const lastRequest = await db
+				const lastRequests = await db
 					.selectFrom("magicLinkRequests")
 					.select(["id", "createdAt"])
 					.where("email", "=", email)
@@ -193,10 +186,13 @@ export const auth = betterAuth({
 						dayjs().subtract(RATE_LIMIT_MINUTES, "minute").toDate(),
 					)
 					.orderBy("createdAt", "desc")
-					.limit(1)
-					.executeTakeFirst();
-				if (lastRequest) {
-					const elapsedMinutes = dayjs().diff(lastRequest.createdAt, "minute");
+					.limit(5)
+					.execute();
+				if (lastRequests.length >= 5) {
+					const elapsedMinutes = dayjs().diff(
+						lastRequests[4].createdAt,
+						"minute",
+					);
 					const remainingMinutes = Math.max(
 						1,
 						RATE_LIMIT_MINUTES - elapsedMinutes,
@@ -207,13 +203,22 @@ export const auth = betterAuth({
 					);
 					return;
 				}
-				await transporter.sendMail({
-					from: '"Knowledge Gap Guide" <dan@axelby.com>',
+				const sendResult = await resend.emails.send({
+					from: '"Knowledge Gap Guide" <hello@transactional.knowledgegap.guide>',
 					to: email,
 					subject: "Your Knowledge Gap Guide Sign-in Link",
 					text: generateMagicLinkEmailText(url),
 					html: generateMagicLinkEmail(url),
 				});
+				if (sendResult.error) {
+					logError(
+						`Error sending magic link to ${email}: ${JSON.stringify(sendResult.error)}`,
+					);
+					notifyBugsnag(
+						`Error sending magic link to ${email}: ${JSON.stringify(sendResult.error)}`,
+					);
+					return;
+				}
 				await db
 					.insertInto("magicLinkRequests")
 					.values({ email, ipAddress: ipAddress.toString() })
@@ -225,7 +230,7 @@ export const auth = betterAuth({
 				if (type !== "sign-in") return;
 				const RATE_LIMIT_MINUTES = 5;
 				const ipAddress = getRequestIP() || "unknown";
-				const lastRequest = await db
+				const lastRequests = await db
 					.selectFrom("magicLinkRequests")
 					.select(["id", "createdAt"])
 					.where("email", "=", email)
@@ -235,10 +240,13 @@ export const auth = betterAuth({
 						dayjs().subtract(RATE_LIMIT_MINUTES, "minute").toDate(),
 					)
 					.orderBy("createdAt", "desc")
-					.limit(1)
-					.executeTakeFirst();
-				if (lastRequest) {
-					const elapsedMinutes = dayjs().diff(lastRequest.createdAt, "minute");
+					.limit(5)
+					.execute();
+				if (lastRequests.length >= 5) {
+					const elapsedMinutes = dayjs().diff(
+						lastRequests[4].createdAt,
+						"minute",
+					);
 					const remainingMinutes = Math.max(
 						1,
 						RATE_LIMIT_MINUTES - elapsedMinutes,
@@ -249,13 +257,22 @@ export const auth = betterAuth({
 					);
 					return;
 				}
-				await transporter.sendMail({
-					from: '"Knowledge Gap Guide" <dan@axelby.com>',
+				const sendResult = await resend.emails.send({
+					from: '"Knowledge Gap Guide" <hello@transactional.knowledgegap.guide>',
 					to: email,
 					subject: "Your Knowledge Gap Guide Sign-in Code",
 					text: generateOtpEmailText(otp),
 					html: generateOtpEmail(otp),
 				});
+				if (sendResult.error) {
+					logError(
+						`Error sending magic link to ${email}: ${JSON.stringify(sendResult.error)}`,
+					);
+					notifyBugsnag(
+						`Error sending magic link to ${email}: ${JSON.stringify(sendResult.error)}`,
+					);
+					return;
+				}
 				await db
 					.insertInto("magicLinkRequests")
 					.values({ email, ipAddress: ipAddress.toString() })
@@ -271,6 +288,23 @@ export const auth = betterAuth({
 	],
 	socialProviders: { google, facebook },
 	databaseHooks: {
+		user: {
+			create: {
+				after: async (user) => {
+					const stripe = getStripeClient();
+					if (!stripe) return;
+					const stripeCustomer = await stripe.customers.create({
+						email: user.email,
+						name: user.name,
+					});
+					await db
+						.updateTable("users")
+						.set({ stripeCustomerId: stripeCustomer.id })
+						.where("id", "=", user.id)
+						.execute();
+				},
+			},
+		},
 		session: {
 			create: {
 				after: async (session) => {

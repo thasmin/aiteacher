@@ -43,12 +43,12 @@ vi.mock("pg-boss", () => {
 	};
 });
 
-vi.mock("nodemailer", () => ({
-	default: {
-		createTransport: vi.fn().mockReturnValue({
-			sendMail: vi.fn().mockResolvedValue({ messageId: "test-message-id" }),
+vi.mock("resend", () => ({
+	Resend: vi.fn().mockReturnValue({
+		emails: vi.fn().mockReturnValue({
+			send: vi.fn().mockResolvedValue({ data: { id: "test-message-id" } }),
 		}),
-	},
+	}),
 }));
 
 afterEach(() => {
