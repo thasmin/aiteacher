@@ -110,7 +110,6 @@ export const syncUserSubscriptions = async (
 		}
 	} catch (error) {
 		notifyBugsnag("Error syncing subscriptions", error);
-		throw error;
 	}
 };
 
