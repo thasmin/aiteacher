@@ -27,8 +27,10 @@ ARG BUGSNAG_API_KEY
 ENV BUGSNAG_API_KEY=$BUGSNAG_API_KEY
 RUN bun run --bun build
 
-# not sure why vite generates wrong css filename in root route only on prod
-RUN sed -i 's/global-UQutox_o\.css/global-C8e0VsJa.css/' .output/server/chunks/_/ssr.mjs
+# not sure why vite generates wrong css filename in root route only when building on Render
+RUN export CSS_FILENAME=$(grep 'global-' .output/public/.vite/manifest.json | head -1 | tr -d ' ' | tr -d '"') && \
+  echo "css filename $CSS_FILENAME" && \
+  sed -i "s#/assets/global-.\+\.css#${CSS_FILENAME}#" .output/server/chunks/_/ssr.mjs
 
 # copy production dependencies and source code into final image
 FROM base AS release
