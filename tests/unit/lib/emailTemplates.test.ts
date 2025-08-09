@@ -32,12 +32,26 @@ describe("Email Templates", () => {
 			const result = generateMagicLinkEmail(testUrl);
 
 			expect(result).toContain("font-family: 'Segoe UI'");
-			expect(result).toContain("background-color: #4a51c3");
+			expect(result).toContain("background-color: #71BBD1");
+			expect(result).toContain("border: 3px solid #71BBD1");
+			expect(result).toContain("border-radius: 24px");
 			expect(result).toContain('class="email-container"');
+			expect(result).toContain('class="inner-container"');
 			expect(result).toContain('class="header"');
 			expect(result).toContain('class="content"');
 			expect(result).toContain('class="footer"');
 			expect(result).toContain('class="button"');
+			expect(result).toContain('class="button-container"');
+		});
+
+		it("should include sage green button styling", () => {
+			const testUrl = "https://example.com/test";
+			const result = generateMagicLinkEmail(testUrl);
+
+			expect(result).toContain("background-color: #91C7AD");
+			expect(result).toContain("background-color: #7bb89a"); // hover color
+			expect(result).toContain("border-radius: 25px");
+			expect(result).toContain("font-weight: 600");
 		});
 
 		it("should include responsive design styles", () => {
@@ -120,10 +134,24 @@ describe("Email Templates", () => {
 			const result = generateOtpEmail(testOtp);
 
 			expect(result).toContain('class="otp-code"');
-			expect(result).toContain("font-size: 32px");
+			expect(result).toContain("font-size: 36px");
 			expect(result).toContain("letter-spacing: 8px");
 			expect(result).toContain("font-family: 'Courier New', monospace");
-			expect(result).toContain("color: #4a51c3");
+			expect(result).toContain("color: #166534");
+			expect(result).toContain("background-color: #f0fdf4");
+			expect(result).toContain("border: 3px solid #91C7AD");
+			expect(result).toContain("border-radius: 16px");
+		});
+
+		it("should include proper email container styling", () => {
+			const testOtp = "123456";
+			const result = generateOtpEmail(testOtp);
+
+			expect(result).toContain("border: 3px solid #71BBD1");
+			expect(result).toContain("border-radius: 24px");
+			expect(result).toContain("background-color: #71BBD1");
+			expect(result).toContain('class="inner-container"');
+			expect(result).toContain("font-size: 28px");
 		});
 
 		it("should include security warnings", () => {
@@ -141,8 +169,9 @@ describe("Email Templates", () => {
 			const result = generateOtpEmail(testOtp);
 
 			expect(result).toContain("@media only screen and (max-width: 480px)");
-			expect(result).toContain("font-size: 24px");
+			expect(result).toContain("font-size: 28px");
 			expect(result).toContain("letter-spacing: 4px");
+			expect(result).toContain("padding: 20px 15px");
 		});
 
 		it("should handle different OTP formats", () => {
