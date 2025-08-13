@@ -89,10 +89,10 @@ function RouteComponent() {
 	const router = useRouter();
 	const queryClient = useQueryClient();
 	const answerMutation = useMutation({
-		...trpc.los.answerQuestions.mutationOptions({
+		...trpc.los.submitAnswersForStreaming.mutationOptions({
 			onMutate: () => setShowGradingModal(true),
-			onSettled: () => setShowGradingModal(false),
 			onSuccess: () => {
+				setShowGradingModal(false);
 				queryClient.invalidateQueries(
 					trpc.titles.progress.queryOptions({ slug: titleSlug }),
 				);
@@ -102,6 +102,7 @@ function RouteComponent() {
 				});
 			},
 			onError: (error) => {
+				setShowGradingModal(false);
 				notifyBugsnag(`Error submitting answers: ${error.message}`);
 				toast.show("There was an error submitting your answers.", {
 					type: "error",

@@ -1,8 +1,13 @@
 import z from "zod";
-import { log, logError } from "../../postgres/utils";
+import { log, logError, notifyBugsnag } from "../../postgres/utils";
 import db from "../lib/db/db";
+import createEvaluation from "../lib/openai/createEvaluation";
+import getAnswerFeedback from "../lib/openai/getAnswerFeedback";
 import generateQuestions from "../lib/openai/getQuestion";
-import { generateFlashcardsForUser } from "../trpc/chapters";
+import {
+	checkAllLearningObjectivesCompleted,
+	generateFlashcardsForUser,
+} from "../trpc/chapters";
 import { getBoss } from "./pgBoss";
 
 async function queryLessons(job: unknown) {
@@ -75,14 +80,114 @@ export async function queryFlashcards(job: unknown) {
 	log("Generated flashcards for chapterId", chapterId, "userId", userId);
 }
 
+export async function queryFeedback(job: unknown) {
+	const jobData = z
+		.object({
+			data: z.object({
+				evalId: z.number(),
+				answerIds: z.array(z.number()),
+				userId: z.string(),
+				timestamp: z.number(),
+			}),
+		})
+		.parse(job);
+	const { evalId, answerIds, userId } = jobData.data;
+
+	log("Processing feedback for evalId", evalId, "userId", userId);
+
+	try {
+		await Promise.all(answerIds.map((id) => getAnswerFeedback(id)));
+		log("Completed feedback processing for", answerIds.length, "answers");
+
+		await createEvaluation({ userId }, evalId);
+		log("Created evaluation for evalId", evalId);
+
+		try {
+			const evaluation = await db
+				.selectFrom("evaluations as e")
+				.innerJoin("learningObjectives as lo", "e.loId", "lo.id")
+				.innerJoin("chapters as c", "lo.chapterId", "c.id")
+				.select(["lo.chapterId", "c.titleId"])
+				.where("e.id", "=", evalId)
+				.executeTakeFirst();
+
+			if (evaluation) {
+				const allCompleted = await checkAllLearningObjectivesCompleted(
+					evaluation.chapterId,
+					userId,
+				);
+
+				if (allCompleted) {
+					const boss = await getBoss();
+					await boss.send({
+						name: "llm-queue",
+						data: {
+							query: "flashcards",
+							chapterId: evaluation.chapterId,
+							titleId: evaluation.titleId,
+							userId: userId,
+							timestamp: Date.now(),
+						},
+					});
+					log(
+						"Queued flashcard generation for chapterId",
+						evaluation.chapterId,
+					);
+				}
+			}
+		} catch (error) {
+			logError("Error queueing flashcard generation:", error);
+			// Don't throw - this shouldn't block the main feedback flow
+		}
+
+		// Queue lesson generation for re-study
+		try {
+			const loId = await db
+				.selectFrom("evaluations as e")
+				.select(["e.loId"])
+				.where("e.id", "=", evalId)
+				.executeTakeFirst()
+				.then((r) => r?.loId);
+
+			if (loId) {
+				const boss = await getBoss();
+				await boss.send({
+					name: "llm-queue",
+					data: {
+						query: "lessons",
+						loId,
+						userId: userId,
+						timestamp: Date.now(),
+					},
+				});
+				log("Queued lesson generation for loId", loId);
+			}
+		} catch (error) {
+			logError("Error queueing lesson generation:", error);
+			// Don't throw - this shouldn't block the main feedback flow
+		}
+
+		log("Completed all feedback processing for evalId", evalId);
+	} catch (error) {
+		logError(`Error processing feedback for evalId ${evalId}:`, error);
+		notifyBugsnag(`Error processing feedback for evalId ${evalId}:`, error);
+		throw error;
+	}
+}
+
 export async function handleJob(job: unknown): Promise<unknown> {
 	try {
 		const queryData = z
-			.object({ data: z.object({ query: z.enum(["lessons", "flashcards"]) }) })
+			.object({
+				data: z.object({
+					query: z.enum(["lessons", "flashcards", "feedback"]),
+				}),
+			})
 			.parse(job);
 		const query = queryData.data.query;
 		if (query === "lessons") return await queryLessons(job);
 		if (query === "flashcards") return await queryFlashcards(job);
+		if (query === "feedback") return await queryFeedback(job);
 		logError("Unknown query type:", query);
 		throw new Error(`Unknown query type: ${query}`);
 	} catch (error) {

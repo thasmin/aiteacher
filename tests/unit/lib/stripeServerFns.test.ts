@@ -226,6 +226,7 @@ describe("Stripe Server Functions", () => {
 		it("should return title and purchase details", async () => {
 			const mockPriceInfo = {
 				id: 1,
+				slug: "test-course",
 				name: "Test Course",
 				price: 2999,
 				currency: "usd",
@@ -269,6 +270,7 @@ describe("Stripe Server Functions", () => {
 		it("should return title details without purchase when not purchased", async () => {
 			const mockPriceInfo = {
 				id: 1,
+				slug: "test-course",
 				name: "Test Course",
 				price: 2999,
 				currency: "usd",

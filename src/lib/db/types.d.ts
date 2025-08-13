@@ -44,6 +44,7 @@ export interface Answers {
 	score: number | null;
 	selectedOption: number | null;
 	userId: string;
+	isComplete: boolean;
 }
 
 export interface ChapterAssessments {

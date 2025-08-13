@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
 import z from "zod";
 import Layout from "../../components/Layout";
 import LoadingModal from "../../components/LoadingModal";
@@ -18,26 +19,15 @@ export const Route = createFileRoute(
 	}),
 	loader: async ({
 		context: { queryClient, trpc, session },
-		params: { titleSlug, chapterSlug, loSlug },
+		params: { titleSlug, chapterSlug },
 		location,
 	}) => {
 		if (!session)
 			throw redirect({ to: "/login", search: { back: location.pathname } });
-		await Promise.all([
-			queryClient.ensureQueryData(
-				trpc.chapters.bySlug.queryOptions({ titleSlug, chapterSlug }),
-			),
-			queryClient.ensureQueryData(
-				trpc.los.answers.queryOptions(
-					{ titleSlug, chapterSlug, loSlug },
-					{ staleTime: 0 },
-				),
-			),
-		]);
-		// ensure fresh data if the user redoes the lesson
-		queryClient.invalidateQueries({
-			queryKey: trpc.los.questions.queryKey({ titleSlug, chapterSlug, loSlug }),
-		});
+		await queryClient.ensureQueryData(
+			trpc.chapters.bySlug.queryOptions({ titleSlug, chapterSlug }),
+		);
+		// Don't pre-load answers - we'll use the new getFeedbackStatus endpoint
 		return { session, titleSlug, chapterSlug };
 	},
 });
@@ -45,19 +35,36 @@ export const Route = createFileRoute(
 function RouteComponent() {
 	const trpc = useTRPC();
 	const { titleSlug, chapterSlug, loSlug } = Route.useParams();
+	const [pollingInterval, setPollingInterval] = useState<number | false>(500);
+
 	const titleQuery = useQuery(
 		trpc.chapters.bySlug.queryOptions({ titleSlug, chapterSlug }),
 	);
-	const loQuery = useQuery(
-		trpc.los.answers.queryOptions({ titleSlug, chapterSlug, loSlug }),
+
+	const feedbackQuery = useQuery(
+		trpc.los.getFeedbackStatus.queryOptions(
+			{ titleSlug, chapterSlug, loSlug },
+			{
+				refetchInterval: pollingInterval,
+				staleTime: 0,
+			},
+		),
 	);
 
-	if (!loQuery.data)
+	useEffect(() => {
+		if (!feedbackQuery.data) return;
+		if (feedbackQuery.data.allFeedbackReady && feedbackQuery.data.isComplete)
+			setPollingInterval(false);
+	}, [feedbackQuery.data]);
+
+	if (!feedbackQuery.data)
 		return (
 			<Layout>
 				<LoadingModal show={true} />
 			</Layout>
 		);
+
+	const { questions, lo } = feedbackQuery.data;
 
 	return (
 		<Layout
@@ -77,18 +84,20 @@ function RouteComponent() {
 						Assess your knowledge
 					</h2>
 					<div className="px-10 md:px-20 py-6 flex flex-col gap-6">
-						<div className="text-3xl">{loQuery.data.lo.name}</div>
-						<div>{loQuery.data.lo.description}</div>
+						<div className="text-3xl">{lo.name}</div>
+						<div>{lo.description}</div>
 					</div>
 				</div>
 			</div>
 
 			<ol>
-				{loQuery.data.questions.map((q, index) => (
+				{questions.map((q, index) => (
 					<li
 						key={q.id}
 						className="p-2.5 rounded-4xl mt-4"
-						style={stripedBorderStyle(q.isCorrect ? "#91C7AD" : "#FF928C")}
+						style={stripedBorderStyle(
+							q.isProcessing ? "#D1D5DB" : q.isCorrect ? "#91C7AD" : "#FF928C",
+						)}
 					>
 						<div className="rounded-3xl bg-white p-6 px-10 md:px-20">
 							<div className="text-3xl font-semibold">Question {index + 1}</div>
@@ -98,26 +107,32 @@ function RouteComponent() {
 							<div>
 								{q.type === "multiple_choice" && q.score === 100 && (
 									<div className="flex gap-2.5 items-center">
-										<svg className="w-8 h-8 fill-none" viewBox="0 0 32 32">
+										<svg
+											className="w-8 h-8 fill-none stroke-sage shrink-0"
+											viewBox="0 0 32 32"
+										>
 											<title>check</title>
 											<path
 												d="M5.62207 15.5636L12.7637 22.9809L26.4977 8.7168"
-												stroke="#828282"
 												strokeWidth="2.66"
 												strokeLinecap="round"
 												strokeLinejoin="round"
 											/>
 										</svg>
-
-										<div className="text-xl text-[#828282]">{q.feedback}</div>
+										<div className="text-xl text-[#828282]">
+											{q.isProcessing && (
+												<div className="w-8 h-8 border-2 border-gray-300 border-t-blue-600 rounded-full animate-spin" />
+											)}
+											{q.feedback}
+										</div>
 									</div>
 								)}
 								{q.type === "multiple_choice" && q.score === 0 && (
 									<div className="flex gap-2 items-center">
-										<svg className="w-8 h-8" viewBox="0 0 200 200">
+										<svg className="w-8 h-8 shrink-0" viewBox="0 0 200 200">
 											<title>x</title>
 											<path
-												className="fill-red-700/50"
+												className="fill-coral"
 												d="M114,100l49-49a9.9,9.9,0,0,0-14-14L100,86,51,37A9.9,9.9,0,0,0,37,51l49,49L37,149a9.9,9.9,0,0,0,14,14l49-49,49,49a9.9,9.9,0,0,0,14-14Z"
 											/>
 										</svg>
@@ -127,7 +142,12 @@ function RouteComponent() {
 													The correct answer is {q.options[q.correctOption]}
 												</div>
 											) : null}
-											<div className="text-xl text-[#828282]">{q.feedback}</div>
+											<div className="text-xl text-[#828282]">
+												{q.isProcessing && (
+													<div className="w-8 h-8 border-2 border-gray-300 border-t-blue-600 rounded-full animate-spin" />
+												)}
+												{q.feedback}
+											</div>
 										</div>
 									</div>
 								)}

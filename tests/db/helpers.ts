@@ -299,6 +299,7 @@ export async function createTestAnswer(
 		score: overrides.score !== undefined ? overrides.score : 85,
 		feedback:
 			overrides.feedback !== undefined ? overrides.feedback : "Good answer!",
+		isComplete: true,
 	};
 
 	const result = await testDb

@@ -1,4 +1,4 @@
-import { getSession } from "../auth";
+import { notifyBugsnag } from "../../../postgres/utils";
 import db from "../db/db";
 import { latitude } from "./common";
 
@@ -11,9 +11,6 @@ interface AnswerFeedback {
 export default async function getAnswerFeedback(
 	answerId: number,
 ): Promise<AnswerFeedback> {
-	const session = await getSession();
-	if (!session) throw new Error("Cannot get answer feedback: No session found");
-
 	const data = await db
 		.selectFrom("answers as a")
 		.innerJoin("questions as q", "a.questionId", "q.id")
@@ -41,7 +38,6 @@ export default async function getAnswerFeedback(
 			"t.name as titleName",
 		])
 		.where("a.id", "=", answerId)
-		.where("a.userId", "=", session.userId)
 		.executeTakeFirst();
 	if (!data) throw new Error("Answer not found");
 
@@ -69,30 +65,134 @@ export default async function getAnswerFeedback(
 				: data.answerText,
 	};
 	if (data.questionType === "multiple_choice" && data.isCorrect !== null) {
-		const result = await latitude.prompts.run("get-mc-question-feedback", {
-			parameters,
-		});
 		score = data.isCorrect ? 100 : 0;
-		feedback = result?.response.text ?? "";
-	} else if (data.questionType === "short_answer" && data.answerText) {
-		const result = await latitude.prompts.run("get-answer-feedback", {
+		let streamedFeedback = "";
+
+		await latitude.prompts.run("get-mc-question-feedback", {
 			parameters,
+			stream: true,
+			onEvent: ({ event, data: eventData }) => {
+				if (event === "provider-event" && eventData.type === "text-delta") {
+					streamedFeedback += eventData.textDelta;
+					db.updateTable("answers")
+						.set({ score: score, feedback: streamedFeedback })
+						.where("id", "=", answerId)
+						.execute()
+						.catch((e) =>
+							notifyBugsnag(
+								`get-mc-question-feedback error onEvent for ${answerId}:`,
+								e,
+							),
+						);
+				}
+			},
+			onFinished: (data) => {
+				streamedFeedback += data.response.text;
+				db.updateTable("answers")
+					.set({ score: score, feedback: streamedFeedback, isComplete: true })
+					.where("id", "=", answerId)
+					.execute()
+					.catch((e) =>
+						notifyBugsnag(
+							`get-mc-question-feedback error onFinished for ${answerId}:`,
+							e,
+						),
+					);
+				feedback = data.response.text;
+			},
+			onError: (error) => {
+				notifyBugsnag(
+					`get-mc-question-feedback error onError for ${answerId}:`,
+					error,
+				);
+				throw error;
+			},
 		});
-		const parsed =
-			result?.response.streamType === "object"
-				? (result.response.object as { score: number; feedback: string })
-				: null;
-		if (!parsed)
-			throw new Error("getAnswerFeedback: No response from Latitude");
-		score = parsed.score;
-		feedback = parsed.feedback;
+
+		feedback = streamedFeedback;
+	} else if (data.questionType === "short_answer" && data.answerText) {
+		let streamedFeedback = "";
+		let parsedScore: number | null = null;
+		let completeResponse = "";
+
+		await latitude.prompts.run("get-answer-feedback", {
+			parameters,
+			stream: true,
+			onEvent: ({ event, data: eventData }) => {
+				if (event === "provider-event" && eventData.type === "text-delta") {
+					completeResponse += eventData.textDelta;
+
+					try {
+						const parsed = JSON.parse(completeResponse);
+						if (parsed.score !== undefined && parsed.feedback !== undefined) {
+							parsedScore = parsed.score;
+							streamedFeedback = parsed.feedback;
+
+							db.updateTable("answers")
+								.set({ score: parsedScore, feedback: streamedFeedback })
+								.where("id", "=", answerId)
+								.execute()
+								.catch((e) => notifyBugsnag("get-answer-feedback error:", e));
+						}
+					} catch {
+						// Response not complete JSON yet, continue streaming
+						const feedbackMatch = completeResponse.match(
+							/"feedback":\s*"([^"]*)/,
+						);
+						if (feedbackMatch) {
+							const partialFeedback = feedbackMatch[1];
+							if (partialFeedback !== streamedFeedback) {
+								streamedFeedback = partialFeedback;
+								db.updateTable("answers")
+									.set({ feedback: streamedFeedback })
+									.where("id", "=", answerId)
+									.execute()
+									.catch((e) =>
+										notifyBugsnag("get-answer-feedback error 2:", e),
+									);
+							}
+						}
+					}
+				}
+			},
+			onFinished: () => {
+				try {
+					const parsed = JSON.parse(completeResponse);
+					if (parsed.score !== undefined && parsed.feedback !== undefined) {
+						parsedScore = parsed.score;
+						streamedFeedback = parsed.feedback;
+					}
+					db.updateTable("answers")
+						.set({ isComplete: true })
+						.where("id", "=", answerId)
+						.execute()
+						.catch((e) => notifyBugsnag("completing answer:", e));
+				} catch (error) {
+					notifyBugsnag("get-answer-feedback final parse error:", error);
+					throw new Error(
+						"getAnswerFeedback: Invalid response format from Latitude",
+					);
+				}
+			},
+			onError: (error) => {
+				notifyBugsnag("get-answer-feedback streaming error:", error);
+				throw error;
+			},
+		});
+
+		if (parsedScore === null) {
+			throw new Error("getAnswerFeedback: No score received from Latitude");
+		}
+
+		score = parsedScore;
+		feedback = streamedFeedback;
 	} else {
 		throw new Error("Unable to determine question type or missing answer text");
 	}
 
 	await db
 		.updateTable("answers")
-		.set({ score: score, feedback: feedback })
+		.set({ isComplete: true })
 		.where("id", "=", answerId)
 		.execute();
 	return {
