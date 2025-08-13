@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import Layout from "../components/Layout";
+import Logo from "../components/Logo";
 import { stripedBorderStyle } from "../lib/clientUtils";
 
 export const Route = createFileRoute("/")({
@@ -16,23 +17,29 @@ function Home() {
 		<Layout>
 			<div className="max-w-6xl mx-auto">
 				<section className="text-center py-12 px-4">
+					<Logo className="w-[100px] h-[100px] mx-auto mb-6" />
 					<h1 className="text-4xl md:text-5xl font-bold mb-6">
 						Master AWS Certification with Confidence
 					</h1>
-					<p className="text-xl md:text-2xl mb-8 max-w-3xl mx-auto text-gray-700">
+
+					<p className="text-xl md:text-2xl mb-10 max-w-4xl mx-auto text-gray-700 leading-relaxed">
 						Learn exactly what you need to pass your AWS certification by
-						focusing on your knowledge gaps
+						<div className="font-semibold text-sky-dark">
+							focusing on your knowledge gaps
+						</div>
 					</p>
-					<div className="flex justify-center gap-3 md:gap-4 flex-wrap">
+
+					<div className="flex justify-center gap-4 md:gap-6 flex-wrap mb-8">
 						<Link
 							to="/titles"
-							className="px-6 md:px-8 py-2 md:py-3 bg-black text-white rounded-full font-medium text-base md:text-lg flex items-center gap-2 hover:bg-gray-800 transition-colors"
+							className="group relative px-8 md:px-10 py-3 md:py-4 text-white rounded-full font-semibold text-lg md:text-xl flex items-center gap-3 bg-sky-dark hover:bg-sky transition-all duration-300 hover:scale-105 shadow-lg"
 						>
-							Get Started
+							<span className="relative z-10">Get Started</span>
 							<svg
-								style={{ width: "1.25rem", height: "1.25rem" }}
+								style={{ width: "1.5rem", height: "1.5rem" }}
 								viewBox="0 0 20 20"
 								fill="none"
+								className="group-hover:translate-x-1 transition-transform duration-300"
 							>
 								<path
 									d="M4 10H16M16 10L10 4M16 10L10 16"
@@ -46,11 +53,26 @@ function Home() {
 						{!session && (
 							<Link
 								to="/login"
-								className="px-6 md:px-8 py-2 md:py-3 border border-black text-black rounded-full font-medium text-base md:text-lg hover:bg-gray-100 transition-colors"
+								className="px-8 md:px-10 py-3 md:py-4 border-2 border-sky-dark text-sky-dark rounded-full font-semibold text-lg md:text-xl hover:bg-sky-dark hover:text-white transition-all duration-300 transform hover:scale-105 shadow-md hover:shadow-lg"
 							>
 								Sign In
 							</Link>
 						)}
+					</div>
+
+					<div className="flex justify-center items-center gap-6 text-sm text-gray-600">
+						<div className="flex items-center gap-2">
+							<div className="w-2 h-2 bg-green-500 rounded-full animate-pulse" />
+							<span>AI-Powered Learning</span>
+						</div>
+						<div className="flex items-center gap-2">
+							<div className="w-2 h-2 bg-golden rounded-full animate-pulse delay-300" />
+							<span>Personalized Content</span>
+						</div>
+						<div className="flex items-center gap-2">
+							<div className="w-2 h-2 bg-sky rounded-full animate-pulse delay-700" />
+							<span>Proven Results</span>
+						</div>
 					</div>
 				</section>
 
