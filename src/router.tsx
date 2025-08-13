@@ -19,7 +19,7 @@ if (import.meta.env.PROD) {
 	LogRocket.init("1fghhz/matter");
 	Bugsnag.start({
 		apiKey: "d9f888a016f899759a20f192893d1712",
-		appVersion: "0.8.1",
+		appVersion: "0.9.0",
 		plugins: [new BugsnagPluginReact()],
 	});
 	BugsnagPerformance.start({
