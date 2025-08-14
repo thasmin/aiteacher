@@ -1,6 +1,6 @@
 import { notifyBugsnag } from "../../../postgres/utils";
 import db from "../db/db";
-import { latitude } from "./common";
+import { openai } from "./common";
 
 interface AnswerFeedback {
 	answerId: number;
@@ -69,46 +69,64 @@ export default async function getAnswerFeedback(
 		let streamedFeedback = "";
 
 		if (!data.isCorrect) {
-			await latitude.prompts.run("get-mc-question-feedback", {
-				parameters,
-				stream: true,
-				onEvent: ({ event, data: eventData }) => {
-					if (event === "provider-event" && eventData.type === "text-delta") {
-						streamedFeedback += eventData.textDelta;
+			try {
+				const stream = await openai.chat.completions.create({
+					model: "gpt-4o-mini",
+					messages: [
+						{
+							role: "system",
+							content: `You are providing feedback on a multiple choice question answer.
+
+						Title: ${parameters.titleName}
+						Chapter: ${parameters.chapterName}
+						Learning Objective: ${parameters.loName} - ${parameters.loDescription}
+
+						Question: ${parameters.questionText}
+						${parameters.options ? `Options:\n${parameters.options}` : ""}
+						Student's Answer: ${parameters.answerText}
+
+						Provide helpful feedback explaining why the answer is ${data.isCorrect ? "correct" : "incorrect"}. Be encouraging and educational.`,
+						},
+					],
+					stream: true,
+					temperature: 0.7,
+				});
+
+				for await (const chunk of stream) {
+					const content = chunk.choices[0]?.delta?.content || "";
+					if (content) {
+						streamedFeedback += content;
 						db.updateTable("answers")
-							.set({ score: score, feedback: streamedFeedback })
+							.set({
+								score: score,
+								feedback: streamedFeedback,
+								isComplete: true,
+							})
 							.where("id", "=", answerId)
 							.execute()
 							.catch((e) =>
 								notifyBugsnag(
-									`get-mc-question-feedback error onEvent for ${answerId}:`,
+									`get-mc-question-feedback error streaming for ${answerId}:`,
 									e,
 								),
 							);
 					}
-				},
-				onFinished: (data) => {
-					streamedFeedback += data.response.text;
-					db.updateTable("answers")
-						.set({ score: score, feedback: streamedFeedback, isComplete: true })
-						.where("id", "=", answerId)
-						.execute()
-						.catch((e) =>
-							notifyBugsnag(
-								`get-mc-question-feedback error onFinished for ${answerId}:`,
-								e,
-							),
-						);
-					feedback = data.response.text;
-				},
-				onError: (error) => {
-					notifyBugsnag(
-						`get-mc-question-feedback error onError for ${answerId}:`,
-						error,
+				}
+
+				db.updateTable("answers")
+					.set({ score: score, feedback: streamedFeedback, isComplete: true })
+					.where("id", "=", answerId)
+					.execute()
+					.catch((e) =>
+						notifyBugsnag(
+							`get-mc-question-feedback error onFinished for ${answerId}:`,
+							e,
+						),
 					);
-					throw error;
-				},
-			});
+			} catch (error) {
+				notifyBugsnag(`get-mc-question-feedback error for ${answerId}:`, error);
+				throw error;
+			}
 		}
 
 		feedback = streamedFeedback;
@@ -117,12 +135,33 @@ export default async function getAnswerFeedback(
 		let parsedScore: number | null = null;
 		let completeResponse = "";
 
-		await latitude.prompts.run("get-answer-feedback", {
-			parameters,
-			stream: true,
-			onEvent: ({ event, data: eventData }) => {
-				if (event === "provider-event" && eventData.type === "text-delta") {
-					completeResponse += eventData.textDelta;
+		try {
+			const stream = await openai.chat.completions.create({
+				model: "gpt-4o-mini",
+				messages: [
+					{
+						role: "system",
+						content: `You are evaluating a short answer question. You must respond with valid JSON in this exact format:
+						{"score": <number between 0-100>, "feedback": "<detailed feedback>"}
+
+						Title: ${parameters.titleName}
+						Chapter: ${parameters.chapterName}
+						Learning Objective: ${parameters.loName} - ${parameters.loDescription}
+
+						Question: ${parameters.questionText}
+						Student's Answer: ${parameters.answerText}
+
+						Provide a score (0-100) and detailed feedback explaining the score. Be encouraging and educational.`,
+					},
+				],
+				stream: true,
+				temperature: 0.7,
+			});
+
+			for await (const chunk of stream) {
+				const content = chunk.choices[0]?.delta?.content || "";
+				if (content) {
+					completeResponse += content;
 
 					try {
 						const parsed = JSON.parse(completeResponse);
@@ -156,40 +195,44 @@ export default async function getAnswerFeedback(
 						}
 					}
 				}
-			},
-			onFinished: () => {
-				try {
-					const parsed = JSON.parse(completeResponse);
-					if (parsed.score !== undefined && parsed.feedback !== undefined) {
-						parsedScore = parsed.score;
-						streamedFeedback = parsed.feedback;
-					}
-					db.updateTable("answers")
-						.set({ isComplete: true })
-						.where("id", "=", answerId)
-						.execute()
-						.catch((e) => notifyBugsnag("completing answer:", e));
-				} catch (error) {
-					notifyBugsnag("get-answer-feedback final parse error:", error);
-					throw new Error(
-						"getAnswerFeedback: Invalid response format from Latitude",
-					);
+			}
+
+			try {
+				const parsed = JSON.parse(completeResponse);
+				if (parsed.score !== undefined && parsed.feedback !== undefined) {
+					parsedScore = parsed.score;
+					streamedFeedback = parsed.feedback;
 				}
-			},
-			onError: (error) => {
-				notifyBugsnag("get-answer-feedback streaming error:", error);
-				throw error;
-			},
-		});
+				db.updateTable("answers")
+					.set({ isComplete: true })
+					.where("id", "=", answerId)
+					.execute()
+					.catch((e) => notifyBugsnag("completing answer:", e));
+			} catch (error) {
+				notifyBugsnag("get-answer-feedback final parse error:", error);
+				throw new Error(
+					"getAnswerFeedback: Invalid response format from OpenAI",
+				);
+			}
+		} catch (error) {
+			notifyBugsnag("get-answer-feedback streaming error:", error);
+			throw error;
+		}
 
 		if (parsedScore === null) {
-			throw new Error("getAnswerFeedback: No score received from Latitude");
+			notifyBugsnag("getAnswerFeedback: No score received from OpenAI");
+			throw new Error("getAnswerFeedback: No score received from OpenAI");
 		}
 
 		score = parsedScore;
 		feedback = streamedFeedback;
 	} else {
-		throw new Error("Unable to determine question type or missing answer text");
+		notifyBugsnag(
+			"getAnswerFeedback: Unable to determine question type or missing answer text",
+		);
+		throw new Error(
+			"getAnswerFeedback: Unable to determine question type or missing answer text",
+		);
 	}
 
 	await db

@@ -1,12 +1,8 @@
-import { Latitude } from "@latitude-data/sdk";
+import OpenAI from "openai";
 import { z } from "zod";
 
-const env = z
-	.object({
-		LATITUDE_API_KEY: z.string(),
-		LATITUDE_PROJECT_ID: z.string().regex(/^\d+$/).transform(Number),
-	})
-	.parse(process.env);
-export const latitude = new Latitude(env.LATITUDE_API_KEY, {
-	projectId: env.LATITUDE_PROJECT_ID,
+const env = z.object({ OPENAI_API_KEY: z.string() }).parse(process.env);
+
+export const openai = new OpenAI({
+	apiKey: env.OPENAI_API_KEY,
 });

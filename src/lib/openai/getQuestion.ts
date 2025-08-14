@@ -2,7 +2,7 @@ import { sql } from "kysely";
 import { notifyBugsnag } from "../../../postgres/utils";
 import db from "../db/db";
 import { searchSimilarQuestions } from "../db/practiceExamQuestions";
-import { latitude } from "./common";
+import { openai } from "./common";
 
 interface Question {
 	id: number;
@@ -106,21 +106,45 @@ export default async function generateQuestions(
 		.executeTakeFirstOrThrow();
 
 	// Step 1: Generate lesson content first
-	const lessonResult = await latitude.prompts.run("generate-lesson", {
-		parameters: {
-			titleName,
-			chapterName,
-			loName,
-			loDescription,
-			scoreMessage,
-		},
+	const lessonResult = await openai.chat.completions.create({
+		model: "gpt-4o-mini",
+		messages: [
+			{
+				role: "system",
+				content: `You are creating educational lesson content. You must respond with valid JSON in this exact format:
+				{"lesson": "<detailed lesson content>"}
+				
+				Title: ${titleName}
+				Chapter: ${chapterName}
+				Learning Objective: ${loName} - ${loDescription}
+				
+				${scoreMessage}
+				
+				Create comprehensive lesson content that teaches this learning objective. Make it engaging and educational.`,
+			},
+		],
+		temperature: 0.7,
+		response_format: { type: "json_object" },
 	});
-	const lessonParsed =
-		lessonResult?.response.streamType === "object"
-			? (lessonResult.response.object as LessonResponse)
-			: null;
-	if (!lessonParsed)
-		throw new Error("getQuestions: No lesson response from Latitude");
+
+	const lessonContent = lessonResult.choices[0]?.message?.content;
+	if (!lessonContent) {
+		notifyBugsnag("getQuestions: No lesson response from OpenAI");
+		throw new Error("getQuestions: No lesson response from OpenAI");
+	}
+
+	let lessonParsed: LessonResponse;
+	try {
+		lessonParsed = JSON.parse(lessonContent) as LessonResponse;
+	} catch (error) {
+		notifyBugsnag("getQuestions: Invalid JSON response from OpenAI", error);
+		throw new Error("getQuestions: Invalid JSON response from OpenAI");
+	}
+
+	if (!lessonParsed.lesson) {
+		notifyBugsnag("getQuestions: No lesson content in response");
+		throw new Error("getQuestions: No lesson content in response");
+	}
 
 	// Step 2: Use the lesson content to find similar practice questions
 	let exampleQuestions = "";
@@ -146,23 +170,46 @@ export default async function generateQuestions(
 	}
 
 	// Step 3: Generate questions using the example questions
-	const questionsResult = await latitude.prompts.run("generate-questions", {
-		parameters: {
-			titleName,
-			chapterName,
-			loName,
-			loDescription,
-			lesson: lessonParsed.lesson,
-			exampleQuestions,
-		},
+	const questionsResult = await openai.chat.completions.create({
+		model: "gpt-4o-mini",
+		messages: [
+			{
+				role: "system",
+				content: `You are creating multiple choice questions for assessment. You must respond with valid JSON in this exact format:
+				{"multipleChoiceQuestions": [{"text": "<question>", "options": ["<option1>", "<option2>", "<option3>", "<option4>"], "correctOption": <0-3>}]}
+				
+				Title: ${titleName}
+				Chapter: ${chapterName}
+				Learning Objective: ${loName} - ${loDescription}
+				
+				Lesson Content: ${lessonParsed.lesson}
+				
+				${exampleQuestions}
+				
+				Create 3-5 multiple choice questions that test understanding of this learning objective. Each question should have 4 options with one correct answer.`,
+			},
+		],
+		temperature: 0.7,
+		response_format: { type: "json_object" },
 	});
 
-	const questionsParsed =
-		questionsResult?.response.streamType === "object"
-			? (questionsResult.response.object as QuestionsResponse)
-			: null;
-	if (!questionsParsed)
-		throw new Error("getQuestions: No questions response from Latitude");
+	const questionsContent = questionsResult.choices[0]?.message?.content;
+	if (!questionsContent) {
+		notifyBugsnag("getQuestions: No questions response from OpenAI");
+		throw new Error("getQuestions: No questions response from OpenAI");
+	}
+
+	let questionsParsed: QuestionsResponse;
+	try {
+		questionsParsed = JSON.parse(questionsContent) as QuestionsResponse;
+	} catch (error) {
+		notifyBugsnag("getQuestions: Invalid JSON response from OpenAI", error);
+		throw new Error("getQuestions: Invalid JSON response from OpenAI");
+	}
+
+	if (!questionsParsed.multipleChoiceQuestions) {
+		throw new Error("getQuestions: No questions in response");
+	}
 
 	const evalId = await db.transaction().execute(async (trx) => {
 		const { id: evalId } = await trx

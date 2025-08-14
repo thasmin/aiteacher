@@ -1,7 +1,8 @@
 import { TRPCError } from "@trpc/server";
 import z from "zod";
+import { notifyBugsnag } from "../../postgres/utils";
 import db from "../lib/db/db";
-import { latitude } from "../lib/openai/common";
+import { openai } from "../lib/openai/common";
 import generateChapterAssessment from "../lib/openai/generateChapterAssessment";
 import { getExistingFlashcards } from "../lib/openai/getFlashcards";
 import { adminProcedure, authedProcedure } from "./common";
@@ -68,20 +69,51 @@ export async function generateFlashcardsForUser(
 		}[];
 	}
 
-	const result = await latitude.prompts.run("generate-flashcards-for-user", {
-		parameters: {
-			titleName: title?.name ?? "",
-			chapterName: chapter.name,
-			chapterDescription: chapter.description,
-			wrongAnswers: wrongAnswerDescription,
-		},
+	const result = await openai.chat.completions.create({
+		model: "gpt-4o-mini",
+		messages: [
+			{
+				role: "system",
+				content: `You are creating personalized flashcards based on a student's wrong answers. You must respond with valid JSON in this exact format:
+				{"flashcards": [{"front": "<question or term>", "back": "<answer or definition>", "justification": "<why this flashcard helps with their mistakes>"}]}
+				
+				Title: ${title?.name ?? ""}
+				Chapter: ${chapter.name}
+				Chapter Description: ${chapter.description}
+				
+				Student's Wrong Answers:
+				${wrongAnswerDescription}
+				
+				Create 5-8 flashcards that specifically address the concepts the student got wrong. Each flashcard should help them understand the correct concepts and avoid similar mistakes.`,
+			},
+		],
+		temperature: 0.7,
+		response_format: { type: "json_object" },
 	});
-	const parsed =
-		result?.response.streamType === "object"
-			? (result.response.object as FlashcardResponse)
-			: null;
-	if (!parsed)
-		throw new Error("generateFlashcardsForTitle: No response from Latitude");
+
+	const content = result.choices[0]?.message?.content;
+	if (!content) {
+		notifyBugsnag("generateFlashcardsForUser: No response from OpenAI");
+		throw new Error("generateFlashcardsForUser: No response from OpenAI");
+	}
+
+	let parsed: FlashcardResponse;
+	try {
+		parsed = JSON.parse(content) as FlashcardResponse;
+	} catch (error) {
+		notifyBugsnag(
+			"generateFlashcardsForUser: Invalid JSON response from OpenAI",
+			error,
+		);
+		throw new Error(
+			"generateFlashcardsForUser: Invalid JSON response from OpenAI",
+		);
+	}
+
+	if (!parsed.flashcards) {
+		notifyBugsnag("generateFlashcardsForUser: No flashcards in response");
+		throw new Error("generateFlashcardsForUser: No flashcards in response");
+	}
 
 	await db.transaction().execute(async (trx) => {
 		await trx
@@ -323,25 +355,57 @@ export const chaptersRouter = createTRPCRouter({
 			await db.transaction().execute(async (trx) => {
 				await Promise.all(
 					chapters.map(async (chapter) => {
-						const result = await latitude.prompts.run(
-							"generate-flashcards-for-chapter",
-							{
-								parameters: {
-									titleName: titleData[0]?.titleName || "",
-									chapterNames: titleData.map((t) => t.chapterName).join("\n"),
-									thisChapterName: chapter.name,
-									thisChapterDescription: chapter.description,
+						const result = await openai.chat.completions.create({
+							model: "gpt-4o-mini",
+							messages: [
+								{
+									role: "system",
+									content: `You are creating general flashcards for a chapter. You must respond with valid JSON in this exact format:
+									{"flashcards": [{"front": "<question or term>", "back": "<answer or definition>"}]}
+									
+									Title: ${titleData[0]?.titleName || ""}
+									All Chapters: ${titleData.map((t) => t.chapterName).join("\n")}
+									This Chapter: ${chapter.name}
+									Chapter Description: ${chapter.description}
+									
+									Create 8-12 flashcards covering the key concepts, terms, and facts from this chapter. Make them comprehensive and educational.`,
 								},
-							},
-						);
-						const parsed =
-							result?.response.streamType === "object"
-								? (result.response.object as FlashcardResponse)
-								: null;
-						if (!parsed)
-							throw new Error(
-								"generateFlashcardsForTitle: No response from Latitude",
+							],
+							temperature: 0.7,
+							response_format: { type: "json_object" },
+						});
+
+						const content = result.choices[0]?.message?.content;
+						if (!content) {
+							notifyBugsnag(
+								"generateFlashcardsForTitle: No response from OpenAI",
 							);
+							throw new Error(
+								"generateFlashcardsForTitle: No response from OpenAI",
+							);
+						}
+
+						let parsed: FlashcardResponse;
+						try {
+							parsed = JSON.parse(content) as FlashcardResponse;
+						} catch (error) {
+							notifyBugsnag(
+								"generateFlashcardsForTitle: Invalid JSON response from OpenAI",
+								error,
+							);
+							throw new Error(
+								"generateFlashcardsForTitle: Invalid JSON response from OpenAI",
+							);
+						}
+
+						if (!parsed.flashcards) {
+							notifyBugsnag(
+								"generateFlashcardsForTitle: No flashcards in response",
+							);
+							throw new Error(
+								"generateFlashcardsForTitle: No flashcards in response",
+							);
+						}
 						await Promise.all(
 							parsed.flashcards.map((flashcard) =>
 								trx

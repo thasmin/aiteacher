@@ -1,7 +1,7 @@
 import { notifyBugsnag } from "../../../postgres/utils";
 import { getSession } from "../auth";
 import db from "../db/db";
-import { latitude } from "./common";
+import { openai } from "./common";
 
 interface Response {
 	learningObjectives: {
@@ -28,22 +28,47 @@ export default async function generateLOs(chapterId: number) {
 		)
 		.execute();
 	if (chapters.length === 0) {
-		notifyBugsnag("No chapter found");
+		notifyBugsnag("generateLOs: No chapter found");
 		return null;
 	}
 
-	const result = await latitude.prompts.run("generate-los", {
-		parameters: {
-			titleName: chapters[0].titleName,
-			chapterNameList: chapters.map((c) => c.chapterName).join(", "),
-			chapterName: chapters.find((c) => c.chapterId === chapterId)?.chapterName,
-		},
+	const result = await openai.chat.completions.create({
+		model: "gpt-4o-mini",
+		messages: [
+			{
+				role: "system",
+				content: `You are creating learning objectives for a chapter. You must respond with valid JSON in this exact format:
+				{"learningObjectives": [{"name": "<objective name>", "description": "<detailed description>"}]}
+				
+				Title: ${chapters[0].titleName}
+				All Chapters: ${chapters.map((c) => c.chapterName).join(", ")}
+				Current Chapter: ${chapters.find((c) => c.chapterId === chapterId)?.chapterName}
+				
+				Create 3-5 specific, measurable learning objectives for this chapter. Each objective should be clear and focused on what students will be able to do after completing the chapter.`,
+			},
+		],
+		temperature: 0.7,
+		response_format: { type: "json_object" },
 	});
-	const parsed =
-		result?.response.streamType === "object"
-			? (result.response.object as Response)
-			: null;
-	if (!parsed) throw new Error("generateLOs: No response from Latitude");
+
+	const content = result.choices[0]?.message?.content;
+	if (!content) {
+		notifyBugsnag("generateLOs: No response from OpenAI");
+		throw new Error("generateLOs: No response from OpenAI");
+	}
+
+	let parsed: Response;
+	try {
+		parsed = JSON.parse(content) as Response;
+	} catch (error) {
+		notifyBugsnag("generateLOs: Invalid JSON response", error);
+		throw new Error("generateLOs: Invalid JSON response from OpenAI");
+	}
+
+	if (!parsed.learningObjectives) {
+		notifyBugsnag("generateLOs: No learning objectives in response");
+		throw new Error("generateLOs: No learning objectives in response");
+	}
 
 	const ret: number[] = await db.transaction().execute(async (trx) => {
 		await trx

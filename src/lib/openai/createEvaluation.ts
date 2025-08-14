@@ -1,5 +1,6 @@
+import { notifyBugsnag } from "../../../postgres/utils";
 import db from "../db/db";
-import { latitude } from "./common";
+import { openai } from "./common";
 
 interface QuestionData {
 	questionId: number;
@@ -84,20 +85,46 @@ export default async function createEvaluation(
 		return output.join(" ");
 	};
 	const answerDescriptions = questions.map(answerDescription).join("\n");
-	const result = await latitude.prompts.run("create-evaluation", {
-		parameters: {
-			titleName: chapter.titleName,
-			chapterName: chapter.chapterName,
-			loName: chapter.loName,
-			loDescription: chapter.loDescription,
-			answerDescriptions: answerDescriptions,
-		},
+	const result = await openai.chat.completions.create({
+		model: "gpt-4o-mini",
+		messages: [
+			{
+				role: "system",
+				content: `You are evaluating a student's performance on a learning objective. You must respond with valid JSON in this exact format:
+				{"score": <number between 0-100>, "lesson": "<personalized lesson content>"}
+				
+				Title: ${chapter.titleName}
+				Chapter: ${chapter.chapterName}
+				Learning Objective: ${chapter.loName} - ${chapter.loDescription}
+				
+				Student Performance:
+				${answerDescriptions}
+				
+				Based on the student's answers, provide an overall score (0-100) and create a personalized lesson that addresses their specific learning needs and reinforces areas where they struggled.`,
+			},
+		],
+		temperature: 0.7,
+		response_format: { type: "json_object" },
 	});
-	const parsed =
-		result?.response.streamType === "object"
-			? (result.response.object as Response)
-			: null;
-	if (!parsed) throw new Error("createEvaluation: No response from Latitude");
+
+	const content = result.choices[0]?.message?.content;
+	if (!content) {
+		notifyBugsnag("createEvaluation: No response from OpenAI");
+		throw new Error("createEvaluation: No response from OpenAI");
+	}
+
+	let parsed: Response;
+	try {
+		parsed = JSON.parse(content) as Response;
+	} catch (error) {
+		notifyBugsnag("createEvaluation: Invalid JSON response", error);
+		throw new Error("createEvaluation: Invalid JSON response from OpenAI");
+	}
+
+	if (parsed.score === undefined || !parsed.lesson) {
+		notifyBugsnag("createEvaluation: Missing fields in response");
+		throw new Error("createEvaluation: Missing score or lesson in response");
+	}
 	await db
 		.updateTable("evaluations")
 		.set({

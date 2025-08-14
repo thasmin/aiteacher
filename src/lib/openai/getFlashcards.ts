@@ -2,7 +2,7 @@ import { notifyBugsnag } from "../../../postgres/utils";
 import { getSession } from "../auth";
 import db from "../db/db";
 import { getDBFlashcards, updateDBFlashcards } from "../db/flashcards";
-import { latitude } from "./common";
+import { openai } from "./common";
 
 interface LLMResponse {
 	flashcards: {
@@ -45,18 +45,52 @@ export async function getExistingFlashcards(
 
 export async function generateFlashcards(chapterId: number, userId?: string) {
 	const chapter = await getChapterInfo(chapterId);
-	if (!chapter) throw new Error("Cannot generate flashcards: No chapter found");
-	const result = await latitude.prompts.run("get-flashcards", {
-		parameters: {
-			titleName: chapter.titleName,
-			chapterName: chapter.name,
-		},
+	if (!chapter) {
+		notifyBugsnag("cannot generate flashcards: No chapter found");
+		throw new Error("Cannot generate flashcards: No chapter found");
+	}
+
+	const result = await openai.chat.completions.create({
+		model: "gpt-4o-mini",
+		messages: [
+			{
+				role: "system",
+				content: `You are creating educational flashcards for a chapter. You must respond with valid JSON in this exact format:
+				{"flashcards": [{"front": "<question or term>", "back": "<answer or definition>"}]}
+				
+				Title: ${chapter.titleName}
+				Chapter: ${chapter.name}
+				
+				Create 8-12 flashcards that help students review and memorize key concepts from this chapter. Each flashcard should have:
+				- Front: A clear question, term, or concept
+				- Back: A comprehensive answer, definition, or explanation
+				
+				Focus on the most important concepts that students need to remember.`,
+			},
+		],
+		temperature: 0.7,
+		response_format: { type: "json_object" },
 	});
-	const parsed =
-		result?.response.streamType === "object"
-			? (result.response.object as LLMResponse)
-			: null;
-	if (!parsed) throw new Error("generateFlashcards: No response from Latitude");
+
+	const content = result.choices[0]?.message?.content;
+	if (!content) {
+		notifyBugsnag("generateFlashcards: No response from OpenAI");
+		throw new Error("generateFlashcards: No response from OpenAI");
+	}
+
+	let parsed: LLMResponse;
+	try {
+		parsed = JSON.parse(content) as LLMResponse;
+	} catch (error) {
+		notifyBugsnag("generateFlashcards: Invalid JSON response", error);
+		throw new Error("generateFlashcards: Invalid JSON response from OpenAI");
+	}
+
+	if (!parsed.flashcards) {
+		notifyBugsnag("generateFlashcards: No flashcards in response");
+		throw new Error("generateFlashcards: No flashcards in response");
+	}
+
 	await updateDBFlashcards(chapterId, parsed.flashcards, userId);
 	return { chapter, flashcards: parsed.flashcards };
 }

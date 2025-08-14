@@ -1,6 +1,7 @@
+import { notifyBugsnag } from "../../../postgres/utils";
 import { getBoss } from "../../workers/pgBoss";
 import db from "../db/db";
-import { latitude } from "./common";
+import { openai } from "./common";
 
 interface LLMResponse {
 	score: number;
@@ -38,27 +39,56 @@ export default async function createChapterAssessment(
 		.where("deleted", "=", false)
 		.orderBy("num")
 		.execute();
-	const result = await latitude.prompts.run("create-chapter-assessment", {
-		parameters: {
-			titleName: chapter.titleName,
-			chapterName: chapter.chapterName,
-			question: chapter.question,
-			answer: answer,
-			loDescriptions: learningObjectives
-				.map(
-					(lo) =>
-						`Learning objective ${lo.num + 1} is called "${lo.name}" and can be described by "${lo.description}"`,
-				)
-				.join("\n"),
-		},
+	const result = await openai.chat.completions.create({
+		model: "gpt-4o-mini",
+		messages: [
+			{
+				role: "system",
+				content: `You are assessing a student's knowledge of a chapter. You must respond with valid JSON in this exact format:
+				{"score": <number between 0-100>, "learningObjectives": [{"name": "<exact LO name>", "score": <0-100>, "shouldNotStudy": <true/false>}]}
+				
+				Title: ${chapter.titleName}
+				Chapter: ${chapter.chapterName}
+				Assessment Question: ${chapter.question}
+				Student's Answer: ${answer}
+				
+				Learning Objectives:
+				${learningObjectives
+					.map(
+						(lo) =>
+							`Learning objective ${lo.num + 1} is called "${lo.name}" and can be described by "${lo.description}"`,
+					)
+					.join("\n")}
+				
+				Based on the student's answer, provide an overall score and evaluate each learning objective. Set shouldNotStudy to true if the student already demonstrates mastery (score >= 90) of that objective.`,
+			},
+		],
+		temperature: 0.7,
+		response_format: { type: "json_object" },
 	});
 
-	const parsed =
-		result?.response.streamType === "object"
-			? (result.response.object as LLMResponse)
-			: null;
-	if (!parsed)
-		throw new Error("createChapterAssessment: No response from Latitude");
+	const content = result.choices[0]?.message?.content;
+	if (!content) {
+		notifyBugsnag("createChapterAssessment: No response from OpenAI");
+		throw new Error("createChapterAssessment: No response from OpenAI");
+	}
+
+	let parsed: LLMResponse;
+	try {
+		parsed = JSON.parse(content) as LLMResponse;
+	} catch (error) {
+		notifyBugsnag("createChapterAssessment: Invalid JSON response", error);
+		throw new Error(
+			"createChapterAssessment: Invalid JSON response from OpenAI",
+		);
+	}
+
+	if (parsed.score === undefined || !parsed.learningObjectives) {
+		notifyBugsnag("createChapterAssessment: Missing fields in response");
+		throw new Error(
+			"createChapterAssessment: Missing score or learningObjectives in response",
+		);
+	}
 	await db.transaction().execute(async (trx) => {
 		await trx
 			.deleteFrom("chapterAssessments")
