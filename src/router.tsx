@@ -15,8 +15,10 @@ import { routeTree } from "./routeTree.gen";
 import { TRPCProvider } from "./trpc/react";
 import type { TRPCRouter } from "./trpc/router";
 
-if (import.meta.env.PROD) {
-	LogRocket.init("1fghhz/matter");
+if (import.meta.env.PROD) LogRocket.init("1fghhz/matter");
+
+let initted = false;
+if (import.meta.env.PROD && !initted) {
 	Bugsnag.start({
 		apiKey: "d9f888a016f899759a20f192893d1712",
 		appVersion: "0.9.0",
@@ -25,6 +27,7 @@ if (import.meta.env.PROD) {
 	BugsnagPerformance.start({
 		apiKey: "d9f888a016f899759a20f192893d1712",
 	});
+	initted = true;
 }
 
 const ErrorBoundary = import.meta.env.PROD
