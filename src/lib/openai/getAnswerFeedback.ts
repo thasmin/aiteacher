@@ -68,46 +68,48 @@ export default async function getAnswerFeedback(
 		score = data.isCorrect ? 100 : 0;
 		let streamedFeedback = "";
 
-		await latitude.prompts.run("get-mc-question-feedback", {
-			parameters,
-			stream: true,
-			onEvent: ({ event, data: eventData }) => {
-				if (event === "provider-event" && eventData.type === "text-delta") {
-					streamedFeedback += eventData.textDelta;
+		if (!data.isCorrect) {
+			await latitude.prompts.run("get-mc-question-feedback", {
+				parameters,
+				stream: true,
+				onEvent: ({ event, data: eventData }) => {
+					if (event === "provider-event" && eventData.type === "text-delta") {
+						streamedFeedback += eventData.textDelta;
+						db.updateTable("answers")
+							.set({ score: score, feedback: streamedFeedback })
+							.where("id", "=", answerId)
+							.execute()
+							.catch((e) =>
+								notifyBugsnag(
+									`get-mc-question-feedback error onEvent for ${answerId}:`,
+									e,
+								),
+							);
+					}
+				},
+				onFinished: (data) => {
+					streamedFeedback += data.response.text;
 					db.updateTable("answers")
-						.set({ score: score, feedback: streamedFeedback })
+						.set({ score: score, feedback: streamedFeedback, isComplete: true })
 						.where("id", "=", answerId)
 						.execute()
 						.catch((e) =>
 							notifyBugsnag(
-								`get-mc-question-feedback error onEvent for ${answerId}:`,
+								`get-mc-question-feedback error onFinished for ${answerId}:`,
 								e,
 							),
 						);
-				}
-			},
-			onFinished: (data) => {
-				streamedFeedback += data.response.text;
-				db.updateTable("answers")
-					.set({ score: score, feedback: streamedFeedback, isComplete: true })
-					.where("id", "=", answerId)
-					.execute()
-					.catch((e) =>
-						notifyBugsnag(
-							`get-mc-question-feedback error onFinished for ${answerId}:`,
-							e,
-						),
+					feedback = data.response.text;
+				},
+				onError: (error) => {
+					notifyBugsnag(
+						`get-mc-question-feedback error onError for ${answerId}:`,
+						error,
 					);
-				feedback = data.response.text;
-			},
-			onError: (error) => {
-				notifyBugsnag(
-					`get-mc-question-feedback error onError for ${answerId}:`,
-					error,
-				);
-				throw error;
-			},
-		});
+					throw error;
+				},
+			});
+		}
 
 		feedback = streamedFeedback;
 	} else if (data.questionType === "short_answer" && data.answerText) {
