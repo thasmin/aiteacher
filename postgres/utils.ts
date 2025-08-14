@@ -10,6 +10,18 @@ export function logError(message: string, error?: Error) {
 	console.error(`[${new Date().toISOString()}] ${message}`, error);
 }
 
+export function startBugsnag() {
+	if (process.env.NODE_ENV !== "production") return;
+	if (!process.env.BUGSNAG_API_KEY) {
+		logError("Bugsnag API key is not set in environment variables");
+		return;
+	}
+	Bugsnag.start({
+		apiKey: process.env.BUGSNAG_API_KEY,
+		appVersion: process.env.APP_VERSION,
+	});
+}
+
 export function notifyBugsnag(message: string, error?: Error) {
 	const fullMessage = error ? `${message} - ${error.message}` : message;
 	console.error(`[${new Date().toISOString()}] Bugsnag Error: ${fullMessage}`);
