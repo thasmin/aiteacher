@@ -210,6 +210,15 @@ export interface Verification {
 	value: string;
 }
 
+export interface EmailSignups {
+	id: GeneratedAlways<number>;
+	email: string;
+	createdAt: GeneratedAlways<Timestamp>;
+	source: Generated<string>;
+	ipAddress: string | null;
+	userAgent: string | null;
+}
+
 export interface Migrations {
 	id: GeneratedAlways<number>;
 	filename: string;
@@ -244,6 +253,7 @@ export interface DB {
 	chapterAssessments: ChapterAssessments;
 	chapters: Chapters;
 	chapterScores: ChapterScores;
+	emailSignups: EmailSignups;
 	evaluations: Evaluations;
 	flashcards: Flashcards;
 	goals: Goals;

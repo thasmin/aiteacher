@@ -1,4 +1,5 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
+import EmailSignupForm from "../components/EmailSignupForm";
 import Layout from "../components/Layout";
 import Logo from "../components/Logo";
 import { stripedBorderStyle } from "../lib/clientUtils";
@@ -11,8 +12,6 @@ export const Route = createFileRoute("/")({
 });
 
 function Home() {
-	const { session } = Route.useLoaderData();
-
 	return (
 		<Layout>
 			<div className="max-w-6xl mx-auto">
@@ -22,43 +21,23 @@ function Home() {
 						Master AWS Certification with Confidence
 					</h1>
 
-					<p className="text-xl md:text-2xl mb-10 max-w-4xl mx-auto text-gray-700 leading-relaxed">
+					<p className="text-xl md:text-2xl mb-6 max-w-4xl mx-auto text-gray-700 leading-relaxed">
 						Learn exactly what you need to pass your AWS certification by
 						<div className="font-semibold text-sky-dark">
 							focusing on your knowledge gaps
 						</div>
 					</p>
 
-					<div className="flex justify-center gap-4 md:gap-6 flex-wrap mb-8">
-						<Link
-							to="/titles"
-							className="group relative px-8 md:px-10 py-3 md:py-4 text-white rounded-full font-semibold text-lg md:text-xl flex items-center gap-3 bg-sky-dark hover:bg-sky transition-all duration-300 hover:scale-105 shadow-lg"
-						>
-							<span className="relative z-10">Get Started</span>
-							<svg
-								style={{ width: "1.5rem", height: "1.5rem" }}
-								viewBox="0 0 20 20"
-								fill="none"
-								className="group-hover:translate-x-1 transition-transform duration-300"
-							>
-								<path
-									d="M4 10H16M16 10L10 4M16 10L10 16"
-									stroke="white"
-									strokeWidth="2"
-									strokeLinecap="round"
-									strokeLinejoin="round"
-								/>
-							</svg>
-						</Link>
-						{!session && (
-							<Link
-								to="/login"
-								className="px-8 md:px-10 py-3 md:py-4 border-2 border-sky-dark text-sky-dark rounded-full font-semibold text-lg md:text-xl hover:bg-sky-dark hover:text-white transition-all duration-300 transform hover:scale-105 shadow-md hover:shadow-lg"
-							>
-								Sign In
-							</Link>
-						)}
+					<div className="mb-8">
+						<div className="inline-flex items-center gap-3 px-6 py-3 bg-sky-50 border-2 border-sky-200 rounded-full mb-6">
+							<div className="w-3 h-3 bg-sky-500 rounded-full animate-pulse" />
+							<span className="text-lg font-semibold text-sky-800">
+								Launching September 15, 2025
+							</span>
+						</div>
 					</div>
+
+					<EmailSignupForm size="large" className="mb-8" />
 
 					<div className="flex justify-center items-center gap-6 text-sm text-gray-600">
 						<div className="flex items-center gap-2">
@@ -173,6 +152,153 @@ function Home() {
 					</div>
 				</section>
 
+				<section className="py-16 px-4">
+					<h2 className="text-2xl md:text-3xl font-bold text-center mb-12">
+						Why Get AWS Certified?
+					</h2>
+
+					<div className="max-w-4xl mx-auto">
+						<p className="text-xl text-center text-gray-700 mb-12 leading-relaxed">
+							AWS certifications are among the most valuable credentials in tech
+							today, opening doors to career advancement and higher salaries.
+						</p>
+
+						<div className="grid sm:grid-cols-1 md:grid-cols-2 gap-8 mb-12">
+							<div
+								className="bg-white p-6 rounded-3xl shadow-lg border-2 border-emerald-400"
+								style={stripedBorderStyle("sage")}
+							>
+								<div className="bg-white p-6 rounded-2xl h-full">
+									<div className="bg-green-100 w-16 h-16 rounded-full flex items-center justify-center mb-6 mx-auto">
+										<svg
+											className="w-8 h-8 text-green-600"
+											viewBox="0 0 24 24"
+											fill="none"
+										>
+											<path
+												d="M12 2L13.09 8.26L20 9L13.09 9.74L12 16L10.91 9.74L4 9L10.91 8.26L12 2Z"
+												stroke="currentColor"
+												strokeWidth="2"
+												strokeLinecap="round"
+												strokeLinejoin="round"
+											/>
+										</svg>
+									</div>
+									<h3 className="text-xl font-bold mb-4 text-center">
+										Salary Boost
+									</h3>
+									<p className="text-gray-700 text-center">
+										AWS certified professionals earn an average of{" "}
+										<strong>$130,000+ annually</strong>, with many seeing{" "}
+										<strong>20-30% salary increases</strong> after
+										certification.
+									</p>
+								</div>
+							</div>
+
+							<div
+								className="bg-white p-6 rounded-3xl shadow-lg border-2 border-blue-400"
+								style={stripedBorderStyle("sky")}
+							>
+								<div className="bg-white p-6 rounded-2xl h-full">
+									<div className="bg-blue-100 w-16 h-16 rounded-full flex items-center justify-center mb-6 mx-auto">
+										<svg
+											className="w-8 h-8 text-blue-600"
+											viewBox="0 0 24 24"
+											fill="none"
+										>
+											<path
+												d="M16 21V19C16 17.9391 15.5786 16.9217 14.8284 16.1716C14.0783 15.4214 13.0609 15 12 15H5C3.93913 15 2.92172 15.4214 2.17157 16.1716C1.42143 16.9217 1 17.9391 1 19V21M12 11C14.2091 11 16 9.20914 16 7C16 4.79086 14.2091 3 12 3C9.79086 3 8 4.79086 8 7C8 9.20914 9.79086 11 12 11ZM23 21V19C22.9993 18.1137 22.7044 17.2528 22.1614 16.5523C21.6184 15.8519 20.8581 15.3516 20 15.13M16 3.13C16.8604 3.35031 17.623 3.85071 18.1676 4.55232C18.7122 5.25392 19.0078 6.11683 19.0078 7.005C19.0078 7.89317 18.7122 8.75608 18.1676 9.45768C17.623 10.1593 16.8604 10.6597 16 10.88"
+												stroke="currentColor"
+												strokeWidth="2"
+												strokeLinecap="round"
+												strokeLinejoin="round"
+											/>
+										</svg>
+									</div>
+									<h3 className="text-xl font-bold mb-4 text-center">
+										Career Advancement
+									</h3>
+									<p className="text-gray-700 text-center">
+										Stand out from the competition and unlock{" "}
+										<strong>senior roles</strong>
+										in cloud architecture, DevOps, and solutions engineering.
+									</p>
+								</div>
+							</div>
+
+							<div
+								className="bg-white p-6 rounded-3xl shadow-lg border-2 border-purple-400"
+								style={stripedBorderStyle("coral")}
+							>
+								<div className="bg-white p-6 rounded-2xl h-full">
+									<div className="bg-purple-100 w-16 h-16 rounded-full flex items-center justify-center mb-6 mx-auto">
+										<svg
+											className="w-8 h-8 text-purple-600"
+											viewBox="0 0 24 24"
+											fill="none"
+										>
+											<path
+												d="M13 2L3 14H12L11 22L21 10H12L13 2Z"
+												stroke="currentColor"
+												strokeWidth="2"
+												strokeLinecap="round"
+												strokeLinejoin="round"
+											/>
+										</svg>
+									</div>
+									<h3 className="text-xl font-bold mb-4 text-center">
+										Industry Recognition
+									</h3>
+									<p className="text-gray-700 text-center">
+										Gain credibility with employers and clients by joining the
+										growing community of AWS certified professionals worldwide.
+									</p>
+								</div>
+							</div>
+
+							<div
+								className="bg-white p-6 rounded-3xl shadow-lg border-2 border-orange-400"
+								style={stripedBorderStyle("golden")}
+							>
+								<div className="bg-white p-6 rounded-2xl h-full">
+									<div className="bg-orange-100 w-16 h-16 rounded-full flex items-center justify-center mb-6 mx-auto">
+										<svg
+											className="w-8 h-8 text-orange-600"
+											viewBox="0 0 24 24"
+											fill="none"
+										>
+											<path
+												d="M9 12L11 14L15 10M21 12C21 16.9706 16.9706 21 12 21C7.02944 21 3 16.9706 3 12C3 7.02944 7.02944 3 12 3C16.9706 3 21 7.02944 21 12Z"
+												stroke="currentColor"
+												strokeWidth="2"
+												strokeLinecap="round"
+												strokeLinejoin="round"
+											/>
+										</svg>
+									</div>
+									<h3 className="text-xl font-bold mb-4 text-center">
+										Future-Proof Skills
+									</h3>
+									<p className="text-gray-700 text-center">
+										Master the <strong>most in-demand cloud platform</strong>{" "}
+										and stay relevant as businesses continue their digital
+										transformation.
+									</p>
+								</div>
+							</div>
+						</div>
+
+						<div className="text-center">
+							<p className="text-lg text-gray-600 mb-6">
+								Ready to invest in your future? Start your certification journey
+								today.
+							</p>
+							<EmailSignupForm />
+						</div>
+					</div>
+				</section>
+
 				<section className="py-16 px-4 mb-16">
 					<h2 className="text-2xl md:text-3xl font-bold text-center mb-12">
 						How It Works
@@ -264,25 +390,7 @@ function Home() {
 							Stop wasting time studying material you already know. Focus on
 							what you need to learn and pass your exam with confidence.
 						</p>
-						<a
-							href="/titles"
-							className="px-8 py-3 bg-blue-600 text-white rounded-full font-medium text-lg hover:bg-blue-700 transition-colors inline-flex items-center gap-2"
-						>
-							Explore Courses
-							<svg
-								viewBox="0 0 20 20"
-								fill="none"
-								style={{ width: "1.25rem", height: "1.25rem" }}
-							>
-								<path
-									d="M4 10H16M16 10L10 4M16 10L10 16"
-									stroke="currentColor"
-									strokeWidth="2"
-									strokeLinecap="round"
-									strokeLinejoin="round"
-								/>
-							</svg>
-						</a>
+						<EmailSignupForm size="large" />
 					</div>
 				</section>
 
@@ -397,6 +505,13 @@ function Home() {
 								</div>
 							</div>
 						</div>
+					</div>
+
+					<div className="mt-12 text-center">
+						<p className="text-lg text-gray-700 mb-6">
+							Start your AWS certification journey today
+						</p>
+						<EmailSignupForm />
 					</div>
 				</section>
 			</div>
