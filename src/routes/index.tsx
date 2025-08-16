@@ -21,11 +21,11 @@ function Home() {
 						Master AWS Certification with Confidence
 					</h1>
 
-					<p className="text-xl md:text-2xl mb-6 max-w-4xl mx-auto text-gray-700 leading-relaxed">
+					<p className="text-xl md:text-2xl max-w-4xl mx-auto text-gray-700 leading-relaxed">
 						Learn exactly what you need to pass your AWS certification by
-						<div className="font-semibold text-sky-dark">
-							focusing on your knowledge gaps
-						</div>
+					</p>
+					<p className="text-xl md:text-2xl mb-6 max-w-4xl mx-auto font-semibold text-sky-dark leading-relaxed">
+						focusing on your knowledge gaps
 					</p>
 
 					<div className="mb-8">
