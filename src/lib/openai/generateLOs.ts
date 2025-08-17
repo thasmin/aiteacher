@@ -1,14 +1,9 @@
+import { zodTextFormat } from "openai/helpers/zod";
+import { z } from "zod";
 import { notifyBugsnag } from "../../../postgres/utils";
 import { getSession } from "../auth";
 import db from "../db/db";
 import { openai } from "./common";
-
-interface Response {
-	learningObjectives: {
-		name: string;
-		description: string;
-	}[];
-}
 
 export default async function generateLOs(chapterId: number) {
 	const session = await getSession();
@@ -27,42 +22,44 @@ export default async function generateLOs(chapterId: number) {
 			selectFrom("chapters").select("titleId").where("id", "=", chapterId),
 		)
 		.execute();
-	if (chapters.length === 0) {
-		notifyBugsnag("generateLOs: No chapter found");
-		return null;
-	}
+	if (chapters.length === 0)
+		return notifyBugsnag("generateLOs: No chapter found");
+	if (!chapters.find((c) => c.chapterId === chapterId))
+		return notifyBugsnag("generateLOs: Chapter not found in title");
 
-	const result = await openai.chat.completions.create({
-		model: "gpt-4o-mini",
-		messages: [
-			{
-				role: "system",
-				content: `You are creating learning objectives for a chapter. You must respond with valid JSON in this exact format:
-				{"learningObjectives": [{"name": "<objective name>", "description": "<detailed description>"}]}
-				
-				Title: ${chapters[0].titleName}
-				All Chapters: ${chapters.map((c) => c.chapterName).join(", ")}
-				Current Chapter: ${chapters.find((c) => c.chapterId === chapterId)?.chapterName}
-				
-				Create 3-5 specific, measurable learning objectives for this chapter. Each objective should be clear and focused on what students will be able to do after completing the chapter.`,
-			},
-		],
+	const result = await openai.responses.parse({
+		model: "gpt-5-mini",
+		input: `
+You are preparing a student to take an exam on ${chapters[0].titleName}. You are an expert in this field.
+The content has been divided into chapters to help the student focus on one subject at a time.
+The list of chapters is: ${chapters.map((c) => c.chapterName).join(", ")}.
+Think about the chapter called ${chapters.find((c) => c.chapterId === chapterId)?.chapterName} and what the student needs to know to pass the exam.
+Please generate a list of three to five learning objectives for this chapter. Try to minimize the number of learning objectives.
+The learning objectives should be specific to this chapter and should not include information that primarily belongs in another chapter.
+Each learning objective should have a name and a description.
+When the student has mastered the learning objectives, they should be able to correctly answer the exam questions that are related to this chapter.
+There are many other chapters in this title, so these learning objectives should be specific to this chapter.
+		`,
 		temperature: 0.7,
-		response_format: { type: "json_object" },
+		text: {
+			format: zodTextFormat(
+				z.object({
+					learningObjectives: z.array(
+						z.object({
+							name: z.string(),
+							description: z.string(),
+						}),
+					),
+				}),
+				"learning_objectives",
+			),
+		},
 	});
 
-	const content = result.choices[0]?.message?.content;
-	if (!content) {
+	const parsed = result.output_parsed;
+	if (!parsed) {
 		notifyBugsnag("generateLOs: No response from OpenAI");
 		throw new Error("generateLOs: No response from OpenAI");
-	}
-
-	let parsed: Response;
-	try {
-		parsed = JSON.parse(content) as Response;
-	} catch (error) {
-		notifyBugsnag("generateLOs: Invalid JSON response", error);
-		throw new Error("generateLOs: Invalid JSON response from OpenAI");
 	}
 
 	if (!parsed.learningObjectives) {

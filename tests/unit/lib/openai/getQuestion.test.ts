@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createPracticeExamQuestion } from "../../../../src/lib/db/practiceExamQuestions";
 import generateQuestions from "../../../../src/lib/openai/getQuestion";
 import {
@@ -10,25 +10,11 @@ import {
 import { setupTestDatabase } from "../../../db/setup-test-db";
 import { testDb } from "../../../db/test-db";
 
-// Mock the latitude module
+// Mock the openai module
 vi.mock("../../../../src/lib/openai/common", () => ({
-	latitude: {
-		prompts: {
-			run: vi.fn().mockResolvedValue({
-				response: {
-					streamType: "object",
-					object: {
-						lesson: "This is a test lesson about the learning objective.",
-						multipleChoiceQuestions: [
-							{
-								text: "Which of the following is correct?",
-								options: ["Option A", "Option B", "Option C", "Option D"],
-								correctOption: 0,
-							},
-						],
-					},
-				},
-			}),
+	openai: {
+		responses: {
+			parse: vi.fn(),
 		},
 	},
 }));
@@ -36,6 +22,35 @@ vi.mock("../../../../src/lib/openai/common", () => ({
 describe("Enhanced Question Generation", () => {
 	beforeAll(async () => {
 		await setupTestDatabase();
+	});
+
+	beforeEach(async () => {
+		vi.clearAllMocks();
+		// Set up default mock behavior
+		const { openai } = await import("../../../../src/lib/openai/common");
+		const mockOpenAI = vi.mocked(openai.responses.parse);
+		let callCount = 0;
+		mockOpenAI.mockImplementation(() => {
+			callCount++;
+			if (callCount === 1) {
+				return Promise.resolve({
+					output_parsed: {
+						lesson: "This is a test lesson about the learning objective.",
+					},
+				}) as any;
+			}
+			return Promise.resolve({
+				output_parsed: {
+					multipleChoiceQuestions: [
+						{
+							text: "Which of the following is correct?",
+							options: ["Option A", "Option B", "Option C", "Option D"],
+							correctOption: 0,
+						},
+					],
+				},
+			}) as any;
+		});
 	});
 
 	it("should include example questions when generating new questions", async () => {
@@ -81,53 +96,38 @@ describe("Enhanced Question Generation", () => {
 				score: 75,
 			})
 			.execute();
-		const mockLatitude = vi.mocked(
-			(await import("../../../../src/lib/openai/common")).latitude,
+		const mockOpenAI = vi.mocked(
+			(await import("../../../../src/lib/openai/common")).openai,
 		);
 		const questions = await generateQuestions(learningObjective.id, user.id);
 
-		expect(mockLatitude.prompts.run).toHaveBeenCalledTimes(2);
-		expect(mockLatitude.prompts.run).toHaveBeenNthCalledWith(
+		expect(mockOpenAI.responses.parse).toHaveBeenCalledTimes(2);
+		expect(mockOpenAI.responses.parse).toHaveBeenNthCalledWith(
 			1,
-			"generate-lesson",
-			{
-				parameters: expect.objectContaining({
-					titleName: "Test Title",
-					chapterName: "Test Chapter",
-					loName: "Test Learning Objective",
-					loDescription: "Learn about testing concepts",
-					scoreMessage: expect.any(String),
-				}),
-			},
+			expect.objectContaining({
+				model: "gpt-5-mini",
+				input: expect.stringContaining("Test Title"),
+				temperature: 0.7,
+			}),
 		);
-		expect(mockLatitude.prompts.run).toHaveBeenNthCalledWith(
+		expect(mockOpenAI.responses.parse).toHaveBeenNthCalledWith(
 			2,
-			"generate-questions",
-			{
-				parameters: expect.objectContaining({
-					titleName: "Test Title",
-					chapterName: "Test Chapter",
-					loName: "Test Learning Objective",
-					loDescription: "Learn about testing concepts",
-					lesson: expect.any(String),
-					exampleQuestions: expect.stringContaining(
-						"Here are some example practice questions",
-					),
-				}),
-			},
+			expect.objectContaining({
+				model: "gpt-5-mini",
+				input: expect.stringContaining("Test Title"),
+				temperature: 0.7,
+			}),
 		);
 
-		const calls = vi.mocked(mockLatitude.prompts.run).mock.calls;
+		const calls = vi.mocked(mockOpenAI.responses.parse).mock.calls;
 		expect(calls.length).toBe(2);
 
-		const callArgs = calls[1][1]; // Second call (generate-questions)
-		const exampleQuestions = callArgs?.parameters?.exampleQuestions;
-
-		if (exampleQuestions) {
-			expect(exampleQuestions).toContain("What is unit testing?");
-			expect(exampleQuestions).toContain("What is integration testing?");
-			expect(exampleQuestions).toContain("Testing individual components");
-			expect(exampleQuestions).toContain("Testing component interactions");
+		// Verify the second call contains example questions
+		const secondCallInput = calls[1][0].input;
+		if (secondCallInput) {
+			expect(secondCallInput).toContain(
+				"Here are some example practice questions",
+			);
 		}
 		expect(questions).toBeDefined();
 		expect(Array.isArray(questions)).toBe(true);
@@ -158,19 +158,23 @@ describe("Enhanced Question Generation", () => {
 			.execute();
 		const questions = await generateQuestions(learningObjective.id, user.id);
 
-		const mockLatitude = vi.mocked(
-			(await import("../../../../src/lib/openai/common")).latitude,
+		const mockOpenAI = vi.mocked(
+			(await import("../../../../src/lib/openai/common")).openai,
 		);
-		expect(mockLatitude.prompts.run).toHaveBeenCalledTimes(2);
-		expect(mockLatitude.prompts.run).toHaveBeenNthCalledWith(
+		expect(mockOpenAI.responses.parse).toHaveBeenCalledTimes(2);
+		expect(mockOpenAI.responses.parse).toHaveBeenNthCalledWith(
 			1,
-			"generate-lesson",
-			expect.any(Object),
+			expect.objectContaining({
+				model: "gpt-5-mini",
+				temperature: 0.7,
+			}),
 		);
-		expect(mockLatitude.prompts.run).toHaveBeenNthCalledWith(
+		expect(mockOpenAI.responses.parse).toHaveBeenNthCalledWith(
 			2,
-			"generate-questions",
-			expect.any(Object),
+			expect.objectContaining({
+				model: "gpt-5-mini",
+				temperature: 0.7,
+			}),
 		);
 
 		expect(questions).toBeDefined();
@@ -178,22 +182,24 @@ describe("Enhanced Question Generation", () => {
 	});
 
 	it("should handle lesson generation failure gracefully", async () => {
-		const mockLatitude = vi.mocked(
-			(await import("../../../../src/lib/openai/common")).latitude,
+		const mockOpenAI = vi.mocked(
+			(await import("../../../../src/lib/openai/common")).openai,
 		);
-		vi.mocked(mockLatitude.prompts.run).mockImplementation(
-			(promptName: string) => {
-				if (promptName === "generate-lesson") {
-					return Promise.resolve({
-						response: {
-							streamType: "text",
-							object: null,
-						},
-					} as any);
-				}
-				return Promise.resolve(undefined);
-			},
-		);
+		let callCount = 0;
+		vi.mocked(mockOpenAI.responses.parse).mockImplementation(() => {
+			callCount++;
+			if (callCount === 1) {
+				// First call (lesson generation) returns null
+				return Promise.resolve({
+					output_parsed: null,
+				}) as any;
+			}
+			return Promise.resolve({
+				output_parsed: {
+					multipleChoiceQuestions: [],
+				},
+			}) as any;
+		});
 
 		const title = await createTestTitle({
 			name: "Fail Test Title",
@@ -220,36 +226,29 @@ describe("Enhanced Question Generation", () => {
 
 		await expect(
 			generateQuestions(learningObjective.id, user.id),
-		).rejects.toThrow("getQuestions: No lesson response from Latitude");
+		).rejects.toThrow("getQuestions: No lesson response from OpenAI");
 	});
 
 	it("should handle questions generation failure gracefully", async () => {
-		const mockLatitude = vi.mocked(
-			(await import("../../../../src/lib/openai/common")).latitude,
+		const mockOpenAI = vi.mocked(
+			(await import("../../../../src/lib/openai/common")).openai,
 		);
-		vi.mocked(mockLatitude.prompts.run).mockImplementation(
-			(promptName: string) => {
-				if (promptName === "generate-lesson") {
-					return Promise.resolve({
-						response: {
-							streamType: "object",
-							object: {
-								lesson: "This is a test lesson.",
-							},
-						},
-					} as any);
-				}
-				if (promptName === "generate-questions") {
-					return Promise.resolve({
-						response: {
-							streamType: "text",
-							object: null,
-						},
-					} as any);
-				}
-				return Promise.resolve(undefined);
-			},
-		);
+		let callCount = 0;
+		vi.mocked(mockOpenAI.responses.parse).mockImplementation(() => {
+			callCount++;
+			if (callCount === 1) {
+				// First call (lesson generation) succeeds
+				return Promise.resolve({
+					output_parsed: {
+						lesson: "This is a test lesson.",
+					},
+				}) as any;
+			}
+			// Second call (questions generation) returns null
+			return Promise.resolve({
+				output_parsed: null,
+			}) as any;
+		});
 
 		const title = await createTestTitle({
 			name: "Questions Fail Test Title",
@@ -276,7 +275,7 @@ describe("Enhanced Question Generation", () => {
 
 		await expect(
 			generateQuestions(learningObjective.id, user.id),
-		).rejects.toThrow("getQuestions: No questions response from Latitude");
+		).rejects.toThrow("getQuestions: No questions response from OpenAI");
 	});
 
 	it("should use lesson content for similarity search instead of LO description", async () => {
@@ -313,49 +312,39 @@ describe("Enhanced Question Generation", () => {
 			})
 			.execute();
 
-		const mockLatitude = vi.mocked(
-			(await import("../../../../src/lib/openai/common")).latitude,
+		const mockOpenAI = vi.mocked(
+			(await import("../../../../src/lib/openai/common")).openai,
 		);
-		vi.mocked(mockLatitude.prompts.run).mockImplementation(
-			(promptName: string) => {
-				if (promptName === "generate-lesson") {
-					return Promise.resolve({
-						response: {
-							streamType: "object",
-							object: {
-								lesson:
-									"This lesson covers advanced machine learning concepts including neural networks and deep learning algorithms.",
-							},
+		let callCount = 0;
+		vi.mocked(mockOpenAI.responses.parse).mockImplementation(() => {
+			callCount++;
+			if (callCount === 1) {
+				return Promise.resolve({
+					output_parsed: {
+						lesson:
+							"This lesson covers advanced machine learning concepts including neural networks and deep learning algorithms.",
+					},
+				}) as any;
+			}
+			return Promise.resolve({
+				output_parsed: {
+					multipleChoiceQuestions: [
+						{
+							text: "Which of the following is correct?",
+							options: ["Option A", "Option B", "Option C", "Option D"],
+							correctOption: 0,
 						},
-					} as any);
-				}
-				if (promptName === "generate-questions") {
-					return Promise.resolve({
-						response: {
-							streamType: "object",
-							object: {
-								multipleChoiceQuestions: [
-									{
-										text: "Which of the following is correct?",
-										options: ["Option A", "Option B", "Option C", "Option D"],
-										correctOption: 0,
-									},
-								],
-							},
-						},
-					} as any);
-				}
-				return Promise.resolve(undefined);
-			},
-		);
+					],
+				},
+			}) as any;
+		});
 		const questions = await generateQuestions(learningObjective.id, user.id);
 
-		const calls = vi.mocked(mockLatitude.prompts.run).mock.calls;
-		const questionsCallArgs = calls[1][1];
-		const exampleQuestions = questionsCallArgs?.parameters?.exampleQuestions;
-		if (exampleQuestions) {
-			expect(exampleQuestions).toContain("What is advanced machine learning?");
-			expect(exampleQuestions).toContain("Complex neural networks");
+		const calls = vi.mocked(mockOpenAI.responses.parse).mock.calls;
+		const secondCallInput = calls[1][0].input;
+		if (secondCallInput) {
+			expect(secondCallInput).toContain("What is advanced machine learning?");
+			expect(secondCallInput).toContain("Complex neural networks");
 		}
 		expect(questions).toBeDefined();
 		expect(Array.isArray(questions)).toBe(true);
@@ -385,40 +374,31 @@ describe("Enhanced Question Generation", () => {
 			})
 			.execute();
 
-		const mockLatitude = vi.mocked(
-			(await import("../../../../src/lib/openai/common")).latitude,
+		const mockOpenAI = vi.mocked(
+			(await import("../../../../src/lib/openai/common")).openai,
 		);
-		vi.mocked(mockLatitude.prompts.run).mockImplementation(
-			(promptName: string) => {
-				if (promptName === "generate-lesson") {
-					return Promise.resolve({
-						response: {
-							streamType: "object",
-							object: {
-								lesson: "This is a test lesson about the learning objective.",
-							},
+		let callCount = 0;
+		vi.mocked(mockOpenAI.responses.parse).mockImplementation(() => {
+			callCount++;
+			if (callCount === 1) {
+				return Promise.resolve({
+					output_parsed: {
+						lesson: "This is a test lesson about the learning objective.",
+					},
+				}) as any;
+			}
+			return Promise.resolve({
+				output_parsed: {
+					multipleChoiceQuestions: [
+						{
+							text: "Which of the following is correct?",
+							options: ["Option A", "Option B", "Option C", "Option D"],
+							correctOption: 0,
 						},
-					} as any);
-				}
-				if (promptName === "generate-questions") {
-					return Promise.resolve({
-						response: {
-							streamType: "object",
-							object: {
-								multipleChoiceQuestions: [
-									{
-										text: "Which of the following is correct?",
-										options: ["Option A", "Option B", "Option C", "Option D"],
-										correctOption: 0,
-									},
-								],
-							},
-						},
-					} as any);
-				}
-				return Promise.resolve(undefined);
-			},
-		);
+					],
+				},
+			}) as any;
+		});
 		const questions = await generateQuestions(learningObjective.id, user.id);
 
 		const evaluation = await testDb

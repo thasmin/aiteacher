@@ -1,4 +1,5 @@
 import { TRPCError } from "@trpc/server";
+import { zodTextFormat } from "openai/helpers/zod";
 import z from "zod";
 import { notifyBugsnag } from "../../postgres/utils";
 import db from "../lib/db/db";
@@ -61,53 +62,39 @@ export async function generateFlashcardsForUser(
 		})
 		.join("\n\n");
 
-	interface FlashcardResponse {
-		flashcards: {
-			front: string;
-			back: string;
-			justification: string;
-		}[];
-	}
-
-	const result = await openai.chat.completions.create({
-		model: "gpt-4o-mini",
-		messages: [
-			{
-				role: "system",
-				content: `You are creating personalized flashcards based on a student's wrong answers. You must respond with valid JSON in this exact format:
-				{"flashcards": [{"front": "<question or term>", "back": "<answer or definition>", "justification": "<why this flashcard helps with their mistakes>"}]}
-				
-				Title: ${title?.name ?? ""}
-				Chapter: ${chapter.name}
-				Chapter Description: ${chapter.description}
-				
-				Student's Wrong Answers:
-				${wrongAnswerDescription}
-				
-				Create 5-8 flashcards that specifically address the concepts the student got wrong. Each flashcard should help them understand the correct concepts and avoid similar mistakes.`,
-			},
-		],
+	const result = await openai.responses.parse({
+		model: "gpt-5-mini",
+		input: `
+You are preparing a student to take an exam on ${title.name}. You are an expert in this field.
+We are focusing on the chapter called ${chapter.name} which is described as ${chapter.description}.
+They have already completed their study of this chapter to their satisfaction, but they would like to review the material to make sure they have not forgotten anything.
+There already are flashcards for all of the material in the chapter, but we would like to add some flashcards to reinforce the concepts that the student had trouble learning. 
+For each flashcard, please add a brief justification about why this flashcard was included. This justification should be directed at the student.
+Each side of the flashcard and the justification can only have markdown formatted text. Do not make the entirety of the text bold.
+Here are the questions they had trouble with:
+${wrongAnswerDescription}
+		`,
 		temperature: 0.7,
-		response_format: { type: "json_object" },
+		text: {
+			format: zodTextFormat(
+				z.object({
+					flashcards: z.array(
+						z.object({
+							front: z.string(),
+							back: z.string(),
+							justification: z.string(),
+						}),
+					),
+				}),
+				"personalized_flashcards",
+			),
+		},
 	});
 
-	const content = result.choices[0]?.message?.content;
-	if (!content) {
+	const parsed = result.output_parsed;
+	if (!parsed) {
 		notifyBugsnag("generateFlashcardsForUser: No response from OpenAI");
 		throw new Error("generateFlashcardsForUser: No response from OpenAI");
-	}
-
-	let parsed: FlashcardResponse;
-	try {
-		parsed = JSON.parse(content) as FlashcardResponse;
-	} catch (error) {
-		notifyBugsnag(
-			"generateFlashcardsForUser: Invalid JSON response from OpenAI",
-			error,
-		);
-		throw new Error(
-			"generateFlashcardsForUser: Invalid JSON response from OpenAI",
-		);
 	}
 
 	if (!parsed.flashcards) {
@@ -344,57 +331,47 @@ export const chaptersRouter = createTRPCRouter({
 				.select(["t.name as titleName", "c.name as chapterName"])
 				.where("t.slug", "=", titleSlug)
 				.execute();
-
-			interface FlashcardResponse {
-				flashcards: {
-					front: string;
-					back: string;
-				}[];
+			if (titleData.length === 0) {
+				notifyBugsnag("generateFlashcardsForTitle: No title found");
+				return { status: "no-title" as const };
 			}
 
 			await db.transaction().execute(async (trx) => {
 				await Promise.all(
 					chapters.map(async (chapter) => {
-						const result = await openai.chat.completions.create({
-							model: "gpt-4o-mini",
-							messages: [
-								{
-									role: "system",
-									content: `You are creating general flashcards for a chapter. You must respond with valid JSON in this exact format:
-									{"flashcards": [{"front": "<question or term>", "back": "<answer or definition>"}]}
-									
-									Title: ${titleData[0]?.titleName || ""}
-									All Chapters: ${titleData.map((t) => t.chapterName).join("\n")}
-									This Chapter: ${chapter.name}
-									Chapter Description: ${chapter.description}
-									
-									Create 8-12 flashcards covering the key concepts, terms, and facts from this chapter. Make them comprehensive and educational.`,
-								},
-							],
+						const result = await openai.responses.parse({
+							model: "gpt-5-mini",
+							input: `
+You are preparing a student to take an exam on ${titleData[0].titleName}. You are an expert in this field.
+The content has been divided into chapters to help the student focus on one subject at a time. The chapters are: ${titleData.map((t) => t.chapterName).join("\n")}.
+We are focusing on the chapter called ${chapter.name} which is described as ${chapter.description}.
+They have already completed their study of this chapter to their satisfaction, but they would like to review the material to make sure they have not forgotten anything.
+Please create some flashcards that will ensure that they remember this material when they take the exam. The front of the flashcards should be similar to questions that are on the exam and the back should be the correct answer to that question. These flashcards should be comprehensive and cover everything on the exam that is related to this chapter.
+Each side of the flashcard can only have markdown formatted text. Do not make all of the text bold.
+							`,
 							temperature: 0.7,
-							response_format: { type: "json_object" },
+							text: {
+								format: zodTextFormat(
+									z.object({
+										flashcards: z.array(
+											z.object({
+												front: z.string(),
+												back: z.string(),
+											}),
+										),
+									}),
+									"general_flashcards",
+								),
+							},
 						});
 
-						const content = result.choices[0]?.message?.content;
-						if (!content) {
+						const parsed = result.output_parsed;
+						if (!parsed) {
 							notifyBugsnag(
 								"generateFlashcardsForTitle: No response from OpenAI",
 							);
 							throw new Error(
 								"generateFlashcardsForTitle: No response from OpenAI",
-							);
-						}
-
-						let parsed: FlashcardResponse;
-						try {
-							parsed = JSON.parse(content) as FlashcardResponse;
-						} catch (error) {
-							notifyBugsnag(
-								"generateFlashcardsForTitle: Invalid JSON response from OpenAI",
-								error,
-							);
-							throw new Error(
-								"generateFlashcardsForTitle: Invalid JSON response from OpenAI",
 							);
 						}
 

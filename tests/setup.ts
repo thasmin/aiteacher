@@ -17,15 +17,7 @@ vi.mock("../postgres/utils", async () => {
 });
 
 vi.mock("../src/lib/openai/common", () => {
-	return {
-		openai: {
-			chat: {
-				completions: {
-					create: vi.fn(),
-				},
-			},
-		},
-	};
+	return { openai: vi.fn() };
 });
 
 vi.mock("../src/lib/auth", () => ({

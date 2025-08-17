@@ -10,11 +10,11 @@ import {
 import { setupTestDatabase } from "../../../db/setup-test-db";
 import { testDb } from "../../../db/test-db";
 
-// Mock the latitude module
+// Mock the openai module
 vi.mock("../../../../src/lib/openai/common", () => ({
-	latitude: {
-		prompts: {
-			run: vi.fn(),
+	openai: {
+		responses: {
+			parse: vi.fn(),
 		},
 	},
 }));
@@ -27,37 +27,30 @@ describe("Enhanced Question Generation with Two-Step Process", () => {
 	beforeEach(async () => {
 		vi.clearAllMocks();
 
-		const { latitude } = await import("../../../../src/lib/openai/common");
-		const mockLatitudeRun = vi.mocked(latitude.prompts.run);
-		mockLatitudeRun.mockImplementation((promptName: string) => {
-			if (promptName === "generate-lesson") {
+		const { openai } = await import("../../../../src/lib/openai/common");
+		const mockOpenAI = vi.mocked(openai.responses.parse);
+		let callCount = 0;
+		mockOpenAI.mockImplementation(() => {
+			callCount++;
+			if (callCount === 1) {
 				return Promise.resolve({
-					response: {
-						streamType: "object",
-						object: {
-							lesson:
-								"This is a comprehensive lesson about the learning objective covering key concepts and practical applications.",
-						},
+					output_parsed: {
+						lesson:
+							"This is a comprehensive lesson about the learning objective covering key concepts and practical applications.",
 					},
-				} as any);
+				}) as any;
 			}
-			if (promptName === "generate-questions") {
-				return Promise.resolve({
-					response: {
-						streamType: "object",
-						object: {
-							multipleChoiceQuestions: [
-								{
-									text: "Which of the following is correct?",
-									options: ["Option A", "Option B", "Option C", "Option D"],
-									correctOption: 0,
-								},
-							],
+			return Promise.resolve({
+				output_parsed: {
+					multipleChoiceQuestions: [
+						{
+							text: "Which of the following is correct?",
+							options: ["Option A", "Option B", "Option C", "Option D"],
+							correctOption: 0,
 						},
-					},
-				} as any);
-			}
-			return Promise.resolve(undefined);
+					],
+				},
+			}) as any;
 		});
 	});
 
@@ -94,33 +87,31 @@ describe("Enhanced Question Generation with Two-Step Process", () => {
 		await generateQuestions(learningObjective.id, user.id);
 
 		// Get the mocked function
-		const { latitude } = await import("../../../../src/lib/openai/common");
-		const mockLatitudeRun = vi.mocked(latitude.prompts.run);
+		const { openai } = await import("../../../../src/lib/openai/common");
+		const mockOpenAI = vi.mocked(openai.responses.parse);
 
 		// Verify two calls were made
-		expect(mockLatitudeRun).toHaveBeenCalledTimes(2);
+		expect(mockOpenAI).toHaveBeenCalledTimes(2);
 
-		// Verify first call was to generate-lesson
-		expect(mockLatitudeRun).toHaveBeenNthCalledWith(1, "generate-lesson", {
-			parameters: expect.objectContaining({
-				titleName: "Two Step Test Title",
-				chapterName: "Two Step Test Chapter",
-				loName: "Two Step Learning Objective",
-				loDescription: "Learn about the two-step process",
-				scoreMessage: expect.any(String),
+		// Verify first call was for lesson generation
+		expect(mockOpenAI).toHaveBeenNthCalledWith(
+			1,
+			expect.objectContaining({
+				model: "gpt-5-mini",
+				input: expect.stringContaining("Two Step Test Title"),
+				temperature: 0.7,
 			}),
-		});
+		);
 
-		// Verify second call was to generate-questions
-		expect(mockLatitudeRun).toHaveBeenNthCalledWith(2, "generate-questions", {
-			parameters: expect.objectContaining({
-				titleName: "Two Step Test Title",
-				chapterName: "Two Step Test Chapter",
-				loName: "Two Step Learning Objective",
-				loDescription: "Learn about the two-step process",
-				exampleQuestions: expect.any(String),
+		// Verify second call was for questions generation
+		expect(mockOpenAI).toHaveBeenNthCalledWith(
+			2,
+			expect.objectContaining({
+				model: "gpt-5-mini",
+				input: expect.stringContaining("Two Step Test Title"),
+				temperature: 0.7,
 			}),
-		});
+		);
 	});
 
 	it("should include practice questions as examples when available", async () => {
@@ -168,18 +159,17 @@ describe("Enhanced Question Generation with Two-Step Process", () => {
 			.execute();
 		await generateQuestions(learningObjective.id, user.id);
 
-		const { latitude } = await import("../../../../src/lib/openai/common");
-		const mockLatitudeRun = vi.mocked(latitude.prompts.run);
-		const secondCallArgs = mockLatitudeRun.mock.calls[1][1];
-		const exampleQuestions = secondCallArgs?.parameters?.exampleQuestions;
+		const { openai } = await import("../../../../src/lib/openai/common");
+		const mockOpenAI = vi.mocked(openai.responses.parse);
+		const secondCallInput = mockOpenAI.mock.calls[1][0].input;
 
-		expect(exampleQuestions).toContain(
+		expect(secondCallInput).toContain(
 			"Here are some example practice questions",
 		);
-		expect(exampleQuestions).toContain("What is comprehensive testing?");
-		expect(exampleQuestions).toContain("What are practical applications?");
-		expect(exampleQuestions).toContain("Complete testing coverage");
-		expect(exampleQuestions).toContain("Real-world usage");
+		expect(secondCallInput).toContain("What is comprehensive testing?");
+		expect(secondCallInput).toContain("What are practical applications?");
+		expect(secondCallInput).toContain("Complete testing coverage");
+		expect(secondCallInput).toContain("Real-world usage");
 	});
 
 	it("should save lesson from first prompt and questions from second prompt", async () => {
@@ -223,18 +213,21 @@ describe("Enhanced Question Generation with Two-Step Process", () => {
 	});
 
 	it("should handle errors gracefully when lesson generation fails", async () => {
-		const { latitude } = await import("../../../../src/lib/openai/common");
-		const mockLatitudeRun = vi.mocked(latitude.prompts.run);
-		mockLatitudeRun.mockImplementation((promptName: string) => {
-			if (promptName === "generate-lesson") {
+		const { openai } = await import("../../../../src/lib/openai/common");
+		const mockOpenAI = vi.mocked(openai.responses.parse);
+		let callCount = 0;
+		mockOpenAI.mockImplementation(() => {
+			callCount++;
+			if (callCount === 1) {
 				return Promise.resolve({
-					response: {
-						streamType: "text",
-						object: null,
-					},
-				} as any);
+					output_parsed: null,
+				}) as any;
 			}
-			return Promise.resolve(undefined);
+			return Promise.resolve({
+				output_parsed: {
+					multipleChoiceQuestions: [],
+				},
+			}) as any;
 		});
 
 		const title = await createTestTitle({
@@ -262,32 +255,25 @@ describe("Enhanced Question Generation with Two-Step Process", () => {
 
 		await expect(
 			generateQuestions(learningObjective.id, user.id),
-		).rejects.toThrow("getQuestions: No lesson response from Latitude");
+		).rejects.toThrow("getQuestions: No lesson response from OpenAI");
 	});
 
 	it("should handle errors gracefully when questions generation fails", async () => {
-		const { latitude } = await import("../../../../src/lib/openai/common");
-		const mockLatitudeRun = vi.mocked(latitude.prompts.run);
-		mockLatitudeRun.mockImplementation((promptName: string) => {
-			if (promptName === "generate-lesson") {
+		const { openai } = await import("../../../../src/lib/openai/common");
+		const mockOpenAI = vi.mocked(openai.responses.parse);
+		let callCount = 0;
+		mockOpenAI.mockImplementation(() => {
+			callCount++;
+			if (callCount === 1) {
 				return Promise.resolve({
-					response: {
-						streamType: "object",
-						object: {
-							lesson: "This is a test lesson.",
-						},
+					output_parsed: {
+						lesson: "This is a test lesson.",
 					},
-				} as any);
+				}) as any;
 			}
-			if (promptName === "generate-questions") {
-				return Promise.resolve({
-					response: {
-						streamType: "text",
-						object: null,
-					},
-				} as any);
-			}
-			return Promise.resolve(undefined);
+			return Promise.resolve({
+				output_parsed: null,
+			}) as any;
 		});
 
 		const title = await createTestTitle({
@@ -315,6 +301,6 @@ describe("Enhanced Question Generation with Two-Step Process", () => {
 
 		await expect(
 			generateQuestions(learningObjective.id, user.id),
-		).rejects.toThrow("getQuestions: No questions response from Latitude");
+		).rejects.toThrow("getQuestions: No questions response from OpenAI");
 	});
 });

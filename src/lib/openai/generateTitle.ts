@@ -1,61 +1,52 @@
 import { redirect } from "@tanstack/react-router";
+import { zodTextFormat } from "openai/helpers/zod";
+import { z } from "zod";
 import { notifyBugsnag } from "../../../postgres/utils";
 import { getSession } from "../auth";
 import { openai } from "./common";
 
-interface Title {
-	title: string;
-	chapters: {
-		title: string;
-		description: string;
-		assessmentQuestion: string;
-		learningObjectives: {
-			name: string;
-			description: string;
-		}[];
-	}[];
-}
 export default async function generateTitle(titleName: string) {
 	const session = await getSession();
 	if (session?.role !== "admin") throw redirect({ to: "/" });
 	if (titleName.trim().length === 0)
 		throw new Error("generateTitle: Title name cannot be empty");
 
-	const result = await openai.chat.completions.create({
-		model: "gpt-4o-mini",
-		messages: [
-			{
-				role: "system",
-				content: `You are creating a comprehensive educational title/course structure. You must respond with valid JSON in this exact format:
-				{"title": "<course title>", "chapters": [{"title": "<chapter title>", "description": "<chapter description>", "assessmentQuestion": "<assessment question>", "learningObjectives": [{"name": "<objective name>", "description": "<objective description>"}]}]}
-				
-				Course Title: ${titleName}
-				
-				Create a complete course structure with 4-6 chapters. Each chapter should have:
-				- A descriptive title
-				- A detailed description
-				- An assessment question to gauge prior knowledge
-				- 3-5 specific learning objectives with descriptions
-				
-				Make the content comprehensive and educational.`,
-			},
-		],
+	const result = await openai.responses.parse({
+		model: "gpt-5-mini",
+		input: `
+You're writing a book to help students pass the ${titleName} exam. Do not include chapters about why or how to take the exam. Structure the book into chapters, each with a title, a brief description, and a pre-chapter question to assess prior knowledge. Do not refer to the chapter in the description. Aim to minimize the number of chapters while ensuring that learning the content in each chapter enables students to pass the exam.
+For each chapter, create 1 to 5 unique learning objectives that comprehensively cover the chapter's material. Each learning objective should have a name and a brief description. Aim to minimize the number of objectives while ensuring all content is addressed, and feel free to combine related objectives where appropriate.
+When the student has learned all of the learning objectives, they should be able to pass the exam.
+Additionally, describe what potential gaps would remain in the student's knowledge after learning all of the learning objectives.
+		`,
 		temperature: 0.7,
-		response_format: { type: "json_object" },
+		text: {
+			format: zodTextFormat(
+				z.object({
+					title: z.string(),
+					chapters: z.array(
+						z.object({
+							title: z.string(),
+							description: z.string(),
+							assessmentQuestion: z.string(),
+							learningObjectives: z.array(
+								z.object({
+									name: z.string(),
+									description: z.string(),
+								}),
+							),
+						}),
+					),
+				}),
+				"course_structure",
+			),
+		},
 	});
 
-	const content = result.choices[0]?.message?.content;
-	if (!content) {
+	const parsed = result.output_parsed;
+	if (!parsed) {
 		notifyBugsnag("generateTitle: No response from OpenAI");
 		throw new Error("generateTitle: No response from OpenAI");
-	}
-
-	let parsed: Title;
-	try {
-		parsed = JSON.parse(content) as Title;
-	} catch (error) {
-		notifyBugsnag("generateTitle: Invalid JSON response", error);
-		throw new Error("generateTitle: Invalid JSON response from OpenAI");
 	}
 
 	if (!parsed.title || !parsed.chapters) {

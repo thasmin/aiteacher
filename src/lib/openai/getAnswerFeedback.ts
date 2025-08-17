@@ -1,3 +1,5 @@
+import { zodTextFormat } from "openai/helpers/zod";
+import { z } from "zod";
 import { notifyBugsnag } from "../../../postgres/utils";
 import db from "../db/db";
 import { openai } from "./common";
@@ -70,37 +72,38 @@ export default async function getAnswerFeedback(
 
 		if (!data.isCorrect) {
 			try {
-				const stream = await openai.chat.completions.create({
-					model: "gpt-4o-mini",
-					messages: [
-						{
-							role: "system",
-							content: `You are providing feedback on a multiple choice question answer.
-
-						Title: ${parameters.titleName}
-						Chapter: ${parameters.chapterName}
-						Learning Objective: ${parameters.loName} - ${parameters.loDescription}
-
-						Question: ${parameters.questionText}
-						${parameters.options ? `Options:\n${parameters.options}` : ""}
-						Student's Answer: ${parameters.answerText}
-
-						Provide helpful feedback explaining why the answer is ${data.isCorrect ? "correct" : "incorrect"}. Be encouraging and educational.`,
+				await openai.responses
+					.stream({
+						model: "gpt-5-mini",
+						input: `A student is preparing for a certification test on ${parameters.titleName}.
+They are studying a chapter titled ${parameters.chapterName}.
+Your student is trying to learn the learning objective "${parameters.loName}".
+which is defined as "${parameters.loDescription}".
+They were asked the question "${parameters.questionText}"
+The options were: ${parameters.options}
+They answered "${parameters.answerText}"
+In twenty words or less, explain why their answer is correct or incorrect. Do not address the student or say that the answer is correct or incorrect, just explain why.`,
+						stream: true,
+						temperature: 0.7,
+						text: {
+							format: zodTextFormat(
+								z.object({ feedback: z.string() }),
+								"mc_question_feedback",
+							),
 						},
-					],
-					stream: true,
-					temperature: 0.7,
-				});
-
-				for await (const chunk of stream) {
-					const content = chunk.choices[0]?.delta?.content || "";
-					if (content) {
-						streamedFeedback += content;
+					})
+					.on("response.refusal.done", (event) => {
+						notifyBugsnag(
+							`get-mc-question-feedback refusal for ${answerId}: ${event.refusal}`,
+						);
+					})
+					.on("response.output_text.delta", (event) => {
+						streamedFeedback += event.delta;
 						db.updateTable("answers")
 							.set({
 								score: score,
 								feedback: streamedFeedback,
-								isComplete: true,
+								isComplete: false,
 							})
 							.where("id", "=", answerId)
 							.execute()
@@ -110,19 +113,24 @@ export default async function getAnswerFeedback(
 									e,
 								),
 							);
-					}
-				}
-
-				db.updateTable("answers")
-					.set({ score: score, feedback: streamedFeedback, isComplete: true })
-					.where("id", "=", answerId)
-					.execute()
-					.catch((e) =>
-						notifyBugsnag(
-							`get-mc-question-feedback error onFinished for ${answerId}:`,
-							e,
-						),
-					);
+					})
+					.on("response.output_text.done", (event) => {
+						db.updateTable("answers")
+							.set({
+								score: score,
+								feedback: event.text,
+								isComplete: false,
+							})
+							.where("id", "=", answerId)
+							.execute()
+							.catch((e) =>
+								notifyBugsnag(
+									`get-mc-question-feedback error streaming for ${answerId}:`,
+									e,
+								),
+							);
+					})
+					.finalResponse();
 			} catch (error) {
 				notifyBugsnag(`get-mc-question-feedback error for ${answerId}:`, error);
 				throw error;
@@ -131,101 +139,58 @@ export default async function getAnswerFeedback(
 
 		feedback = streamedFeedback;
 	} else if (data.questionType === "short_answer" && data.answerText) {
-		let streamedFeedback = "";
-		let parsedScore: number | null = null;
-		let completeResponse = "";
-
 		try {
-			const stream = await openai.chat.completions.create({
-				model: "gpt-4o-mini",
-				messages: [
-					{
-						role: "system",
-						content: `You are evaluating a short answer question. You must respond with valid JSON in this exact format:
-						{"score": <number between 0-100>, "feedback": "<detailed feedback>"}
-
-						Title: ${parameters.titleName}
-						Chapter: ${parameters.chapterName}
-						Learning Objective: ${parameters.loName} - ${parameters.loDescription}
-
-						Question: ${parameters.questionText}
-						Student's Answer: ${parameters.answerText}
-
-						Provide a score (0-100) and detailed feedback explaining the score. Be encouraging and educational.`,
-					},
-				],
-				stream: true,
+			const result = await openai.responses.parse({
+				model: "gpt-5-mini",
+				input: `
+A student is preparing for a certification test on ${parameters.titleName}.
+They are studying a chapter titled ${parameters.chapterName}.
+Your student is trying to learn the learning objective "${parameters.loName}".
+which is defined as "${parameters.loDescription}".
+They were asked the question "${parameters.questionText}"
+They answered "${parameters.answerText}"
+Please grade their answer using a score between 1 and 100, give them feedback,
+and give them some next steps to improve their understanding of the learning objective.
+It is important that the next steps are distinct and actionable. Giving only one next step is acceptable.
+Assume the student has read the chapter and knows the content.
+				`,
 				temperature: 0.7,
+				text: {
+					format: zodTextFormat(
+						z.object({
+							score: z.number().min(0).max(100),
+							feedback: z.string(),
+						}),
+						"answer_evaluation",
+					),
+				},
 			});
 
-			for await (const chunk of stream) {
-				const content = chunk.choices[0]?.delta?.content || "";
-				if (content) {
-					completeResponse += content;
-
-					try {
-						const parsed = JSON.parse(completeResponse);
-						if (parsed.score !== undefined && parsed.feedback !== undefined) {
-							parsedScore = parsed.score;
-							streamedFeedback = parsed.feedback;
-
-							db.updateTable("answers")
-								.set({ score: parsedScore, feedback: streamedFeedback })
-								.where("id", "=", answerId)
-								.execute()
-								.catch((e) => notifyBugsnag("get-answer-feedback error:", e));
-						}
-					} catch {
-						// Response not complete JSON yet, continue streaming
-						const feedbackMatch = completeResponse.match(
-							/"feedback":\s*"([^"]*)/,
-						);
-						if (feedbackMatch) {
-							const partialFeedback = feedbackMatch[1];
-							if (partialFeedback !== streamedFeedback) {
-								streamedFeedback = partialFeedback;
-								db.updateTable("answers")
-									.set({ feedback: streamedFeedback })
-									.where("id", "=", answerId)
-									.execute()
-									.catch((e) =>
-										notifyBugsnag("get-answer-feedback error 2:", e),
-									);
-							}
-						}
-					}
-				}
+			const content = result.output_parsed;
+			if (!content) {
+				notifyBugsnag("getAnswerFeedback: No response from OpenAI");
+				throw new Error("getAnswerFeedback: No response from OpenAI");
 			}
 
-			try {
-				const parsed = JSON.parse(completeResponse);
-				if (parsed.score !== undefined && parsed.feedback !== undefined) {
-					parsedScore = parsed.score;
-					streamedFeedback = parsed.feedback;
-				}
-				db.updateTable("answers")
-					.set({ isComplete: true })
-					.where("id", "=", answerId)
-					.execute()
-					.catch((e) => notifyBugsnag("completing answer:", e));
-			} catch (error) {
-				notifyBugsnag("get-answer-feedback final parse error:", error);
+			if (content.score === undefined || !content.feedback) {
+				notifyBugsnag("getAnswerFeedback: Missing fields in response");
 				throw new Error(
-					"getAnswerFeedback: Invalid response format from OpenAI",
+					"getAnswerFeedback: Missing score or feedback in response",
 				);
 			}
+
+			score = content.score;
+			feedback = content.feedback;
+
+			await db
+				.updateTable("answers")
+				.set({ score, feedback, isComplete: true })
+				.where("id", "=", answerId)
+				.execute();
 		} catch (error) {
-			notifyBugsnag("get-answer-feedback streaming error:", error);
+			notifyBugsnag("get-answer-feedback error:", error);
 			throw error;
 		}
-
-		if (parsedScore === null) {
-			notifyBugsnag("getAnswerFeedback: No score received from OpenAI");
-			throw new Error("getAnswerFeedback: No score received from OpenAI");
-		}
-
-		score = parsedScore;
-		feedback = streamedFeedback;
 	} else {
 		notifyBugsnag(
 			"getAnswerFeedback: Unable to determine question type or missing answer text",

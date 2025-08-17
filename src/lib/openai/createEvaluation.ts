@@ -1,3 +1,5 @@
+import { zodTextFormat } from "openai/helpers/zod";
+import { z } from "zod";
 import { notifyBugsnag } from "../../../postgres/utils";
 import db from "../db/db";
 import { openai } from "./common";
@@ -10,11 +12,6 @@ interface QuestionData {
 	answerText: string;
 	score: number;
 	feedback: string;
-}
-
-interface Response {
-	score: number;
-	lesson: string;
 }
 
 export default async function createEvaluation(
@@ -85,43 +82,44 @@ export default async function createEvaluation(
 		return output.join(" ");
 	};
 	const answerDescriptions = questions.map(answerDescription).join("\n");
-	const result = await openai.chat.completions.create({
-		model: "gpt-4o-mini",
-		messages: [
-			{
-				role: "system",
-				content: `You are evaluating a student's performance on a learning objective. You must respond with valid JSON in this exact format:
-				{"score": <number between 0-100>, "lesson": "<personalized lesson content>"}
-				
-				Title: ${chapter.titleName}
-				Chapter: ${chapter.chapterName}
-				Learning Objective: ${chapter.loName} - ${chapter.loDescription}
-				
-				Student Performance:
-				${answerDescriptions}
-				
-				Based on the student's answers, provide an overall score (0-100) and create a personalized lesson that addresses their specific learning needs and reinforces areas where they struggled.`,
-			},
-		],
+	const result = await openai.responses.parse({
+		model: "gpt-5-mini",
+		input: `
+A student is preparing for a certification test on ${chapter.titleName}.
+They are studying a chapter titled ${chapter.chapterName}.
+Your student is trying to learn the learning objective "${chapter.loName}"
+which is defined as "${chapter.loDescription}".
+They were asked some questions to test their knowledge of the learning objective.
+${answerDescriptions}
+Please give an score from 60 to 100 that represents their knowledge of the learning objective.
+To create this score, each correct multiple choice question is scored as 100 and each incorrect multiple choice question is scored as 60.
+Combine the scores of each multiple choice question and short answer question to create the final score.
+Short answer questions should count five times towards the final score.
+Please create a lesson with the information necessary to master the learning objective. The lesson should be directed towards the student. Do not include next steps in the lesson.
+The student can only read markdown-formatted text. 
+Please start the lesson by identifying what the student got wrong 
+and proceed with the information necessary for the student to get the next question right.
+The lesson should be direct and concise.
+		`,
 		temperature: 0.7,
-		response_format: { type: "json_object" },
+		text: {
+			format: zodTextFormat(
+				z.object({
+					score: z.number().min(0).max(100),
+					lesson: z.string(),
+				}),
+				"evaluation",
+			),
+		},
 	});
 
-	const content = result.choices[0]?.message?.content;
+	const content = result.output_parsed;
 	if (!content) {
 		notifyBugsnag("createEvaluation: No response from OpenAI");
 		throw new Error("createEvaluation: No response from OpenAI");
 	}
 
-	let parsed: Response;
-	try {
-		parsed = JSON.parse(content) as Response;
-	} catch (error) {
-		notifyBugsnag("createEvaluation: Invalid JSON response", error);
-		throw new Error("createEvaluation: Invalid JSON response from OpenAI");
-	}
-
-	if (parsed.score === undefined || !parsed.lesson) {
+	if (content.score === undefined || !content.lesson) {
 		notifyBugsnag("createEvaluation: Missing fields in response");
 		throw new Error("createEvaluation: Missing score or lesson in response");
 	}
@@ -129,8 +127,8 @@ export default async function createEvaluation(
 		.updateTable("evaluations")
 		.set({
 			gradedAt: new Date(),
-			score: parsed.score,
-			lesson: parsed.lesson,
+			score: content.score,
+			lesson: content.lesson,
 		})
 		.where("id", "=", evalId)
 		.execute();

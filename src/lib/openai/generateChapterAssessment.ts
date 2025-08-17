@@ -1,16 +1,9 @@
+import { zodTextFormat } from "openai/helpers/zod";
+import { z } from "zod";
 import { notifyBugsnag } from "../../../postgres/utils";
 import { getBoss } from "../../workers/pgBoss";
 import db from "../db/db";
 import { openai } from "./common";
-
-interface LLMResponse {
-	score: number;
-	learningObjectives: {
-		name: string;
-		score: number;
-		shouldNotStudy: boolean;
-	}[];
-}
 
 export default async function createChapterAssessment(
 	session: { userId: string },
@@ -39,48 +32,48 @@ export default async function createChapterAssessment(
 		.where("deleted", "=", false)
 		.orderBy("num")
 		.execute();
-	const result = await openai.chat.completions.create({
-		model: "gpt-4o-mini",
-		messages: [
-			{
-				role: "system",
-				content: `You are assessing a student's knowledge of a chapter. You must respond with valid JSON in this exact format:
-				{"score": <number between 0-100>, "learningObjectives": [{"name": "<exact LO name>", "score": <0-100>, "shouldNotStudy": <true/false>}]}
-				
-				Title: ${chapter.titleName}
-				Chapter: ${chapter.chapterName}
-				Assessment Question: ${chapter.question}
-				Student's Answer: ${answer}
-				
-				Learning Objectives:
-				${learningObjectives
-					.map(
-						(lo) =>
-							`Learning objective ${lo.num + 1} is called "${lo.name}" and can be described by "${lo.description}"`,
-					)
-					.join("\n")}
-				
-				Based on the student's answer, provide an overall score and evaluate each learning objective. Set shouldNotStudy to true if the student already demonstrates mastery (score >= 90) of that objective.`,
-			},
-		],
+	const loDescriptions = learningObjectives
+		.map(
+			(lo) =>
+				`Learning objective ${lo.num + 1} is called "${lo.name}" and can be described by "${lo.description}"`,
+		)
+		.join("\n");
+	const result = await openai.responses.parse({
+		model: "gpt-5-mini",
+		input: `
+A student is preparing for a certification test on ${chapter.titleName}.
+They are studying a chapter titled ${chapter.chapterName}f.
+To assess their understanding of this chapter, they are presented with the question: "${chapter.question}".
+Their response is: ${answer}.
+In this chapter, there are specific learning objectives that the student should work on.
+${loDescriptions}
+Please provide an score between 60 and 100 that reflects how well the student answered the question.
+For each learning objective:
+1. Evaluate the student's knowledge on a scale from 60 to 100, reflecting the student's understanding based on their answer. Once the student masters all learning objectives, they should be able to answer all final exam questions related to this chapter accurately.
+2. Indicate whether the student already has a firm grasp of this learning objective and further studying will be ineffective compared to studying other learning objectives for this test.
+		`,
 		temperature: 0.7,
-		response_format: { type: "json_object" },
+		text: {
+			format: zodTextFormat(
+				z.object({
+					score: z.number().min(0).max(100),
+					learningObjectives: z.array(
+						z.object({
+							name: z.string(),
+							score: z.number().min(0).max(100),
+							shouldNotStudy: z.boolean(),
+						}),
+					),
+				}),
+				"chapter_assessment",
+			),
+		},
 	});
 
-	const content = result.choices[0]?.message?.content;
-	if (!content) {
+	const parsed = result.output_parsed;
+	if (!parsed) {
 		notifyBugsnag("createChapterAssessment: No response from OpenAI");
 		throw new Error("createChapterAssessment: No response from OpenAI");
-	}
-
-	let parsed: LLMResponse;
-	try {
-		parsed = JSON.parse(content) as LLMResponse;
-	} catch (error) {
-		notifyBugsnag("createChapterAssessment: Invalid JSON response", error);
-		throw new Error(
-			"createChapterAssessment: Invalid JSON response from OpenAI",
-		);
 	}
 
 	if (parsed.score === undefined || !parsed.learningObjectives) {

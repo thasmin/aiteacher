@@ -1,4 +1,6 @@
 import { sql } from "kysely";
+import { zodTextFormat } from "openai/helpers/zod";
+import { z } from "zod";
 import { notifyBugsnag } from "../../../postgres/utils";
 import db from "../db/db";
 import { searchSimilarQuestions } from "../db/practiceExamQuestions";
@@ -9,18 +11,6 @@ interface Question {
 	text: string;
 	type: "short_answer" | "multiple_choice";
 	options: string[] | null;
-}
-
-interface LessonResponse {
-	lesson: string;
-}
-
-interface QuestionsResponse {
-	multipleChoiceQuestions: {
-		text: string;
-		options: string[];
-		correctOption: number;
-	}[];
 }
 
 export default async function generateQuestions(
@@ -106,39 +96,28 @@ export default async function generateQuestions(
 		.executeTakeFirstOrThrow();
 
 	// Step 1: Generate lesson content first
-	const lessonResult = await openai.chat.completions.create({
-		model: "gpt-4o-mini",
-		messages: [
-			{
-				role: "system",
-				content: `You are creating educational lesson content. You must respond with valid JSON in this exact format:
-				{"lesson": "<detailed lesson content>"}
-				
-				Title: ${titleName}
-				Chapter: ${chapterName}
-				Learning Objective: ${loName} - ${loDescription}
-				
-				${scoreMessage}
-				
-				Create comprehensive lesson content that teaches this learning objective. Make it engaging and educational.`,
-			},
-		],
+	const lessonResult = await openai.responses.parse({
+		model: "gpt-5-mini",
+		input: `
+You're teaching a student preparing for an exam on ${titleName}. They are studying a chapter titled "${chapterName}". Your student aims to master the learning objective "${loName}", which is defined as "${loDescription}".
+${scoreMessage}
+Please create a comprehensive lesson that addresses the student's knowledge gaps and helps them master the learning objective. The lesson should be directed towards the student and begin with a section outlining their knowledge gap. Avoid including next steps in the lesson. Format the lesson in markdown.
+		`,
 		temperature: 0.7,
-		response_format: { type: "json_object" },
+		text: {
+			format: zodTextFormat(
+				z.object({
+					lesson: z.string(),
+				}),
+				"lesson_content",
+			),
+		},
 	});
 
-	const lessonContent = lessonResult.choices[0]?.message?.content;
-	if (!lessonContent) {
+	const lessonParsed = lessonResult.output_parsed;
+	if (!lessonParsed) {
 		notifyBugsnag("getQuestions: No lesson response from OpenAI");
 		throw new Error("getQuestions: No lesson response from OpenAI");
-	}
-
-	let lessonParsed: LessonResponse;
-	try {
-		lessonParsed = JSON.parse(lessonContent) as LessonResponse;
-	} catch (error) {
-		notifyBugsnag("getQuestions: Invalid JSON response from OpenAI", error);
-		throw new Error("getQuestions: Invalid JSON response from OpenAI");
 	}
 
 	if (!lessonParsed.lesson) {
@@ -170,41 +149,43 @@ export default async function generateQuestions(
 	}
 
 	// Step 3: Generate questions using the example questions
-	const questionsResult = await openai.chat.completions.create({
-		model: "gpt-4o-mini",
-		messages: [
-			{
-				role: "system",
-				content: `You are creating multiple choice questions for assessment. You must respond with valid JSON in this exact format:
-				{"multipleChoiceQuestions": [{"text": "<question>", "options": ["<option1>", "<option2>", "<option3>", "<option4>"], "correctOption": <0-3>}]}
-				
-				Title: ${titleName}
-				Chapter: ${chapterName}
-				Learning Objective: ${loName} - ${loDescription}
-				
-				Lesson Content: ${lessonParsed.lesson}
-				
-				${exampleQuestions}
-				
-				Create 3-5 multiple choice questions that test understanding of this learning objective. Each question should have 4 options with one correct answer.`,
-			},
-		],
+	const questionsResult = await openai.responses.parse({
+		model: "gpt-5-mini",
+		input: `
+You're teaching a student who is trying to pass an exam on ${titleName}.
+They are studying a chapter called "${chapterName}".
+Your student is trying to learn the learning objective "${loName}".
+which is defined as "${loDescription}".
+The lesson generated for them is:
+${lessonParsed.lesson}
+Please create enough multiple choice questions for this student to test their knowledge of the learning objective.
+The multiple choice questions should have 3-5 options where only one is correct.
+The multiple choice questions should be challenging to an expert in the subject.
+Incorrect options should be similar to the correct option except for a small detail that makes it clearly incorrect.
+Here are some similar questions that you can use as a model for the questions you generate. Do not reuse these questions exactly.
+${exampleQuestions}
+		`,
 		temperature: 0.7,
-		response_format: { type: "json_object" },
+		text: {
+			format: zodTextFormat(
+				z.object({
+					multipleChoiceQuestions: z.array(
+						z.object({
+							text: z.string(),
+							options: z.array(z.string()).length(4),
+							correctOption: z.number().min(0).max(3),
+						}),
+					),
+				}),
+				"multiple_choice_questions",
+			),
+		},
 	});
 
-	const questionsContent = questionsResult.choices[0]?.message?.content;
-	if (!questionsContent) {
+	const questionsParsed = questionsResult.output_parsed;
+	if (!questionsParsed) {
 		notifyBugsnag("getQuestions: No questions response from OpenAI");
 		throw new Error("getQuestions: No questions response from OpenAI");
-	}
-
-	let questionsParsed: QuestionsResponse;
-	try {
-		questionsParsed = JSON.parse(questionsContent) as QuestionsResponse;
-	} catch (error) {
-		notifyBugsnag("getQuestions: Invalid JSON response from OpenAI", error);
-		throw new Error("getQuestions: Invalid JSON response from OpenAI");
 	}
 
 	if (!questionsParsed.multipleChoiceQuestions) {
