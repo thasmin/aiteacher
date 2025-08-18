@@ -21,6 +21,7 @@
 		"@bugsnag/browser-performance": "^2.14.0",
 		"@bugsnag/js": "^8.4.0",
 		"@bugsnag/plugin-react": "^8.4.0",
+		"@electric-sql/react": "^1.0.7",
 		"@latitude-data/sdk": "^4.1.12",
 		"@nivo/core": "^0.99.0",
 		"@nivo/line": "^0.99.0",

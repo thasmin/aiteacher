@@ -1,6 +1,11 @@
+import { useShape } from "@electric-sql/react";
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute, Link, redirect } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import {
+	ClientOnly,
+	createFileRoute,
+	Link,
+	redirect,
+} from "@tanstack/react-router";
 import z from "zod";
 import Layout from "../../components/Layout";
 import LoadingModal from "../../components/LoadingModal";
@@ -19,43 +24,169 @@ export const Route = createFileRoute(
 	}),
 	loader: async ({
 		context: { queryClient, trpc, session },
-		params: { titleSlug, chapterSlug },
+		params: { titleSlug, chapterSlug, loSlug },
 		location,
 	}) => {
 		if (!session)
 			throw redirect({ to: "/login", search: { back: location.pathname } });
-		await queryClient.ensureQueryData(
-			trpc.chapters.bySlug.queryOptions({ titleSlug, chapterSlug }),
-		);
+		await Promise.all([
+			queryClient.ensureQueryData(
+				trpc.chapters.bySlug.queryOptions({ titleSlug, chapterSlug }),
+			),
+			queryClient.ensureQueryData(
+				trpc.los.getFeedbackStatus.queryOptions({
+					titleSlug,
+					chapterSlug,
+					loSlug,
+				}),
+			),
+		]);
 		// Don't pre-load answers - we'll use the new getFeedbackStatus endpoint
 		return { session, titleSlug, chapterSlug };
 	},
 });
 
+interface Question {
+	id: number;
+	text: string;
+	type: "short_answer" | "multiple_choice";
+	options: string[] | null;
+	correctOption: number | null;
+}
+
+interface Answer {
+	answer_text: string | null;
+	feedback: string | null;
+	id: number;
+	is_complete: boolean;
+	is_correct: boolean;
+	question_id: number;
+	score: number | null;
+	selected_option: number;
+	user_id: string;
+}
+
+interface QuestionListProps {
+	questions: Question[];
+	titleSlug: string;
+	chapterSlug: string;
+	loSlug: string;
+}
+const QuestionsList = ({
+	questions,
+	titleSlug,
+	chapterSlug,
+	loSlug,
+}: QuestionListProps) => {
+	const url = `/api/electric/feedback/${titleSlug}/${chapterSlug}/${loSlug}`;
+	const { data, error, isLoading } = useShape({ url });
+
+	if (error) {
+		console.error("Failed to fetch feedback data:", error);
+		return <div>Failed to load feedback. Please try again.</div>;
+	}
+
+	if (isLoading || !data) {
+		return (
+			<div className="w-8 h-8 border-2 border-gray-300 border-t-blue-600 rounded-full animate-spin" />
+		);
+	}
+
+	const answers = data as unknown as Answer[];
+
+	return (
+		<ol>
+			{questions.map((q, index) => {
+				const a = answers.find((a) => a.question_id === q.id);
+				if (!a) return null;
+				const answerText =
+					q.type === "short_answer"
+						? a.answer_text
+						: (q.options?.[a.selected_option ?? 0] ?? "");
+				return (
+					<li
+						key={q.id}
+						className="p-2.5 rounded-4xl mt-4"
+						style={stripedBorderStyle(
+							!a.is_complete ? "#D1D5DB" : a.is_correct ? "#91C7AD" : "#FF928C",
+						)}
+					>
+						<div className="rounded-3xl bg-white p-6 px-10 md:px-20">
+							<div className="text-3xl font-semibold">Question {index + 1}</div>
+							<div className="text-xl mt-2">{q.text}</div>
+							<div className="text-2xl font-semibold mt-6">You answered</div>
+							<div className="mt-2 mb-1 text-xl">{answerText}</div>
+							<div>
+								{q.type === "multiple_choice" && a.is_correct && (
+									<div className="flex gap-2 items-center">
+										<svg
+											className="w-8 h-8 fill-none stroke-sage shrink-0"
+											viewBox="0 0 32 32"
+										>
+											<title>check</title>
+											<path
+												d="M5.62207 15.5636L12.7637 22.9809L26.4977 8.7168"
+												strokeWidth="2.66"
+												strokeLinecap="round"
+												strokeLinejoin="round"
+											/>
+										</svg>
+										{!a.is_complete && (
+											<div className="w-8 h-8 border-2 border-gray-300 border-t-blue-600 rounded-full animate-spin" />
+										)}
+										<div className="text-xl text-[#828282]">{a.feedback}</div>
+									</div>
+								)}
+								{q.type === "multiple_choice" && !a.is_correct && (
+									<div className="flex gap-2 items-center">
+										<svg className="w-8 h-8 shrink-0" viewBox="0 0 200 200">
+											<title>x</title>
+											<path
+												className="fill-coral"
+												d="M114,100l49-49a9.9,9.9,0,0,0-14-14L100,86,51,37A9.9,9.9,0,0,0,37,51l49,49L37,149a9.9,9.9,0,0,0,14,14l49-49,49,49a9.9,9.9,0,0,0,14-14Z"
+											/>
+										</svg>
+										<div className="flex gap-2 items-center">
+											{!a.is_complete && (
+												<div className="w-8 h-8 border-2 border-gray-300 border-t-blue-600 rounded-full animate-spin" />
+											)}
+											<div>
+												{q.options !== null && q.correctOption !== null ? (
+													<div className="text-xl text-[#828282]">
+														The correct answer is: {q.options[q.correctOption]}.
+													</div>
+												) : null}
+												<div className="text-xl text-[#828282]">
+													{a.feedback}
+												</div>
+											</div>
+										</div>
+									</div>
+								)}
+								{q.type === "short_answer" && (
+									<div className="prose">
+										Your score is {a.score}. {a.feedback}
+									</div>
+								)}
+							</div>
+						</div>
+					</li>
+				);
+			})}
+		</ol>
+	);
+};
+
 function RouteComponent() {
 	const trpc = useTRPC();
 	const { titleSlug, chapterSlug, loSlug } = Route.useParams();
-	const [pollingInterval, setPollingInterval] = useState<number | false>(500);
 
 	const titleQuery = useQuery(
 		trpc.chapters.bySlug.queryOptions({ titleSlug, chapterSlug }),
 	);
-
 	const feedbackQuery = useQuery(
-		trpc.los.getFeedbackStatus.queryOptions(
-			{ titleSlug, chapterSlug, loSlug },
-			{
-				refetchInterval: pollingInterval,
-				staleTime: 0,
-			},
-		),
+		trpc.los.getFeedbackStatus.queryOptions({ titleSlug, chapterSlug, loSlug }),
 	);
-
-	useEffect(() => {
-		if (!feedbackQuery.data) return;
-		if (feedbackQuery.data.allFeedbackReady && feedbackQuery.data.isComplete)
-			setPollingInterval(false);
-	}, [feedbackQuery.data]);
 
 	if (!feedbackQuery.data)
 		return (
@@ -90,77 +221,14 @@ function RouteComponent() {
 				</div>
 			</div>
 
-			<ol>
-				{questions.map((q, index) => (
-					<li
-						key={q.id}
-						className="p-2.5 rounded-4xl mt-4"
-						style={stripedBorderStyle(
-							q.isProcessing ? "#D1D5DB" : q.isCorrect ? "#91C7AD" : "#FF928C",
-						)}
-					>
-						<div className="rounded-3xl bg-white p-6 px-10 md:px-20">
-							<div className="text-3xl font-semibold">Question {index + 1}</div>
-							<div className="text-xl mt-2">{q.text}</div>
-							<div className="text-2xl font-semibold mt-6">You answered</div>
-							<div className="mt-2 mb-1 text-xl">{q.answerText}</div>
-							<div>
-								{q.type === "multiple_choice" && q.score === 100 && (
-									<div className="flex gap-2.5 items-center">
-										<svg
-											className="w-8 h-8 fill-none stroke-sage shrink-0"
-											viewBox="0 0 32 32"
-										>
-											<title>check</title>
-											<path
-												d="M5.62207 15.5636L12.7637 22.9809L26.4977 8.7168"
-												strokeWidth="2.66"
-												strokeLinecap="round"
-												strokeLinejoin="round"
-											/>
-										</svg>
-										<div className="text-xl text-[#828282]">
-											{q.isProcessing && (
-												<div className="w-8 h-8 border-2 border-gray-300 border-t-blue-600 rounded-full animate-spin" />
-											)}
-											{q.feedback}
-										</div>
-									</div>
-								)}
-								{q.type === "multiple_choice" && q.score === 0 && (
-									<div className="flex gap-2 items-center">
-										<svg className="w-8 h-8 shrink-0" viewBox="0 0 200 200">
-											<title>x</title>
-											<path
-												className="fill-coral"
-												d="M114,100l49-49a9.9,9.9,0,0,0-14-14L100,86,51,37A9.9,9.9,0,0,0,37,51l49,49L37,149a9.9,9.9,0,0,0,14,14l49-49,49,49a9.9,9.9,0,0,0,14-14Z"
-											/>
-										</svg>
-										<div>
-											{q.options !== null && q.correctOption !== null ? (
-												<div className="text-xl text-[#828282]">
-													The correct answer is {q.options[q.correctOption]}
-												</div>
-											) : null}
-											<div className="text-xl text-[#828282]">
-												{q.isProcessing && (
-													<div className="w-8 h-8 border-2 border-gray-300 border-t-blue-600 rounded-full animate-spin" />
-												)}
-												{q.feedback}
-											</div>
-										</div>
-									</div>
-								)}
-								{q.type === "short_answer" && (
-									<div className="prose">
-										Your score is {q.score}. {q.feedback}
-									</div>
-								)}
-							</div>
-						</div>
-					</li>
-				))}
-			</ol>
+			<ClientOnly>
+				<QuestionsList
+					questions={questions}
+					titleSlug={titleSlug}
+					chapterSlug={chapterSlug}
+					loSlug={loSlug}
+				/>
+			</ClientOnly>
 
 			<div className="flex justify-center mt-5">
 				<Link

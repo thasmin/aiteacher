@@ -546,13 +546,6 @@ export const losRouter = createTRPCRouter({
 						"q.type",
 						"q.options",
 						"q.correctOption",
-						"a.id as answerId",
-						"a.answerText",
-						"a.selectedOption",
-						"a.isCorrect",
-						"a.score",
-						"a.feedback",
-						"a.isComplete",
 					])
 					.where("e.id", "=", evl.evalId)
 					.orderBy("q.id", "asc")
@@ -571,24 +564,9 @@ export const losRouter = createTRPCRouter({
 					type: d.type,
 					options: d.options,
 					correctOption: d.correctOption,
-					answerId: d.answerId,
-					answerText:
-						d.type === "short_answer"
-							? d.answerText
-							: (d.options?.[d.selectedOption ?? 0] ?? ""),
-					selectedOption: d.selectedOption,
-					isCorrect: d.isCorrect,
-					score: d.score,
-					feedback: d.feedback,
-					isProcessing: !d.isComplete,
 				}));
 
-				return {
-					questions,
-					lo,
-					isComplete: evl.gradedAt !== null,
-					allFeedbackReady: questions.every((q) => !q.isProcessing),
-				};
+				return { questions, lo };
 			},
 		),
 });

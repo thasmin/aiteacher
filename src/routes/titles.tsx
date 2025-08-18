@@ -1,4 +1,5 @@
 // biome-ignore-all lint/correctness/noUnusedVariables: leaving commented purchase code temporarily
+
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import Layout from "../components/Layout";

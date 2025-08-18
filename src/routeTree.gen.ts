@@ -37,6 +37,7 @@ import { Route as TitleTitleSlugChapterChapterSlugLessonLoSlugRouteImport } from
 import { Route as TitleTitleSlugChapterChapterSlugFeedbackLoSlugRouteImport } from './routes/title.$titleSlug.chapter.$chapterSlug_/feedback.$loSlug'
 import { ServerRoute as ApiTrpcServerRouteImport } from './routes/api/trpc'
 import { ServerRoute as ApiStripeWebhookServerRouteImport } from './routes/api/stripe-webhook'
+import { ServerRoute as ApiElectricSplatServerRouteImport } from './routes/api/electric.$'
 import { ServerRoute as ApiAuthSplatServerRouteImport } from './routes/api/auth.$'
 
 const rootServerRouteImport = createServerRootRoute()
@@ -174,6 +175,11 @@ const ApiTrpcServerRoute = ApiTrpcServerRouteImport.update({
 const ApiStripeWebhookServerRoute = ApiStripeWebhookServerRouteImport.update({
   id: '/api/stripe-webhook',
   path: '/api/stripe-webhook',
+  getParentRoute: () => rootServerRouteImport,
+} as any)
+const ApiElectricSplatServerRoute = ApiElectricSplatServerRouteImport.update({
+  id: '/api/electric/$',
+  path: '/api/electric/$',
   getParentRoute: () => rootServerRouteImport,
 } as any)
 const ApiAuthSplatServerRoute = ApiAuthSplatServerRouteImport.update({
@@ -372,30 +378,43 @@ export interface FileServerRoutesByFullPath {
   '/api/stripe-webhook': typeof ApiStripeWebhookServerRoute
   '/api/trpc': typeof ApiTrpcServerRoute
   '/api/auth/$': typeof ApiAuthSplatServerRoute
+  '/api/electric/$': typeof ApiElectricSplatServerRoute
 }
 export interface FileServerRoutesByTo {
   '/api/stripe-webhook': typeof ApiStripeWebhookServerRoute
   '/api/trpc': typeof ApiTrpcServerRoute
   '/api/auth/$': typeof ApiAuthSplatServerRoute
+  '/api/electric/$': typeof ApiElectricSplatServerRoute
 }
 export interface FileServerRoutesById {
   __root__: typeof rootServerRouteImport
   '/api/stripe-webhook': typeof ApiStripeWebhookServerRoute
   '/api/trpc': typeof ApiTrpcServerRoute
   '/api/auth/$': typeof ApiAuthSplatServerRoute
+  '/api/electric/$': typeof ApiElectricSplatServerRoute
 }
 export interface FileServerRouteTypes {
   fileServerRoutesByFullPath: FileServerRoutesByFullPath
-  fullPaths: '/api/stripe-webhook' | '/api/trpc' | '/api/auth/$'
+  fullPaths:
+    | '/api/stripe-webhook'
+    | '/api/trpc'
+    | '/api/auth/$'
+    | '/api/electric/$'
   fileServerRoutesByTo: FileServerRoutesByTo
-  to: '/api/stripe-webhook' | '/api/trpc' | '/api/auth/$'
-  id: '__root__' | '/api/stripe-webhook' | '/api/trpc' | '/api/auth/$'
+  to: '/api/stripe-webhook' | '/api/trpc' | '/api/auth/$' | '/api/electric/$'
+  id:
+    | '__root__'
+    | '/api/stripe-webhook'
+    | '/api/trpc'
+    | '/api/auth/$'
+    | '/api/electric/$'
   fileServerRoutesById: FileServerRoutesById
 }
 export interface RootServerRouteChildren {
   ApiStripeWebhookServerRoute: typeof ApiStripeWebhookServerRoute
   ApiTrpcServerRoute: typeof ApiTrpcServerRoute
   ApiAuthSplatServerRoute: typeof ApiAuthSplatServerRoute
+  ApiElectricSplatServerRoute: typeof ApiElectricSplatServerRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -586,6 +605,13 @@ declare module '@tanstack/react-start/server' {
       preLoaderRoute: typeof ApiStripeWebhookServerRouteImport
       parentRoute: typeof rootServerRouteImport
     }
+    '/api/electric/$': {
+      id: '/api/electric/$'
+      path: '/api/electric/$'
+      fullPath: '/api/electric/$'
+      preLoaderRoute: typeof ApiElectricSplatServerRouteImport
+      parentRoute: typeof rootServerRouteImport
+    }
     '/api/auth/$': {
       id: '/api/auth/$'
       path: '/api/auth/$'
@@ -633,6 +659,7 @@ const rootServerRouteChildren: RootServerRouteChildren = {
   ApiStripeWebhookServerRoute: ApiStripeWebhookServerRoute,
   ApiTrpcServerRoute: ApiTrpcServerRoute,
   ApiAuthSplatServerRoute: ApiAuthSplatServerRoute,
+  ApiElectricSplatServerRoute: ApiElectricSplatServerRoute,
 }
 export const serverRouteTree = rootServerRouteImport
   ._addFileChildren(rootServerRouteChildren)

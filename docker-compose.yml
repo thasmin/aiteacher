@@ -10,6 +10,28 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data 
       # - ./postgres/schema.sql:/docker-entrypoint-initdb.d/schema.sql
+    command:
+      - -c
+      - wal_level=logical
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U aiteacher" ]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  electric:
+    image: docker.io/electricsql/electric:latest
+    environment:
+      DATABASE_URL: postgresql://aiteacher:aiteacher@db:5432/aiteacher?sslmode=disable
+      # Not suitable for production. Only use insecure mode in development or if you've otherwise secured the Electric API.
+      # See https://electric-sql.com/docs/guides/security
+      ELECTRIC_INSECURE: true
+    ports:
+      - 7331:3000
+    depends_on:
+      db:
+        condition: service_healthy
+
   frontend:
     build: .
     ports:
