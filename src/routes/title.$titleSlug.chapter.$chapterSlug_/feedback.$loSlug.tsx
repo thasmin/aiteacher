@@ -60,7 +60,7 @@ function RouteComponent() {
 				onData: (data: StreamedAnswer) => {
 					if (!data) return;
 					setAnswers((prev) => {
-						const existing = prev.find((p) => p.questionId === data.id);
+						const existing = prev.find((p) => p.questionId === data.questionId);
 						return [
 							...prev.filter((p) => p.questionId !== data.questionId),
 							{ ...existing, ...data },
