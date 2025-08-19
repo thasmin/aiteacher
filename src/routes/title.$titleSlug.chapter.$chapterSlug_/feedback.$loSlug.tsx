@@ -1,11 +1,14 @@
+import Bugsnag from "@bugsnag/js";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useSubscription } from "@trpc/tanstack-react-query";
+import { useState } from "react";
 import z from "zod";
 import Layout from "../../components/Layout";
 import LoadingModal from "../../components/LoadingModal";
 import { stripedBorderStyle } from "../../lib/clientUtils";
 import { ArrowIcon } from "../../lib/icons";
+import type { StreamedAnswer } from "../../trpc/los";
 import { useTRPC } from "../../trpc/react";
 
 export const Route = createFileRoute(
@@ -19,15 +22,21 @@ export const Route = createFileRoute(
 	}),
 	loader: async ({
 		context: { queryClient, trpc, session },
-		params: { titleSlug, chapterSlug },
+		params: { titleSlug, chapterSlug, loSlug },
 		location,
 	}) => {
 		if (!session)
 			throw redirect({ to: "/login", search: { back: location.pathname } });
-		await queryClient.ensureQueryData(
-			trpc.chapters.bySlug.queryOptions({ titleSlug, chapterSlug }),
-		);
-		// Don't pre-load answers - we'll use the new getFeedbackStatus endpoint
+		await Promise.all([
+			queryClient.ensureQueryData(
+				trpc.chapters.bySlug.queryOptions({ titleSlug, chapterSlug }),
+			),
+			trpc.los.getFeedbackStatus.queryOptions({
+				titleSlug,
+				chapterSlug,
+				loSlug,
+			}),
+		]);
 		return { session, titleSlug, chapterSlug };
 	},
 });
@@ -35,27 +44,34 @@ export const Route = createFileRoute(
 function RouteComponent() {
 	const trpc = useTRPC();
 	const { titleSlug, chapterSlug, loSlug } = Route.useParams();
-	const [pollingInterval, setPollingInterval] = useState<number | false>(500);
 
 	const titleQuery = useQuery(
 		trpc.chapters.bySlug.queryOptions({ titleSlug, chapterSlug }),
 	);
-
 	const feedbackQuery = useQuery(
-		trpc.los.getFeedbackStatus.queryOptions(
-			{ titleSlug, chapterSlug, loSlug },
-			{
-				refetchInterval: pollingInterval,
-				staleTime: 0,
-			},
-		),
+		trpc.los.getFeedbackStatus.queryOptions({ titleSlug, chapterSlug, loSlug }),
 	);
 
-	useEffect(() => {
-		if (!feedbackQuery.data) return;
-		if (feedbackQuery.data.allFeedbackReady && feedbackQuery.data.isComplete)
-			setPollingInterval(false);
-	}, [feedbackQuery.data]);
+	const [answers, setAnswers] = useState<StreamedAnswer[]>([]);
+	useSubscription({
+		...trpc.los.feedbackSubscription.subscriptionOptions(
+			{ evalId: feedbackQuery.data?.evalId ?? -1 },
+			{
+				onData: (data: StreamedAnswer) => {
+					if (!data) return;
+					setAnswers((prev) => {
+						const existing = prev.find((p) => p.questionId === data.id);
+						return [
+							...prev.filter((p) => p.questionId !== data.questionId),
+							{ ...existing, ...data },
+						];
+					});
+				},
+				onError: (error) => Bugsnag.notify(error.message),
+			},
+		),
+		enabled: !!feedbackQuery.data?.evalId,
+	});
 
 	if (!feedbackQuery.data)
 		return (
@@ -64,7 +80,11 @@ function RouteComponent() {
 			</Layout>
 		);
 
-	const { questions, lo } = feedbackQuery.data;
+	const { lo } = feedbackQuery.data;
+	const questions = feedbackQuery.data.questions.map((q) => ({
+		...q,
+		...answers.find((a) => a.questionId === q.id),
+	}));
 
 	return (
 		<Layout
@@ -96,7 +116,7 @@ function RouteComponent() {
 						key={q.id}
 						className="p-2.5 rounded-4xl mt-4"
 						style={stripedBorderStyle(
-							q.isProcessing ? "#D1D5DB" : q.isCorrect ? "#91C7AD" : "#FF928C",
+							!q.isComplete ? "#D1D5DB" : q.isCorrect ? "#91C7AD" : "#FF928C",
 						)}
 					>
 						<div className="rounded-3xl bg-white p-6 px-10 md:px-20">
@@ -120,7 +140,7 @@ function RouteComponent() {
 											/>
 										</svg>
 										<div className="text-xl text-[#828282]">
-											{q.isProcessing && (
+											{!q.isComplete && (
 												<div className="w-8 h-8 border-2 border-gray-300 border-t-blue-600 rounded-full animate-spin" />
 											)}
 											{q.feedback}
@@ -143,7 +163,7 @@ function RouteComponent() {
 												</div>
 											) : null}
 											<div className="text-xl text-[#828282]">
-												{q.isProcessing && (
+												{!q.isComplete && (
 													<div className="w-8 h-8 border-2 border-gray-300 border-t-blue-600 rounded-full animate-spin" />
 												)}
 												{q.feedback}

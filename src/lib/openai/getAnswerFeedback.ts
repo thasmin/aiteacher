@@ -1,5 +1,6 @@
 import { notifyBugsnag } from "../../../postgres/utils";
 import db from "../db/db";
+import { publishFeedbackUpdate } from "../redis";
 import { latitude } from "./common";
 
 interface AnswerFeedback {
@@ -23,11 +24,13 @@ export default async function getAnswerFeedback(
 			"a.answerText",
 			"a.selectedOption",
 			"a.isCorrect",
+			"a.userId",
 			"q.id as questionId",
 			"q.text as questionText",
 			"q.type as questionType",
 			"q.options",
 			"q.correctOption",
+			"e.id as evalId",
 			"lo.id as loId",
 			"lo.name as loName",
 			"lo.description as loDescription",
@@ -79,6 +82,18 @@ export default async function getAnswerFeedback(
 							.set({ score: score, feedback: streamedFeedback })
 							.where("id", "=", answerId)
 							.execute()
+							.then(() => {
+								publishFeedbackUpdate(`feedback:${data.evalId}`, {
+									evalId: data.evalId,
+									userId: data.userId,
+									answerId: data.answerId,
+									questionId: data.questionId,
+									feedback: streamedFeedback,
+									score: score,
+									isComplete: false,
+									isCorrect: data.isCorrect,
+								});
+							})
 							.catch((e) =>
 								notifyBugsnag(
 									`get-mc-question-feedback error onEvent for ${answerId}:`,
@@ -87,19 +102,31 @@ export default async function getAnswerFeedback(
 							);
 					}
 				},
-				onFinished: (data) => {
-					streamedFeedback += data.response.text;
+				onFinished: (responseData) => {
+					streamedFeedback += responseData.response.text;
 					db.updateTable("answers")
 						.set({ score: score, feedback: streamedFeedback, isComplete: true })
 						.where("id", "=", answerId)
 						.execute()
+						.then(() => {
+							publishFeedbackUpdate(`feedback:${data.evalId}`, {
+								evalId: data.evalId,
+								userId: data.userId,
+								answerId: data.answerId,
+								questionId: data.questionId,
+								feedback: streamedFeedback,
+								score: score,
+								isComplete: true,
+								isCorrect: data.isCorrect,
+							});
+						})
 						.catch((e) =>
 							notifyBugsnag(
 								`get-mc-question-feedback error onFinished for ${answerId}:`,
 								e,
 							),
 						);
-					feedback = data.response.text;
+					feedback = responseData.response.text;
 				},
 				onError: (error) => {
 					notifyBugsnag(
@@ -134,6 +161,18 @@ export default async function getAnswerFeedback(
 								.set({ score: parsedScore, feedback: streamedFeedback })
 								.where("id", "=", answerId)
 								.execute()
+								.then(() => {
+									publishFeedbackUpdate(`feedback:${data.evalId}`, {
+										evalId: data.evalId,
+										userId: data.userId,
+										answerId: data.answerId,
+										questionId: data.questionId,
+										feedback: streamedFeedback,
+										score: parsedScore,
+										isComplete: false,
+										isCorrect: data.isCorrect,
+									});
+								})
 								.catch((e) => notifyBugsnag("get-answer-feedback error:", e));
 						}
 					} catch {
@@ -149,6 +188,18 @@ export default async function getAnswerFeedback(
 									.set({ feedback: streamedFeedback })
 									.where("id", "=", answerId)
 									.execute()
+									.then(() => {
+										publishFeedbackUpdate(`feedback:${data.evalId}`, {
+											evalId: data.evalId,
+											userId: data.userId,
+											answerId: data.answerId,
+											questionId: data.questionId,
+											feedback: streamedFeedback,
+											score: parsedScore,
+											isComplete: false,
+											isCorrect: data.isCorrect,
+										});
+									})
 									.catch((e) =>
 										notifyBugsnag("get-answer-feedback error 2:", e),
 									);
@@ -168,6 +219,18 @@ export default async function getAnswerFeedback(
 						.set({ isComplete: true })
 						.where("id", "=", answerId)
 						.execute()
+						.then(() => {
+							publishFeedbackUpdate(`feedback:${data.evalId}`, {
+								evalId: data.evalId,
+								userId: data.userId,
+								answerId: data.answerId,
+								questionId: data.questionId,
+								feedback: streamedFeedback,
+								score: parsedScore,
+								isComplete: true,
+								isCorrect: data.isCorrect,
+							});
+						})
 						.catch((e) => notifyBugsnag("completing answer:", e));
 				} catch (error) {
 					notifyBugsnag("get-answer-feedback final parse error:", error);

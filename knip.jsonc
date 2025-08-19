@@ -15,5 +15,6 @@
 		"@tailwindcss/typography",
 		"vite-react"
 	],
+	"ignoreBinaries": ["stripe"],
 	"project": ["**/*.{js,ts,tsx}"]
 }
