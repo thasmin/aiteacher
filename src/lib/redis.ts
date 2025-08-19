@@ -15,13 +15,14 @@ export interface FeedbackUpdate {
 	isComplete: boolean;
 }
 
+const publisher = new Redis(redisUrl);
+
 export const publishFeedbackUpdate = async (
 	channel: string,
 	data: FeedbackUpdate,
 ) => {
 	try {
-		const redis = new Redis(redisUrl);
-		await redis.publish(channel, JSON.stringify(data));
+		await publisher.publish(channel, JSON.stringify(data));
 	} catch (error) {
 		notifyBugsnag("Failed to publish feedback update", error);
 		throw error;

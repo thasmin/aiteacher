@@ -629,23 +629,18 @@ export const losRouter = createTRPCRouter({
 				.map((a) => a.questionId);
 			if (incompleteQuestionIds.length === 0) return;
 
-			const queue: Record<number, FeedbackUpdate> = {};
+			const queue = new Map<number, FeedbackUpdate>();
 			const subscriber = await subscribeFeedbackUpdates(
 				`feedback:${evalId}`,
 				async (data) => {
 					if (data.evalId !== evalId || data.userId !== session.userId) return;
-					queue[data.answerId] = data;
+					queue.set(data.questionId, data);
 				},
 			);
 
 			try {
 				while (!signal?.aborted) {
-					if (Object.keys(queue).length > 0) {
-						const data = queue[Object.keys(queue)[0]];
-						const key = Object.keys(queue)[0];
-						const data = queue[key];
-						delete queue[key];
-						if (!data) continue;
+					for (const data of queue.values()) {
 						yield {
 							id: data.answerId,
 							questionId: data.questionId,
@@ -658,9 +653,9 @@ export const losRouter = createTRPCRouter({
 								(a) => a !== data.questionId,
 							);
 						if (incompleteQuestionIds.length === 0) return;
-					} else {
-						await new Promise((resolve) => setTimeout(resolve, 50));
 					}
+					queue.clear();
+					await new Promise((resolve) => setTimeout(resolve, 50));
 				}
 			} finally {
 				await subscriber?.quit();
