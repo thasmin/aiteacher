@@ -642,7 +642,9 @@ export const losRouter = createTRPCRouter({
 				while (!signal?.aborted) {
 					if (Object.keys(queue).length > 0) {
 						const data = queue[Object.keys(queue)[0]];
-						delete queue[Object.keys(queue)[0]];
+						const key = Object.keys(queue)[0];
+						const data = queue[key];
+						delete queue[key];
 						if (!data) continue;
 						yield {
 							id: data.answerId,
