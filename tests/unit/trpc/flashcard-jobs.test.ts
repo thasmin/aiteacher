@@ -11,6 +11,7 @@ import {
 } from "../../db/helpers";
 import { setupTestDatabase } from "../../db/setup-test-db";
 import { testDb } from "../../db/test-db";
+import { mockSession } from "./utils";
 
 vi.mock("../../../src/workers/pgBoss", () => ({
 	getBoss: vi.fn().mockResolvedValue({
@@ -25,31 +26,6 @@ vi.mock("../../../src/lib/openai/createEvaluation", () => ({
 vi.mock("../../../src/lib/openai/getAnswerFeedback", () => ({
 	default: vi.fn().mockResolvedValue(undefined),
 }));
-
-const mockSession = (session, user) => ({
-	session: {
-		id: session.id,
-		userId: user.id,
-		expiresAt: session.expires_at,
-		token: session.token,
-		createdAt: session.created_at,
-		updatedAt: session.updated_at,
-		ipAddress: session.ip_address,
-		userAgent: session.user_agent,
-	},
-	user: {
-		id: user.id,
-		name: user.name,
-		email: user.email,
-		stripe_customer_id: user.stripeCustomerId,
-		role: user.role,
-		emailVerified: user.emailVerified,
-		image: user.image,
-		createdAt: user.createdAt,
-		updatedAt: user.updatedAt,
-		isAnonymous: user.isAnonymous,
-	},
-});
 
 describe("Flashcard Job Generation", () => {
 	beforeAll(async () => {

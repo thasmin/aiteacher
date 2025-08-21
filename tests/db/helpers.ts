@@ -286,20 +286,23 @@ export async function createTestAnswer(
 	questionId: number,
 	userId: string,
 	overrides: Partial<{
-		answerText: string;
 		score: number | null;
 		feedback: string | null;
+		answerText: string;
+		selectedOption: number | null;
+		isCorrect: boolean | null;
+		isComplete: boolean;
 	}> = {},
 ) {
-	const uniqueId = getUniqueId();
 	const defaultAnswer = {
 		questionId,
 		userId,
-		answerText: overrides.answerText || `Test answer ${uniqueId}`,
-		score: overrides.score !== undefined ? overrides.score : 85,
-		feedback:
-			overrides.feedback !== undefined ? overrides.feedback : "Good answer!",
-		isComplete: true,
+		score: overrides.score ?? null,
+		answerText: overrides.answerText ?? null,
+		feedback: overrides.feedback ?? null,
+		isCorrect: overrides.isCorrect ?? null,
+		selectedOption: overrides.selectedOption ?? null,
+		isComplete: overrides.isComplete ?? true,
 	};
 
 	const result = await testDb

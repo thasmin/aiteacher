@@ -5,6 +5,7 @@ import db from "../lib/db/db";
 import createEvaluation from "../lib/openai/createEvaluation";
 import getAnswerFeedback from "../lib/openai/getAnswerFeedback";
 import generateQuestions from "../lib/openai/getQuestion";
+import { type FeedbackUpdate, subscribeFeedbackUpdates } from "../lib/redis";
 import { getBoss } from "../workers/pgBoss";
 import { checkAllLearningObjectivesCompleted } from "./chapters";
 import { authedProcedure } from "./common";
@@ -467,7 +468,7 @@ export const losRouter = createTRPCRouter({
 							selectedOption:
 								question.type === "multiple_choice" ? +answer.answer : null,
 							isCorrect,
-							isComplete: false,
+							isComplete: isCorrect === true,
 						})
 						.returning("id")
 						.executeTakeFirst()
@@ -539,20 +540,12 @@ export const losRouter = createTRPCRouter({
 				const qData = await db
 					.selectFrom("evaluations as e")
 					.innerJoin("questions as q", "e.id", "q.evalId")
-					.innerJoin("answers as a", "q.id", "a.questionId")
 					.select([
 						"q.id as questionId",
 						"q.text as questionText",
 						"q.type",
 						"q.options",
 						"q.correctOption",
-						"a.id as answerId",
-						"a.answerText",
-						"a.selectedOption",
-						"a.isCorrect",
-						"a.score",
-						"a.feedback",
-						"a.isComplete",
 					])
 					.where("e.id", "=", evl.evalId)
 					.orderBy("q.id", "asc")
@@ -571,24 +564,111 @@ export const losRouter = createTRPCRouter({
 					type: d.type,
 					options: d.options,
 					correctOption: d.correctOption,
-					answerId: d.answerId,
-					answerText:
-						d.type === "short_answer"
-							? d.answerText
-							: (d.options?.[d.selectedOption ?? 0] ?? ""),
-					selectedOption: d.selectedOption,
-					isCorrect: d.isCorrect,
-					score: d.score,
-					feedback: d.feedback,
-					isProcessing: !d.isComplete,
 				}));
 
-				return {
-					questions,
-					lo,
-					isComplete: evl.gradedAt !== null,
-					allFeedbackReady: questions.every((q) => !q.isProcessing),
-				};
+				return { questions, lo, evalId: evl.evalId };
 			},
 		),
+
+	feedbackSubscription: authedProcedure
+		.input(
+			z.object({
+				evalId: z.number(),
+			}),
+		)
+		.subscription(async function* ({
+			ctx: { session },
+			input: { evalId },
+			signal,
+		}) {
+			const evaluation = await db
+				.selectFrom("evaluations")
+				.select(["userId"])
+				.where("id", "=", evalId)
+				.executeTakeFirst();
+			if (!evaluation || evaluation.userId !== session.userId) {
+				throw new TRPCError({
+					code: "FORBIDDEN",
+					message: "You do not have access to this evaluation",
+				});
+			}
+
+			const answers = await db
+				.selectFrom("answers as a")
+				.innerJoin("questions as q", "a.questionId", "q.id")
+				.where("q.evalId", "=", evalId)
+				.select([
+					"a.id as answerId",
+					"q.id as questionId",
+					"q.type",
+					"q.options",
+					"isComplete",
+					"isCorrect",
+					"score",
+					"feedback",
+					"answerText",
+					"selectedOption",
+				])
+				.execute();
+			for (const answer of answers)
+				yield {
+					id: answer.answerId,
+					questionId: answer.questionId,
+					isComplete: answer.isComplete,
+					isCorrect: answer.isCorrect,
+					score: answer.score,
+					feedback: answer.feedback,
+					answerText:
+						answer.type === "short_answer"
+							? answer.answerText
+							: (answer.options?.[answer.selectedOption ?? 0] ?? ""),
+				};
+
+			let incompleteQuestionIds = answers
+				.filter((a) => !a.isComplete)
+				.map((a) => a.questionId);
+			if (incompleteQuestionIds.length === 0) return;
+
+			const queue = new Map<number, FeedbackUpdate>();
+			const subscriber = await subscribeFeedbackUpdates(
+				`feedback:${evalId}`,
+				async (data) => {
+					if (data.evalId !== evalId || data.userId !== session.userId) return;
+					queue.set(data.questionId, data);
+				},
+			);
+
+			try {
+				while (!signal?.aborted) {
+					for (const data of queue.values()) {
+						yield {
+							id: data.answerId,
+							questionId: data.questionId,
+							isComplete: data.isComplete,
+							score: data.score,
+							feedback: data.feedback,
+						};
+						if (data.isComplete)
+							incompleteQuestionIds = incompleteQuestionIds.filter(
+								(a) => a !== data.questionId,
+							);
+						if (incompleteQuestionIds.length === 0) return;
+					}
+					queue.clear();
+					await new Promise((resolve) => setTimeout(resolve, 50));
+				}
+			} finally {
+				await subscriber?.quit();
+			}
+		}),
 });
+
+export interface StreamedAnswer {
+	id: number;
+	questionId: number;
+	isComplete: boolean;
+	isCorrect: boolean;
+	score: number;
+	feedback: string;
+	answerText: string;
+}
