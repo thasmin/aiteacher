@@ -1,6 +1,7 @@
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { Link } from "@tanstack/react-router";
 import clsx from "clsx";
+import FeedbackButton from "./FeedbackButton";
 
 const TodoMenuItem = ({ className }: { className?: string }) => (
 	<div className={clsx("w-30 flex gap-2 items-center px-2 py-1", className)}>
@@ -167,6 +168,7 @@ const Layout = ({ title, icons = "todo", backTo, children }: Props) => {
 			<main className="relative p-2 md:p-4 flex-1 max-w-full md:max-w-6xl mx-auto">
 				{children}
 			</main>
+			<FeedbackButton />
 		</div>
 	);
 };
