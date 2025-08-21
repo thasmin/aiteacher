@@ -103,7 +103,7 @@ export default async function getAnswerFeedback(
 					}
 				},
 				onFinished: (responseData) => {
-					streamedFeedback += responseData.response.text;
+					streamedFeedback = responseData.response.text;
 					db.updateTable("answers")
 						.set({ score: score, feedback: streamedFeedback, isComplete: true })
 						.where("id", "=", answerId)
@@ -143,6 +143,7 @@ export default async function getAnswerFeedback(
 		let streamedFeedback = "";
 		let parsedScore: number | null = null;
 		let completeResponse = "";
+		let hasError = false;
 
 		await latitude.prompts.run("get-answer-feedback", {
 			parameters,
@@ -240,14 +241,13 @@ export default async function getAnswerFeedback(
 				}
 			},
 			onError: (error) => {
+				hasError = true;
 				notifyBugsnag("get-answer-feedback streaming error:", error);
-				throw error;
 			},
 		});
 
-		if (parsedScore === null) {
-			throw new Error("getAnswerFeedback: No score received from Latitude");
-		}
+		if (!hasError && parsedScore === null)
+			notifyBugsnag("get-answer-feedback: No score parsed from response");
 
 		score = parsedScore;
 		feedback = streamedFeedback;
