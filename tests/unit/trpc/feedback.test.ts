@@ -1,0 +1,203 @@
+// Import the mocked function
+import { getHeaders } from "@tanstack/react-start/server";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { feedbackRouter } from "../../../src/trpc/feedback";
+import { createTestSession, createTestUser } from "../../db/helpers";
+import { setupTestDatabase } from "../../db/setup-test-db";
+import { testDb } from "../../db/test-db";
+import { mockSession } from "./utils";
+
+const mockGetHeaders = vi.mocked(getHeaders);
+
+describe("Feedback tRPC Router", () => {
+	beforeAll(async () => {
+		await setupTestDatabase();
+	});
+
+	beforeEach(async () => {
+		vi.clearAllMocks();
+
+		// Set default mock headers
+		mockGetHeaders.mockReturnValue({
+			"x-forwarded-for": "192.168.1.1",
+			"user-agent": "Mozilla/5.0 (Test Browser)",
+		});
+	});
+
+	describe("sendFeedback mutation", () => {
+		it("should require authentication", async () => {
+			const { auth } = await import("../../../src/lib/auth");
+			const mockGetSession = vi.mocked(auth.api.getSession);
+			mockGetSession.mockResolvedValue(null); // No session
+
+			const caller = feedbackRouter.createCaller({});
+
+			await expect(caller.sendFeedback({ message: "Test" })).rejects.toThrow(
+				"UNAUTHORIZED",
+			);
+		});
+
+		it("should reject anonymous users", async () => {
+			const anonymousUser = await createTestUser({ isAnonymous: true });
+			const anonymousUserSession = await createTestSession(anonymousUser);
+
+			const { auth } = await import("../../../src/lib/auth");
+			const mockGetSession = vi.mocked(auth.api.getSession);
+			mockGetSession.mockResolvedValue(
+				mockSession(anonymousUserSession, anonymousUser),
+			);
+
+			const caller = feedbackRouter.createCaller({});
+
+			await expect(caller.sendFeedback({ message: "Test" })).rejects.toThrow(
+				"Anonymous users cannot send feedback",
+			);
+		});
+
+		it("should validate message length - minimum", async () => {
+			const testUser = await createTestUser({ isAnonymous: false });
+			const testUserSession = await createTestSession(testUser);
+			const { auth } = await import("../../../src/lib/auth");
+			const mockGetSession = vi.mocked(auth.api.getSession);
+			mockGetSession.mockResolvedValue(mockSession(testUserSession, testUser));
+
+			const caller = feedbackRouter.createCaller({});
+
+			await expect(caller.sendFeedback({ message: "" })).rejects.toThrow(
+				"Message is required",
+			);
+		});
+
+		it("should validate message length - maximum", async () => {
+			const testUser = await createTestUser({ isAnonymous: false });
+			const testUserSession = await createTestSession(testUser);
+			const { auth } = await import("../../../src/lib/auth");
+			const mockGetSession = vi.mocked(auth.api.getSession);
+			mockGetSession.mockResolvedValue(mockSession(testUserSession, testUser));
+
+			const caller = feedbackRouter.createCaller({});
+			const longMessage = "a".repeat(1001);
+
+			await expect(
+				caller.sendFeedback({ message: longMessage }),
+			).rejects.toThrow("Message must be less than 1000 characters");
+		});
+
+		it("should block second feedback within 1 minute from same user", async () => {
+			const testUser = await createTestUser({ isAnonymous: false });
+			const testUserSession = await createTestSession(testUser);
+			const { auth } = await import("../../../src/lib/auth");
+			const mockGetSession = vi.mocked(auth.api.getSession);
+			mockGetSession.mockResolvedValue(mockSession(testUserSession, testUser));
+
+			const caller = feedbackRouter.createCaller({});
+
+			// Add a rate limit entry manually for this user
+			await testDb
+				.insertInto("magicLinkRequests")
+				.values({
+					email: `feedback@user:${testUser.id}`,
+					ipAddress: "192.168.1.1",
+				})
+				.execute();
+
+			// Second submission should be blocked
+			await expect(
+				caller.sendFeedback({ message: "Second feedback" }),
+			).rejects.toThrow(
+				/Please wait \d+ seconds before sending another feedback/,
+			);
+		});
+
+		it("should allow feedback from different users", async () => {
+			const testUser = await createTestUser({ isAnonymous: false });
+
+			// Create a second user
+			const testUser2 = await createTestUser({ isAnonymous: false });
+			const testUser2Session = await createTestSession(testUser2);
+
+			// Add a rate limit entry for user1
+			await testDb
+				.insertInto("magicLinkRequests")
+				.values({
+					email: `feedback@user:${testUser.id}`,
+					ipAddress: "192.168.1.1",
+				})
+				.execute();
+
+			// Mock user2 session
+			const { auth } = await import("../../../src/lib/auth");
+			const mockGetSession = vi.mocked(auth.api.getSession);
+			mockGetSession.mockResolvedValue(
+				mockSession(testUser2Session, testUser2),
+			);
+
+			const caller2 = feedbackRouter.createCaller({});
+
+			// User2 should be allowed (will fail on email send, but that's expected)
+			await expect(
+				caller2.sendFeedback({ message: "Feedback from user2" }),
+			).rejects.toThrow("Failed to send feedback. Please try again.");
+		});
+
+		it("should allow feedback after rate limit window expires", async () => {
+			const testUser = await createTestUser({ isAnonymous: false });
+			const testUserSession = await createTestSession(testUser);
+			const { auth } = await import("../../../src/lib/auth");
+			const mockGetSession = vi.mocked(auth.api.getSession);
+			mockGetSession.mockResolvedValue(mockSession(testUserSession, testUser));
+
+			const caller = feedbackRouter.createCaller({});
+
+			// Add a rate limit entry from 61 seconds ago for this user
+			const sixtyOneSecondsAgo = new Date(Date.now() - 61000);
+			await testDb
+				.insertInto("magicLinkRequests")
+				.values({
+					email: `feedback@user:${testUser.id}`,
+					ipAddress: "192.168.1.1",
+					createdAt: sixtyOneSecondsAgo,
+				})
+				.execute();
+
+			// Should be allowed now (will fail on email send, but not rate limit)
+			await expect(
+				caller.sendFeedback({ message: "Second feedback after timeout" }),
+			).rejects.toThrow("Failed to send feedback. Please try again.");
+		});
+
+		it("should calculate remaining seconds correctly", async () => {
+			const testUser = await createTestUser({ isAnonymous: false });
+			const testUserSession = await createTestSession(testUser);
+			const { auth } = await import("../../../src/lib/auth");
+			const mockGetSession = vi.mocked(auth.api.getSession);
+			mockGetSession.mockResolvedValue(mockSession(testUserSession, testUser));
+
+			const caller = feedbackRouter.createCaller({});
+
+			// Add a rate limit entry from 30 seconds ago for this user
+			const thirtySecondsAgo = new Date(Date.now() - 30000);
+			await testDb
+				.insertInto("magicLinkRequests")
+				.values({
+					email: `feedback@user:${testUser.id}`,
+					ipAddress: "192.168.1.1",
+					createdAt: thirtySecondsAgo,
+				})
+				.execute();
+
+			// Second submission should show approximately 30 seconds remaining
+			try {
+				await caller.sendFeedback({ message: "Second feedback" });
+				expect.fail("Should have thrown rate limit error");
+			} catch (error) {
+				expect(error.message).toMatch(/Please wait \d+ seconds/);
+				// Should be around 30 seconds, but allow some variance for test timing
+				const match = error.message.match(/Please wait (\d+) seconds/);
+				const remainingSeconds = Number.parseInt(match?.[1] || "0");
+				expect(remainingSeconds).toBeGreaterThanOrEqual(25);
+				expect(remainingSeconds).toBeLessThanOrEqual(35);
+			}
+		});
+	});
+});
