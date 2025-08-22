@@ -1,5 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
-import EmailSignupForm from "../components/EmailSignupForm";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import Layout from "../components/Layout";
 import Logo from "../components/Logo";
 import { stripedBorderStyle } from "../lib/clientUtils";
@@ -16,12 +15,12 @@ function GuideComponent() {
 		<Layout>
 			<div className="max-w-6xl mx-auto">
 				{/* Hero Section */}
-				<section className="text-center py-16 px-4">
+				<section className="text-center pt-4 pb-8 px-4">
 					<div className="mb-8">
 						<div className="inline-flex items-center gap-3 px-6 py-3 bg-sky-50 border-2 border-sky-200 rounded-full mb-6">
 							<div className="w-3 h-3 bg-sky-500 rounded-full animate-pulse" />
 							<span className="text-lg font-bold text-sky-800">
-								🤖 The Future of Learning is Here
+								🤖 AI-Powered Learning Available Now
 							</span>
 						</div>
 					</div>
@@ -46,15 +45,28 @@ function GuideComponent() {
 					</p>
 
 					<div className="mb-8">
-						<EmailSignupForm
-							size="large"
-							placeholder="Enter your email to unlock AI-powered learning"
-							buttonText="🚀 Experience the Future"
-							buttonColor="sky"
-							successMessage="🎉 Welcome to the future of learning! Get ready for something amazing."
-						/>
+						<Link
+							to="/titles"
+							className="group relative px-8 md:px-10 py-3 md:py-4 text-white rounded-full font-semibold text-lg md:text-xl flex items-center gap-3 bg-sky-dark hover:bg-sky transition-all duration-300 hover:scale-105 shadow-lg mx-auto w-fit"
+						>
+							<span className="relative z-10">🚀 Experience AI Learning</span>
+							<svg
+								style={{ width: "1.5rem", height: "1.5rem" }}
+								viewBox="0 0 20 20"
+								fill="none"
+								className="group-hover:translate-x-1 transition-transform duration-300"
+							>
+								<path
+									d="M4 10H16M16 10L10 4M16 10L10 16"
+									stroke="white"
+									strokeWidth="2"
+									strokeLinecap="round"
+									strokeLinejoin="round"
+								/>
+							</svg>
+						</Link>
 						<p className="text-sm text-gray-600 mt-3">
-							Be among the first to experience the AI learning revolution
+							Start your personalized AI learning journey today
 						</p>
 					</div>
 
@@ -498,12 +510,26 @@ function GuideComponent() {
 								</p>
 
 								<div className="mb-8">
-									<EmailSignupForm
-										size="large"
-										buttonText="🚀 Unlock My AI Tutor"
-										placeholder="Enter email to start your AI learning journey"
-										buttonColor="sky"
-									/>
+									<Link
+										to="/titles"
+										className="group relative px-8 md:px-10 py-3 md:py-4 text-white rounded-full font-semibold text-lg md:text-xl flex items-center gap-3 bg-sky-dark hover:bg-sky transition-all duration-300 hover:scale-105 shadow-lg mx-auto w-fit"
+									>
+										<span className="relative z-10">🚀 Unlock My AI Tutor</span>
+										<svg
+											style={{ width: "1.5rem", height: "1.5rem" }}
+											viewBox="0 0 20 20"
+											fill="none"
+											className="group-hover:translate-x-1 transition-transform duration-300"
+										>
+											<path
+												d="M4 10H16M16 10L10 4M16 10L10 16"
+												stroke="white"
+												strokeWidth="2"
+												strokeLinecap="round"
+												strokeLinejoin="round"
+											/>
+										</svg>
+									</Link>
 								</div>
 
 								<div className="grid md:grid-cols-3 gap-6 text-sm text-gray-600">
@@ -522,8 +548,7 @@ function GuideComponent() {
 								</div>
 
 								<p className="text-sm text-gray-500 mt-6">
-									Launch day: September 15, 2025 • Be among the first to
-									experience AI learning
+									Available now • Experience the future of personalized learning
 								</p>
 							</div>
 						</div>

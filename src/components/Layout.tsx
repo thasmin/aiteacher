@@ -77,7 +77,7 @@ const Layout = ({ title, icons = "todo", backTo, children }: Props) => {
 				) : (
 					<div className="p-4 mt-18 md:mt-0 text-2xl">{title}</div>
 				)}
-				<div className="fixed top-0 left-0 right-0 hidden justify-between p-4">
+				<div className="fixed top-0 left-0 right-0 flex justify-between p-4">
 					{backTo && (
 						<Link
 							to={backTo}
