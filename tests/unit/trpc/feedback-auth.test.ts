@@ -1,4 +1,4 @@
-import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { createTestUser } from "../../db/helpers";
 import { setupTestDatabase } from "../../db/setup-test-db";
 import { testDb } from "../../db/test-db";
@@ -7,7 +7,6 @@ describe("Feedback System - Authentication & Rate Limiting", () => {
 	beforeAll(async () => {
 		await setupTestDatabase();
 	});
-
 
 	describe("User Authentication", () => {
 		it("should create non-anonymous and anonymous users correctly", async () => {
