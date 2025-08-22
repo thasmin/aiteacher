@@ -13,6 +13,7 @@ const toUser = (
 		email: session.user.email,
 		stripeCustomerId: session.user.stripe_customer_id,
 		role: session.user.role,
+		isAnonymous: session.user.isAnonymous,
 	};
 };
 

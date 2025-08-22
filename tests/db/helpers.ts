@@ -11,6 +11,7 @@ export async function createTestUser(
 		name: string;
 		role: string;
 		stripeCustomerId: string;
+		isAnonymous: boolean;
 	}> = {},
 ) {
 	const now = new Date();
@@ -22,7 +23,7 @@ export async function createTestUser(
 		role: "student",
 		stripeCustomerId: `cus_test_${uniqueId}`,
 		emailVerified: true,
-		isAnonymous: false,
+		isAnonymous: overrides.isAnonymous || false,
 		createdAt: now,
 		updatedAt: now,
 		...overrides,

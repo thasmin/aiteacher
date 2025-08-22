@@ -126,7 +126,7 @@ export interface MagicLinkRequests {
 	id: GeneratedAlways<number>;
 	email: string;
 	ipAddress: string;
-	createdAt: GeneratedAlways<Date>;
+	createdAt: Generated<Date>;
 }
 
 export interface Questions {
