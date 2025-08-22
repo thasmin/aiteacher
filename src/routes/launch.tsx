@@ -1,5 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
-import EmailSignupForm from "../components/EmailSignupForm";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import Layout from "../components/Layout";
 import Logo from "../components/Logo";
 import { stripedBorderStyle } from "../lib/clientUtils";
@@ -16,12 +15,12 @@ function HomeAlt() {
 		<Layout>
 			<div className="max-w-5xl mx-auto">
 				{/* Hero Section - More Focused */}
-				<section className="text-center py-16 px-4">
+				<section className="text-center pt-4 pb-8 px-4">
 					<div className="mb-8">
-						<div className="inline-flex items-center gap-3 px-6 py-3 bg-red-50 border-2 border-red-200 rounded-full mb-6">
-							<div className="w-3 h-3 bg-red-500 rounded-full animate-pulse" />
-							<span className="text-lg font-bold text-red-800">
-								⏰ Launching September 15, 2025
+						<div className="inline-flex items-center gap-3 px-6 py-3 bg-green-50 border-2 border-green-200 rounded-full mb-6">
+							<div className="w-3 h-3 bg-green-500 rounded-full animate-pulse" />
+							<span className="text-lg font-bold text-green-800">
+								🚀 Now Available - Start Learning Today!
 							</span>
 						</div>
 					</div>
@@ -44,14 +43,27 @@ function HomeAlt() {
 					</p>
 
 					<div className="mb-8">
-						<EmailSignupForm
-							size="large"
-							placeholder="Enter your email"
-							buttonText="🚀 Join the Waitlist"
-							successMessage="🎉 You're on the list! We'll email you on launch day."
-						/>
+						<Link
+							to="/titles"
+							className="group relative px-8 md:px-10 py-3 md:py-4 text-white rounded-full font-semibold text-lg md:text-xl flex items-center gap-3 bg-sky-dark hover:bg-sky transition-all duration-300 hover:scale-105 shadow-lg mx-auto w-fit"
+						>
+							<span className="relative z-10">🚀 Start Learning Now</span>
+							<svg
+								viewBox="0 0 20 20"
+								fill="none"
+								className="group-hover:translate-x-1 transition-transform duration-300"
+							>
+								<path
+									d="M4 10H16M16 10L10 4M16 10L10 16"
+									stroke="white"
+									strokeWidth="2"
+									strokeLinecap="round"
+									strokeLinejoin="round"
+								/>
+							</svg>
+						</Link>
 						<p className="text-sm text-gray-600 mt-3">
-							Be among the first to get early access when we launch
+							Start your AWS certification journey today
 						</p>
 					</div>
 
@@ -164,10 +176,25 @@ function HomeAlt() {
 						</div>
 
 						<div className="text-center">
-							<EmailSignupForm
-								buttonText="Get Early Access"
-								placeholder="Enter email for exclusive early access"
-							/>
+							<Link
+								to="/titles"
+								className="group relative px-8 md:px-10 py-3 md:py-4 text-white rounded-full font-semibold text-lg md:text-xl flex items-center gap-3 bg-green-600 hover:bg-green-500 transition-all duration-300 hover:scale-105 shadow-lg mx-auto w-fit"
+							>
+								<span className="relative z-10">Explore Courses</span>
+								<svg
+									viewBox="0 0 20 20"
+									fill="none"
+									className="group-hover:translate-x-1 transition-transform duration-300 w-6 h-6"
+								>
+									<path
+										d="M4 10H16M16 10L10 4M16 10L10 16"
+										stroke="white"
+										strokeWidth="2"
+										strokeLinecap="round"
+										strokeLinejoin="round"
+									/>
+								</svg>
+							</Link>
 						</div>
 					</div>
 				</section>
@@ -215,16 +242,31 @@ function HomeAlt() {
 
 						<div className="bg-gradient-to-r from-sky-50 to-blue-50 p-8 rounded-3xl border-2 border-sky-200 mb-8">
 							<h3 className="text-2xl font-bold mb-4 text-gray-900">
-								🎯 Limited Time: Early Access Bonus
+								🎯 Ready to Get Certified?
 							</h3>
 							<p className="text-lg text-gray-700 mb-6">
-								First 1,000 users get <strong>50% off</strong> when we launch +
-								exclusive study materials
+								Join thousands of professionals who have accelerated their
+								careers with AWS certification
 							</p>
-							<EmailSignupForm
-								buttonText="🔥 Claim My Spot"
-								placeholder="Enter email to secure your bonus"
-							/>
+							<Link
+								to="/titles"
+								className="group relative px-8 md:px-10 py-3 md:py-4 text-white rounded-full font-semibold text-lg md:text-xl flex items-center gap-3 bg-sky-dark hover:bg-sky transition-all duration-300 hover:scale-105 shadow-lg mx-auto w-fit"
+							>
+								<span className="relative z-10">🔥 View All Courses</span>
+								<svg
+									viewBox="0 0 20 20"
+									fill="none"
+									className="group-hover:translate-x-1 transition-transform duration-300 w-6 h-6"
+								>
+									<path
+										d="M4 10H16M16 10L10 4M16 10L10 16"
+										stroke="white"
+										strokeWidth="2"
+										strokeLinecap="round"
+										strokeLinejoin="round"
+									/>
+								</svg>
+							</Link>
 						</div>
 					</div>
 				</section>
@@ -284,12 +326,27 @@ function HomeAlt() {
 							<p className="text-xl text-gray-700 mb-6">
 								Don't wait. Your career advancement starts here.
 							</p>
-							<EmailSignupForm
-								buttonText="Start My Journey"
-								placeholder="Enter email to begin"
-							/>
+							<Link
+								to="/titles"
+								className="group relative px-8 md:px-10 py-3 md:py-4 text-white rounded-full font-semibold text-lg md:text-xl flex items-center gap-3 bg-purple-600 hover:bg-purple-500 transition-all duration-300 hover:scale-105 shadow-lg mx-auto w-fit"
+							>
+								<span className="relative z-10">Start My Journey</span>
+								<svg
+									viewBox="0 0 20 20"
+									fill="none"
+									className="group-hover:translate-x-1 transition-transform duration-300 w-6 h-6"
+								>
+									<path
+										d="M4 10H16M16 10L10 4M16 10L10 16"
+										stroke="white"
+										strokeWidth="2"
+										strokeLinecap="round"
+										strokeLinejoin="round"
+									/>
+								</svg>
+							</Link>
 							<p className="text-sm text-gray-500 mt-3">
-								No spam. Unsubscribe anytime. Launch day: September 15, 2025
+								Available now - start learning immediately
 							</p>
 						</div>
 					</div>

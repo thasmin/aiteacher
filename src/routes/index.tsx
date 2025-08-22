@@ -1,5 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
-import EmailSignupForm from "../components/EmailSignupForm";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import Layout from "../components/Layout";
 import Logo from "../components/Logo";
 import { stripedBorderStyle } from "../lib/clientUtils";
@@ -12,10 +11,12 @@ export const Route = createFileRoute("/")({
 });
 
 function Home() {
+	const { session } = Route.useLoaderData();
+
 	return (
 		<Layout>
 			<div className="max-w-6xl mx-auto">
-				<section className="text-center py-12 px-4">
+				<section className="text-center pt-4 pb-8 px-4">
 					<Logo className="w-[100px] h-[100px] mx-auto mb-6" />
 					<h1 className="text-4xl md:text-5xl font-bold mb-6">
 						Master AWS Certification with Confidence
@@ -28,16 +29,36 @@ function Home() {
 						focusing on your knowledge gaps
 					</p>
 
-					<div className="mb-8">
-						<div className="inline-flex items-center gap-3 px-6 py-3 bg-sky-50 border-2 border-sky-200 rounded-full mb-6">
-							<div className="w-3 h-3 bg-sky-500 rounded-full animate-pulse" />
-							<span className="text-lg font-semibold text-sky-800">
-								Launching September 15, 2025
-							</span>
-						</div>
-					</div>
+					<div className="flex justify-center gap-4 md:gap-6 flex-wrap mb-8">
+						<Link
+							to="/titles"
+							className="group relative px-8 md:px-10 py-3 md:py-4 text-white rounded-full font-semibold text-lg md:text-xl flex items-center gap-3 bg-sky-dark hover:bg-sky transition-all duration-300 hover:scale-105 shadow-lg"
+						>
+							<span className="relative z-10">Start Learning</span>
+							<svg
+								viewBox="0 0 20 20"
+								fill="none"
+								className="group-hover:translate-x-1 transition-transform duration-300 w-6 h-6"
+							>
+								<path
+									d="M4 10H16M16 10L10 4M16 10L10 16"
+									stroke="white"
+									strokeWidth="2"
+									strokeLinecap="round"
+									strokeLinejoin="round"
+								/>
+							</svg>
+						</Link>
 
-					<EmailSignupForm size="large" className="mb-8" />
+						{!session && (
+							<Link
+								to="/login"
+								className="px-8 md:px-10 py-3 md:py-4 border-2 border-sky-dark text-sky-dark rounded-full font-semibold text-lg md:text-xl hover:bg-sky-dark hover:text-white transition-all duration-300 transform hover:scale-105 shadow-md hover:shadow-lg"
+							>
+								Sign In
+							</Link>
+						)}
+					</div>
 
 					<div className="flex justify-center items-center gap-6 text-sm text-gray-600">
 						<div className="flex items-center gap-2">
@@ -67,11 +88,7 @@ function Home() {
 						>
 							<div className="bg-white p-4 md:p-6 rounded-2xl h-full">
 								<div className="bg-blue-100 w-12 h-12 md:w-16 md:h-16 rounded-full flex items-center justify-center mb-4 mx-auto">
-									<svg
-										style={{ width: "1.5rem", height: "1.5rem" }}
-										viewBox="0 0 24 24"
-										fill="none"
-									>
+									<svg className="w-6 h-6" viewBox="0 0 24 24" fill="none">
 										<path
 											d="M9 5H7C5.89543 5 5 5.89543 5 7V19C5 20.1046 5.89543 21 7 21H17C18.1046 21 19 20.1046 19 19V7C19 5.89543 18.1046 5 17 5H15M9 5C9 6.10457 9.89543 7 11 7H13C14.1046 7 15 6.10457 15 5M9 5C9 3.89543 9.89543 3 11 3H13C14.1046 3 15 3.89543 15 5M12 12H15M12 16H15M9 12H9.01M9 16H9.01"
 											stroke="currentColor"
@@ -96,11 +113,7 @@ function Home() {
 						>
 							<div className="bg-white p-4 md:p-6 rounded-2xl h-full">
 								<div className="bg-green-100 w-12 h-12 md:w-16 md:h-16 rounded-full flex items-center justify-center mb-4 mx-auto">
-									<svg
-										style={{ width: "1.5rem", height: "1.5rem" }}
-										viewBox="0 0 24 24"
-										fill="none"
-									>
+									<svg className="w-6 h-6" viewBox="0 0 24 24" fill="none">
 										<path
 											d="M9 12L11 14L15 10M21 12C21 16.9706 16.9706 21 12 21C7.02944 21 3 16.9706 3 12C3 7.02944 7.02944 3 12 3C16.9706 3 21 7.02944 21 12Z"
 											stroke="currentColor"
@@ -126,11 +139,7 @@ function Home() {
 						>
 							<div className="bg-white p-4 md:p-6 rounded-2xl h-full">
 								<div className="bg-yellow-100 w-12 h-12 md:w-16 md:h-16 rounded-full flex items-center justify-center mb-4 mx-auto">
-									<svg
-										style={{ width: "1.5rem", height: "1.5rem" }}
-										viewBox="0 0 24 24"
-										fill="none"
-									>
+									<svg className="w-6 h-6" viewBox="0 0 24 24" fill="none">
 										<path
 											d="M12 8V12L15 15M21 12C21 16.9706 16.9706 21 12 21C7.02944 21 3 16.9706 3 12C3 7.02944 7.02944 3 12 3C16.9706 3 21 7.02944 21 12Z"
 											stroke="currentColor"
@@ -294,7 +303,25 @@ function Home() {
 								Ready to invest in your future? Start your certification journey
 								today.
 							</p>
-							<EmailSignupForm />
+							<Link
+								to="/titles"
+								className="group relative px-8 md:px-10 py-3 md:py-4 text-white rounded-full font-semibold text-lg md:text-xl flex items-center gap-3 bg-green-600 hover:bg-green-500 transition-all duration-300 hover:scale-105 shadow-lg mx-auto"
+							>
+								<span className="relative z-10">Begin Your Journey</span>
+								<svg
+									viewBox="0 0 20 20"
+									fill="none"
+									className="group-hover:translate-x-1 transition-transform duration-300 w-6 h-6"
+								>
+									<path
+										d="M4 10H16M16 10L10 4M16 10L10 16"
+										stroke="white"
+										strokeWidth="2"
+										strokeLinecap="round"
+										strokeLinejoin="round"
+									/>
+								</svg>
+							</Link>
 						</div>
 					</div>
 				</section>
@@ -390,7 +417,25 @@ function Home() {
 							Stop wasting time studying material you already know. Focus on
 							what you need to learn and pass your exam with confidence.
 						</p>
-						<EmailSignupForm size="large" />
+						<Link
+							to="/titles"
+							className="group relative px-8 md:px-10 py-3 md:py-4 text-white rounded-full font-semibold text-lg md:text-xl flex items-center gap-3 bg-purple-600 hover:bg-purple-500 transition-all duration-300 hover:scale-105 shadow-lg mx-auto w-fit"
+						>
+							<span className="relative z-10">Start Studying Now</span>
+							<svg
+								viewBox="0 0 20 20"
+								fill="none"
+								className="group-hover:translate-x-1 transition-transform duration-300 w-6 h-6"
+							>
+								<path
+									d="M4 10H16M16 10L10 4M16 10L10 16"
+									stroke="white"
+									strokeWidth="2"
+									strokeLinecap="round"
+									strokeLinejoin="round"
+								/>
+							</svg>
+						</Link>
 					</div>
 				</section>
 
@@ -511,7 +556,25 @@ function Home() {
 						<p className="text-lg text-gray-700 mb-6">
 							Start your AWS certification journey today
 						</p>
-						<EmailSignupForm />
+						<Link
+							to="/titles"
+							className="group relative px-8 md:px-10 py-3 md:py-4 text-white rounded-full font-semibold text-lg md:text-xl flex items-center gap-3 bg-orange-600 hover:bg-orange-500 transition-all duration-300 hover:scale-105 shadow-lg mx-auto w-fit"
+						>
+							<span className="relative z-10">Launch My Certification</span>
+							<svg
+								viewBox="0 0 20 20"
+								fill="none"
+								className="group-hover:translate-x-1 transition-transform duration-300 w-6 h-6"
+							>
+								<path
+									d="M4 10H16M16 10L10 4M16 10L10 16"
+									stroke="white"
+									strokeWidth="2"
+									strokeLinecap="round"
+									strokeLinejoin="round"
+								/>
+							</svg>
+						</Link>
 					</div>
 				</section>
 			</div>
