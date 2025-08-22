@@ -8,7 +8,6 @@ describe("Feedback System - Authentication & Rate Limiting", () => {
 		await setupTestDatabase();
 	});
 
-	beforeEach(async () => {});
 
 	describe("User Authentication", () => {
 		it("should create non-anonymous and anonymous users correctly", async () => {
