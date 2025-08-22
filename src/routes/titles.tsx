@@ -20,7 +20,7 @@ function RouteComponent() {
 	const titlesQuery = useQuery(trpc.titles.listWithChapters.queryOptions());
 
 	return (
-		<Layout title="Available Courses" icons="titles">
+		<Layout title="Certifications" icons="titles">
 			<div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6 md:gap-12 mb-10 mx-1">
 				{titlesQuery.isLoading && (
 					<div className="w-full text-center text-gray-500">Loading...</div>
