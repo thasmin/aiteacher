@@ -49,7 +49,6 @@ function HomeAlt() {
 						>
 							<span className="relative z-10">🚀 Start Learning Now</span>
 							<svg
-								style={{ width: "1.5rem", height: "1.5rem" }}
 								viewBox="0 0 20 20"
 								fill="none"
 								className="group-hover:translate-x-1 transition-transform duration-300"
@@ -183,10 +182,9 @@ function HomeAlt() {
 							>
 								<span className="relative z-10">Explore Courses</span>
 								<svg
-									style={{ width: "1.5rem", height: "1.5rem" }}
 									viewBox="0 0 20 20"
 									fill="none"
-									className="group-hover:translate-x-1 transition-transform duration-300"
+									className="group-hover:translate-x-1 transition-transform duration-300 w-6 h-6"
 								>
 									<path
 										d="M4 10H16M16 10L10 4M16 10L10 16"
@@ -256,10 +254,9 @@ function HomeAlt() {
 							>
 								<span className="relative z-10">🔥 View All Courses</span>
 								<svg
-									style={{ width: "1.5rem", height: "1.5rem" }}
 									viewBox="0 0 20 20"
 									fill="none"
-									className="group-hover:translate-x-1 transition-transform duration-300"
+									className="group-hover:translate-x-1 transition-transform duration-300 w-6 h-6"
 								>
 									<path
 										d="M4 10H16M16 10L10 4M16 10L10 16"
@@ -335,10 +332,9 @@ function HomeAlt() {
 							>
 								<span className="relative z-10">Start My Journey</span>
 								<svg
-									style={{ width: "1.5rem", height: "1.5rem" }}
 									viewBox="0 0 20 20"
 									fill="none"
-									className="group-hover:translate-x-1 transition-transform duration-300"
+									className="group-hover:translate-x-1 transition-transform duration-300 w-6 h-6"
 								>
 									<path
 										d="M4 10H16M16 10L10 4M16 10L10 16"

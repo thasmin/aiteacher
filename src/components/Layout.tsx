@@ -150,7 +150,6 @@ const Layout = ({ title, icons = "todo", backTo, children }: Props) => {
 							)}
 						>
 							<svg
-								style={{ width: "1.5rem", height: "1.5rem" }}
 								className="w-6 h-6 fill-none stroke-[#8C9296]"
 								viewBox="0 0 24 24"
 							>
