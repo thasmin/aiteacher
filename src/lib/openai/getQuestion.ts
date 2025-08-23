@@ -43,13 +43,13 @@ export default async function generateQuestions(
 
 	const latestEval = await db
 		.selectFrom("evaluations")
-		.select(["id", "score"])
+		.select(["id", "gradedAt"])
 		.where("loId", "=", loId)
 		.where("userId", "=", userId)
 		.orderBy("gradedAt", "desc")
 		.limit(1)
 		.executeTakeFirst();
-	if (latestEval && !latestEval.score) {
+	if (latestEval && !latestEval.gradedAt) {
 		const existingQuestions = await db
 			.selectFrom("questions")
 			.where("evalId", "=", latestEval.id)
@@ -157,7 +157,6 @@ export default async function generateQuestions(
 			exampleQuestions,
 		},
 	});
-
 	const questionsParsed =
 		questionsResult?.response.streamType === "object"
 			? (questionsResult.response.object as QuestionsResponse)
@@ -168,7 +167,7 @@ export default async function generateQuestions(
 	// Two-phase evaluation lifecycle:
 	// Phase 1 (here): Create draft evaluation with lesson/knowledge gap for immediate study
 	// Phase 2 (completeEvaluation): Update with final score + create new draft for future study
-	
+
 	// Check if there's already a draft evaluation we can reuse
 	let evalId = await db
 		.selectFrom("evaluations as e")

@@ -112,7 +112,7 @@ export default async function completeEvaluation(
 		.where("id", "=", evalId)
 		.executeTakeFirstOrThrow();
 
-	await db.transaction().execute(async (trx) => {
+	return db.transaction().execute(async (trx) => {
 		// Step 1: Complete the current evaluation (preserve original lesson/knowledge gap)
 		await trx
 			.updateTable("evaluations")
@@ -125,7 +125,7 @@ export default async function completeEvaluation(
 			.execute();
 
 		// Step 2: Create new evaluation with updated lesson/knowledge gap for future study
-		await trx
+		const newEvalId = await trx
 			.insertInto("evaluations")
 			.values({
 				loId: currentEval.loId,
@@ -134,6 +134,9 @@ export default async function completeEvaluation(
 				knowledgeGap: parsed.knowledgeGap, // Refined knowledge gap
 				// gradedAt remains null (draft state for future study)
 			})
-			.execute();
+			.returning("id")
+			.execute()
+			.then((r) => r[0].id);
+		return newEvalId;
 	});
 }

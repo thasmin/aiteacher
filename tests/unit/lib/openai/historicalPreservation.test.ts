@@ -11,6 +11,7 @@ import {
 } from "../../../db/helpers";
 import { setupTestDatabase } from "../../../db/setup-test-db";
 import { testDb } from "../../../db/test-db";
+import { mockLatitudeSuccess } from "../../../mocks/latitude";
 
 // Mock the latitude API
 vi.mock("../../../../src/lib/openai/common", () => ({
@@ -31,11 +32,8 @@ describe("Historical Preservation vs New Content Generation", () => {
 	});
 
 	it("should preserve exact content student studied in completed evaluation", async () => {
-		const { latitude } = await import("../../../../src/lib/openai/common");
-		const mockRun = vi.mocked(latitude.prompts.run);
-
 		// Mock AI response with different content
-		mockRun.mockResolvedValue({
+		mockLatitudeSuccess({
 			response: {
 				streamType: "object",
 				object: {
@@ -116,9 +114,6 @@ describe("Historical Preservation vs New Content Generation", () => {
 	});
 
 	it("should allow reconstruction of student's learning journey", async () => {
-		const { latitude } = await import("../../../../src/lib/openai/common");
-		const mockRun = vi.mocked(latitude.prompts.run);
-
 		const user = await createTestUser();
 		const title = await createTestTitle();
 		const chapter = await createTestChapter(title.id);
@@ -136,8 +131,8 @@ describe("Historical Preservation vs New Content Generation", () => {
 				aiGeneratedGap: "Session 1 UPDATED: Focus on foundational skills",
 			},
 			{
-				studiedLesson: "Session 2: Intermediate concepts with examples",
-				studiedGap: "Session 2: Student needs more practice with applications",
+				studiedLesson: "Session 1 UPDATED: Remedial basic concepts",
+				studiedGap: "Session 1 UPDATED: Focus on foundational skills",
 				questionText: "Intermediate question with real examples",
 				correctAnswer: true,
 				expectedScore: 80,
@@ -145,8 +140,8 @@ describe("Historical Preservation vs New Content Generation", () => {
 				aiGeneratedGap: "Session 2 UPDATED: Ready for complex scenarios",
 			},
 			{
-				studiedLesson: "Session 3: Advanced problem solving techniques",
-				studiedGap: "Session 3: Student ready for challenging applications",
+				studiedLesson: "Session 2 UPDATED: Advanced concepts introduction",
+				studiedGap: "Session 2 UPDATED: Ready for complex scenarios",
 				questionText: "Complex problem requiring deep understanding",
 				correctAnswer: true,
 				expectedScore: 95,
@@ -155,16 +150,15 @@ describe("Historical Preservation vs New Content Generation", () => {
 			},
 		];
 
-		const completedEvaluations: number[] = [];
+		const evaluation = await createTestEvaluation(user.id, lo.id, {
+			lesson: studySessions[0].studiedLesson,
+			knowledgeGap: studySessions[0].studiedGap,
+		});
+		const completedEvaluations = [evaluation.id];
 
-		for (const [_index, session] of studySessions.entries()) {
-			// Create evaluation with content student actually studied
-			const evaluation = await createTestEvaluation(user.id, lo.id, {
-				lesson: session.studiedLesson,
-				knowledgeGap: session.studiedGap,
-			});
-
-			const question = await createTestQuestion(evaluation.id, {
+		for (const [index, session] of studySessions.entries()) {
+			const evalId = completedEvaluations[index];
+			const question = await createTestQuestion(evalId, {
 				type: "multiple_choice",
 				text: session.questionText,
 				options: ["Wrong", "Correct", "Also wrong", "Still wrong"],
@@ -177,7 +171,7 @@ describe("Historical Preservation vs New Content Generation", () => {
 			});
 
 			// Mock AI response for this session
-			mockRun.mockResolvedValueOnce({
+			mockLatitudeSuccess({
 				response: {
 					streamType: "object",
 					object: {
@@ -188,8 +182,8 @@ describe("Historical Preservation vs New Content Generation", () => {
 				},
 			});
 
-			await completeEvaluation({ userId: user.id }, evaluation.id);
-			completedEvaluations.push(evaluation.id);
+			const newEvalId = await completeEvaluation({ userId: user.id }, evalId);
+			completedEvaluations.push(newEvalId);
 		}
 
 		// Verify complete learning journey is preserved
@@ -229,9 +223,6 @@ describe("Historical Preservation vs New Content Generation", () => {
 	});
 
 	it("should enable accurate progress tracking based on historical data", async () => {
-		const { latitude } = await import("../../../../src/lib/openai/common");
-		const mockRun = vi.mocked(latitude.prompts.run);
-
 		const user = await createTestUser();
 		const title = await createTestTitle();
 		const chapter = await createTestChapter(title.id);
@@ -255,7 +246,7 @@ describe("Historical Preservation vs New Content Generation", () => {
 		});
 
 		// Mock AI response that would update content for future study
-		mockRun.mockResolvedValue({
+		mockLatitudeSuccess({
 			response: {
 				streamType: "object",
 				object: {
@@ -317,9 +308,6 @@ describe("Historical Preservation vs New Content Generation", () => {
 	});
 
 	it("should support analytics on learning content effectiveness", async () => {
-		const { latitude } = await import("../../../../src/lib/openai/common");
-		const mockRun = vi.mocked(latitude.prompts.run);
-
 		const user = await createTestUser();
 		const title = await createTestTitle();
 		const chapter = await createTestChapter(title.id);
@@ -344,7 +332,7 @@ describe("Historical Preservation vs New Content Generation", () => {
 			isCorrect: true,
 		});
 
-		mockRun.mockResolvedValue({
+		mockLatitudeSuccess({
 			response: {
 				streamType: "object",
 				object: {
@@ -363,6 +351,7 @@ describe("Historical Preservation vs New Content Generation", () => {
 			.select(["e.lesson", "e.score", "e.gradedAt"])
 			.where("e.lesson", "like", "%Method A%")
 			.where("e.gradedAt", "is not", null)
+			.where("e.userId", "=", user.id)
 			.execute();
 
 		expect(lessonEffectiveness).toHaveLength(1);
