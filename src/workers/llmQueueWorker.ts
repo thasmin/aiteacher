@@ -1,7 +1,7 @@
 import z from "zod";
 import { log, logError, notifyBugsnag } from "../../postgres/utils";
 import db from "../lib/db/db";
-import createEvaluation from "../lib/openai/createEvaluation";
+import completeEvaluation from "../lib/openai/createEvaluation";
 import getAnswerFeedback from "../lib/openai/getAnswerFeedback";
 import generateQuestions from "../lib/openai/getQuestion";
 import {
@@ -99,8 +99,8 @@ export async function queryFeedback(job: unknown) {
 		await Promise.all(answerIds.map((id) => getAnswerFeedback(id)));
 		log("Completed feedback processing for", answerIds.length, "answers");
 
-		await createEvaluation({ userId }, evalId);
-		log("Created evaluation for evalId", evalId);
+		await completeEvaluation({ userId }, evalId);
+		log("Completed evaluation for evalId", evalId);
 
 		try {
 			const evaluation = await db

@@ -13,6 +13,7 @@ interface Question {
 
 interface LessonResponse {
 	lesson: string;
+	knowledgeGap: string;
 }
 
 interface QuestionsResponse {
@@ -164,7 +165,11 @@ export default async function generateQuestions(
 	if (!questionsParsed)
 		throw new Error("getQuestions: No questions response from Latitude");
 
-	// reuse the last ungraded evaluation if one exists
+	// Two-phase evaluation lifecycle:
+	// Phase 1 (here): Create draft evaluation with lesson/knowledge gap for immediate study
+	// Phase 2 (completeEvaluation): Update with final score + create new draft for future study
+	
+	// Check if there's already a draft evaluation we can reuse
 	let evalId = await db
 		.selectFrom("evaluations as e")
 		.where("e.userId", "=", userId)
@@ -192,10 +197,17 @@ export default async function generateQuestions(
 			),
 		);
 	} else {
+		// Create new draft evaluation with lesson and knowledge gap
 		evalId = await db.transaction().execute(async (trx) => {
 			const { id: evalId } = await trx
 				.insertInto("evaluations")
-				.values({ loId, userId, lesson: lessonParsed.lesson })
+				.values({
+					loId,
+					userId,
+					lesson: lessonParsed.lesson,
+					knowledgeGap: lessonParsed.knowledgeGap,
+					// gradedAt remains null (draft state)
+				})
 				.returning("id")
 				.executeTakeFirstOrThrow();
 			await Promise.all(

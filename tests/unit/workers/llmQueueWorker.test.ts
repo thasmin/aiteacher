@@ -23,9 +23,9 @@ const mockGetAnswerFeedback = vi.fn();
 vi.mock("../../../src/lib/openai/getAnswerFeedback", () => ({
 	default: mockGetAnswerFeedback,
 }));
-const mockCreateEvaluation = vi.fn();
+const mockCompleteEvaluation = vi.fn();
 vi.mock("../../../src/lib/openai/createEvaluation", () => ({
-	default: mockCreateEvaluation,
+	default: mockCompleteEvaluation,
 }));
 const mockGetBoss = vi.fn();
 vi.mock("../../../src/workers/pgBoss", () => ({
@@ -138,7 +138,7 @@ describe("LLM Queue Worker - Flashcard Jobs", () => {
 			expect(mockGetAnswerFeedback).toHaveBeenCalledWith(1);
 			expect(mockGetAnswerFeedback).toHaveBeenCalledWith(2);
 			expect(mockGetAnswerFeedback).toHaveBeenCalledWith(3);
-			expect(mockCreateEvaluation).toHaveBeenCalledWith(
+			expect(mockCompleteEvaluation).toHaveBeenCalledWith(
 				{ userId: user.id },
 				evaluation.id,
 			);
@@ -275,7 +275,7 @@ describe("LLM Queue Worker - Flashcard Jobs", () => {
 
 			// Should still process feedback and create evaluation
 			expect(mockGetAnswerFeedback).toHaveBeenCalledWith(1);
-			expect(mockCreateEvaluation).toHaveBeenCalledWith(
+			expect(mockCompleteEvaluation).toHaveBeenCalledWith(
 				{ userId: user.id },
 				evaluation.id,
 			);
@@ -423,7 +423,7 @@ describe("LLM Queue Worker - Flashcard Jobs", () => {
 			expect(mockGetAnswerFeedback).toHaveBeenCalledTimes(2);
 			expect(mockGetAnswerFeedback).toHaveBeenCalledWith(1);
 			expect(mockGetAnswerFeedback).toHaveBeenCalledWith(2);
-			expect(mockCreateEvaluation).toHaveBeenCalledWith(
+			expect(mockCompleteEvaluation).toHaveBeenCalledWith(
 				{ userId: user.id },
 				evaluation.id,
 			);
@@ -465,7 +465,7 @@ describe("LLM Queue Worker - Flashcard Jobs", () => {
 				feedback: "Good answer",
 				isComplete: true,
 			});
-			mockCreateEvaluation.mockResolvedValue(undefined);
+			mockCompleteEvaluation.mockResolvedValue(undefined);
 			mockCheckAllLearningObjectivesCompleted.mockResolvedValue(false);
 
 			await testDb
@@ -515,7 +515,7 @@ describe("LLM Queue Worker - Flashcard Jobs", () => {
 				user.id,
 			);
 			expect(mockGetAnswerFeedback).toHaveBeenCalledTimes(2);
-			expect(mockCreateEvaluation).toHaveBeenCalledWith(
+			expect(mockCompleteEvaluation).toHaveBeenCalledWith(
 				{ userId: user.id },
 				evaluation.id,
 			);
