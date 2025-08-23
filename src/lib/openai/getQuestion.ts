@@ -164,27 +164,58 @@ export default async function generateQuestions(
 	if (!questionsParsed)
 		throw new Error("getQuestions: No questions response from Latitude");
 
-	const evalId = await db.transaction().execute(async (trx) => {
-		const { id: evalId } = await trx
-			.insertInto("evaluations")
-			.values({ loId, userId, lesson: lessonParsed.lesson })
-			.returning("id")
-			.executeTakeFirstOrThrow();
-		for (const question of questionsParsed.multipleChoiceQuestions) {
-			await trx
-				.insertInto("questions")
-				.values({
-					evalId,
-					text: question.text,
-					type: "multiple_choice",
-					options: sql`(${JSON.stringify(question.options)})::jsonb`,
-					correctOption: question.correctOption,
-				})
+	// reuse the last ungraded evaluation if one exists
+	let evalId = await db
+		.selectFrom("evaluations as e")
+		.where("e.userId", "=", userId)
+		.where("e.loId", "=", loId)
+		.where("e.gradedAt", "is", null)
+		.select("id")
+		.executeTakeFirst()
+		.then((e) => e?.id);
+	if (evalId) {
+		await db.transaction().execute(async (trx) =>
+			Promise.all(
+				questionsParsed.multipleChoiceQuestions.map((question) =>
+					trx
+						.insertInto("questions")
+						.values({
+							evalId: evalId as number,
+							text: question.text,
+							type: "multiple_choice",
+							options: sql`(${JSON.stringify(question.options)})::jsonb`,
+							correctOption: question.correctOption,
+						})
+						.returning("id")
+						.executeTakeFirstOrThrow(),
+				),
+			),
+		);
+	} else {
+		evalId = await db.transaction().execute(async (trx) => {
+			const { id: evalId } = await trx
+				.insertInto("evaluations")
+				.values({ loId, userId, lesson: lessonParsed.lesson })
 				.returning("id")
 				.executeTakeFirstOrThrow();
-		}
-		return evalId;
-	});
+			await Promise.all(
+				questionsParsed.multipleChoiceQuestions.map((question) =>
+					trx
+						.insertInto("questions")
+						.values({
+							evalId,
+							text: question.text,
+							type: "multiple_choice",
+							options: sql`(${JSON.stringify(question.options)})::jsonb`,
+							correctOption: question.correctOption,
+						})
+						.returning("id")
+						.executeTakeFirstOrThrow(),
+				),
+			);
+			return evalId;
+		});
+	}
 
 	return db
 		.selectFrom("questions")

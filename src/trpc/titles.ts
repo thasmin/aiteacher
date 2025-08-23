@@ -281,7 +281,7 @@ async function getProgress(slug: string, userId: string) {
 			join.onRef("e.loId", "=", "lo.id").on("e.userId", "=", userId),
 		)
 		.where("lo.chapterId", "=", lastActivity.chapterId)
-		.select(["lo.id", "lo.name", "lo.slug", "e.score as score"])
+		.select(["lo.id", "lo.name", "lo.slug", "e.score as score", "e.knowledgeGap"])
 		.execute();
 	const common = { lastActivity, titleId, titleName, lastChapterLOs };
 

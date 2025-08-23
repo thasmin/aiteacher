@@ -1,13 +1,9 @@
 import { TRPCError } from "@trpc/server";
 import z from "zod";
-import { notifyBugsnag } from "../../postgres/utils";
 import db from "../lib/db/db";
-import createEvaluation from "../lib/openai/createEvaluation";
-import getAnswerFeedback from "../lib/openai/getAnswerFeedback";
 import generateQuestions from "../lib/openai/getQuestion";
 import { type FeedbackUpdate, subscribeFeedbackUpdates } from "../lib/redis";
 import { getBoss } from "../workers/pgBoss";
-import { checkAllLearningObjectivesCompleted } from "./chapters";
 import { authedProcedure } from "./common";
 import { createTRPCRouter } from "./init";
 
@@ -242,163 +238,6 @@ export const losRouter = createTRPCRouter({
 			},
 		),
 
-	answerQuestions: authedProcedure
-		.input(
-			z.array(
-				z.object({
-					questionId: z.number(),
-					answer: z.string().nonempty(),
-				}),
-			),
-		)
-		.mutation(async ({ ctx: { session }, input: answers }) => {
-			const evalIds = await db
-				.selectFrom("questions as q")
-				.innerJoin("evaluations as e", "q.evalId", "e.id")
-				.select(["q.evalId", "e.userId"])
-				.distinct()
-				.where(
-					"q.id",
-					"in",
-					answers.map((a) => a.questionId),
-				)
-				.execute();
-			if (evalIds.length !== 1)
-				throw new TRPCError({
-					code: "BAD_REQUEST",
-					message: "All questions must be part of the same evaluation",
-				});
-			if (evalIds[0].userId !== session.userId)
-				throw new TRPCError({
-					code: "FORBIDDEN",
-					message: "You do not have permission to answer these questions",
-				});
-
-			const evalId = evalIds[0].evalId;
-			const answerIds = await Promise.all(
-				answers.map(async (answer) => {
-					const question = await db
-						.selectFrom("questions")
-						.select(["type", "correctOption"])
-						.where("id", "=", answer.questionId)
-						.executeTakeFirst();
-					if (!question)
-						throw new TRPCError({
-							code: "NOT_FOUND",
-							message: `Question with ID ${answer.questionId} not found`,
-						});
-
-					let isCorrect: boolean | null = null;
-					if (
-						question.type === "multiple_choice" &&
-						answer.answer !== undefined
-					)
-						isCorrect = +answer.answer === question.correctOption;
-
-					await db
-						.deleteFrom("answers")
-						.where("questionId", "=", answer.questionId)
-						.execute();
-					const id = await db
-						.insertInto("answers")
-						.values({
-							questionId: answer.questionId,
-							userId: session.userId,
-							answerText:
-								question.type === "short_answer" ? answer.answer : null,
-							selectedOption:
-								question.type === "multiple_choice" ? +answer.answer : null,
-							isCorrect,
-							isComplete: true,
-						})
-						.returning("id")
-						.executeTakeFirst()
-						.then((r) => r?.id);
-					if (!id)
-						throw new TRPCError({
-							code: "INTERNAL_SERVER_ERROR",
-							message: "Failed to insert answer",
-						});
-					return id;
-				}),
-			);
-
-			try {
-				await Promise.all(answerIds.map((id) => getAnswerFeedback(id)));
-			} catch (error) {
-				notifyBugsnag("Error getting answer feedback:", error);
-				throw new TRPCError({
-					code: "INTERNAL_SERVER_ERROR",
-					message: "Failed to get answer feedback",
-				});
-			}
-			try {
-				await createEvaluation(session, evalId);
-			} catch (error) {
-				notifyBugsnag("Error creating evaluation:", error);
-				throw new TRPCError({
-					code: "INTERNAL_SERVER_ERROR",
-					message: "Failed to create evaluation",
-				});
-			}
-
-			try {
-				// if all learning objectives for this chapter are completed
-				// queue a job to generate flashcards
-				const evaluation = await db
-					.selectFrom("evaluations as e")
-					.innerJoin("learningObjectives as lo", "e.loId", "lo.id")
-					.innerJoin("chapters as c", "lo.chapterId", "c.id")
-					.select(["lo.chapterId", "c.titleId"])
-					.where("e.id", "=", evalId)
-					.executeTakeFirst();
-
-				if (evaluation) {
-					const allCompleted = await checkAllLearningObjectivesCompleted(
-						evaluation.chapterId,
-						session.userId,
-					);
-
-					if (allCompleted) {
-						const boss = await getBoss();
-						await boss.send({
-							name: "llm-queue",
-							data: {
-								query: "flashcards",
-								chapterId: evaluation.chapterId,
-								titleId: evaluation.titleId,
-								userId: session.userId,
-								timestamp: Date.now(),
-							},
-						});
-					}
-				}
-			} catch (error) {
-				notifyBugsnag("Error queueing flashcard generation:", error);
-				// Don't throw - this shouldn't block the main mutation flow
-			}
-
-			// after answering questions, create a new lesson for the same learning objective
-			// in case they want to study it again
-			const loId = await db
-				.selectFrom("evaluations as e")
-				.select(["e.loId"])
-				.where("e.id", "=", evalId)
-				.executeTakeFirst()
-				.then((r) => r?.loId);
-			if (loId) {
-				const boss = await getBoss();
-				await boss.send({
-					name: "llm-queue",
-					data: {
-						query: "lessons",
-						loId,
-						userId: session.userId,
-						timestamp: Date.now(),
-					},
-				});
-			}
-		}),
 	submitAnswersForStreaming: authedProcedure
 		.input(
 			z.array(
@@ -412,26 +251,22 @@ export const losRouter = createTRPCRouter({
 			const evalIds = await db
 				.selectFrom("questions as q")
 				.innerJoin("evaluations as e", "q.evalId", "e.id")
-				.select(["q.evalId", "e.userId"])
+				.select(["q.evalId", "e.loId"])
 				.distinct()
 				.where(
 					"q.id",
 					"in",
 					answers.map((a) => a.questionId),
 				)
+				.where("e.userId", "=", session.userId)
 				.execute();
 			if (evalIds.length !== 1)
 				throw new TRPCError({
 					code: "BAD_REQUEST",
 					message: "All questions must be part of the same evaluation",
 				});
-			if (evalIds[0].userId !== session.userId)
-				throw new TRPCError({
-					code: "FORBIDDEN",
-					message: "You do not have permission to answer these questions",
-				});
 
-			const evalId = evalIds[0].evalId;
+			const { evalId, loId } = evalIds[0];
 
 			// Create answer records immediately
 			const answerIds = await Promise.all(
@@ -494,6 +329,28 @@ export const losRouter = createTRPCRouter({
 					timestamp: Date.now(),
 				},
 			});
+
+			// if any multiple choice answers are incorrect, start a lessons job
+			const questions = await db
+				.selectFrom("questions")
+				.select(["id", "type", "correctOption"])
+				.where("evalId", "=", evalId)
+				.execute();
+			const hasIncorrectAnswers = answers.some((a) => {
+				const q = questions.find((q) => q.id === a.questionId);
+				return q?.type === "multiple_choice" && +a.answer !== q.correctOption;
+			});
+			if (hasIncorrectAnswers) {
+				await boss.send({
+					name: "llm-queue",
+					data: {
+						query: "lessons",
+						loId,
+						userId: session.userId,
+						timestamp: Date.now(),
+					},
+				});
+			}
 
 			return { evalId, answerIds };
 		}),

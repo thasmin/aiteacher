@@ -14,6 +14,7 @@ interface QuestionData {
 interface Response {
 	score: number;
 	lesson: string;
+	knowledgeGap: string;
 }
 
 export default async function createEvaluation(
@@ -85,6 +86,7 @@ export default async function createEvaluation(
 	};
 	const answerDescriptions = questions.map(answerDescription).join("\n");
 	const result = await latitude.prompts.run("create-evaluation", {
+		versionUuid: "a711484b-a5fb-452b-82f1-07d45c4e6069",
 		parameters: {
 			titleName: chapter.titleName,
 			chapterName: chapter.chapterName,
@@ -104,6 +106,7 @@ export default async function createEvaluation(
 			gradedAt: new Date(),
 			score: parsed.score,
 			lesson: parsed.lesson,
+			knowledgeGap: parsed.knowledgeGap,
 		})
 		.where("id", "=", evalId)
 		.execute();

@@ -55,7 +55,7 @@ const SuggestLO: React.FC<Props> = ({ data, titleSlug, onShowPaywall }) => {
 	if (data.sameChapter)
 		return (
 			<div className="mb-6 flex flex-col gap-4 items-start">
-				<div className="text-lg">The next thing to learn is</div>
+				<div className="text-lg">Next, we recommend working on</div>
 
 				<LOLink
 					titleSlug={titleSlug}

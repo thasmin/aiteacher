@@ -8,6 +8,7 @@ interface LLMResponse {
 		name: string;
 		score: number;
 		shouldNotStudy: boolean;
+		knowledgeGap: string;
 	}[];
 }
 
@@ -39,6 +40,7 @@ export default async function createChapterAssessment(
 		.orderBy("num")
 		.execute();
 	const result = await latitude.prompts.run("create-chapter-assessment", {
+		versionUuid: "a711484b-a5fb-452b-82f1-07d45c4e6069",
 		parameters: {
 			titleName: chapter.titleName,
 			chapterName: chapter.chapterName,
@@ -59,6 +61,7 @@ export default async function createChapterAssessment(
 			: null;
 	if (!parsed)
 		throw new Error("createChapterAssessment: No response from Latitude");
+
 	await db.transaction().execute(async (trx) => {
 		await trx
 			.deleteFrom("chapterAssessments")
@@ -66,9 +69,7 @@ export default async function createChapterAssessment(
 			.where("userId", "=", session.userId)
 			.execute();
 		await Promise.all(
-			// add evaluations with score for each learning objective where llm says the user should not study
 			parsed.learningObjectives
-				.filter((lo) => lo.shouldNotStudy)
 				.map((lo) => ({
 					...lo,
 					loId: learningObjectives.find((l) => l.name === lo.name)?.id,
@@ -82,8 +83,11 @@ export default async function createChapterAssessment(
 							loId: lo.loId ?? 0,
 							userId: session.userId,
 							// make sure assessment is more recent activity
-							gradedAt: new Date(Date.now() - 1000 * 60),
-							score: lo.score,
+							gradedAt: lo.shouldNotStudy
+								? new Date(Date.now() - 1000 * 60)
+								: null,
+							score: lo.shouldNotStudy ? lo.score : null,
+							knowledgeGap: lo.knowledgeGap,
 						})
 						.execute(),
 				),
