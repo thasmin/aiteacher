@@ -11,6 +11,7 @@ import {
 } from "../../../db/helpers";
 import { setupTestDatabase } from "../../../db/setup-test-db";
 import { testDb } from "../../../db/test-db";
+import { mockLatitudeSuccess } from "../../../mocks/latitude";
 
 // Mock the latitude API
 vi.mock("../../../../src/lib/openai/common", () => ({
@@ -31,11 +32,8 @@ describe("completeEvaluation", () => {
 	});
 
 	it("should complete evaluation and create new draft evaluation", async () => {
-		const { latitude } = await import("../../../../src/lib/openai/common");
-		const mockRun = vi.mocked(latitude.prompts.run);
-
 		// Mock AI response
-		mockRun.mockResolvedValue({
+		mockLatitudeSuccess({
 			response: {
 				streamType: "object",
 				object: {
@@ -132,9 +130,6 @@ describe("completeEvaluation", () => {
 	});
 
 	it("should throw error if not all questions are answered", async () => {
-		const { latitude } = await import("../../../../src/lib/openai/common");
-		const mockRun = vi.mocked(latitude.prompts.run);
-
 		const user = await createTestUser();
 		const title = await createTestTitle();
 		const chapter = await createTestChapter(title.id);
@@ -157,7 +152,7 @@ describe("completeEvaluation", () => {
 		const { latitude } = await import("../../../../src/lib/openai/common");
 		const mockRun = vi.mocked(latitude.prompts.run);
 
-		mockRun.mockResolvedValue({
+		mockLatitudeSuccess({
 			response: {
 				streamType: "object",
 				object: {
@@ -212,11 +207,8 @@ describe("completeEvaluation", () => {
 	});
 
 	it("should not modify database when AI call fails", async () => {
-		const { latitude } = await import("../../../../src/lib/openai/common");
-		const mockRun = vi.mocked(latitude.prompts.run);
-
 		// Mock AI failure
-		mockRun.mockResolvedValue({
+		mockLatitudeSuccess({
 			response: {
 				streamType: "text",
 				text: "Invalid response",
