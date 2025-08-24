@@ -168,74 +168,59 @@ export default async function generateQuestions(
 	// Phase 1 (here): Create draft evaluation with lesson/knowledge gap for immediate study
 	// Phase 2 (completeEvaluation): Update with final score + create new draft for future study
 
-	// Check if there's already a draft evaluation we can reuse
-	let evalId = await db
-		.selectFrom("evaluations as e")
-		.where("e.userId", "=", userId)
-		.where("e.loId", "=", loId)
-		.where("e.gradedAt", "is", null)
-		.select("id")
-		.executeTakeFirst()
-		.then((e) => e?.id);
-	if (evalId) {
-		await db.transaction().execute(async (trx) => {
+	const evalId = await db.transaction().execute(async (trx) => {
+		// Check if there's already a draft evaluation we can reuse
+		let evalId = await db
+			.selectFrom("evaluations as e")
+			.where("e.userId", "=", userId)
+			.where("e.loId", "=", loId)
+			.where("e.gradedAt", "is", null)
+			.select("id")
+			.orderBy("createdAt", "desc")
+			.executeTakeFirst()
+			.then((e) => e?.id);
+		if (evalId) {
 			await trx
 				.updateTable("evaluations")
 				.set({
 					lesson: lessonParsed.lesson,
 					knowledgeGap: lessonParsed.knowledgeGap,
-					// gradedAt remains null (draft state)
+					gradedAt: null,
 				})
+				.where("id", "=", evalId)
 				.execute();
-
-			Promise.all(
-				questionsParsed.multipleChoiceQuestions.map((question) =>
-					trx
-						.insertInto("questions")
-						.values({
-							evalId: evalId as number,
-							text: question.text,
-							type: "multiple_choice",
-							options: sql`(${JSON.stringify(question.options)})::jsonb`,
-							correctOption: question.correctOption,
-						})
-						.returning("id")
-						.executeTakeFirstOrThrow(),
-				),
-			);
-		});
-	} else {
-		// Create new draft evaluation with lesson and knowledge gap
-		evalId = await db.transaction().execute(async (trx) => {
-			const { id: evalId } = await trx
+		} else {
+			const evl = await trx
 				.insertInto("evaluations")
 				.values({
 					loId,
 					userId,
 					lesson: lessonParsed.lesson,
 					knowledgeGap: lessonParsed.knowledgeGap,
-					// gradedAt remains null (draft state)
+					gradedAt: null,
 				})
 				.returning("id")
 				.executeTakeFirstOrThrow();
-			await Promise.all(
-				questionsParsed.multipleChoiceQuestions.map((question) =>
-					trx
-						.insertInto("questions")
-						.values({
-							evalId,
-							text: question.text,
-							type: "multiple_choice",
-							options: sql`(${JSON.stringify(question.options)})::jsonb`,
-							correctOption: question.correctOption,
-						})
-						.returning("id")
-						.executeTakeFirstOrThrow(),
-				),
-			);
-			return evalId;
-		});
-	}
+			evalId = evl.id;
+		}
+
+		await Promise.all(
+			questionsParsed.multipleChoiceQuestions.map((question) =>
+				trx
+					.insertInto("questions")
+					.values({
+						evalId,
+						text: question.text,
+						type: "multiple_choice",
+						options: sql`(${JSON.stringify(question.options)})::jsonb`,
+						correctOption: question.correctOption,
+					})
+					.returning("id")
+					.executeTakeFirstOrThrow(),
+			),
+		);
+		return evalId;
+	});
 
 	return db
 		.selectFrom("questions")
