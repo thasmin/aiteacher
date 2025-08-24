@@ -1,9 +1,13 @@
 import { TRPCError } from "@trpc/server";
 import z from "zod";
+import { log } from "../../postgres/utils";
 import db from "../lib/db/db";
-import generateQuestions from "../lib/openai/getQuestion";
 import { type FeedbackUpdate, subscribeFeedbackUpdates } from "../lib/redis";
-import { getBoss } from "../workers/pgBoss";
+import {
+	findActiveLessonsJob,
+	getBoss,
+	queueLessonsJob,
+} from "../workers/pgBoss";
 import { authedProcedure } from "./common";
 import { createTRPCRouter } from "./init";
 
@@ -43,47 +47,7 @@ export const losRouter = createTRPCRouter({
 						message: "Learning Objective not found",
 					});
 
-				const jobs = await db
-					.selectFrom("pgboss.job as j")
-					.select(["id", "data", "state"])
-					.where("j.name", "=", "llm-queue")
-					.where("j.state", "in", ["active", "created", "retry"])
-					.execute();
-				const existingJob = jobs.find(
-					(j) =>
-						j.data && j.data.loId === lo.id && j.data.userId === session.userId,
-				);
-
-				if (existingJob?.state === "active") {
-					let attempts = 0;
-					const maxAttempts = 60;
-					while (attempts < maxAttempts) {
-						const jobStatus = await db
-							.selectFrom("pgboss.job as j")
-							.select(["state"])
-							.where("j.id", "=", existingJob.id)
-							.executeTakeFirst();
-						if (
-							!jobStatus ||
-							jobStatus.state === "completed" ||
-							jobStatus.state === "failed"
-						) {
-							break;
-						}
-						await new Promise((resolve) => setTimeout(resolve, 500));
-						attempts++;
-					}
-
-					if (attempts >= maxAttempts) {
-						const boss = await getBoss();
-						await boss.cancel("llm-queue", existingJob.id);
-					}
-				} else if (existingJob) {
-					const boss = await getBoss();
-					await boss.cancel("llm-queue", existingJob.id);
-				}
-
-				let evaluation = await db
+				const evaluation = await db
 					.selectFrom("evaluations as e")
 					.select(["e.id", "e.lesson"])
 					.where("e.userId", "=", session.userId)
@@ -91,17 +55,6 @@ export const losRouter = createTRPCRouter({
 					.orderBy("e.createdAt", "desc")
 					.limit(1)
 					.executeTakeFirst();
-				if (!evaluation) {
-					await generateQuestions(lo.id, session.userId);
-					evaluation = await db
-						.selectFrom("evaluations as e")
-						.select(["e.id", "e.lesson"])
-						.where("e.userId", "=", session.userId)
-						.where("e.loId", "=", lo.id)
-						.orderBy("e.createdAt", "desc")
-						.limit(1)
-						.executeTakeFirst();
-				}
 				if (!evaluation)
 					throw new TRPCError({
 						code: "NOT_FOUND",
@@ -137,7 +90,13 @@ export const losRouter = createTRPCRouter({
 						})),
 					};
 
-				const questions = await generateQuestions(lo.id, session.userId);
+				// make sure there is a job
+				if (!findActiveLessonsJob(lo.id, session.userId)) {
+					log(
+						`queueing lesson generation for loId ${lo.id} user ${session.userId} because they were requested and missing and there was no job`,
+					);
+					await queueLessonsJob(lo.id, session.userId);
+				}
 				const lesson = await db
 					.selectFrom("evaluations as e")
 					.select(["lesson"])
@@ -147,7 +106,7 @@ export const losRouter = createTRPCRouter({
 					.limit(1)
 					.executeTakeFirstOrThrow()
 					.then((r) => r.lesson);
-				return { lo: { ...lo, lesson }, questions };
+				return { lo: { ...lo, lesson }, questions: [] };
 			},
 		),
 
@@ -268,6 +227,13 @@ export const losRouter = createTRPCRouter({
 
 			const { evalId, loId } = evalIds[0];
 
+			// mark this evaluation as graded
+			await db
+				.updateTable("evaluations")
+				.set({ gradedAt: new Date() })
+				.where("id", "=", evalId)
+				.execute();
+
 			// Create answer records immediately
 			const answerIds = await Promise.all(
 				answers.map(async (answer) => {
@@ -379,7 +345,6 @@ export const losRouter = createTRPCRouter({
 						"lo.description",
 						"e.id as evalId",
 						"e.lesson",
-						"e.gradedAt",
 					])
 					.where("lo.slug", "=", loSlug)
 					.where("c.slug", "=", chapterSlug)

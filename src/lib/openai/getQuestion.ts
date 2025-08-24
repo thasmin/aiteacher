@@ -178,7 +178,16 @@ export default async function generateQuestions(
 		.executeTakeFirst()
 		.then((e) => e?.id);
 	if (evalId) {
-		await db.transaction().execute(async (trx) =>
+		await db.transaction().execute(async (trx) => {
+			await trx
+				.updateTable("evaluations")
+				.set({
+					lesson: lessonParsed.lesson,
+					knowledgeGap: lessonParsed.knowledgeGap,
+					// gradedAt remains null (draft state)
+				})
+				.execute();
+
 			Promise.all(
 				questionsParsed.multipleChoiceQuestions.map((question) =>
 					trx
@@ -193,8 +202,8 @@ export default async function generateQuestions(
 						.returning("id")
 						.executeTakeFirstOrThrow(),
 				),
-			),
-		);
+			);
+		});
 	} else {
 		// Create new draft evaluation with lesson and knowledge gap
 		evalId = await db.transaction().execute(async (trx) => {
