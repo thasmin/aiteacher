@@ -18,6 +18,7 @@ import { ToastProvider } from "../components/ToastContext";
 import { auth } from "../lib/auth";
 import { authClient } from "../lib/authClient";
 import appCss from "../lib/global.css?url";
+import { facebookPixel, googleTag } from "../lib/tracking";
 import type { TRPCRouter } from "../trpc/router";
 
 export const toUser = (
@@ -59,6 +60,10 @@ export const Route = createRootRouteWithContext<{
 			{ title: "Knowledge Gap Guide" },
 		],
 		links: [{ rel: "stylesheet", href: appCss }],
+		scripts: [
+			{ children: facebookPixel },
+			{ children: googleTag }
+		],
 	}),
 	beforeLoad: async ({ context: { queryClient, trpc } }) => {
 		const session = await getSession();
