@@ -62,6 +62,7 @@ export const Route = createRootRouteWithContext<{
 		links: [{ rel: "stylesheet", href: appCss }],
 		scripts: [
 			{ children: facebookPixel },
+			{ async: true, src: "https://www.googletagmanager.com/gtag/js?id=AW-1044703253"},
 			{ children: googleTag }
 		],
 	}),
