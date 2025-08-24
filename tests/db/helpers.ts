@@ -146,6 +146,7 @@ export async function createTestEvaluation(
 	loId: number,
 	overrides: Partial<{
 		lesson: string;
+		knowledgeGap: string;
 		score: number | null;
 		gradedAt: Date;
 	}> = {},
@@ -153,7 +154,8 @@ export async function createTestEvaluation(
 	const defaultEval = {
 		userId,
 		loId,
-		lesson: "Test lesson content",
+		lesson: overrides.lesson ?? "Test lesson content",
+		knowledgeGap: overrides.knowledgeGap ?? "Test knowledge gap content",
 		score: 85,
 		gradedAt: new Date(),
 		...overrides,
@@ -281,6 +283,32 @@ export async function createTestSession(
 		user_id: string;
 		title_id: number | null;
 	};
+}
+
+export async function createTestChapterAssessment(
+	chapterId: number,
+	userId: string,
+	overrides: Partial<{
+		answer: string;
+		score: number;
+	}> = {},
+) {
+	const uniqueId = getUniqueId();
+	const defaultAssessment = {
+		chapterId,
+		userId,
+		answer: overrides.answer ?? `Test chapter assessment answer ${uniqueId}`,
+		score: overrides.score ?? 75,
+		createdAt: new Date(),
+	};
+
+	const result = await testDb
+		.insertInto("chapterAssessments")
+		.values(defaultAssessment)
+		.returningAll()
+		.executeTakeFirstOrThrow();
+
+	return result;
 }
 
 export async function createTestAnswer(

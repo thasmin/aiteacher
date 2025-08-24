@@ -10,13 +10,10 @@ interface MockLatitudeResponse {
 }
 
 // TODO: put this code in the same place as where this is mocked in tests/setup.ts
-// biome-ignore lint/suspicious/noExplicitAny: type is detailed and unnecessary
 const globalLatitudeMock = vi.mocked<any>(latitude.prompts.run);
 
 export function mockLatitudeSuccess(response: MockLatitudeResponse) {
-	globalLatitudeMock.mockImplementation(() => {
-		return Promise.resolve(response);
-	});
+	globalLatitudeMock.mockResolvedValueOnce(Promise.resolve(response));
 }
 
 export function mockLatitudeError(error: Error) {

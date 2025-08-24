@@ -76,6 +76,7 @@ export interface Evaluations {
 	createdAt: GeneratedAlways<Date>;
 	gradedAt: Timestamp | null;
 	id: GeneratedAlways<number>;
+	knowledgeGap: string | null;
 	lesson: string | null;
 	loId: number;
 	score: number | null;

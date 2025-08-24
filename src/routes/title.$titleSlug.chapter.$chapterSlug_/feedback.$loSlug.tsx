@@ -125,20 +125,9 @@ function RouteComponent() {
 							<div className="text-2xl font-semibold mt-6">You answered</div>
 							<div className="mt-2 mb-1 text-xl">{q.answerText}</div>
 							<div>
-								{q.type === "multiple_choice" && q.score === 100 && (
-									<div className="flex gap-2.5 items-center">
-										<svg
-											className="w-8 h-8 fill-none stroke-sage shrink-0"
-											viewBox="0 0 32 32"
-										>
-											<title>check</title>
-											<path
-												d="M5.62207 15.5636L12.7637 22.9809L26.4977 8.7168"
-												strokeWidth="2.66"
-												strokeLinecap="round"
-												strokeLinejoin="round"
-											/>
-										</svg>
+								{q.type === "multiple_choice" && q.isCorrect && (
+									<div>
+										<div className="text-2xl font-semibold mt-6">Correct!</div>
 										<div className="text-xl text-[#828282]">
 											{!q.isComplete && (
 												<div className="w-8 h-8 border-2 border-gray-300 border-t-blue-600 rounded-full animate-spin" />
@@ -147,26 +136,25 @@ function RouteComponent() {
 										</div>
 									</div>
 								)}
-								{q.type === "multiple_choice" && q.score === 0 && (
+								{q.type === "multiple_choice" && !q.isCorrect && (
 									<div className="flex gap-2 items-center">
-										<svg className="w-8 h-8 shrink-0" viewBox="0 0 200 200">
-											<title>x</title>
-											<path
-												className="fill-coral"
-												d="M114,100l49-49a9.9,9.9,0,0,0-14-14L100,86,51,37A9.9,9.9,0,0,0,37,51l49,49L37,149a9.9,9.9,0,0,0,14,14l49-49,49,49a9.9,9.9,0,0,0,14-14Z"
-											/>
-										</svg>
 										<div>
+											<div className="text-2xl font-semibold mt-6">
+												The correct answer is
+											</div>
 											{q.options !== null && q.correctOption !== null ? (
-												<div className="text-xl text-[#828282]">
-													The correct answer is {q.options[q.correctOption]}
+												<div className="text-xl">
+													{q.options[q.correctOption]}
 												</div>
 											) : null}
-											<div className="text-xl text-[#828282]">
+											<div>
+												<div className="text-2xl font-semibold mt-6">
+													Because
+												</div>
 												{!q.isComplete && (
 													<div className="w-8 h-8 border-2 border-gray-300 border-t-blue-600 rounded-full animate-spin" />
 												)}
-												{q.feedback}
+												<div className="text-xl">{q.feedback}</div>
 											</div>
 										</div>
 									</div>
