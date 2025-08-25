@@ -78,7 +78,6 @@ export default async function generateQuestions(
 			...questions.map((q) => {
 				if (q.type === "multiple_choice")
 					return `Question: ${q.text}\nAnswer: ${q.answerText}\nOptions: ${q.options?.join(", ")}\nCorrect answer: ${q.options?.[q.correctOption ?? 0]}`;
-
 				return `Question: ${q.text}\nAnswer: ${q.answerText}`;
 			}),
 		].join("\n");

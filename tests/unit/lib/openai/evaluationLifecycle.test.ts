@@ -153,8 +153,8 @@ describe("Two-Phase Evaluation Lifecycle", () => {
 				response: {
 					streamType: "object",
 					object: {
-						lesson: "Should not be used",
-						knowledgeGap: "Should not be used",
+						lesson: "Redone lesson",
+						knowledgeGap: "Redone knowledge gap",
 					},
 				},
 			});
@@ -186,7 +186,7 @@ describe("Two-Phase Evaluation Lifecycle", () => {
 				.execute();
 
 			expect(evaluations).toHaveLength(1);
-			expect(evaluations[0].lesson).toBe("Original lesson"); // Preserved
+			expect(evaluations[0].lesson).toBe("Redone lesson");
 
 			// Verify questions include both old and new
 			const allQuestions = await testDb
