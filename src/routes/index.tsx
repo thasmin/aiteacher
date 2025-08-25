@@ -31,7 +31,7 @@ function Home() {
 
 					<div className="flex justify-center gap-4 md:gap-6 flex-wrap mb-8">
 						<Link
-							to="/titles"
+							to="/certifications"
 							className="group relative px-8 md:px-10 py-3 md:py-4 text-white rounded-full font-semibold text-lg md:text-xl flex items-center gap-3 bg-sky-dark hover:bg-sky transition-all duration-300 hover:scale-105 shadow-lg"
 						>
 							<span className="relative z-10">Start Learning</span>
@@ -304,7 +304,7 @@ function Home() {
 								today.
 							</p>
 							<Link
-								to="/titles"
+								to="/certifications"
 								className="group relative px-8 md:px-10 py-3 md:py-4 text-white rounded-full font-semibold text-lg md:text-xl flex items-center gap-3 bg-green-600 hover:bg-green-500 transition-all duration-300 hover:scale-105 shadow-lg mx-auto"
 							>
 								<span className="relative z-10">Begin Your Journey</span>
@@ -418,7 +418,7 @@ function Home() {
 							what you need to learn and pass your exam with confidence.
 						</p>
 						<Link
-							to="/titles"
+							to="/certifications"
 							className="group relative px-8 md:px-10 py-3 md:py-4 text-white rounded-full font-semibold text-lg md:text-xl flex items-center gap-3 bg-purple-600 hover:bg-purple-500 transition-all duration-300 hover:scale-105 shadow-lg mx-auto w-fit"
 						>
 							<span className="relative z-10">Start Studying Now</span>
@@ -557,7 +557,7 @@ function Home() {
 							Start your AWS certification journey today
 						</p>
 						<Link
-							to="/titles"
+							to="/certifications"
 							className="group relative px-8 md:px-10 py-3 md:py-4 text-white rounded-full font-semibold text-lg md:text-xl flex items-center gap-3 bg-orange-600 hover:bg-orange-500 transition-all duration-300 hover:scale-105 shadow-lg mx-auto w-fit"
 						>
 							<span className="relative z-10">Launch My Certification</span>

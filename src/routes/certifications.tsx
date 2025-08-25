@@ -5,12 +5,12 @@ import Layout from "../components/Layout";
 import { stripedBorderStyle } from "../lib/clientUtils";
 import { useTRPC } from "../trpc/react";
 
-export const Route = createFileRoute("/titles")({
+export const Route = createFileRoute("/certifications")({
 	component: RouteComponent,
 	loader: async ({ context: { queryClient, session, trpc } }) => {
 		await queryClient.ensureQueryData(
 			trpc.titles.listWithChapters.queryOptions(),
-		);
+		)
 		return { session };
 	},
 });
@@ -28,7 +28,7 @@ function RouteComponent() {
 				{titlesQuery.data?.map((title) => (
 					<Link
 						key={title.id}
-						to="/title/$slug"
+						to="/certification/$slug"
 						params={{ slug: title.slug }}
 						viewTransition
 						preload="intent"
@@ -53,5 +53,5 @@ function RouteComponent() {
 				))}
 			</div>
 		</Layout>
-	);
+	)
 }

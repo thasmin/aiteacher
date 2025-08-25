@@ -8,7 +8,7 @@ import Layout from "../../components/Layout";
 import { useTRPC } from "../../trpc/react";
 
 export const Route = createFileRoute(
-	"/title/$titleSlug/chapter/$chapterSlug_/flashcards",
+	"/certification/$titleSlug/chapter/$chapterSlug_/flashcards",
 )({
 	component: RouteComponent,
 	loader: async ({
@@ -18,7 +18,7 @@ export const Route = createFileRoute(
 		if (!session) throw redirect({ href: "/login" });
 		await queryClient.ensureQueryData(
 			trpc.chapters.flashcards.queryOptions({ titleSlug, chapterSlug }),
-		);
+		)
 		return { session };
 	},
 });
@@ -29,7 +29,7 @@ function RouteComponent() {
 
 	const flashcardsQuery = useQuery(
 		trpc.chapters.flashcards.queryOptions({ titleSlug, chapterSlug }),
-	);
+	)
 
 	const [currentCardIndex, setCurrentCardIndex] = useState(0);
 	const [isFlipped, setIsFlipped] = useState(false);
@@ -40,16 +40,16 @@ function RouteComponent() {
 	const handlePrevCard = () => {
 		if (isFlipped) setIsFlipped(false);
 		setCurrentCardIndex((prev) => Math.max(0, prev - 1));
-	};
+	}
 
 	const handleNextCard = () => {
 		if (isFlipped) setIsFlipped(false);
 		setCurrentCardIndex((prev) => Math.min(totalCards - 1, prev + 1));
-	};
+	}
 
 	const toggleFlip = () => {
 		setIsFlipped(!isFlipped);
-	};
+	}
 
 	return (
 		<Layout title={flashcardsQuery.data?.chapterName}>
@@ -78,7 +78,7 @@ function RouteComponent() {
 										onClick={toggleFlip}
 										onKeyDown={(e) => {
 											if (e.key === "Enter" || e.key === " ") {
-												toggleFlip();
+												toggleFlip()
 											}
 										}}
 									>
@@ -186,5 +186,5 @@ function RouteComponent() {
 				)}
 			</div>
 		</Layout>
-	);
+	)
 }

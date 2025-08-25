@@ -330,7 +330,7 @@ function RouteComponent() {
 										onClick={() =>
 											authClient.signIn
 												.anonymous()
-												.then(() => router.navigate({ to: "/titles" }))
+												.then(() => router.navigate({ to: "/certifications" }))
 										}
 									>
 										<GuestIcon />

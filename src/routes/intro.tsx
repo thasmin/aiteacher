@@ -46,7 +46,7 @@ function IntroPage() {
 
 					<div className="mb-8">
 						<Link
-							to="/titles"
+							to="/certifications"
 							className="group relative px-8 md:px-10 py-3 md:py-4 text-white rounded-full font-semibold text-lg md:text-xl flex items-center gap-3 bg-emerald-600 hover:bg-emerald-500 transition-all duration-300 hover:scale-105 shadow-lg mx-auto w-fit"
 						>
 							<span className="relative z-10">🚀 Begin My Career Change</span>
@@ -271,7 +271,7 @@ function IntroPage() {
 
 						<div className="text-center">
 							<Link
-								to="/titles"
+								to="/certifications"
 								className="group relative px-8 md:px-10 py-3 md:py-4 text-white rounded-full font-semibold text-lg md:text-xl flex items-center gap-3 bg-emerald-600 hover:bg-emerald-500 transition-all duration-300 hover:scale-105 shadow-lg mx-auto w-fit"
 							>
 								<span className="relative z-10">Start My Journey</span>
@@ -599,7 +599,7 @@ function IntroPage() {
 
 								<div className="mb-8">
 									<Link
-										to="/titles"
+										to="/certifications"
 										className="group relative px-8 md:px-10 py-3 md:py-4 text-white rounded-full font-semibold text-lg md:text-xl flex items-center gap-3 bg-emerald-600 hover:bg-emerald-500 transition-all duration-300 hover:scale-105 shadow-lg mx-auto w-fit"
 									>
 										<span className="relative z-10">

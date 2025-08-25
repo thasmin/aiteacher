@@ -116,10 +116,10 @@ function ThankYou() {
 								</Link>
 
 								<Link
-									to="/titles"
+									to="/certifications"
 									className="px-8 md:px-10 py-3 md:py-4 border-2 border-sky-dark text-sky-dark rounded-full font-semibold text-lg md:text-xl hover:bg-sky-dark hover:text-white transition-all duration-300 transform hover:scale-105 shadow-md hover:shadow-lg"
 								>
-									Browse All Titles
+									Browse All Certifications
 								</Link>
 							</div>
 						</div>

@@ -52,7 +52,7 @@ const AccountMenuItem = ({ className }: { className?: string }) => (
 interface Props {
 	title?: React.ReactNode;
 	icons?: "todo" | "titles" | "account" | "search";
-	backTo?: string;
+	backTo?: "/certifications";
 	children: React.ReactNode;
 }
 const Layout = ({ title, icons = "todo", backTo, children }: Props) => {
@@ -119,7 +119,7 @@ const Layout = ({ title, icons = "todo", backTo, children }: Props) => {
 											</Link>
 										</DropdownMenu.Item>
 										<DropdownMenu.Item className="group focus:bg-[#F1F1F1] hover:bg-[#F1F1F1] rounded-lg">
-											<Link to="/titles" viewTransition>
+											<Link to="/certifications" viewTransition>
 												<CertificationsMenuItem className="text-[#8C9296] group-focus:text-black group-hover:text-black" />
 											</Link>
 										</DropdownMenu.Item>

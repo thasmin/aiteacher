@@ -12,7 +12,7 @@ import type { StreamedAnswer } from "../../trpc/los";
 import { useTRPC } from "../../trpc/react";
 
 export const Route = createFileRoute(
-	"/title/$titleSlug/chapter/$chapterSlug_/feedback/$loSlug",
+	"/certification/$titleSlug/chapter/$chapterSlug_/feedback/$loSlug",
 )({
 	component: RouteComponent,
 	params: z.object({
@@ -36,7 +36,7 @@ export const Route = createFileRoute(
 				chapterSlug,
 				loSlug,
 			}),
-		]);
+		])
 		return { session, titleSlug, chapterSlug };
 	},
 });
@@ -47,10 +47,10 @@ function RouteComponent() {
 
 	const titleQuery = useQuery(
 		trpc.chapters.bySlug.queryOptions({ titleSlug, chapterSlug }),
-	);
+	)
 	const feedbackQuery = useQuery(
 		trpc.los.getFeedbackStatus.queryOptions({ titleSlug, chapterSlug, loSlug }),
-	);
+	)
 
 	const [answers, setAnswers] = useState<StreamedAnswer[]>([]);
 	useSubscription({
@@ -64,21 +64,21 @@ function RouteComponent() {
 						return [
 							...prev.filter((p) => p.questionId !== data.questionId),
 							{ ...existing, ...data },
-						];
-					});
+						]
+					})
 				},
 				onError: (error) => Bugsnag.notify(error.message),
 			},
 		),
 		enabled: !!feedbackQuery.data?.evalId,
-	});
+	})
 
 	if (!feedbackQuery.data)
 		return (
 			<Layout>
 				<LoadingModal show={true} />
 			</Layout>
-		);
+		)
 
 	const { lo } = feedbackQuery.data;
 	const questions = feedbackQuery.data.questions.map((q) => ({
@@ -173,7 +173,7 @@ function RouteComponent() {
 			<div className="flex justify-center mt-5">
 				<Link
 					className="flex gap-1 px-2 py-1 bg-black rounded-full text-white"
-					to="/title/$slug/progress"
+					to="/certification/$slug/progress"
 					params={{ slug: titleSlug }}
 				>
 					Next Up
@@ -181,5 +181,5 @@ function RouteComponent() {
 				</Link>
 			</div>
 		</Layout>
-	);
+	)
 }

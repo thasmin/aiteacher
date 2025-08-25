@@ -38,7 +38,7 @@ const AssessmentLayout: React.FC<Props> = ({ chapter }) => {
 					trpc.titles.progress.queryOptions({ slug: chapter.titleSlug }),
 				);
 				navigate({
-					to: "/title/$slug/progress",
+					to: "/certification/$slug/progress",
 					params: { slug: chapter.titleSlug },
 				});
 			},

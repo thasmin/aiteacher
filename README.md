@@ -210,7 +210,7 @@ The application features a sophisticated real-time streaming feedback system tha
   - Manages partial JSON parsing for streaming short answer feedback
 
 #### Frontend Integration
-- **[`feedback.$loSlug.tsx`](src/routes/title.$titleSlug.chapter.$chapterSlug_/feedback.$loSlug.tsx)**: Real-time feedback display
+- **[`feedback.$loSlug.tsx`](src/routes/certification.$titleSlug.chapter.$chapterSlug_/feedback.$loSlug.tsx)**: Real-time feedback display
   - Uses tRPC subscriptions for real-time updates via Redis pub/sub
   - Shows loading indicators for questions being processed
   - Displays streaming feedback as it becomes available instantly
@@ -359,7 +359,7 @@ For each learning objective in a chapter:
    - Generates [`questions`](postgres/01_schema.sql:109) (multiple choice or short answer)
    - **Reuses Existing Drafts**: If an ungraded evaluation exists, reuses it and adds new questions
 
-2. **User Interaction**: Via [`lesson.$loSlug.tsx`](src/routes/title.$titleSlug.chapter.$chapterSlug_/lesson.$loSlug.tsx:58)
+2. **User Interaction**: Via [`lesson.$loSlug.tsx`](src/routes/certification.$titleSlug.chapter.$chapterSlug_/lesson.$loSlug.tsx:58)
    - User views lesson content and answers questions
    - Answers stored in session storage for persistence
 

@@ -40,7 +40,7 @@ const SuggestAssignment = ({ data, titleSlug }: Props) => {
 
 			<Link
 				className="px-5 py-3 bg-black text-white rounded-full inline-flex items-center gap-2"
-				to="/title/$titleSlug/chapter/$chapterSlug"
+				to="/certification/$titleSlug/chapter/$chapterSlug"
 				params={{ titleSlug, chapterSlug: data.chapterSlug }}
 			>
 				Start Chapter

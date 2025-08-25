@@ -10,7 +10,7 @@ import TitlePopupContent from "../components/TitlePopupContent";
 import { scoreBG, stripedBorderStyle } from "../lib/clientUtils";
 import { useTRPC } from "../trpc/react";
 
-export const Route = createFileRoute("/title/$slug")({
+export const Route = createFileRoute("/certification/$slug")({
 	component: RouteComponent,
 	validateSearch: z.object({
 		chapter: z.string().optional(),
@@ -24,7 +24,7 @@ export const Route = createFileRoute("/title/$slug")({
 			queryClient.ensureQueryData(
 				trpc.titles.assessments.queryOptions({ slug: params.slug }),
 			),
-		]);
+		])
 		return { session };
 	},
 });
@@ -38,7 +38,7 @@ function RouteComponent() {
 	const titleQuery = useQuery(trpc.titles.bySlug.queryOptions({ slug }));
 	const assessmentsQuery = useQuery(
 		trpc.titles.assessments.queryOptions({ slug }),
-	);
+	)
 
 	const [showPaywall, setShowPaywall] = useState(false);
 
@@ -56,21 +56,21 @@ function RouteComponent() {
 		if (!startChapterSlug || selectedChapterSlug !== "") return;
 		handleSelectChapter(startChapterSlug);
 		navigate({
-			to: "/title/$slug",
+			to: "/certification/$slug",
 			params: { slug },
 			search: {},
 			replace: true,
-		});
+		})
 	}, [
 		slug,
 		navigate,
 		startChapterSlug,
 		handleSelectChapter,
 		selectedChapterSlug,
-	]);
+	])
 
 	return (
-		<Layout title={titleQuery.data?.name} icons="titles" backTo="/titles">
+		<Layout title={titleQuery.data?.name} icons="titles" backTo="/certifications">
 			<div className="flex flex-wrap gap-5 md:gap-7 isolate justify-center md:justify-start">
 				<div
 					className="grid rounded-[2rem] p-2.5 shadow-lg w-[180px] md:w-[210px] h-[240px] md:h-[300px] isolate"
@@ -93,7 +93,7 @@ function RouteComponent() {
 						onOpenChange={(open) => {
 							if (!open) {
 								setSelectedChapterSlug("");
-								setChapterRect(null);
+								setChapterRect(null)
 							}
 						}}
 					>
@@ -191,5 +191,5 @@ function RouteComponent() {
 				title={titleQuery.data}
 			/>
 		</Layout>
-	);
+	)
 }

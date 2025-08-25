@@ -20,7 +20,7 @@ const LOLink: React.FC<React.PropsWithChildren<Props>> = ({
 	if (hasAccess)
 		return (
 			<Link
-				to="/title/$titleSlug/chapter/$chapterSlug/lesson/$loSlug"
+				to="/certification/$titleSlug/chapter/$chapterSlug/lesson/$loSlug"
 				params={{ titleSlug, chapterSlug, loSlug }}
 				className={className}
 			>

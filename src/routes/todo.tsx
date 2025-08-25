@@ -29,12 +29,12 @@ export const Route = createFileRoute("/todo")({
 			trpc.session.getProgress.queryOptions(),
 		);
 		if (progress.status === "no-session") throw redirect({ to: "/login" });
-		if (progress.status === "no-title") throw redirect({ to: "/titles" });
+		if (progress.status === "no-title") throw redirect({ to: "/certifications" });
 		if (progress.status === "no-chapters") {
 			notifyBugsnag(
 				`latest title has no chapters for user id + ${session.userId}`,
 			);
-			throw redirect({ to: "/titles" });
+			throw redirect({ to: "/certifications" });
 		}
 
 		await Promise.all([
@@ -156,7 +156,7 @@ const TodoChapter: React.FC<TodoChapterProps> = ({
 				</div>
 				{status === "completed" && (
 					<Link
-						to="/title/$titleSlug/chapter/$chapterSlug/flashcards"
+						to="/certification/$titleSlug/chapter/$chapterSlug/flashcards"
 						params={{
 							titleSlug,
 							chapterSlug: chapter.slug,
@@ -169,7 +169,7 @@ const TodoChapter: React.FC<TodoChapterProps> = ({
 				{status === "next-up" && chapter.hasAssessment && (
 					<Link
 						className="mx-3 bg-sky-dark text-white rounded-3xl font-bold p-2.5"
-						to="/title/$titleSlug/chapter/$chapterSlug/lesson/$loSlug"
+						to="/certification/$titleSlug/chapter/$chapterSlug/lesson/$loSlug"
 						params={{
 							titleSlug,
 							chapterSlug: chapter.slug,
@@ -184,7 +184,7 @@ const TodoChapter: React.FC<TodoChapterProps> = ({
 				{status === "next-up" && !chapter.hasAssessment && (
 					<Link
 						className="mx-3 bg-sky-dark text-white rounded-3xl font-bold p-2.5"
-						to="/title/$titleSlug/chapter/$chapterSlug"
+						to="/certification/$titleSlug/chapter/$chapterSlug"
 						params={{
 							titleSlug,
 							chapterSlug: chapter.slug,
@@ -196,7 +196,7 @@ const TodoChapter: React.FC<TodoChapterProps> = ({
 				{status === "in-progress" && (
 					<Link
 						className="mx-2 bg-golden rounded-full p-2 text-sm font-semibold"
-						to="/title/$titleSlug/chapter/$chapterSlug/lesson/$loSlug"
+						to="/certification/$titleSlug/chapter/$chapterSlug/lesson/$loSlug"
 						params={{
 							titleSlug,
 							chapterSlug: chapter.slug,
@@ -211,7 +211,7 @@ const TodoChapter: React.FC<TodoChapterProps> = ({
 				{status === "not-started" && (
 					<Link
 						className="mx-2 border-gray-dark border-2 text-gray-dark bg-white rounded-full p-2 text-sm font-semibold"
-						to="/title/$titleSlug/chapter/$chapterSlug"
+						to="/certification/$titleSlug/chapter/$chapterSlug"
 						params={{
 							titleSlug,
 							chapterSlug: chapter.slug,
@@ -243,7 +243,7 @@ const TodoChapter: React.FC<TodoChapterProps> = ({
 										className={clsx(
 											"text-xs p-2 rounded-full text-sky-dark bg-white border-sky-dark border-2 font-semibold",
 										)}
-										to="/title/$titleSlug/chapter/$chapterSlug/lesson/$loSlug"
+										to="/certification/$titleSlug/chapter/$chapterSlug/lesson/$loSlug"
 										params={{
 											titleSlug,
 											chapterSlug: chapter.slug,

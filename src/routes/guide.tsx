@@ -46,7 +46,7 @@ function GuideComponent() {
 
 					<div className="mb-8">
 						<Link
-							to="/titles"
+							to="/certifications"
 							className="group relative px-8 md:px-10 py-3 md:py-4 text-white rounded-full font-semibold text-lg md:text-xl flex items-center gap-3 bg-sky-dark hover:bg-sky transition-all duration-300 hover:scale-105 shadow-lg mx-auto w-fit"
 						>
 							<span className="relative z-10">🚀 Experience AI Learning</span>
@@ -510,7 +510,7 @@ function GuideComponent() {
 
 								<div className="mb-8">
 									<Link
-										to="/titles"
+										to="/certifications"
 										className="group relative px-8 md:px-10 py-3 md:py-4 text-white rounded-full font-semibold text-lg md:text-xl flex items-center gap-3 bg-sky-dark hover:bg-sky transition-all duration-300 hover:scale-105 shadow-lg mx-auto w-fit"
 									>
 										<span className="relative z-10">🚀 Unlock My AI Tutor</span>

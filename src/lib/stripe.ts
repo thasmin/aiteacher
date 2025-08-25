@@ -198,8 +198,8 @@ export const getTitleCheckoutUrl = async (userId: string, titleId: number) => {
 			titleId: titleId.toString(),
 			userId: userId.toString(),
 		},
-		success_url: `${process.env.WEBSITE_URL}/thank-you?redirect=/title/${titlePriceInfo.slug}`,
-		cancel_url: `${process.env.WEBSITE_URL}/title/${titlePriceInfo.slug}?purchase=cancel`,
+		success_url: `${process.env.WEBSITE_URL}/thank-you?redirect=/certification/${titlePriceInfo.slug}`,
+		cancel_url: `${process.env.WEBSITE_URL}/certification/${titlePriceInfo.slug}?purchase=cancel`,
 	});
 
 	await saveTitlePurchase({
@@ -411,11 +411,11 @@ export const getSubscriptionCheckoutUrl = async (
 	}
 
 	const successUrl = returnToTitleSlug
-		? `${process.env.WEBSITE_URL}/thank-you?redirect=/title/${returnToTitleSlug}`
-		: `${process.env.WEBSITE_URL}/thank-you?redirect=/titles`;
+		? `${process.env.WEBSITE_URL}/thank-you?redirect=/certification/${returnToTitleSlug}`
+		: `${process.env.WEBSITE_URL}/thank-you?redirect=/certifications`;
 	const cancelUrl = returnToTitleSlug
-		? `${process.env.WEBSITE_URL}/title/${returnToTitleSlug}?purchase=cancel`
-		: `${process.env.WEBSITE_URL}/titles?purchase=cancel`;
+		? `${process.env.WEBSITE_URL}/certification/${returnToTitleSlug}?purchase=cancel`
+		: `${process.env.WEBSITE_URL}/certifications?purchase=cancel`;
 	try {
 		const session = await stripe.checkout.sessions.create({
 			customer: customerId,

@@ -12,7 +12,7 @@ import SuggestLO from "../components/progress/SuggestLO";
 import { properCase } from "../lib/clientUtils";
 import { useTRPC } from "../trpc/react";
 
-export const Route = createFileRoute("/title/$slug_/progress")({
+export const Route = createFileRoute("/certification/$slug_/progress")({
 	component: RouteComponent,
 	loader: async ({
 		context: { queryClient, session, trpc },
@@ -23,7 +23,7 @@ export const Route = createFileRoute("/title/$slug_/progress")({
 			throw redirect({ to: "/login", search: { back: location.pathname } });
 		await queryClient.ensureQueryData(
 			trpc.titles.progress.queryOptions({ slug }),
-		);
+		)
 	},
 });
 
@@ -39,7 +39,7 @@ function RouteComponent() {
 			<Layout>
 				<LoadingModal show={true} />
 			</Layout>
-		);
+		)
 
 	const data = query.data;
 	if (!data) {
@@ -47,10 +47,10 @@ function RouteComponent() {
 			<Layout>
 				<div>Something went wrong</div>
 			</Layout>
-		);
+		)
 	}
 	if (data.status === "no-chapter")
-		return <Navigate to="/title/$slug" params={{ slug }} />;
+		return <Navigate to="/certification/$slug" params={{ slug }} />;
 
 	return (
 		<Layout title={data.common ? `${data.common.titleName} Progress` : ""}>
@@ -110,5 +110,5 @@ function RouteComponent() {
 				</div>
 			</div>
 		</Layout>
-	);
+	)
 }

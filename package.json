@@ -74,7 +74,6 @@
     "knip": "^5.63.0",
     "tailwindcss": "^4.1.12",
     "typescript": "^5.9.2",
-    "vite-tsconfig-paths": "^5.1.4",
     "vitest": "^3.2.4"
   },
   "trustedDependencies": [

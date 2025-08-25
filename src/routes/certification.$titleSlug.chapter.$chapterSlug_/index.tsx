@@ -12,7 +12,7 @@ import LoadingModal from "../../components/LoadingModal";
 import { useTRPC } from "../../trpc/react";
 
 export const Route = createFileRoute(
-	"/title/$titleSlug/chapter/$chapterSlug_/",
+	"/certification/$titleSlug/chapter/$chapterSlug_/",
 )({
 	params: z.object({
 		titleSlug: z.string(),
@@ -32,7 +32,7 @@ export const Route = createFileRoute(
 			queryClient.ensureQueryData(
 				trpc.chapters.los.queryOptions({ titleSlug, chapterSlug }),
 			),
-		]);
+		])
 	},
 	component: RouteComponent,
 });
@@ -42,10 +42,10 @@ function RouteComponent() {
 	const { titleSlug, chapterSlug } = Route.useParams();
 	const chapterQuery = useQuery(
 		trpc.chapters.bySlug.queryOptions({ titleSlug, chapterSlug }),
-	);
+	)
 	const losQuery = useQuery(
 		trpc.chapters.los.queryOptions({ titleSlug, chapterSlug }),
-	);
+	)
 
 	const chapter = chapterQuery.data;
 	const { status, los } = losQuery.data ?? { status: "no-session", los: [] };
@@ -55,7 +55,7 @@ function RouteComponent() {
 			<Layout>
 				<LoadingModal show={true} />
 			</Layout>
-		);
+		)
 
 	const pageTitle = `Chapter ${chapter.chapterNum}: ${chapter.chapterName}`;
 
@@ -70,21 +70,21 @@ function RouteComponent() {
 					<p>Please go back and try again.</p>
 					<Link
 						className="block rounded-xl bg-[#165DFB] text-white p-2 mt-2 mx-auto w-full max-w-xs sm:max-w-sm"
-						to="/title/$slug/progress"
+						to="/certification/$slug/progress"
 						params={{ slug: titleSlug }}
 					>
 						Go back
 					</Link>
 				</div>
 			</Layout>
-		);
+		)
 
 	if (status === "needs-assessment")
 		return (
 			<Layout title={`Chapter ${chapter.chapterNum}: ${chapter.chapterName}`}>
 				<AssessmentLayout chapter={chapter} />
 			</Layout>
-		);
+		)
 
 	if (status === "success") {
 		const loSlug = los.find((lo) => lo.score === null || lo.score < 90)?.slug;
@@ -97,19 +97,19 @@ function RouteComponent() {
 						<p>Please go back and try again.</p>
 						<Link
 							className="block rounded-xl bg-[#165DFB] text-white p-2 mt-2 mx-auto w-full max-w-xs sm:max-w-sm"
-							to="/title/$slug/progress"
+							to="/certification/$slug/progress"
 							params={{ slug: titleSlug }}
 						>
 							Go back
 						</Link>
 					</div>
 				</Layout>
-			);
+			)
 		return (
 			<Navigate
-				to="/title/$titleSlug/chapter/$chapterSlug/lesson/$loSlug"
+				to="/certification/$titleSlug/chapter/$chapterSlug/lesson/$loSlug"
 				params={{ titleSlug, chapterSlug, loSlug }}
 			/>
-		);
+		)
 	}
 }

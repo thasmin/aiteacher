@@ -13,7 +13,7 @@ import { useToast } from "../../components/ToastContext";
 import { useTRPC } from "../../trpc/react";
 
 export const Route = createFileRoute(
-	"/title/$titleSlug/chapter/$chapterSlug_/lesson/$loSlug",
+	"/certification/$titleSlug/chapter/$chapterSlug_/lesson/$loSlug",
 )({
 	component: RouteComponent,
 	params: z.object({
@@ -33,7 +33,7 @@ export const Route = createFileRoute(
 				{ titleSlug, chapterSlug, loSlug },
 				{ staleTime: 0 },
 			),
-		);
+		)
 	},
 });
 
@@ -67,7 +67,7 @@ function RouteComponent() {
 				refetchInterval: hasLesson ? false : 2000,
 			},
 		),
-	);
+	)
 	useEffect(() => {
 		if (!loQuery.data?.lo.lesson) return;
 		if (loQuery.data.lo.lesson.length > 0) setHasLesson(true);
@@ -88,7 +88,7 @@ function RouteComponent() {
 			notifyBugsnag(
 				`Error parsing answers from session storage: ${window.sessionStorage.getItem(storageKey)}`,
 				error,
-			);
+			)
 		}
 	}, [storageKey]);
 
@@ -103,21 +103,21 @@ function RouteComponent() {
 				setShowGradingModal(false);
 				queryClient.invalidateQueries(
 					trpc.titles.progress.queryOptions({ slug: titleSlug }),
-				);
+				)
 				router.navigate({
-					to: "/title/$titleSlug/chapter/$chapterSlug/feedback/$loSlug",
+					to: "/certification/$titleSlug/chapter/$chapterSlug/feedback/$loSlug",
 					params: { titleSlug, chapterSlug, loSlug },
-				});
+				})
 			},
 			onError: (error) => {
 				setShowGradingModal(false);
 				notifyBugsnag(`Error submitting answers: ${error.message}`);
 				toast.show("There was an error submitting your answers.", {
 					type: "error",
-				});
+				})
 			},
 		}),
-	});
+	})
 	const handleCheckAnswers = async () => {
 		if (!questions) return;
 		window.sessionStorage.removeItem(storageKey);
@@ -126,8 +126,8 @@ function RouteComponent() {
 				questionId: questions[index].id,
 				answer,
 			})),
-		);
-	};
+		)
+	}
 
 	const [currentCardIndex, setCurrentCardIndex] = useState(0);
 	const totalCards = questions ? questions.length + 1 : 1; // +1 for the lesson card
@@ -135,19 +135,19 @@ function RouteComponent() {
 	const handlePrevCard = () => {
 		setCurrentCardIndex((prev) => Math.max(0, prev - 1));
 		window.scrollTo({ top: 0, behavior: "smooth" });
-	};
+	}
 
 	const handleNextCard = () => {
 		setCurrentCardIndex((prev) => Math.min(totalCards - 1, prev + 1));
 		window.scrollTo({ top: 0, behavior: "smooth" });
-	};
+	}
 
 	const handleAnswer = (index: number, answer: string) => {
 		const update = [...answers];
 		update[index] = answer;
 		setAnswers(update);
 		window.sessionStorage.setItem(storageKey, JSON.stringify(update));
-	};
+	}
 
 	return (
 		<Layout title={lo?.name}>
@@ -270,5 +270,5 @@ function RouteComponent() {
 				</div>
 			)}
 		</Layout>
-	);
+	)
 }
