@@ -14,6 +14,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as TosRouteImport } from './routes/tos'
 import { Route as TodoRouteImport } from './routes/todo'
 import { Route as TitlesRouteImport } from './routes/titles'
+import { Route as ThankYouRouteImport } from './routes/thank-you'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as LogoutRouteImport } from './routes/logout'
 import { Route as LoginRouteImport } from './routes/login'
@@ -54,6 +55,11 @@ const TodoRoute = TodoRouteImport.update({
 const TitlesRoute = TitlesRouteImport.update({
   id: '/titles',
   path: '/titles',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ThankYouRoute = ThankYouRouteImport.update({
+  id: '/thank-you',
+  path: '/thank-you',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PrivacyRoute = PrivacyRouteImport.update({
@@ -191,6 +197,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/logout': typeof LogoutRoute
   '/privacy': typeof PrivacyRoute
+  '/thank-you': typeof ThankYouRoute
   '/titles': typeof TitlesRoute
   '/todo': typeof TodoRoute
   '/tos': typeof TosRoute
@@ -217,6 +224,7 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/logout': typeof LogoutRoute
   '/privacy': typeof PrivacyRoute
+  '/thank-you': typeof ThankYouRoute
   '/titles': typeof TitlesRoute
   '/todo': typeof TodoRoute
   '/tos': typeof TosRoute
@@ -244,6 +252,7 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/logout': typeof LogoutRoute
   '/privacy': typeof PrivacyRoute
+  '/thank-you': typeof ThankYouRoute
   '/titles': typeof TitlesRoute
   '/todo': typeof TodoRoute
   '/tos': typeof TosRoute
@@ -272,6 +281,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/logout'
     | '/privacy'
+    | '/thank-you'
     | '/titles'
     | '/todo'
     | '/tos'
@@ -298,6 +308,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/logout'
     | '/privacy'
+    | '/thank-you'
     | '/titles'
     | '/todo'
     | '/tos'
@@ -324,6 +335,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/logout'
     | '/privacy'
+    | '/thank-you'
     | '/titles'
     | '/todo'
     | '/tos'
@@ -351,6 +363,7 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   LogoutRoute: typeof LogoutRoute
   PrivacyRoute: typeof PrivacyRoute
+  ThankYouRoute: typeof ThankYouRoute
   TitlesRoute: typeof TitlesRoute
   TodoRoute: typeof TodoRoute
   TosRoute: typeof TosRoute
@@ -419,6 +432,13 @@ declare module '@tanstack/react-router' {
       path: '/titles'
       fullPath: '/titles'
       preLoaderRoute: typeof TitlesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/thank-you': {
+      id: '/thank-you'
+      path: '/thank-you'
+      fullPath: '/thank-you'
+      preLoaderRoute: typeof ThankYouRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/privacy': {
@@ -605,6 +625,7 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   LogoutRoute: LogoutRoute,
   PrivacyRoute: PrivacyRoute,
+  ThankYouRoute: ThankYouRoute,
   TitlesRoute: TitlesRoute,
   TodoRoute: TodoRoute,
   TosRoute: TosRoute,

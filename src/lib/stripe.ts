@@ -198,7 +198,7 @@ export const getTitleCheckoutUrl = async (userId: string, titleId: number) => {
 			titleId: titleId.toString(),
 			userId: userId.toString(),
 		},
-		success_url: `${process.env.WEBSITE_URL}/title/${titlePriceInfo.slug}?purchase=success`,
+		success_url: `${process.env.WEBSITE_URL}/thank-you?redirect=/title/${titlePriceInfo.slug}`,
 		cancel_url: `${process.env.WEBSITE_URL}/title/${titlePriceInfo.slug}?purchase=cancel`,
 	});
 
@@ -411,8 +411,8 @@ export const getSubscriptionCheckoutUrl = async (
 	}
 
 	const successUrl = returnToTitleSlug
-		? `${process.env.WEBSITE_URL}/title/${returnToTitleSlug}?purchase=success`
-		: `${process.env.WEBSITE_URL}/titles?purchase=success`;
+		? `${process.env.WEBSITE_URL}/thank-you?redirect=/title/${returnToTitleSlug}`
+		: `${process.env.WEBSITE_URL}/thank-you?redirect=/titles`;
 	const cancelUrl = returnToTitleSlug
 		? `${process.env.WEBSITE_URL}/title/${returnToTitleSlug}?purchase=cancel`
 		: `${process.env.WEBSITE_URL}/titles?purchase=cancel`;

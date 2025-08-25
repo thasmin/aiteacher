@@ -621,7 +621,7 @@ describe("Stripe Integration", () => {
 					ui_mode: "hosted",
 					payment_method_types: ["card"],
 					line_items: [{ quantity: 1, price: "price_monthly" }],
-					success_url: "https://example.com/titles?purchase=success",
+					success_url: "https://example.com/thank-you?redirect=/titles",
 					cancel_url: "https://example.com/titles?purchase=cancel",
 				});
 			});
@@ -669,7 +669,7 @@ describe("Stripe Integration", () => {
 					ui_mode: "hosted",
 					payment_method_types: ["card"],
 					line_items: [{ quantity: 1, price: "price_monthly" }],
-					success_url: "https://example.com/title/test-course?purchase=success",
+					success_url: "https://example.com/thank-you?redirect=/title/test-course",
 					cancel_url: "https://example.com/title/test-course?purchase=cancel",
 				});
 			});
@@ -808,7 +808,7 @@ describe("Stripe Integration", () => {
 				expect(mockStripe.checkout.sessions.create).toHaveBeenCalledWith(
 					expect.objectContaining({
 						success_url:
-							"https://example.com/title/test-course?purchase=success",
+							"https://example.com/thank-you?redirect=/title/test-course",
 						cancel_url: "https://example.com/title/test-course?purchase=cancel",
 					}),
 				);
