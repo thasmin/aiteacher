@@ -1,6 +1,6 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import clsx from "clsx";
 import { useCallback, useEffect, useState } from "react";
 import { z } from "zod";
@@ -24,10 +24,110 @@ export const Route = createFileRoute("/certification/$slug")({
 			queryClient.ensureQueryData(
 				trpc.titles.assessments.queryOptions({ slug: params.slug }),
 			),
-		])
+		]);
 		return { session };
 	},
 });
+
+interface NextActionCardProps {
+	slug: string;
+}
+
+function NextActionCard({ slug }: NextActionCardProps) {
+	const navigate = useNavigate();
+	const trpc = useTRPC();
+	const progressQuery = useQuery(trpc.titles.progress.queryOptions({ slug }));
+	const titleQuery = useQuery(trpc.titles.bySlug.queryOptions({ slug }));
+
+	const getNextAction = useCallback(() => {
+		if (!progressQuery.data) return null;
+
+		switch (progressQuery.data.status) {
+			case "suggest-assessment":
+			case "needs-assessment":
+				return {
+					type: "assessment" as const,
+					chapterSlug: progressQuery.data.chapterSlug,
+					chapterName: progressQuery.data.chapterName,
+					message: `Tell us what you know about the chapter ${progressQuery.data.chapterName}`,
+				};
+			case "suggest-lo":
+				return {
+					type: "learning-objective" as const,
+					chapterSlug: progressQuery.data.chapterSlug,
+					chapterName: progressQuery.data.chapterName,
+					loSlug: progressQuery.data.loSlug,
+					loName: progressQuery.data.loName,
+					message: progressQuery.data.redo
+						? `Review "${progressQuery.data.loName}" (Previous score: ${progressQuery.data.prevScore}%)`
+						: `Learn about "${progressQuery.data.loName}"`,
+				};
+			case "all-done":
+				return {
+					type: "complete" as const,
+					message: "Congratulations! You've completed all chapters.",
+				};
+			default:
+				return null;
+		}
+	}, [progressQuery.data]);
+	const nextAction = getNextAction();
+	if (!nextAction) return null;
+
+	return (
+		<div
+			className="w-full md:w-auto md:flex-1 md:min-w-[300px] md:max-w-[400px] h-[240px] md:h-[300px] grid rounded-4xl p-2.5 shadow-lg isolate"
+			style={stripedBorderStyle(titleQuery.data?.color ?? "#fdf6f0")}
+		>
+			<div className="col-start-1 row-start-1 bg-white rounded-2xl w-full h-full border border-gray-200 p-6 z-20">
+				<div className="flex items-start gap-3">
+					<div className="flex-1">
+						<h3 className="font-semibold mb-1 text-lg">Next Steps</h3>
+						<p className="text-sm mb-1">{nextAction.message}</p>
+						{nextAction.type === "learning-objective" && (
+							<p className="text-sm mb-3">(from {nextAction.chapterName})</p>
+						)}
+						{nextAction.type === "assessment" && (
+							<button
+								type="button"
+								onClick={() =>
+									navigate({
+										to: "/certification/$titleSlug/chapter/$chapterSlug",
+										params: {
+											titleSlug: slug,
+											chapterSlug: nextAction.chapterSlug,
+										},
+									})
+								}
+								className="bg-sky-dark hover:bg-sky hover:scale-115 text-white px-4 py-2 rounded-lg text-sm font-medium transition-all"
+							>
+								Start Assessment
+							</button>
+						)}
+						{nextAction.type === "learning-objective" && (
+							<button
+								type="button"
+								onClick={() =>
+									navigate({
+										to: "/certification/$titleSlug/chapter/$chapterSlug/lesson/$loSlug",
+										params: {
+											titleSlug: slug,
+											chapterSlug: nextAction.chapterSlug,
+											loSlug: nextAction.loSlug,
+										},
+									})
+								}
+								className="bg-sky-dark hover:bg-sky hover:scale-105 text-white px-4 py-2 rounded-lg text-sm font-medium transition-all"
+							>
+								Continue Learning
+							</button>
+						)}
+					</div>
+				</div>
+			</div>
+		</div>
+	);
+}
 
 function RouteComponent() {
 	const { slug } = Route.useParams();
@@ -38,7 +138,7 @@ function RouteComponent() {
 	const titleQuery = useQuery(trpc.titles.bySlug.queryOptions({ slug }));
 	const assessmentsQuery = useQuery(
 		trpc.titles.assessments.queryOptions({ slug }),
-	)
+	);
 
 	const [showPaywall, setShowPaywall] = useState(false);
 
@@ -60,20 +160,24 @@ function RouteComponent() {
 			params: { slug },
 			search: {},
 			replace: true,
-		})
+		});
 	}, [
 		slug,
 		navigate,
 		startChapterSlug,
 		handleSelectChapter,
 		selectedChapterSlug,
-	])
+	]);
 
 	return (
-		<Layout title={titleQuery.data?.name} icons="titles" backTo="/certifications">
+		<Layout
+			title={titleQuery.data?.name}
+			icons="titles"
+			backTo="/certifications"
+		>
 			<div className="flex flex-wrap gap-5 md:gap-7 isolate justify-center md:justify-start">
 				<div
-					className="grid rounded-[2rem] p-2.5 shadow-lg w-[180px] md:w-[210px] h-[240px] md:h-[300px] isolate"
+					className="grid rounded-4xl p-2.5 shadow-lg w-[180px] md:w-[210px] h-[240px] md:h-[300px] isolate"
 					style={{
 						...stripedBorderStyle(titleQuery.data?.color ?? "#fdf6f0"),
 						viewTransitionName: `folder-title-${titleQuery.data?.id}`,
@@ -86,6 +190,9 @@ function RouteComponent() {
 						<p className="font-bold">{titleQuery.data?.name}</p>
 					</div>
 				</div>
+
+				<NextActionCard slug={slug} />
+
 				{assessmentsQuery.data?.map((chapter, index) => (
 					<Dialog.Root
 						key={chapter.id}
@@ -93,7 +200,7 @@ function RouteComponent() {
 						onOpenChange={(open) => {
 							if (!open) {
 								setSelectedChapterSlug("");
-								setChapterRect(null)
+								setChapterRect(null);
 							}
 						}}
 					>
@@ -106,7 +213,7 @@ function RouteComponent() {
 								className={clsx(
 									"w-[160px] md:w-[200px] h-[240px] md:h-[300px]",
 									"px-3 md:px-6 py-5 md:py-10",
-									"text-left bg-white rounded-[2rem] flex flex-col gap-2 relative transition-all duration-300",
+									"text-left bg-white rounded-[2rem] flex flex-col gap-2 relative duration-300",
 									"hover:shadow-lg transition-all duration-500 hover:rotate-2",
 									{ "opacity-0": selectedChapterSlug === chapter.slug },
 								)}
@@ -191,5 +298,5 @@ function RouteComponent() {
 				title={titleQuery.data}
 			/>
 		</Layout>
-	)
+	);
 }
