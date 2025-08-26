@@ -52,7 +52,7 @@ const AccountMenuItem = ({ className }: { className?: string }) => (
 interface Props {
 	title?: React.ReactNode;
 	icons?: "todo" | "titles" | "account" | "search";
-	backTo?: "/certifications";
+	backTo?: "/certifications" | `/certification/${string}/progress`;
 	children: React.ReactNode;
 }
 const Layout = ({ title, icons = "todo", backTo, children }: Props) => {
@@ -69,7 +69,7 @@ const Layout = ({ title, icons = "todo", backTo, children }: Props) => {
 				<div className="fixed top-0 left-0 right-0 flex justify-between p-4">
 					{backTo && (
 						<Link
-							to={backTo}
+							to={backTo as string}
 							viewTransition
 							className="rounded-xl bg-[#FDFDFD] p-2 flex items-center justify-center"
 						>
