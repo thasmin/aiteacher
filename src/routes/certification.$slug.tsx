@@ -76,7 +76,7 @@ function NextActionCard({ slug }: NextActionCardProps) {
 
 	return (
 		<div
-			className="w-full md:w-auto md:flex-1 md:min-w-[300px] md:max-w-[400px] h-[240px] md:h-[300px] grid rounded-4xl p-2.5 shadow-lg isolate"
+			className="w-full md:w-auto md:flex-1 md:min-w-[300px] md:max-w-[400px] h-[240px] md:h-[300px] grid rounded-4xl p-2.5 shadow-lg isolate order-first md:order-none"
 			style={stripedBorderStyle(titleQuery.data?.color ?? "#fdf6f0")}
 		>
 			<div className="col-start-1 row-start-1 bg-white rounded-2xl w-full h-full border border-gray-200 p-6 z-20">
