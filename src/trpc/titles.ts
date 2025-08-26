@@ -151,7 +151,7 @@ async function getAssessmentsForAnonymous(
 		...c,
 		score: null,
 		tookAssessment: false,
-		hasAccess: false,
+		hasAccess: c.num === 1,
 		los: los
 			.filter((lo) => lo.chapterId === c.id)
 			.map((lo) => ({ ...lo, score: null })),

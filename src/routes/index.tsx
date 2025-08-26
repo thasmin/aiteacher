@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import Layout from "../components/Layout";
 import Logo from "../components/Logo";
+import PricingBanner from "../components/PricingBanner";
 import { stripedBorderStyle } from "../lib/clientUtils";
 
 export const Route = createFileRoute("/")({
@@ -16,28 +17,7 @@ function Home() {
 	return (
 		<Layout>
 			<div className="max-w-6xl mx-auto">
-				{/* Pricing Banner */}
-				<div
-					className="bg-white p-4 md:p-6 rounded-3xl shadow-lg border-2 border-sage mb-8 mx-4"
-					style={stripedBorderStyle("sage")}
-				>
-					<div className="bg-green-50 p-6 rounded-2xl text-center">
-						<div className="inline-flex items-center gap-3 mb-4">
-							<div className="w-3 h-3 bg-green-500 rounded-full animate-pulse" />
-							<span className="text-lg font-bold text-green-800">
-								🎉 Special Launch Pricing
-							</span>
-						</div>
-						<p className="text-xl font-semibold text-gray-800 mb-2">
-							First 2 lessons FREE • Then $75/month or $100 for each
-							certification
-						</p>
-						<p className="text-sm text-gray-600">
-							Start learning immediately with no upfront cost
-						</p>
-					</div>
-				</div>
-
+				<PricingBanner />
 				<section className="text-center pt-4 pb-8 px-4">
 					<Logo className="w-[100px] h-[100px] mx-auto mb-6" />
 					<h1 className="text-4xl md:text-5xl font-bold mb-6">

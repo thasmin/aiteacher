@@ -184,7 +184,7 @@ const TitlePopupContent: React.FC<Props> = ({
 					</div>
 
 					<div className="absolute -bottom-3.5 left-0 right-0 py-1 mx-15 text-white text-xl flex justify-center">
-						{chapter.hasAccess && (
+						{session && !session.isAnonymous && chapter.hasAccess && (
 							<Link
 								className="bg-black rounded-full text-center flex gap-2 items-center justify-center px-6 md:px-10"
 								to={"/certification/$titleSlug/chapter/$chapterSlug"}
