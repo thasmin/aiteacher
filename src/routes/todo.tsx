@@ -29,7 +29,8 @@ export const Route = createFileRoute("/todo")({
 			trpc.session.getProgress.queryOptions(),
 		);
 		if (progress.status === "no-session") throw redirect({ to: "/login" });
-		if (progress.status === "no-title") throw redirect({ to: "/certifications" });
+		if (progress.status === "no-title")
+			throw redirect({ to: "/certifications" });
 		if (progress.status === "no-chapters") {
 			notifyBugsnag(
 				`latest title has no chapters for user id + ${session.userId}`,

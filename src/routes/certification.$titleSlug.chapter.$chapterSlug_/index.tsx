@@ -32,7 +32,7 @@ export const Route = createFileRoute(
 			queryClient.ensureQueryData(
 				trpc.chapters.los.queryOptions({ titleSlug, chapterSlug }),
 			),
-		])
+		]);
 	},
 	component: RouteComponent,
 });
@@ -42,10 +42,10 @@ function RouteComponent() {
 	const { titleSlug, chapterSlug } = Route.useParams();
 	const chapterQuery = useQuery(
 		trpc.chapters.bySlug.queryOptions({ titleSlug, chapterSlug }),
-	)
+	);
 	const losQuery = useQuery(
 		trpc.chapters.los.queryOptions({ titleSlug, chapterSlug }),
-	)
+	);
 
 	const chapter = chapterQuery.data;
 	const { status, los } = losQuery.data ?? { status: "no-session", los: [] };
@@ -55,7 +55,7 @@ function RouteComponent() {
 			<Layout>
 				<LoadingModal show={true} />
 			</Layout>
-		)
+		);
 
 	const pageTitle = `Chapter ${chapter.chapterNum}: ${chapter.chapterName}`;
 
@@ -77,14 +77,14 @@ function RouteComponent() {
 					</Link>
 				</div>
 			</Layout>
-		)
+		);
 
 	if (status === "needs-assessment")
 		return (
 			<Layout title={`Chapter ${chapter.chapterNum}: ${chapter.chapterName}`}>
 				<AssessmentLayout chapter={chapter} />
 			</Layout>
-		)
+		);
 
 	if (status === "success") {
 		const loSlug = los.find((lo) => lo.score === null || lo.score < 90)?.slug;
@@ -104,12 +104,12 @@ function RouteComponent() {
 						</Link>
 					</div>
 				</Layout>
-			)
+			);
 		return (
 			<Navigate
 				to="/certification/$titleSlug/chapter/$chapterSlug/lesson/$loSlug"
 				params={{ titleSlug, chapterSlug, loSlug }}
 			/>
-		)
+		);
 	}
 }

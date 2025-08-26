@@ -23,7 +23,7 @@ export const Route = createFileRoute("/certification/$slug_/progress")({
 			throw redirect({ to: "/login", search: { back: location.pathname } });
 		await queryClient.ensureQueryData(
 			trpc.titles.progress.queryOptions({ slug }),
-		)
+		);
 	},
 });
 
@@ -39,7 +39,7 @@ function RouteComponent() {
 			<Layout>
 				<LoadingModal show={true} />
 			</Layout>
-		)
+		);
 
 	const data = query.data;
 	if (!data) {
@@ -47,7 +47,7 @@ function RouteComponent() {
 			<Layout>
 				<div>Something went wrong</div>
 			</Layout>
-		)
+		);
 	}
 	if (data.status === "no-chapter")
 		return <Navigate to="/certification/$slug" params={{ slug }} />;
@@ -110,5 +110,5 @@ function RouteComponent() {
 				</div>
 			</div>
 		</Layout>
-	)
+	);
 }

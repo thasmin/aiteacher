@@ -10,7 +10,7 @@ export const Route = createFileRoute("/certifications")({
 	loader: async ({ context: { queryClient, session, trpc } }) => {
 		await queryClient.ensureQueryData(
 			trpc.titles.listWithChapters.queryOptions(),
-		)
+		);
 		return { session };
 	},
 });
@@ -53,5 +53,5 @@ function RouteComponent() {
 				))}
 			</div>
 		</Layout>
-	)
+	);
 }
