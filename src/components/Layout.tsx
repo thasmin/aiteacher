@@ -52,7 +52,10 @@ const AccountMenuItem = ({ className }: { className?: string }) => (
 interface Props {
 	title?: React.ReactNode;
 	icons?: "todo" | "titles" | "account" | "search";
-	backTo?: "/certifications" | `/certification/${string}/progress`;
+	backTo?:
+		| "/certifications"
+		| `/certification/${string}`
+		| `/certification/${string}/progress`;
 	children: React.ReactNode;
 }
 const Layout = ({ title, icons = "todo", backTo, children }: Props) => {

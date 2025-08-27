@@ -53,7 +53,10 @@ function RouteComponent() {
 		return <Navigate to="/certification/$slug" params={{ slug }} />;
 
 	return (
-		<Layout title={data.common ? `${data.common.titleName} Progress` : ""}>
+		<Layout
+			title={data.common ? `${data.common.titleName} Progress` : ""}
+			backTo={`/certification/${slug}`}
+		>
 			<Paywall
 				show={showPaywall}
 				onClose={() => setShowPaywall(false)}
