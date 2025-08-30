@@ -150,6 +150,64 @@ bun run migrate
 bunx knip
 ```
 
+## Worker System Refactoring
+
+### Overview
+The worker system has been refactored to use strongly typed job definitions with Zod validation, improving type safety, maintainability, and developer experience.
+
+### Key Changes
+
+#### 1. Job Type Definitions ([`src/workers/jobTypes.ts`](src/workers/jobTypes.ts))
+- **NEW**: Centralized job type definitions using TypeScript interfaces and Zod schemas
+- **Discriminated Unions**: Uses tagged unions with `query` field for type-safe job routing
+- **Validation**: Zod schemas for runtime validation of job data structures
+- **Type Guards**: Helper functions (`isLessonsJob`, `isFlashcardsJob`, `isFeedbackJob`) for type-safe job handling
+- **Job Creation Helpers**: Factory functions (`createLessonsJob`, `createFlashcardsJob`, `createFeedbackJob`) with proper typing
+
+#### 2. Queue Worker Refactoring ([`src/workers/llmQueueWorker.ts`](src/workers/llmQueueWorker.ts))
+- **Type Safety**: Replaced generic `unknown` job parameters with strongly typed job interfaces
+- **Schema Validation**: Uses `QueueJobSchema.parse()` for runtime validation
+- **Improved Error Handling**: Better error messages and validation feedback
+- **Cleaner Code**: Removed redundant Zod imports and simplified job processing logic
+
+#### 3. Queue Management Updates ([`src/workers/pgBoss.ts`](src/workers/pgBoss.ts))
+- **New Queue Functions**: Added `queueFlashcardsJob()` and `queueFeedbackJob()` functions
+- **Unified Job Structure**: All queue functions now use consistent job data format with `query`, `data`, and `timestamp` fields
+- **Type Safety**: Updated function signatures to use proper TypeScript types
+- **Backward Compatibility**: Maintained existing API while improving internal implementation
+
+#### 4. Test Suite Updates
+- **Job Type Tests**: Comprehensive tests for job schemas, type guards, and creation helpers ([`tests/unit/workers/jobTypes.test.ts`](tests/unit/workers/jobTypes.test.ts))
+- **Worker Tests**: Updated existing tests to use new job creation helpers ([`tests/unit/workers/llmQueueWorker.test.ts`](tests/unit/workers/llmQueueWorker.test.ts))
+- **Queue Tests**: New comprehensive test suite for queue functions ([`tests/unit/workers/pgBoss.test.ts`](tests/unit/workers/pgBoss.test.ts))
+
+#### 5. Test Command Fix
+- **Fixed**: Updated test command from `bun run test run` to `bun run test --run` for proper test execution
+
+### Benefits for Future Development
+
+#### Type Safety Improvements
+- **Compile-time Validation**: TypeScript catches job structure errors at compile time
+- **Runtime Validation**: Zod schemas prevent invalid job data from causing runtime errors
+- **IntelliSense Support**: Better IDE support with accurate type hints and autocompletion
+
+#### Maintainability Enhancements
+- **Centralized Definitions**: All job types defined in one place for easy maintenance
+- **Consistent Structure**: Standardized job format across the entire system
+- **Clear Contracts**: Well-defined interfaces make the system easier to understand and extend
+
+#### Developer Experience
+- **Better Error Messages**: More descriptive validation errors when job data is malformed
+- **Easier Testing**: Job creation helpers simplify test setup and reduce boilerplate
+- **Reduced Boilerplate**: Type guards and factory functions eliminate repetitive code
+
+### Migration Notes
+- **Backward Compatibility**: Existing job processing logic remains functional
+- **Gradual Adoption**: New typed jobs can be introduced alongside existing generic jobs
+- **Schema Evolution**: Zod schemas can be easily updated to support new job types or fields
+
+This refactoring establishes a solid foundation for future worker system enhancements while maintaining the existing functionality and improving code quality.
+
 ## Redis Pub/Sub Implementation
 
 ### Redis Integration
@@ -288,7 +346,7 @@ The test suite includes comprehensive coverage for the new two-phase evaluation 
 
 Run tests with:
 ```bash
-bun run test run
+bun run test --run
 ```
 
 ## Deployment

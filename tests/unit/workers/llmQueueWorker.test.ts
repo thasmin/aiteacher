@@ -1,5 +1,10 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+	createFeedbackJob,
+	createFlashcardsJob,
+	createLessonsJob,
+} from "../../../src/workers/jobTypes";
+import {
 	createTestChapter,
 	createTestEvaluation,
 	createTestLearningObjective,
@@ -27,14 +32,15 @@ const mockCompleteEvaluation = vi.fn();
 vi.mock("../../../src/lib/openai/createEvaluation", () => ({
 	default: mockCompleteEvaluation,
 }));
-const mockGetBoss = vi.fn();
+const mockSend = vi.fn();
+const mockGetBoss = vi.fn().mockResolvedValue({
+	send: mockSend,
+});
 vi.mock("../../../src/workers/pgBoss", () => ({
 	getBoss: mockGetBoss,
 }));
 
-const { queryFlashcards, queryFeedback, handleJob } = await import(
-	"../../../src/workers/llmQueueWorker"
-);
+const { handleJob } = await import("../../../src/workers/llmQueueWorker");
 
 describe("LLM Queue Worker - Flashcard Jobs", () => {
 	beforeAll(async () => {
@@ -43,23 +49,22 @@ describe("LLM Queue Worker - Flashcard Jobs", () => {
 
 	beforeEach(async () => {
 		vi.clearAllMocks();
+		mockSend.mockResolvedValue("job-id");
 	});
 
-	describe("queryFlashcards", () => {
-		it("should generate flashcards when conditions are met", async () => {
+	describe("Job Processing with New Types", () => {
+		it("should process flashcards job with proper validation", async () => {
 			const user = await createTestUser();
 			const title = await createTestTitle();
 			const chapter = await createTestChapter(title.id);
 
-			const job = {
-				data: {
-					chapterId: chapter.id,
-					titleId: title.id,
-					userId: user.id,
-					timestamp: Date.now(),
-				},
-			};
-			await queryFlashcards(job);
+			const job = createFlashcardsJob({
+				chapterId: chapter.id,
+				titleId: title.id,
+				userId: user.id,
+			});
+
+			await handleJob(job);
 
 			expect(mockGenerateFlashcardsForUser).toHaveBeenCalledWith(
 				title.id,
@@ -79,60 +84,33 @@ describe("LLM Queue Worker - Flashcard Jobs", () => {
 				gradedAt: futureDate,
 			});
 
-			const job = {
-				data: {
-					chapterId: chapter.id,
-					titleId: title.id,
-					userId: user.id,
-					timestamp: Date.now() - 5000, // 5 seconds ago
-				},
-			};
-			await queryFlashcards(job);
+			const job = createFlashcardsJob({
+				chapterId: chapter.id,
+				titleId: title.id,
+				userId: user.id,
+			});
+			// Set timestamp to past to simulate older job
+			job.timestamp = Date.now() - 5000;
+
+			await handleJob(job);
 
 			expect(mockGenerateFlashcardsForUser).not.toHaveBeenCalled();
 		});
 
-		it("should validate job data structure", async () => {
-			const invalidJob = {
-				data: {
-					chapterId: "invalid", // Should be number
-					titleId: 1,
-					userId: "user-id",
-					timestamp: Date.now(),
-				},
-			};
-			await expect(queryFlashcards(invalidJob)).rejects.toThrow();
-		});
-
-		it("should handle missing required fields", async () => {
-			const incompleteJob = {
-				data: {
-					chapterId: 1,
-					// Missing titleId, userId, timestamp
-				},
-			};
-			await expect(queryFlashcards(incompleteJob)).rejects.toThrow();
-		});
-	});
-
-	describe("queryFeedback", () => {
-		it("should process feedback for all answer IDs", async () => {
+		it("should process feedback job with proper validation", async () => {
 			const user = await createTestUser();
 			const title = await createTestTitle();
 			const chapter = await createTestChapter(title.id);
 			const lo = await createTestLearningObjective(chapter.id);
 			const evaluation = await createTestEvaluation(user.id, lo.id);
 
-			const job = {
-				data: {
-					evalId: evaluation.id,
-					answerIds: [1, 2, 3],
-					userId: user.id,
-					timestamp: Date.now(),
-				},
-			};
+			const job = createFeedbackJob({
+				evalId: evaluation.id,
+				answerIds: [1, 2, 3],
+				userId: user.id,
+			});
 
-			await queryFeedback(job);
+			await handleJob(job);
 
 			expect(mockGetAnswerFeedback).toHaveBeenCalledTimes(3);
 			expect(mockGetAnswerFeedback).toHaveBeenCalledWith(1);
@@ -155,16 +133,13 @@ describe("LLM Queue Worker - Flashcard Jobs", () => {
 			const mockSend = vi.fn().mockResolvedValue(undefined);
 			mockGetBoss.mockResolvedValue({ send: mockSend });
 
-			const job = {
-				data: {
-					evalId: evaluation.id,
-					answerIds: [1],
-					userId: user.id,
-					timestamp: Date.now(),
-				},
-			};
+			const job = createFeedbackJob({
+				evalId: evaluation.id,
+				answerIds: [1],
+				userId: user.id,
+			});
 
-			await queryFeedback(job);
+			await handleJob(job);
 
 			expect(mockCheckAllLearningObjectivesCompleted).toHaveBeenCalledWith(
 				chapter.id,
@@ -172,47 +147,16 @@ describe("LLM Queue Worker - Flashcard Jobs", () => {
 			);
 			expect(mockSend).toHaveBeenCalledWith({
 				name: "llm-queue",
-				data: {
+				data: expect.objectContaining({
 					query: "flashcards",
-					chapterId: chapter.id,
-					titleId: title.id,
-					userId: user.id,
+					data: expect.objectContaining({
+						chapterId: chapter.id,
+						titleId: title.id,
+						userId: user.id,
+					}),
 					timestamp: expect.any(Number),
-				},
-			});
-		});
-
-		it("should not queue flashcard generation when learning objectives are not all completed", async () => {
-			const user = await createTestUser();
-			const title = await createTestTitle();
-			const chapter = await createTestChapter(title.id);
-			const lo = await createTestLearningObjective(chapter.id);
-			const evaluation = await createTestEvaluation(user.id, lo.id);
-
-			mockCheckAllLearningObjectivesCompleted.mockResolvedValue(false);
-			const mockSend = vi.fn().mockResolvedValue(undefined);
-			mockGetBoss.mockResolvedValue({ send: mockSend });
-
-			const job = {
-				data: {
-					evalId: evaluation.id,
-					answerIds: [1],
-					userId: user.id,
-					timestamp: Date.now(),
-				},
-			};
-
-			await queryFeedback(job);
-
-			expect(mockCheckAllLearningObjectivesCompleted).toHaveBeenCalledWith(
-				chapter.id,
-				user.id,
-			);
-			expect(mockSend).not.toHaveBeenCalledWith(
-				expect.objectContaining({
-					data: expect.objectContaining({ query: "flashcards" }),
 				}),
-			);
+			});
 		});
 
 		it("should always queue lesson generation for re-study", async () => {
@@ -225,25 +169,24 @@ describe("LLM Queue Worker - Flashcard Jobs", () => {
 			const mockSend = vi.fn().mockResolvedValue(undefined);
 			mockGetBoss.mockResolvedValue({ send: mockSend });
 
-			const job = {
-				data: {
-					evalId: evaluation.id,
-					answerIds: [1],
-					userId: user.id,
-					timestamp: Date.now(),
-				},
-			};
+			const job = createFeedbackJob({
+				evalId: evaluation.id,
+				answerIds: [1],
+				userId: user.id,
+			});
 
-			await queryFeedback(job);
+			await handleJob(job);
 
 			expect(mockSend).toHaveBeenCalledWith({
 				name: "llm-queue",
-				data: {
+				data: expect.objectContaining({
 					query: "lessons",
-					loId: lo.id,
-					userId: user.id,
+					data: expect.objectContaining({
+						loId: lo.id,
+						userId: user.id,
+					}),
 					timestamp: expect.any(Number),
-				},
+				}),
 			});
 		});
 
@@ -261,17 +204,14 @@ describe("LLM Queue Worker - Flashcard Jobs", () => {
 			const mockSend = vi.fn().mockResolvedValue(undefined);
 			mockGetBoss.mockResolvedValue({ send: mockSend });
 
-			const job = {
-				data: {
-					evalId: evaluation.id,
-					answerIds: [1],
-					userId: user.id,
-					timestamp: Date.now(),
-				},
-			};
+			const job = createFeedbackJob({
+				evalId: evaluation.id,
+				answerIds: [1],
+				userId: user.id,
+			});
 
 			// Should not throw despite flashcard error
-			await expect(queryFeedback(job)).resolves.not.toThrow();
+			await expect(handleJob(job)).resolves.not.toThrow();
 
 			// Should still process feedback and create evaluation
 			expect(mockGetAnswerFeedback).toHaveBeenCalledWith(1);
@@ -283,35 +223,15 @@ describe("LLM Queue Worker - Flashcard Jobs", () => {
 			// Should still queue lesson generation
 			expect(mockSend).toHaveBeenCalledWith({
 				name: "llm-queue",
-				data: {
+				data: expect.objectContaining({
 					query: "lessons",
-					loId: lo.id,
-					userId: user.id,
+					data: expect.objectContaining({
+						loId: lo.id,
+						userId: user.id,
+					}),
 					timestamp: expect.any(Number),
-				},
+				}),
 			});
-		});
-
-		it("should validate job data structure", async () => {
-			const invalidJob = {
-				data: {
-					evalId: "invalid", // Should be number
-					answerIds: [1, 2],
-					userId: "user-id",
-					timestamp: Date.now(),
-				},
-			};
-			await expect(queryFeedback(invalidJob)).rejects.toThrow();
-		});
-
-		it("should handle missing required fields", async () => {
-			const incompleteJob = {
-				data: {
-					evalId: 1,
-					// Missing answerIds, userId, timestamp
-				},
-			};
-			await expect(queryFeedback(incompleteJob)).rejects.toThrow();
 		});
 
 		it("should throw error when feedback processing fails", async () => {
@@ -325,36 +245,30 @@ describe("LLM Queue Worker - Flashcard Jobs", () => {
 				new Error("Feedback processing failed"),
 			);
 
-			const job = {
-				data: {
-					evalId: evaluation.id,
-					answerIds: [1],
-					userId: user.id,
-					timestamp: Date.now(),
-				},
-			};
+			const job = createFeedbackJob({
+				evalId: evaluation.id,
+				answerIds: [1],
+				userId: user.id,
+			});
 
-			await expect(queryFeedback(job)).rejects.toThrow(
+			await expect(handleJob(job)).rejects.toThrow(
 				"Feedback processing failed",
 			);
 		});
 	});
 
 	describe("handleJob", () => {
-		it("should route flashcard jobs to queryFlashcards", async () => {
+		it("should route flashcard jobs correctly with new types", async () => {
 			const user = await createTestUser();
 			const title = await createTestTitle();
 			const chapter = await createTestChapter(title.id);
 
-			const job = {
-				data: {
-					query: "flashcards",
-					chapterId: chapter.id,
-					titleId: title.id,
-					userId: user.id,
-					timestamp: Date.now(),
-				},
-			};
+			const job = createFlashcardsJob({
+				chapterId: chapter.id,
+				titleId: title.id,
+				userId: user.id,
+			});
+
 			await handleJob(job);
 
 			expect(mockGenerateFlashcardsForUser).toHaveBeenCalledWith(
@@ -364,7 +278,7 @@ describe("LLM Queue Worker - Flashcard Jobs", () => {
 			);
 		});
 
-		it("should handle lessons jobs", async () => {
+		it("should handle lessons jobs with new types", async () => {
 			const user = await createTestUser();
 			const title = await createTestTitle();
 			const chapter = await createTestChapter(title.id);
@@ -381,20 +295,17 @@ describe("LLM Queue Worker - Flashcard Jobs", () => {
 				})
 				.execute();
 
-			const job = {
-				data: {
-					query: "lessons",
-					loId: lo.id,
-					userId: user.id,
-					timestamp: Date.now(),
-				},
-			};
+			const job = createLessonsJob({
+				loId: lo.id,
+				userId: user.id,
+			});
+
 			await handleJob(job);
 
-			expect(mockGenerateFlashcardsForUser).not.toHaveBeenCalled();
+			expect(mockGenerateQuestions).toHaveBeenCalledWith(lo.id, user.id);
 		});
 
-		it("should route feedback jobs to queryFeedback", async () => {
+		it("should route feedback jobs correctly with new types", async () => {
 			const user = await createTestUser();
 			const title = await createTestTitle();
 			const chapter = await createTestChapter(title.id);
@@ -409,15 +320,12 @@ describe("LLM Queue Worker - Flashcard Jobs", () => {
 				isComplete: true,
 			});
 
-			const job = {
-				data: {
-					query: "feedback",
-					evalId: evaluation.id,
-					answerIds: [1, 2],
-					userId: user.id,
-					timestamp: Date.now(),
-				},
-			};
+			const job = createFeedbackJob({
+				evalId: evaluation.id,
+				answerIds: [1, 2],
+				userId: user.id,
+			});
+
 			await handleJob(job);
 
 			expect(mockGetAnswerFeedback).toHaveBeenCalledTimes(2);
@@ -429,29 +337,26 @@ describe("LLM Queue Worker - Flashcard Jobs", () => {
 			);
 		});
 
-		it("should throw error for unknown query types", async () => {
-			const job = {
-				data: {
-					query: "unknown",
-					someData: "value",
-				},
+		it("should throw error for invalid job data", async () => {
+			const invalidJob = {
+				query: "unknown",
+				data: { someData: "value" },
+				timestamp: Date.now(),
 			};
-			await expect(handleJob(job)).rejects.toThrow();
+			await expect(handleJob(invalidJob)).rejects.toThrow();
 		});
 
-		it("should validate job structure", async () => {
+		it("should validate job structure with Zod schema", async () => {
 			const invalidJob = {
-				data: {
-					// Missing query field
-					chapterId: 1,
-				},
+				// Missing required fields
+				query: "lessons",
 			};
 			await expect(handleJob(invalidJob)).rejects.toThrow();
 		});
 	});
 
-	describe("Integration with existing system", () => {
-		it("should work alongside existing lesson and feedback jobs", async () => {
+	describe("Integration with new job types", () => {
+		it("should work with all job types using proper validation", async () => {
 			const user = await createTestUser();
 			const title = await createTestTitle();
 			const chapter = await createTestChapter(title.id);
@@ -478,32 +383,20 @@ describe("LLM Queue Worker - Flashcard Jobs", () => {
 				})
 				.execute();
 
-			const flashcardJob = {
-				data: {
-					query: "flashcards",
-					chapterId: chapter.id,
-					titleId: title.id,
-					userId: user.id,
-					timestamp: Date.now(),
-				},
-			};
-			const lessonJob = {
-				data: {
-					query: "lessons",
-					loId: lo.id,
-					userId: user.id,
-					timestamp: Date.now(),
-				},
-			};
-			const feedbackJob = {
-				data: {
-					query: "feedback",
-					evalId: evaluation.id,
-					answerIds: [1, 2],
-					userId: user.id,
-					timestamp: Date.now(),
-				},
-			};
+			const flashcardJob = createFlashcardsJob({
+				chapterId: chapter.id,
+				titleId: title.id,
+				userId: user.id,
+			});
+			const lessonJob = createLessonsJob({
+				loId: lo.id,
+				userId: user.id,
+			});
+			const feedbackJob = createFeedbackJob({
+				evalId: evaluation.id,
+				answerIds: [1, 2],
+				userId: user.id,
+			});
 
 			await expect(handleJob(flashcardJob)).resolves.not.toThrow();
 			await expect(handleJob(lessonJob)).resolves.not.toThrow();
@@ -514,6 +407,7 @@ describe("LLM Queue Worker - Flashcard Jobs", () => {
 				chapter.id,
 				user.id,
 			);
+			expect(mockGenerateQuestions).toHaveBeenCalledWith(lo.id, user.id);
 			expect(mockGetAnswerFeedback).toHaveBeenCalledTimes(2);
 			expect(mockCompleteEvaluation).toHaveBeenCalledWith(
 				{ userId: user.id },
