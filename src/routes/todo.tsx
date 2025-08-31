@@ -118,7 +118,13 @@ interface TodoChapterProps {
 		num: number;
 		name: string;
 		slug: string;
-		los: { id: number; name: string; slug: string; score: number }[];
+		los: {
+			id: number;
+			name: string;
+			slug: string;
+			score: number;
+			knowledgeGap: string | null;
+		}[];
 		hasAssessment: boolean | number;
 	};
 }
@@ -232,27 +238,38 @@ const TodoChapter: React.FC<TodoChapterProps> = ({
 								<li
 									key={lo.id}
 									className={clsx(
-										"flex items-center gap-1 pl-2 justify-between font-light",
-										lo.id === nextLoId && "p-1",
+										"flex flex-col gap-1 pl-2 justify-between font-light",
 										lo.id === nextLoId
-											? "bg-sky-dark/15 rounded-full shadow-inner"
+											? "bg-sky-dark/15 rounded-3xl shadow-inner px-1 py-2"
 											: "text-sky-dark px-1",
 									)}
 								>
-									{lo.name}
-									<Link
-										className={clsx(
-											"text-xs p-2 rounded-full text-sky-dark bg-white border-sky-dark border-2 font-semibold",
-										)}
-										to="/certification/$titleSlug/chapter/$chapterSlug/lesson/$loSlug"
-										params={{
-											titleSlug,
-											chapterSlug: chapter.slug,
-											loSlug: lo.slug,
-										}}
-									>
-										{lo.score >= 90 ? "Review" : "Study"}
-									</Link>
+									<div className="flex items-center justify-between">
+										{lo.name}
+										<Link
+											className={clsx(
+												"text-xs p-2 rounded-full text-sky-dark bg-white border-sky-dark border-2 font-semibold",
+											)}
+											to="/certification/$titleSlug/chapter/$chapterSlug/lesson/$loSlug"
+											params={{
+												titleSlug,
+												chapterSlug: chapter.slug,
+												loSlug: lo.slug,
+											}}
+										>
+											{lo.score >= 90 ? "Review" : "Study"}
+										</Link>
+									</div>
+									{lo.knowledgeGap && lo.score < 90 && (
+										<div className="mt-1 ml-2">
+											<div className="font-medium text-yellow-800 text-xs mb-1">
+												Knowledge Gap:
+											</div>
+											<div className="prose-xs text-gray-600">
+												{lo.knowledgeGap}
+											</div>
+										</div>
+									)}
 								</li>
 							))}
 						</ol>
