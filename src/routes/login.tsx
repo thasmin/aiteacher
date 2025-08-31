@@ -1,4 +1,9 @@
-import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
+import {
+	createFileRoute,
+	Link,
+	redirect,
+	useRouter,
+} from "@tanstack/react-router";
 import { useState } from "react";
 import z from "zod";
 import Layout from "../components/Layout";
@@ -223,7 +228,6 @@ function RouteComponent() {
 									/>
 								</div>
 							</div>
-
 							{!showOtpInput ? (
 								<>
 									<div className="flex space-x-2">
@@ -319,6 +323,14 @@ function RouteComponent() {
 									</button>
 								</>
 							)}
+							<div className="mt-2 text-xs text-gray-500">
+								By signing in, we will use your email to manage your account,
+								send updates, and improve our service. See our{" "}
+								<Link to="/privacy" className="text-sky-dark">
+									Privacy Policy
+								</Link>{" "}
+								for details.
+							</div>
 						</div>
 
 						{!session && (
