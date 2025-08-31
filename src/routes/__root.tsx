@@ -18,8 +18,17 @@ import { ToastProvider } from "../components/ToastContext";
 import { auth } from "../lib/auth";
 import { authClient } from "../lib/authClient";
 import appCss from "../lib/global.css?url";
-import { facebookPixel, googleTag } from "../lib/tracking";
+import { facebookPixel, googleTag, gtmTag, heapTag } from "../lib/tracking";
 import type { TRPCRouter } from "../trpc/router";
+
+declare global {
+	interface Window {
+		heap?: {
+			identify: (id: string) => void;
+			addUserProperties: (props: Record<string, string>) => void;
+		};
+	}
+}
 
 export const toUser = (
 	session: Awaited<ReturnType<typeof auth.api.getSession>>,
@@ -62,11 +71,9 @@ export const Route = createRootRouteWithContext<{
 		links: [{ rel: "stylesheet", href: appCss }],
 		scripts: [
 			{ children: facebookPixel },
-			{
-				async: true,
-				src: "https://www.googletagmanager.com/gtag/js?id=AW-1044703253",
-			},
+			gtmTag,
 			{ children: googleTag },
+			{ children: heapTag },
 		],
 	}),
 	beforeLoad: async ({ context: { queryClient, trpc } }) => {
@@ -83,6 +90,13 @@ export const Route = createRootRouteWithContext<{
 				name: session.name,
 				email: session.email,
 			});
+			if (typeof window !== "undefined" && window.heap) {
+				window.heap.identify(session.userId);
+				window.heap.addUserProperties({
+					name: session.name,
+					email: session.email,
+				});
+			}
 		}
 	},
 	errorComponent: (props) => {
