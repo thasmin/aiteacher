@@ -99,7 +99,6 @@ describe("Enhanced Question Generation with Two-Step Process", () => {
 			expect.objectContaining({
 				model: "gpt-5-mini",
 				input: expect.stringContaining("Two Step Test Title"),
-				temperature: 0.7,
 			}),
 		);
 

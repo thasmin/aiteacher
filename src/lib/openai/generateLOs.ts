@@ -40,7 +40,6 @@ Each learning objective should have a name and a description.
 When the student has mastered the learning objectives, they should be able to correctly answer the exam questions that are related to this chapter.
 There are many other chapters in this title, so these learning objectives should be specific to this chapter.
 		`,
-		temperature: 0.7,
 		text: {
 			format: zodTextFormat(
 				z.object({
@@ -60,11 +59,6 @@ There are many other chapters in this title, so these learning objectives should
 	if (!parsed) {
 		notifyBugsnag("generateLOs: No response from OpenAI");
 		throw new Error("generateLOs: No response from OpenAI");
-	}
-
-	if (!parsed.learningObjectives) {
-		notifyBugsnag("generateLOs: No learning objectives in response");
-		throw new Error("generateLOs: No learning objectives in response");
 	}
 
 	const ret: number[] = await db.transaction().execute(async (trx) => {

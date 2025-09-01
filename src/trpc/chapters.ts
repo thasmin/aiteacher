@@ -97,11 +97,6 @@ ${wrongAnswerDescription}
 		throw new Error("generateFlashcardsForUser: No response from OpenAI");
 	}
 
-	if (!parsed.flashcards) {
-		notifyBugsnag("generateFlashcardsForUser: No flashcards in response");
-		throw new Error("generateFlashcardsForUser: No flashcards in response");
-	}
-
 	await db.transaction().execute(async (trx) => {
 		await trx
 			.deleteFrom("flashcards")
@@ -372,15 +367,6 @@ Each side of the flashcard can only have markdown formatted text. Do not make al
 							);
 							throw new Error(
 								"generateFlashcardsForTitle: No response from OpenAI",
-							);
-						}
-
-						if (!parsed.flashcards) {
-							notifyBugsnag(
-								"generateFlashcardsForTitle: No flashcards in response",
-							);
-							throw new Error(
-								"generateFlashcardsForTitle: No flashcards in response",
 							);
 						}
 						await Promise.all(

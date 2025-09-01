@@ -124,7 +124,7 @@ In twenty words or less, explain why their answer is correct or incorrect. Do no
 							})
 							.catch((e) =>
 								notifyBugsnag(
-									`get-mc-question-feedback error streaming for ${answerId}:`,
+									`get-mc-question-feedback output_text.delta error streaming for ${answerId}:`,
 									e,
 								),
 							);
@@ -134,13 +134,25 @@ In twenty words or less, explain why their answer is correct or incorrect. Do no
 							.set({
 								score: score,
 								feedback: event.text,
-								isComplete: false,
+								isComplete: true,
 							})
 							.where("id", "=", answerId)
 							.execute()
+							.then(() => {
+								publishFeedbackUpdate(`feedback:${data.evalId}`, {
+									evalId: data.evalId,
+									userId: data.userId,
+									answerId: data.answerId,
+									questionId: data.questionId,
+									feedback: event.text,
+									score: score,
+									isComplete: true,
+									isCorrect: data.isCorrect,
+								});
+							})
 							.catch((e) =>
 								notifyBugsnag(
-									`get-mc-question-feedback error streaming for ${answerId}:`,
+									`get-mc-question-feedback output_text.done error streaming for ${answerId}:`,
 									e,
 								),
 							);
@@ -169,7 +181,6 @@ and give them some next steps to improve their understanding of the learning obj
 It is important that the next steps are distinct and actionable. Giving only one next step is acceptable.
 Assume the student has read the chapter and knows the content.
 				`,
-				temperature: 0.7,
 				text: {
 					format: zodTextFormat(
 						z.object({
@@ -187,15 +198,19 @@ Assume the student has read the chapter and knows the content.
 				throw new Error("getAnswerFeedback: No response from OpenAI");
 			}
 
-			if (content.score === undefined || !content.feedback) {
-				notifyBugsnag("getAnswerFeedback: Missing fields in response");
-				throw new Error(
-					"getAnswerFeedback: Missing score or feedback in response",
-				);
-			}
-
 			score = content.score;
 			feedback = content.feedback;
+
+			publishFeedbackUpdate(`feedback:${data.evalId}`, {
+				evalId: data.evalId,
+				userId: data.userId,
+				answerId: data.answerId,
+				questionId: data.questionId,
+				feedback: content.feedback,
+				score: content.score,
+				isComplete: true,
+				isCorrect: data.isCorrect,
+			});
 
 			await db
 				.updateTable("answers")
@@ -203,7 +218,7 @@ Assume the student has read the chapter and knows the content.
 				.where("id", "=", answerId)
 				.execute();
 		} catch (error) {
-			notifyBugsnag("get-answer-feedback error:", error);
+			notifyBugsnag(`get-short-answer-feedback error for ${answerId}:`, error);
 			throw error;
 		}
 	} else {

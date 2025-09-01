@@ -118,26 +118,11 @@ The lesson should be direct and concise.
 		},
 	});
 
-	const content = result.output_parsed;
-	if (!content) {
+	const parsed = result.output_parsed;
+	if (!parsed) {
 		notifyBugsnag("createEvaluation: No response from OpenAI");
 		throw new Error("createEvaluation: No response from OpenAI");
 	}
-
-	if (content.score === undefined || !content.lesson) {
-		notifyBugsnag("createEvaluation: Missing fields in response");
-		throw new Error("createEvaluation: Missing score or lesson in response");
-	}
-	await db
-		.updateTable("evaluations")
-		.set({
-			gradedAt: new Date(),
-			score: content.score,
-			knowledgeGap: content.knowledgeGap,
-			lesson: content.lesson,
-		})
-		.where("id", "=", evalId)
-		.executeTakeFirstOrThrow();
 
 	// Get the loId for creating the new evaluation
 	const currentEval = await db
@@ -145,13 +130,14 @@ The lesson should be direct and concise.
 		.select(["loId"])
 		.where("id", "=", evalId)
 		.executeTakeFirstOrThrow();
+
 	return db.transaction().execute(async (trx) => {
 		// Step 1: Complete the current evaluation (preserve original lesson/knowledge gap)
 		await trx
 			.updateTable("evaluations")
 			.set({
 				gradedAt: new Date(),
-				score: content.score,
+				score: parsed.score,
 				// Keep original lesson/knowledgeGap that student actually studied
 			})
 			.where("id", "=", evalId)
@@ -163,8 +149,8 @@ The lesson should be direct and concise.
 			.values({
 				loId: currentEval.loId,
 				userId: session.userId,
-				lesson: content.lesson, // Updated lesson based on performance
-				knowledgeGap: content.knowledgeGap, // Refined knowledge gap
+				lesson: parsed.lesson, // Updated lesson based on performance
+				knowledgeGap: parsed.knowledgeGap, // Refined knowledge gap
 				// gradedAt remains null (draft state for future study)
 			})
 			.returning("id")

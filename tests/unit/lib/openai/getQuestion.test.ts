@@ -107,7 +107,6 @@ describe("Enhanced Question Generation", () => {
 			expect.objectContaining({
 				model: "gpt-5-mini",
 				input: expect.stringContaining("Test Title"),
-				temperature: 0.7,
 			}),
 		);
 		expect(mockOpenAI.responses.parse).toHaveBeenNthCalledWith(
@@ -166,7 +165,6 @@ describe("Enhanced Question Generation", () => {
 			1,
 			expect.objectContaining({
 				model: "gpt-5-mini",
-				temperature: 0.7,
 			}),
 		);
 		expect(mockOpenAI.responses.parse).toHaveBeenNthCalledWith(

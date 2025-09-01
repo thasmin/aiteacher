@@ -102,7 +102,6 @@ You're teaching a student preparing for an exam on ${titleName}. They are studyi
 ${scoreMessage}
 Please create a comprehensive lesson that addresses the student's knowledge gaps and helps them master the learning objective. The lesson should be directed towards the student and begin with a section outlining their knowledge gap. Avoid including next steps in the lesson. Format the lesson in markdown.
 		`,
-		temperature: 0.7,
 		text: {
 			format: zodTextFormat(
 				z.object({
@@ -118,11 +117,6 @@ Please create a comprehensive lesson that addresses the student's knowledge gaps
 	if (!lessonParsed) {
 		notifyBugsnag("getQuestions: No lesson response from OpenAI");
 		throw new Error("getQuestions: No lesson response from OpenAI");
-	}
-
-	if (!lessonParsed.lesson) {
-		notifyBugsnag("getQuestions: No lesson content in response");
-		throw new Error("getQuestions: No lesson content in response");
 	}
 
 	// Step 2: Use the lesson content to find similar practice questions
@@ -186,10 +180,6 @@ ${exampleQuestions}
 	if (!questionsParsed) {
 		notifyBugsnag("getQuestions: No questions response from OpenAI");
 		throw new Error("getQuestions: No questions response from OpenAI");
-	}
-
-	if (!questionsParsed.multipleChoiceQuestions) {
-		throw new Error("getQuestions: No questions in response");
 	}
 
 	// Two-phase evaluation lifecycle:

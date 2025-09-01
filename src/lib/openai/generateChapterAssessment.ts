@@ -76,12 +76,6 @@ For each learning objective:
 		throw new Error("createChapterAssessment: No response from OpenAI");
 	}
 
-	if (parsed.score === undefined || !parsed.learningObjectives) {
-		notifyBugsnag("createChapterAssessment: Missing fields in response");
-		throw new Error(
-			"createChapterAssessment: Missing score or learningObjectives in response",
-		);
-	}
 	await db.transaction().execute(async (trx) => {
 		await trx
 			.deleteFrom("chapterAssessments")

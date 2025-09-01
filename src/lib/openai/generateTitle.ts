@@ -19,7 +19,6 @@ For each chapter, create 1 to 5 unique learning objectives that comprehensively 
 When the student has learned all of the learning objectives, they should be able to pass the exam.
 Additionally, describe what potential gaps would remain in the student's knowledge after learning all of the learning objectives.
 		`,
-		temperature: 0.7,
 		text: {
 			format: zodTextFormat(
 				z.object({
@@ -48,11 +47,5 @@ Additionally, describe what potential gaps would remain in the student's knowled
 		notifyBugsnag("generateTitle: No response from OpenAI");
 		throw new Error("generateTitle: No response from OpenAI");
 	}
-
-	if (!parsed.title || !parsed.chapters) {
-		notifyBugsnag("generateTitle: Missing fields in response");
-		throw new Error("generateTitle: Missing title or chapters in response");
-	}
-
 	return parsed;
 }

@@ -23,12 +23,14 @@ vi.mock("../../../../postgres/utils", () => ({
 	notifyBugsnag: mockNotifyBugsnag,
 }));
 
-// Mock Latitude
-const mockLatitudeRun = vi.fn();
+// Mock OpenAI
+const mockOpenAIStream = vi.fn();
+const mockOpenAIParse = vi.fn();
 vi.mock("../../../../src/lib/openai/common", () => ({
-	latitude: {
-		prompts: {
-			run: mockLatitudeRun,
+	openai: {
+		responses: {
+			stream: mockOpenAIStream,
+			parse: mockOpenAIParse,
 		},
 	},
 }));
@@ -64,32 +66,39 @@ describe("getAnswerFeedback with Redis Streaming", () => {
 			});
 
 			// Mock streaming response
-			mockLatitudeRun.mockImplementation(async (_prompt, options) => {
-				// Return a Promise that resolves after all callbacks are executed
-				return new Promise((resolve) => {
-					// Simulate streaming events with minimal delays
-					setTimeout(() => {
-						options.onEvent({
-							event: "provider-event",
-							data: { type: "text-delta", textDelta: "This answer is " },
-						});
-					}, 10);
+			const mockStream = {
+				on: vi.fn().mockReturnThis(),
+				finalResponse: vi.fn().mockResolvedValue(undefined),
+			};
+			mockOpenAIStream.mockReturnValue(mockStream);
 
-					setTimeout(() => {
-						options.onEvent({
-							event: "provider-event",
-							data: { type: "text-delta", textDelta: "incorrect because..." },
-						});
-					}, 20);
+			// Simulate the streaming events
+			setTimeout(() => {
+				const deltaCallback = mockStream.on.mock.calls.find(
+					(call) => call[0] === "response.output_text.delta",
+				)?.[1];
+				if (deltaCallback) {
+					deltaCallback({ delta: "This answer is " });
+				}
+			}, 10);
 
-					setTimeout(() => {
-						options.onFinished({
-							response: { text: "This answer is incorrect because..." },
-						});
-						resolve(undefined); // Resolve after onFinished is called
-					}, 30);
-				});
-			});
+			setTimeout(() => {
+				const deltaCallback = mockStream.on.mock.calls.find(
+					(call) => call[0] === "response.output_text.delta",
+				)?.[1];
+				if (deltaCallback) {
+					deltaCallback({ delta: "incorrect because..." });
+				}
+			}, 20);
+
+			setTimeout(() => {
+				const doneCallback = mockStream.on.mock.calls.find(
+					(call) => call[0] === "response.output_text.done",
+				)?.[1];
+				if (doneCallback) {
+					doneCallback({ text: "This answer is incorrect because..." });
+				}
+			}, 30);
 
 			await getAnswerFeedback(answer.id);
 
@@ -165,7 +174,7 @@ describe("getAnswerFeedback with Redis Streaming", () => {
 
 			expect(result.score).toBe(100);
 			expect(result.feedback).toBe("");
-			expect(mockLatitudeRun).not.toHaveBeenCalled();
+			expect(mockOpenAIStream).not.toHaveBeenCalled();
 			expect(mockPublishFeedbackUpdate).not.toHaveBeenCalled();
 		});
 	});
@@ -188,47 +197,14 @@ describe("getAnswerFeedback with Redis Streaming", () => {
 				answerText: "This is a test answer",
 			});
 
-			// Mock streaming response with partial JSON
-			mockLatitudeRun.mockImplementation(async (_prompt, options) => {
-				// Return a Promise that resolves after all callbacks are executed
-				return new Promise((resolve) => {
-					// Simulate streaming JSON response with minimal delays
-					setTimeout(() => {
-						options.onEvent({
-							event: "provider-event",
-							data: {
-								type: "text-delta",
-								textDelta: '{"score": 85, "feedback": "Good',
-							},
-						});
-					}, 10);
-
-					setTimeout(() => {
-						options.onEvent({
-							event: "provider-event",
-							data: {
-								type: "text-delta",
-								textDelta: " answer, but could be improved",
-							},
-						});
-					}, 20);
-
-					setTimeout(() => {
-						options.onEvent({
-							event: "provider-event",
-							data: {
-								type: "text-delta",
-								textDelta: ' by adding more details."}',
-							},
-						});
-					}, 30);
-
-					setTimeout(() => {
-						options.onFinished();
-						resolve(undefined); // Resolve after onFinished is called
-					}, 40);
-				});
-			});
+			// Mock parse response for short answer
+			mockOpenAIParse.mockResolvedValue({
+				output_parsed: {
+					score: 85,
+					feedback:
+						"Good answer, but could be improved by adding more details.",
+				},
+			} as any);
 
 			await getAnswerFeedback(answer.id);
 
@@ -246,7 +222,7 @@ describe("getAnswerFeedback with Redis Streaming", () => {
 					feedback:
 						"Good answer, but could be improved by adding more details.",
 					score: 85,
-					isComplete: false,
+					isComplete: true,
 					isCorrect: null,
 				}),
 			);
@@ -285,57 +261,20 @@ describe("getAnswerFeedback with Redis Streaming", () => {
 				answerText: "This is a test answer",
 			});
 
-			mockLatitudeRun.mockImplementation(async (_prompt, options) => {
-				// Return a Promise that resolves after all callbacks are executed
-				return new Promise((resolve) => {
-					// Simulate partial JSON that can't be parsed yet with minimal delays
-					setTimeout(() => {
-						options.onEvent({
-							event: "provider-event",
-							data: { type: "text-delta", textDelta: '{"feedback": "Partial' },
-						});
-					}, 10);
-
-					setTimeout(() => {
-						options.onEvent({
-							event: "provider-event",
-							data: { type: "text-delta", textDelta: " feedback text" },
-						});
-					}, 20);
-
-					setTimeout(() => {
-						options.onEvent({
-							event: "provider-event",
-							data: { type: "text-delta", textDelta: '", "score": 75}' },
-						});
-					}, 30);
-
-					setTimeout(() => {
-						options.onFinished();
-						resolve(undefined); // Resolve after onFinished is called
-					}, 40);
-				});
-			});
+			mockOpenAIParse.mockResolvedValue({
+				output_parsed: {
+					score: 75,
+					feedback: "Partial feedback text",
+				},
+			} as any);
 
 			await getAnswerFeedback(answer.id);
-
-			// Wait for async operations
-			await new Promise((resolve) => setTimeout(resolve, 50));
-
-			// Should handle partial feedback extraction
-			expect(mockPublishFeedbackUpdate).toHaveBeenCalledWith(
-				`feedback:${evaluation.id}`,
-				expect.objectContaining({
-					feedback: "Partial",
-					isComplete: false,
-				}),
-			);
 
 			expect(mockPublishFeedbackUpdate).toHaveBeenCalledWith(
 				`feedback:${evaluation.id}`,
 				expect.objectContaining({
 					feedback: "Partial feedback text",
-					isComplete: false,
+					isComplete: true,
 				}),
 			);
 		});
@@ -368,18 +307,20 @@ describe("getAnswerFeedback with Redis Streaming", () => {
 				new Error("Redis connection failed"),
 			);
 
-			mockLatitudeRun.mockImplementation(async (_prompt, options) => {
-				// Return a Promise that resolves after callbacks are executed
-				return new Promise((resolve) => {
-					setTimeout(() => {
-						options.onEvent({
-							event: "provider-event",
-							data: { type: "text-delta", textDelta: "Feedback text" },
-						});
-						resolve(undefined); // Resolve after onEvent is called
-					}, 10);
-				});
-			});
+			const mockStream = {
+				on: vi.fn().mockReturnThis(),
+				finalResponse: vi.fn().mockResolvedValue(undefined),
+			};
+			mockOpenAIStream.mockReturnValue(mockStream);
+
+			setTimeout(() => {
+				const deltaCallback = mockStream.on.mock.calls.find(
+					(call) => call[0] === "response.output_text.delta",
+				)?.[1];
+				if (deltaCallback) {
+					deltaCallback({ delta: "Feedback text" });
+				}
+			}, 10);
 
 			// Should not throw despite Redis errors
 			await expect(getAnswerFeedback(answer.id)).resolves.not.toThrow();
@@ -408,14 +349,9 @@ describe("getAnswerFeedback with Redis Streaming", () => {
 				answerText: "Test answer",
 			});
 
-			const streamingError = new Error("Latitude streaming failed");
-			mockLatitudeRun.mockImplementation(async (_prompt, options) => {
-				return new Promise((_resolve, reject) => {
-					setTimeout(() => {
-						options.onError(streamingError);
-						reject(streamingError); // Reject the promise to propagate the error
-					}, 10);
-				});
+			const streamingError = new Error("OpenAI streaming failed");
+			mockOpenAIParse.mockImplementation(() => {
+				throw streamingError;
 			});
 
 			await new Promise((resolve) => setTimeout(resolve, 20));
@@ -423,7 +359,7 @@ describe("getAnswerFeedback with Redis Streaming", () => {
 			await expect(getAnswerFeedback(answer.id)).rejects.toThrow();
 
 			expect(mockNotifyBugsnag).toHaveBeenCalledWith(
-				"get-answer-feedback streaming error:",
+				`get-short-answer-feedback error for ${answer.id}:`,
 				streamingError,
 			);
 		});
@@ -445,20 +381,12 @@ describe("getAnswerFeedback with Redis Streaming", () => {
 				answerText: "Test answer",
 			});
 
-			mockLatitudeRun.mockImplementation(async (_prompt, options) => {
-				return new Promise((_resolve, reject) => {
-					setTimeout(() => {
-						try {
-							options.onFinished(); // No complete response set, will throw
-						} catch (error) {
-							reject(error); // Reject with the error thrown by onFinished
-						}
-					}, 10);
-				});
-			});
+			mockOpenAIParse.mockResolvedValue({
+				output_parsed: null,
+			} as any);
 
 			await expect(getAnswerFeedback(answer.id)).rejects.toThrow(
-				"getAnswerFeedback: Invalid response format from Latitude",
+				"getAnswerFeedback: No response from OpenAI",
 			);
 		});
 	});
@@ -484,24 +412,29 @@ describe("getAnswerFeedback with Redis Streaming", () => {
 				isCorrect: false,
 			});
 
-			mockLatitudeRun.mockImplementation(async (_prompt, options) => {
-				// Return a Promise that resolves after all callbacks are executed
-				return new Promise((resolve) => {
-					setTimeout(() => {
-						options.onEvent({
-							event: "provider-event",
-							data: { type: "text-delta", textDelta: "Incorrect answer" },
-						});
-					}, 10);
+			const mockStream = {
+				on: vi.fn().mockReturnThis(),
+				finalResponse: vi.fn().mockResolvedValue(undefined),
+			};
+			mockOpenAIStream.mockReturnValue(mockStream);
 
-					setTimeout(() => {
-						options.onFinished({
-							response: { text: "Incorrect answer because..." },
-						});
-						resolve(undefined); // Resolve after onFinished is called
-					}, 20);
-				});
-			});
+			setTimeout(() => {
+				const deltaCallback = mockStream.on.mock.calls.find(
+					(call) => call[0] === "response.output_text.delta",
+				)?.[1];
+				if (deltaCallback) {
+					deltaCallback({ delta: "Incorrect answer" });
+				}
+			}, 10);
+
+			setTimeout(() => {
+				const doneCallback = mockStream.on.mock.calls.find(
+					(call) => call[0] === "response.output_text.done",
+				)?.[1];
+				if (doneCallback) {
+					doneCallback({ text: "Incorrect answer because..." });
+				}
+			}, 20);
 
 			await getAnswerFeedback(answer.id);
 

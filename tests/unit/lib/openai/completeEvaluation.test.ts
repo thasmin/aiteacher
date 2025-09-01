@@ -11,13 +11,12 @@ import {
 } from "../../../db/helpers";
 import { setupTestDatabase } from "../../../db/setup-test-db";
 import { testDb } from "../../../db/test-db";
-import { mockLatitudeSuccess } from "../../../mocks/latitude";
 
-// Mock the latitude API
+// Mock the openai API
 vi.mock("../../../../src/lib/openai/common", () => ({
-	latitude: {
-		prompts: {
-			run: vi.fn(),
+	openai: {
+		responses: {
+			parse: vi.fn(),
 		},
 	},
 }));
@@ -33,16 +32,15 @@ describe("completeEvaluation", () => {
 
 	it("should complete evaluation and create new draft evaluation", async () => {
 		// Mock AI response
-		mockLatitudeSuccess({
-			response: {
-				streamType: "object",
-				object: {
-					score: 85,
-					lesson: "Updated lesson content based on performance",
-					knowledgeGap: "Updated knowledge gap based on wrong answers",
-				},
+		const { openai } = await import("../../../../src/lib/openai/common");
+		const mockOpenAI = vi.mocked(openai.responses.parse);
+		mockOpenAI.mockResolvedValue({
+			output_parsed: {
+				score: 85,
+				lesson: "Updated lesson content based on performance",
+				knowledgeGap: "Updated knowledge gap based on wrong answers",
 			},
-		});
+		} as any);
 
 		// Setup test data
 		const user = await createTestUser();
@@ -149,19 +147,15 @@ describe("completeEvaluation", () => {
 	});
 
 	it("should handle both multiple choice and short answer questions correctly", async () => {
-		const { latitude } = await import("../../../../src/lib/openai/common");
-		const mockRun = vi.mocked(latitude.prompts.run);
-
-		mockLatitudeSuccess({
-			response: {
-				streamType: "object",
-				object: {
-					score: 90,
-					lesson: "Mixed question lesson",
-					knowledgeGap: "Mixed question gap",
-				},
+		const { openai } = await import("../../../../src/lib/openai/common");
+		const mockOpenAI = vi.mocked(openai.responses.parse);
+		mockOpenAI.mockResolvedValue({
+			output_parsed: {
+				score: 90,
+				lesson: "Mixed question lesson",
+				knowledgeGap: "Mixed question gap",
 			},
-		});
+		} as any);
 
 		const user = await createTestUser();
 		const title = await createTestTitle();
@@ -196,24 +190,21 @@ describe("completeEvaluation", () => {
 		await completeEvaluation({ userId: user.id }, evaluation.id);
 
 		// Verify the AI prompt was called with correct answer descriptions
-		expect(mockRun).toHaveBeenCalledWith(
-			"create-evaluation",
+		expect(mockOpenAI).toHaveBeenCalledWith(
 			expect.objectContaining({
-				parameters: expect.objectContaining({
-					answerDescriptions: expect.stringContaining("answered incorrectly"),
-				}),
+				model: "gpt-5-mini",
+				input: expect.stringContaining("answered incorrectly"),
 			}),
 		);
 	});
 
 	it("should not modify database when AI call fails", async () => {
 		// Mock AI failure
-		mockLatitudeSuccess({
-			response: {
-				streamType: "text",
-				text: "Invalid response",
-			},
-		});
+		const { openai } = await import("../../../../src/lib/openai/common");
+		const mockOpenAI = vi.mocked(openai.responses.parse);
+		mockOpenAI.mockResolvedValue({
+			output_parsed: null,
+		} as any);
 
 		const user = await createTestUser();
 		const title = await createTestTitle();
@@ -229,7 +220,7 @@ describe("completeEvaluation", () => {
 
 		await expect(
 			completeEvaluation({ userId: user.id }, originalEvaluation.id),
-		).rejects.toThrow("completeEvaluation: No response from Latitude");
+		).rejects.toThrow("createEvaluation: No response from OpenAI");
 
 		// Verify original evaluation wasn't modified
 		const unchangedEvaluation = await testDb
