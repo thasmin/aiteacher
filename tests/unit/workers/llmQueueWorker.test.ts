@@ -64,7 +64,7 @@ describe("LLM Queue Worker - Flashcard Jobs", () => {
 				userId: user.id,
 			});
 
-			await handleJob(job);
+			await handleJob({ name: "llm-queue", data: job });
 
 			expect(mockGenerateFlashcardsForUser).toHaveBeenCalledWith(
 				title.id,
@@ -92,7 +92,7 @@ describe("LLM Queue Worker - Flashcard Jobs", () => {
 			// Set timestamp to past to simulate older job
 			job.timestamp = Date.now() - 5000;
 
-			await handleJob(job);
+			await handleJob({ name: "llm-queue", data: job });
 
 			expect(mockGenerateFlashcardsForUser).not.toHaveBeenCalled();
 		});
@@ -110,7 +110,7 @@ describe("LLM Queue Worker - Flashcard Jobs", () => {
 				userId: user.id,
 			});
 
-			await handleJob(job);
+			await handleJob({ name: "llm-queue", data: job });
 
 			expect(mockGetAnswerFeedback).toHaveBeenCalledTimes(3);
 			expect(mockGetAnswerFeedback).toHaveBeenCalledWith(1);
@@ -139,7 +139,7 @@ describe("LLM Queue Worker - Flashcard Jobs", () => {
 				userId: user.id,
 			});
 
-			await handleJob(job);
+			await handleJob({ name: "llm-queue", data: job });
 
 			expect(mockCheckAllLearningObjectivesCompleted).toHaveBeenCalledWith(
 				chapter.id,
@@ -149,11 +149,9 @@ describe("LLM Queue Worker - Flashcard Jobs", () => {
 				name: "llm-queue",
 				data: expect.objectContaining({
 					query: "flashcards",
-					data: expect.objectContaining({
-						chapterId: chapter.id,
-						titleId: title.id,
-						userId: user.id,
-					}),
+					chapterId: chapter.id,
+					titleId: title.id,
+					userId: user.id,
 					timestamp: expect.any(Number),
 				}),
 			});
@@ -175,16 +173,14 @@ describe("LLM Queue Worker - Flashcard Jobs", () => {
 				userId: user.id,
 			});
 
-			await handleJob(job);
+			await handleJob({ name: "llm-queue", data: job });
 
 			expect(mockSend).toHaveBeenCalledWith({
 				name: "llm-queue",
 				data: expect.objectContaining({
 					query: "lessons",
-					data: expect.objectContaining({
-						loId: lo.id,
-						userId: user.id,
-					}),
+					loId: lo.id,
+					userId: user.id,
 					timestamp: expect.any(Number),
 				}),
 			});
@@ -211,7 +207,9 @@ describe("LLM Queue Worker - Flashcard Jobs", () => {
 			});
 
 			// Should not throw despite flashcard error
-			await expect(handleJob(job)).resolves.not.toThrow();
+			await expect(
+				handleJob({ name: "llm-queue", data: job }),
+			).resolves.not.toThrow();
 
 			// Should still process feedback and create evaluation
 			expect(mockGetAnswerFeedback).toHaveBeenCalledWith(1);
@@ -225,10 +223,8 @@ describe("LLM Queue Worker - Flashcard Jobs", () => {
 				name: "llm-queue",
 				data: expect.objectContaining({
 					query: "lessons",
-					data: expect.objectContaining({
-						loId: lo.id,
-						userId: user.id,
-					}),
+					loId: lo.id,
+					userId: user.id,
 					timestamp: expect.any(Number),
 				}),
 			});
@@ -251,7 +247,7 @@ describe("LLM Queue Worker - Flashcard Jobs", () => {
 				userId: user.id,
 			});
 
-			await expect(handleJob(job)).rejects.toThrow(
+			await expect(handleJob({ name: "llm-queue", data: job })).rejects.toThrow(
 				"Feedback processing failed",
 			);
 		});
@@ -269,7 +265,7 @@ describe("LLM Queue Worker - Flashcard Jobs", () => {
 				userId: user.id,
 			});
 
-			await handleJob(job);
+			await handleJob({ name: "llm-queue", data: job });
 
 			expect(mockGenerateFlashcardsForUser).toHaveBeenCalledWith(
 				title.id,
@@ -300,7 +296,7 @@ describe("LLM Queue Worker - Flashcard Jobs", () => {
 				userId: user.id,
 			});
 
-			await handleJob(job);
+			await handleJob({ name: "llm-queue", data: job });
 
 			expect(mockGenerateQuestions).toHaveBeenCalledWith(lo.id, user.id);
 		});
@@ -326,7 +322,7 @@ describe("LLM Queue Worker - Flashcard Jobs", () => {
 				userId: user.id,
 			});
 
-			await handleJob(job);
+			await handleJob({ name: "llm-queue", data: job });
 
 			expect(mockGetAnswerFeedback).toHaveBeenCalledTimes(2);
 			expect(mockGetAnswerFeedback).toHaveBeenCalledWith(1);
@@ -339,17 +335,23 @@ describe("LLM Queue Worker - Flashcard Jobs", () => {
 
 		it("should throw error for invalid job data", async () => {
 			const invalidJob = {
-				query: "unknown",
-				data: { someData: "value" },
-				timestamp: Date.now(),
+				name: "llm-queue",
+				data: {
+					query: "unknown",
+					someData: "value",
+					timestamp: Date.now(),
+				},
 			};
 			await expect(handleJob(invalidJob)).rejects.toThrow();
 		});
 
 		it("should validate job structure with Zod schema", async () => {
 			const invalidJob = {
-				// Missing required fields
-				query: "lessons",
+				name: "llm-queue",
+				data: {
+					// Missing required fields
+					query: "lessons",
+				},
 			};
 			await expect(handleJob(invalidJob)).rejects.toThrow();
 		});
@@ -398,9 +400,15 @@ describe("LLM Queue Worker - Flashcard Jobs", () => {
 				userId: user.id,
 			});
 
-			await expect(handleJob(flashcardJob)).resolves.not.toThrow();
-			await expect(handleJob(lessonJob)).resolves.not.toThrow();
-			await expect(handleJob(feedbackJob)).resolves.not.toThrow();
+			await expect(
+				handleJob({ name: "llm-queue", data: flashcardJob }),
+			).resolves.not.toThrow();
+			await expect(
+				handleJob({ name: "llm-queue", data: lessonJob }),
+			).resolves.not.toThrow();
+			await expect(
+				handleJob({ name: "llm-queue", data: feedbackJob }),
+			).resolves.not.toThrow();
 
 			expect(mockGenerateFlashcardsForUser).toHaveBeenCalledWith(
 				title.id,

@@ -1,4 +1,9 @@
-import { log, logError, notifyBugsnag } from "../../postgres/utils";
+import {
+	log,
+	logError,
+	notifyBugsnag,
+	startBugsnag,
+} from "../../postgres/utils";
 import db from "../lib/db/db";
 import completeEvaluation from "../lib/openai/createEvaluation";
 import getAnswerFeedback from "../lib/openai/getAnswerFeedback";
@@ -21,7 +26,7 @@ import {
 import { getBoss } from "./pgBoss";
 
 const queryLessons = async (job: LessonsJob) => {
-	const { loId, userId } = job.data;
+	const { loId, userId } = job;
 	const { timestamp } = job;
 	const newerEvals = await db
 		.selectFrom("evaluations")
@@ -46,7 +51,7 @@ const queryLessons = async (job: LessonsJob) => {
 };
 
 const queryFlashcards = async (job: FlashcardsJob) => {
-	const { chapterId, titleId, userId } = job.data;
+	const { chapterId, titleId, userId } = job;
 	const { timestamp } = job;
 
 	const newerEvals = await db
@@ -74,7 +79,7 @@ const queryFlashcards = async (job: FlashcardsJob) => {
 };
 
 const queryFeedback = async (job: FeedbackJob) => {
-	const { evalId, answerIds, userId } = job.data;
+	const { evalId, answerIds, userId } = job;
 
 	log("Processing feedback for evalId", evalId, "userId", userId);
 
@@ -162,17 +167,18 @@ export async function handleJob(job: unknown): Promise<void> {
 		const parsedJob = QueueJobSchema.parse(job);
 
 		// Use type guards for type-safe handling
-		if (isLessonsJob(parsedJob)) {
-			return await queryLessons(parsedJob);
+		if (isLessonsJob(parsedJob.data)) {
+			return await queryLessons(parsedJob.data);
 		}
-		if (isFlashcardsJob(parsedJob)) {
-			return await queryFlashcards(parsedJob);
+		if (isFlashcardsJob(parsedJob.data)) {
+			return await queryFlashcards(parsedJob.data);
 		}
-		if (isFeedbackJob(parsedJob)) {
-			return await queryFeedback(parsedJob);
+		if (isFeedbackJob(parsedJob.data)) {
+			return await queryFeedback(parsedJob.data);
 		}
 	} catch (error) {
 		logError("Error with job query:", error);
+		notifyBugsnag(`Error with job query: ${JSON.stringify(job)}`, error);
 		throw error;
 	}
 }
@@ -205,6 +211,7 @@ async function startWorker() {
 
 if (import.meta.main) {
 	try {
+		startBugsnag();
 		await startWorker();
 		process.exit(0);
 	} catch (error) {

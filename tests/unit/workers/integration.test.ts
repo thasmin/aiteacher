@@ -49,7 +49,8 @@ vi.mock("../../../src/workers/pgBoss", () => ({
 				name: "llm-queue",
 				data: {
 					query: "lessons",
-					data: { loId, userId },
+					loId,
+					userId,
 					timestamp: Date.now(),
 				},
 			});
@@ -63,7 +64,9 @@ vi.mock("../../../src/workers/pgBoss", () => ({
 					name: "llm-queue",
 					data: {
 						query: "flashcards",
-						data: { chapterId, titleId, userId },
+						chapterId,
+						titleId,
+						userId,
 						timestamp: Date.now(),
 					},
 				});
@@ -78,7 +81,9 @@ vi.mock("../../../src/workers/pgBoss", () => ({
 					name: "llm-queue",
 					data: {
 						query: "feedback",
-						data: { evalId, answerIds, userId },
+						evalId,
+						answerIds,
+						userId,
 						timestamp: Date.now(),
 					},
 				});
@@ -129,14 +134,15 @@ describe("Queue Integration Tests", () => {
 				name: "llm-queue",
 				data: {
 					query: "lessons",
-					data: { loId: lo.id, userId: user.id },
+					loId: lo.id,
+					userId: user.id,
 					timestamp: expect.any(Number),
 				},
 			});
 
-			// Step 2: Extract the queued job data and process it
-			const queuedJobData = mockSend.mock.calls[0][0].data;
-			await handleJob(queuedJobData);
+			// Step 2: Extract the queued job and process it
+			const queuedJob = mockSend.mock.calls[0][0];
+			await handleJob(queuedJob);
 
 			// Verify the job was processed correctly
 			expect(mockGenerateQuestions).toHaveBeenCalledWith(lo.id, user.id);
@@ -155,14 +161,16 @@ describe("Queue Integration Tests", () => {
 				name: "llm-queue",
 				data: {
 					query: "flashcards",
-					data: { chapterId: chapter.id, titleId: title.id, userId: user.id },
+					chapterId: chapter.id,
+					titleId: title.id,
+					userId: user.id,
 					timestamp: expect.any(Number),
 				},
 			});
 
-			// Step 2: Extract the queued job data and process it
-			const queuedJobData = mockSend.mock.calls[0][0].data;
-			await handleJob(queuedJobData);
+			// Step 2: Extract the queued job and process it
+			const queuedJob = mockSend.mock.calls[0][0];
+			await handleJob(queuedJob);
 
 			// Verify the job was processed correctly
 			expect(mockGenerateFlashcardsForUser).toHaveBeenCalledWith(
@@ -189,14 +197,16 @@ describe("Queue Integration Tests", () => {
 				name: "llm-queue",
 				data: {
 					query: "feedback",
-					data: { evalId: evaluation.id, answerIds, userId: user.id },
+					evalId: evaluation.id,
+					answerIds,
+					userId: user.id,
 					timestamp: expect.any(Number),
 				},
 			});
 
-			// Step 2: Extract the queued job data and process it
-			const queuedJobData = mockSend.mock.calls[0][0].data;
-			await handleJob(queuedJobData);
+			// Step 2: Extract the queued job and process it
+			const queuedJob = mockSend.mock.calls[0][0];
+			await handleJob(queuedJob);
 
 			// Verify the job was processed correctly
 			expect(mockGetAnswerFeedback).toHaveBeenCalledTimes(3);
@@ -223,11 +233,11 @@ describe("Queue Integration Tests", () => {
 			await queueFeedbackJob(evaluation.id, [1], user.id);
 
 			// Step 2: Process the feedback job
-			const queuedJobData = mockSend.mock.calls[0][0].data;
+			const queuedJob = mockSend.mock.calls[0][0];
 			vi.clearAllMocks(); // Clear the initial queue call
 			mockSend.mockResolvedValue("follow-up-job-id");
 
-			await handleJob(queuedJobData);
+			await handleJob(queuedJob);
 
 			// Verify feedback processing happened
 			expect(mockGetAnswerFeedback).toHaveBeenCalledWith(1);
@@ -249,11 +259,9 @@ describe("Queue Integration Tests", () => {
 					name: "llm-queue",
 					data: expect.objectContaining({
 						query: "flashcards",
-						data: expect.objectContaining({
-							chapterId: chapter.id,
-							titleId: title.id,
-							userId: user.id,
-						}),
+						chapterId: chapter.id,
+						titleId: title.id,
+						userId: user.id,
 						timestamp: expect.any(Number),
 					}),
 				});
@@ -269,10 +277,8 @@ describe("Queue Integration Tests", () => {
 					name: "llm-queue",
 					data: expect.objectContaining({
 						query: "lessons",
-						data: expect.objectContaining({
-							loId: lo.id,
-							userId: user.id,
-						}),
+						loId: lo.id,
+						userId: user.id,
 						timestamp: expect.any(Number),
 					}),
 				});
@@ -318,18 +324,18 @@ describe("Queue Integration Tests", () => {
 				// Queue the job
 				await testCase.queueFn();
 
-				// Extract queued data
-				const queuedJobData = mockSend.mock.calls[0][0].data;
+				// Extract queued job
+				const queuedJob = mockSend.mock.calls[0][0];
 
 				// Verify structure
-				expect(queuedJobData).toEqual({
+				expect(queuedJob.data).toEqual({
 					query: testCase.name,
-					data: testCase.expectedData,
+					...testCase.expectedData,
 					timestamp: expect.any(Number),
 				});
 
 				// Verify the job can be processed without errors
-				await expect(handleJob(queuedJobData)).resolves.not.toThrow();
+				await expect(handleJob(queuedJob)).resolves.not.toThrow();
 			}
 		});
 
@@ -347,10 +353,10 @@ describe("Queue Integration Tests", () => {
 			await queueFlashcardsJob(chapter.id, title.id, user.id);
 
 			// Process the job
-			const queuedJobData = mockSend.mock.calls[0][0].data;
+			const queuedJob = mockSend.mock.calls[0][0];
 
 			// Should throw the error from the processing function
-			await expect(handleJob(queuedJobData)).rejects.toThrow(
+			await expect(handleJob(queuedJob)).rejects.toThrow(
 				"Flashcard generation failed",
 			);
 		});
@@ -362,19 +368,19 @@ describe("Queue Integration Tests", () => {
 			const chapter = await createTestChapter(title.id);
 
 			await queueFlashcardsJob(chapter.id, title.id, user.id);
-			const validJobData = mockSend.mock.calls[0][0].data;
+			const validJob = mockSend.mock.calls[0][0];
 
 			// Corrupt the job data
-			const corruptedJobData = {
-				...validJobData,
+			const corruptedJob = {
+				...validJob,
 				data: {
-					...validJobData.data,
+					...validJob.data,
 					chapterId: "invalid", // Should be number
 				},
 			};
 
 			// Processing should fail validation
-			await expect(handleJob(corruptedJobData)).rejects.toThrow();
+			await expect(handleJob(corruptedJob)).rejects.toThrow();
 		});
 	});
 
@@ -389,10 +395,10 @@ describe("Queue Integration Tests", () => {
 			await queueLessonsJob(lo.id, user.id);
 			const after = Date.now();
 
-			const queuedJobData = mockSend.mock.calls[0][0].data;
-			expect(queuedJobData.timestamp).toBeGreaterThanOrEqual(before);
-			expect(queuedJobData.timestamp).toBeLessThanOrEqual(after);
-			expect(typeof queuedJobData.timestamp).toBe("number");
+			const queuedJob = mockSend.mock.calls[0][0];
+			expect(queuedJob.data.timestamp).toBeGreaterThanOrEqual(before);
+			expect(queuedJob.data.timestamp).toBeLessThanOrEqual(after);
+			expect(typeof queuedJob.data.timestamp).toBe("number");
 		});
 
 		it("should preserve all required fields through queue and process cycle", async () => {
@@ -405,21 +411,19 @@ describe("Queue Integration Tests", () => {
 			const answerIds = [10, 20, 30];
 			await queueFeedbackJob(evaluation.id, answerIds, user.id);
 
-			const queuedJobData = mockSend.mock.calls[0][0].data;
+			const queuedJob = mockSend.mock.calls[0][0];
 
 			// Verify all fields are present and correct
-			expect(queuedJobData).toEqual({
+			expect(queuedJob.data).toEqual({
 				query: "feedback",
-				data: {
-					evalId: evaluation.id,
-					answerIds: answerIds,
-					userId: user.id,
-				},
+				evalId: evaluation.id,
+				answerIds: answerIds,
+				userId: user.id,
 				timestamp: expect.any(Number),
 			});
 
 			// Verify the job processes without data loss
-			await handleJob(queuedJobData);
+			await handleJob(queuedJob);
 
 			// Check that the original answerIds array was preserved
 			expect(mockGetAnswerFeedback).toHaveBeenCalledTimes(3);

@@ -5,7 +5,7 @@ import db from "../lib/db/db";
 import { type FeedbackUpdate, subscribeFeedbackUpdates } from "../lib/redis";
 import {
 	findActiveLessonsJob,
-	getBoss,
+	queueFeedbackJob,
 	queueLessonsJob,
 } from "../workers/pgBoss";
 import { authedProcedure } from "./common";
@@ -284,17 +284,11 @@ export const losRouter = createTRPCRouter({
 			);
 
 			// Start background processing for feedback
-			const boss = await getBoss();
-			await boss.send({
-				name: "llm-queue",
-				data: {
-					query: "feedback",
-					evalId,
-					answerIds,
-					userId: session.userId,
-					timestamp: Date.now(),
-				},
-			});
+			await queueFeedbackJob(
+				evalId,
+				answerIds.filter((a) => a !== undefined),
+				session.userId,
+			);
 
 			// if any multiple choice answers are incorrect, start a lessons job
 			const questions = await db
@@ -307,15 +301,7 @@ export const losRouter = createTRPCRouter({
 				return q?.type === "multiple_choice" && +a.answer !== q.correctOption;
 			});
 			if (hasIncorrectAnswers) {
-				await boss.send({
-					name: "llm-queue",
-					data: {
-						query: "lessons",
-						loId,
-						userId: session.userId,
-						timestamp: Date.now(),
-					},
-				});
+				queueLessonsJob(loId, session.userId);
 			}
 
 			return { evalId, answerIds };

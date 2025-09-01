@@ -7,6 +7,7 @@ This project is a comprehensive learning platform powered by LLMs that generates
 ### Coding Style
 - Comments should not say what code does. Code says what code does. Comments should be used sparingly and only to explain business logic when it is not obvious.
 - Blank lines should be used to group blocks of code that do different purposes. They should not be used to separate lines of code that are part of the same sequence. In tests, blank lines should separate the arrange, act, and assert stages.
+- Avoid using mockImplementation in tests.
 
 ### Runtime Environment
 - **Bun**: Fast JavaScript runtime, package manager, bundler, and test runner all in one
@@ -180,9 +181,6 @@ The worker system has been refactored to use strongly typed job definitions with
 - **Job Type Tests**: Comprehensive tests for job schemas, type guards, and creation helpers ([`tests/unit/workers/jobTypes.test.ts`](tests/unit/workers/jobTypes.test.ts))
 - **Worker Tests**: Updated existing tests to use new job creation helpers ([`tests/unit/workers/llmQueueWorker.test.ts`](tests/unit/workers/llmQueueWorker.test.ts))
 - **Queue Tests**: New comprehensive test suite for queue functions ([`tests/unit/workers/pgBoss.test.ts`](tests/unit/workers/pgBoss.test.ts))
-
-#### 5. Test Command Fix
-- **Fixed**: Updated test command from `bun run test run` to `bun run test --run` for proper test execution
 
 ### Benefits for Future Development
 

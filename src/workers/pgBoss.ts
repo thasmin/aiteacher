@@ -19,27 +19,59 @@ export const getBoss = async (): Promise<PgBoss> => {
 	return boss;
 };
 
-const queueJob = (args: Omit<JobSchema, "timestamp">) => {
-	log(`queueing ${args.query} job with data ${JSON.stringify(args.data)}`);
-	return getBoss().then((boss) =>
-		boss.send({ name: "llm-queue", data: { ...args, timestamp: Date.now() } }),
-	);
+export const queueLessonsJob = async (loId: number, userId: string) => {
+	log(`queueing lessons job with data ${JSON.stringify({ loId, userId })}`);
+	return getBoss().then((boss) => {
+		return boss.send({
+			name: "llm-queue",
+			data: { query: "lessons", loId, userId, timestamp: Date.now() },
+		});
+	});
 };
-
-export const queueLessonsJob = async (loId: number, userId: string) =>
-	queueJob({ query: "lessons", data: { loId, userId } });
 
 export const queueFlashcardsJob = async (
 	chapterId: number,
 	titleId: number,
 	userId: string,
-) => queueJob({ query: "flashcards", data: { chapterId, titleId, userId } });
+) => {
+	log(
+		`queueing flashcards job with data ${JSON.stringify({ chapterId, titleId, userId })}`,
+	);
+	return getBoss().then((boss) => {
+		return boss.send({
+			name: "llm-queue",
+			data: {
+				query: "flashcards",
+				chapterId,
+				titleId,
+				userId,
+				timestamp: Date.now(),
+			},
+		});
+	});
+};
 
 export const queueFeedbackJob = async (
 	evalId: number,
 	answerIds: number[],
 	userId: string,
-) => queueJob({ query: "feedback", data: { evalId, answerIds, userId } });
+) => {
+	log(
+		`queueing feedback job with data ${JSON.stringify({ evalId, answerIds, userId })}`,
+	);
+	return getBoss().then((boss) => {
+		return boss.send({
+			name: "llm-queue",
+			data: {
+				query: "feedback",
+				evalId,
+				answerIds,
+				userId,
+				timestamp: Date.now(),
+			},
+		});
+	});
+};
 
 const findActiveJob = async (args: Omit<JobSchema, "timestamp">) => {
 	const jobs = await db
@@ -54,8 +86,8 @@ const findActiveJob = async (args: Omit<JobSchema, "timestamp">) => {
 		if (jobData.query !== args.query) return false;
 
 		// Deep comparison of data objects
-		return Object.entries(args.data).every(([k, v]) => {
-			const jobValue = jobData.data[k];
+		return Object.entries(args).every(([k, v]) => {
+			const jobValue = jobData[k];
 			// Handle array comparison for answerIds
 			if (Array.isArray(v) && Array.isArray(jobValue)) {
 				return (
@@ -71,7 +103,7 @@ const findActiveJob = async (args: Omit<JobSchema, "timestamp">) => {
 };
 
 export const findActiveLessonsJob = async (loId: number, userId: string) => {
-	return findActiveJob({ query: "lessons", data: { loId, userId } });
+	return findActiveJob({ query: "lessons", ...{ loId, userId } });
 };
 
 export const findActiveFlashcardsJob = async (
@@ -81,7 +113,7 @@ export const findActiveFlashcardsJob = async (
 ) => {
 	return findActiveJob({
 		query: "flashcards",
-		data: { chapterId, titleId, userId },
+		...{ chapterId, titleId, userId },
 	});
 };
 
@@ -92,6 +124,6 @@ export const findActiveFeedbackJob = async (
 ) => {
 	return findActiveJob({
 		query: "feedback",
-		data: { evalId, answerIds, userId },
+		...{ evalId, answerIds, userId },
 	});
 };
