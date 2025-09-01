@@ -52,7 +52,7 @@ const {
 describe("PgBoss Functions - Improved Tests", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
-		mockSend.mockReturnValue("job-id-123");
+		mockSend.mockResolvedValue("job-id-123");
 		mockJobs.length = 0; // Clear mock jobs array
 	});
 
