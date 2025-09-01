@@ -1,7 +1,7 @@
-import { zodTextFormat } from "openai/helpers/zod";
-import { z } from "zod";
+import { zodTextFormat } from "openai/helpers/zod.mjs";
+import z from "zod";
 import { notifyBugsnag } from "../../../postgres/utils";
-import { getBoss } from "../../workers/pgBoss";
+import { queueLessonsJob } from "../../workers/pgBoss";
 import db from "../db/db";
 import { openai } from "./common";
 
@@ -52,7 +52,6 @@ For each learning objective:
 1. Evaluate the student's knowledge on a scale from 60 to 100, reflecting the student's understanding based on their answer. Once the student masters all learning objectives, they should be able to answer all final exam questions related to this chapter accurately.
 2. Indicate whether the student already has a firm grasp of this learning objective and further studying will be ineffective compared to studying other learning objectives for this test.
 		`,
-		temperature: 0.7,
 		text: {
 			format: zodTextFormat(
 				z.object({
@@ -61,6 +60,7 @@ For each learning objective:
 						z.object({
 							name: z.string(),
 							score: z.number().min(0).max(100),
+							knowledgeGap: z.string(),
 							shouldNotStudy: z.boolean(),
 						}),
 					),
@@ -89,9 +89,7 @@ For each learning objective:
 			.where("userId", "=", session.userId)
 			.execute();
 		await Promise.all(
-			// add evaluations with score for each learning objective where llm says the user should not study
 			parsed.learningObjectives
-				.filter((lo) => lo.shouldNotStudy)
 				.map((lo) => ({
 					...lo,
 					loId: learningObjectives.find((l) => l.name === lo.name)?.id,
@@ -105,8 +103,11 @@ For each learning objective:
 							loId: lo.loId ?? 0,
 							userId: session.userId,
 							// make sure assessment is more recent activity
-							gradedAt: new Date(Date.now() - 1000 * 60),
-							score: lo.score,
+							gradedAt: lo.shouldNotStudy
+								? new Date(Date.now() - 1000 * 60)
+								: null,
+							score: lo.shouldNotStudy ? lo.score : null,
+							knowledgeGap: lo.knowledgeGap,
 						})
 						.execute(),
 				),
@@ -124,20 +125,13 @@ For each learning objective:
 
 	// create lesson and questions in background for each learning objective that the LLM says the user should study
 	// TODO: only create for the next suggested learning objective
-	const boss = await getBoss();
-	for (const lo of learningObjectives.filter(
-		(lo) =>
-			parsed.learningObjectives.find((l) => l.name === lo.name)
-				?.shouldNotStudy === false,
-	)) {
-		await boss.send({
-			name: "llm-queue",
-			data: {
-				query: "lessons",
-				loId: lo.id,
-				userId: session.userId,
-				timestamp: Date.now(),
-			},
-		});
-	}
+	await Promise.all(
+		learningObjectives
+			.filter(
+				(lo) =>
+					parsed.learningObjectives.find((l) => l.name === lo.name)
+						?.shouldNotStudy === false,
+			)
+			.map((lo) => queueLessonsJob(lo.id, session.userId)),
+	);
 }

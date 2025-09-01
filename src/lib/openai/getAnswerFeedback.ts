@@ -2,6 +2,7 @@ import { zodTextFormat } from "openai/helpers/zod";
 import { z } from "zod";
 import { notifyBugsnag } from "../../../postgres/utils";
 import db from "../db/db";
+import { publishFeedbackUpdate } from "../redis";
 import { openai } from "./common";
 
 interface AnswerFeedback {
@@ -25,11 +26,13 @@ export default async function getAnswerFeedback(
 			"a.answerText",
 			"a.selectedOption",
 			"a.isCorrect",
+			"a.userId",
 			"q.id as questionId",
 			"q.text as questionText",
 			"q.type as questionType",
 			"q.options",
 			"q.correctOption",
+			"e.id as evalId",
 			"lo.id as loId",
 			"lo.name as loName",
 			"lo.description as loDescription",
@@ -107,6 +110,18 @@ In twenty words or less, explain why their answer is correct or incorrect. Do no
 							})
 							.where("id", "=", answerId)
 							.execute()
+							.then(() => {
+								publishFeedbackUpdate(`feedback:${data.evalId}`, {
+									evalId: data.evalId,
+									userId: data.userId,
+									answerId: data.answerId,
+									questionId: data.questionId,
+									feedback: streamedFeedback,
+									score: score,
+									isComplete: false,
+									isCorrect: data.isCorrect,
+								});
+							})
 							.catch((e) =>
 								notifyBugsnag(
 									`get-mc-question-feedback error streaming for ${answerId}:`,

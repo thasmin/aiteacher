@@ -9,9 +9,10 @@ import CommonProgress from "../components/progress/CommonProgress";
 import NeedsAssessment from "../components/progress/NeedsAssessment";
 import SuggestAssignment from "../components/progress/SuggestAssignment";
 import SuggestLO from "../components/progress/SuggestLO";
+import { properCase } from "../lib/clientUtils";
 import { useTRPC } from "../trpc/react";
 
-export const Route = createFileRoute("/title/$slug_/progress")({
+export const Route = createFileRoute("/certification/$slug_/progress")({
 	component: RouteComponent,
 	loader: async ({
 		context: { queryClient, session, trpc },
@@ -49,10 +50,13 @@ function RouteComponent() {
 		);
 	}
 	if (data.status === "no-chapter")
-		return <Navigate to="/title/$slug" params={{ slug }} />;
+		return <Navigate to="/certification/$slug" params={{ slug }} />;
 
 	return (
-		<Layout title={data.common ? `${data.common.titleName} Progress` : ""}>
+		<Layout
+			title={data.common ? `${data.common.titleName} Progress` : ""}
+			backTo={`/certification/${slug}`}
+		>
 			<Paywall
 				show={showPaywall}
 				onClose={() => setShowPaywall(false)}
@@ -69,12 +73,16 @@ function RouteComponent() {
 
 			<div className="max-w-3xl mx-auto">
 				<div className="rounded-3xl bg-white p-6 mb-6 shadow-md">
-					<CommonProgress
-						data={data.common}
-						titleSlug={slug}
-						onShowPaywall={() => setShowPaywall(true)}
-					/>
-
+					{data.common && (
+						<div className="text-2xl font-bold mb-3 flex gap-2">
+							<div>
+								🎉 {properCase(data.common.lastActivity.activity)} finished!
+							</div>
+							{(data.common.lastActivity.score ?? 0) > 90 && (
+								<div>Great job!</div>
+							)}
+						</div>
+					)}
 					<div className="my-4 h-0.5 rounded-full bg-gray-400" />
 
 					{data.status === "needs-assessment" && (
@@ -94,6 +102,14 @@ function RouteComponent() {
 					)}
 
 					{data.status === "all-done" && <AllDone titleSlug={slug} />}
+
+					<div className="my-4 h-0.5 rounded-full bg-gray-400" />
+
+					<CommonProgress
+						data={data.common}
+						titleSlug={slug}
+						onShowPaywall={() => setShowPaywall(true)}
+					/>
 				</div>
 			</div>
 		</Layout>

@@ -1,5 +1,5 @@
 {
-	"$schema": "https://biomejs.dev/schemas/2.1.2/schema.json",
+	"$schema": "https://biomejs.dev/schemas/2.2.2/schema.json",
 	"vcs": {
 		"enabled": false,
 		"clientKind": "git",
@@ -21,10 +21,8 @@
 				"noSvgWithoutTitle": "off"
 			},
 			"correctness": {
+				"useUniqueElementIds": "off",
 				"noUnusedImports": "error"
-			},
-			"nursery": {
-				"useUniqueElementIds": "off"
 			},
 			"recommended": true,
 			"security": {

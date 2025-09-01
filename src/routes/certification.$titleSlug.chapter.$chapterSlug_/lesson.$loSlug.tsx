@@ -13,7 +13,7 @@ import { useToast } from "../../components/ToastContext";
 import { useTRPC } from "../../trpc/react";
 
 export const Route = createFileRoute(
-	"/title/$titleSlug/chapter/$chapterSlug_/lesson/$loSlug",
+	"/certification/$titleSlug/chapter/$chapterSlug_/lesson/$loSlug",
 )({
 	component: RouteComponent,
 	params: z.object({
@@ -58,12 +58,20 @@ const answersSchema = z.array(z.string());
 function RouteComponent() {
 	const trpc = useTRPC();
 	const { titleSlug, chapterSlug, loSlug } = Route.useParams();
+	const [hasLesson, setHasLesson] = useState(false);
 	const loQuery = useQuery(
 		trpc.los.questions.queryOptions(
 			{ titleSlug, chapterSlug, loSlug },
-			{ retry: (_failureCount, error) => error.data?.httpStatus !== 404 },
+			{
+				retry: (_failureCount, error) => error.data?.httpStatus !== 404,
+				refetchInterval: hasLesson ? false : 2000,
+			},
 		),
 	);
+	useEffect(() => {
+		if (!loQuery.data?.lo.lesson) return;
+		if (loQuery.data.lo.lesson.length > 0) setHasLesson(true);
+	}, [loQuery.data]);
 	const lo = loQuery.data?.lo;
 	const questions = loQuery.data?.questions;
 
@@ -97,7 +105,7 @@ function RouteComponent() {
 					trpc.titles.progress.queryOptions({ slug: titleSlug }),
 				);
 				router.navigate({
-					to: "/title/$titleSlug/chapter/$chapterSlug/feedback/$loSlug",
+					to: "/certification/$titleSlug/chapter/$chapterSlug/feedback/$loSlug",
 					params: { titleSlug, chapterSlug, loSlug },
 				});
 			},
@@ -168,6 +176,12 @@ function RouteComponent() {
 										<h2 className="text-xl font-bold px-10 md:px-20 py-4 border-b border-[#F1F0EC]">
 											Assess your knowledge
 										</h2>
+										{(lo.lesson ?? "") === "" && (
+											<div className="text-gray-500 text-center mt-5">
+												<div className="animate-spin border-t-2 border-gray-200 rounded-full w-6 h-6 mx-auto" />
+												Loading lesson...
+											</div>
+										)}
 										<div
 											className="prose max-w-full px-10 md:px-20 py-4 prose-hr:my-8"
 											dangerouslySetInnerHTML={{

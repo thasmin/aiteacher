@@ -184,10 +184,10 @@ const TitlePopupContent: React.FC<Props> = ({
 					</div>
 
 					<div className="absolute -bottom-3.5 left-0 right-0 py-1 mx-15 text-white text-xl flex justify-center">
-						{chapter.hasAccess && (
+						{session && !session.isAnonymous && chapter.hasAccess && (
 							<Link
 								className="bg-black rounded-full text-center flex gap-2 items-center justify-center px-6 md:px-10"
-								to={"/title/$titleSlug/chapter/$chapterSlug"}
+								to={"/certification/$titleSlug/chapter/$chapterSlug"}
 								params={{
 									titleSlug: chapter.titleSlug,
 									chapterSlug: chapter.slug,
@@ -202,7 +202,7 @@ const TitlePopupContent: React.FC<Props> = ({
 								className="bg-black rounded-full text-center flex gap-2 items-center justify-center px-6 md:px-10"
 								to="/login"
 								search={{
-									back: `/title/${chapter.titleSlug}/chapter/${chapter.slug}`,
+									back: `/certification/${chapter.titleSlug}/chapter/${chapter.slug}`,
 								}}
 							>
 								Login
@@ -211,7 +211,7 @@ const TitlePopupContent: React.FC<Props> = ({
 						{session?.isAnonymous && !chapter.hasAccess && (
 							<Link
 								to="/login"
-								search={{ back: `/title/${chapter.titleSlug}` }}
+								search={{ back: `/certification/${chapter.titleSlug}` }}
 								className="bg-black rounded-full text-center flex gap-2 items-center justify-center px-6 md:px-10"
 							>
 								Upgrade

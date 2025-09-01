@@ -93,6 +93,7 @@ export const sessionRouter = createTRPCRouter({
 				"lo.slug",
 				"lo.name",
 				eb.fn.coalesce("e.score", eb.lit(0)).as("score"),
+				"e.knowledgeGap",
 			])
 			.orderBy("lo.num", "asc")
 			.execute();

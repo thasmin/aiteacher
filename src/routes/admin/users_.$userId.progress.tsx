@@ -7,7 +7,7 @@ import { z } from "zod";
 import Layout from "../../components/Layout";
 import { loadSession } from "../../lib/authClient";
 import db from "../../lib/db/db";
-import createEvaluation from "../../lib/openai/createEvaluation";
+import completeEvaluation from "../../lib/openai/createEvaluation";
 
 const loadUserProgress = createServerFn({ method: "GET" })
 	.validator(z.object({ userId: z.string() }))
@@ -64,7 +64,7 @@ const loadUserProgress = createServerFn({ method: "GET" })
 const recalcEvaluation = createServerFn({ method: "POST" })
 	.validator(z.object({ userId: z.string(), evalId: z.number() }))
 	.handler(async ({ data: { userId, evalId } }) => {
-		await createEvaluation({ userId }, evalId);
+		await completeEvaluation({ userId }, evalId);
 	});
 
 export const Route = createFileRoute("/admin/users_/$userId/progress")({

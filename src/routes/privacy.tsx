@@ -9,126 +9,211 @@ function RouteComponent() {
 	const siteUrl = process.env.WEBSITE_URL || "https://knowledgegap.guide";
 	return (
 		<Layout>
-			<h1>Privacy Policy for Knowledge Gap Guide</h1>
-			<p>Last Updated: June 5, 2025</p>
+			<h1 className="text-xl mt-2">Privacy Policy for Knowledge Gap Guide</h1>
 
-			<h2>1. Introduction</h2>
+			<p>Last Updated: August 31, 2025</p>
+
+			<h2 className="text-lg mt-2">1. Introduction</h2>
+
 			<p>
-				Axelby LLC (“we,” “us,” “our”), a Texas limited liability company,
-				operates Knowledge Gap Guide (the “Service”) at{" "}
-				<a href={siteUrl}>{siteUrl}</a>. This Privacy Policy explains how we
-				collect, use, disclose, and protect personal data when you access or use
-				the Service in the United States and Canada.
+				Axelby LLC ("we," "us," "our"), a Texas limited liability company,
+				operates Knowledge Gap Guide (the "Service") at ${siteUrl}. This Privacy
+				Policy outlines how we collect, use, and protect your personal
+				information when you use our Service. This policy is written to comply
+				with applicable laws, including the California Consumer Privacy Act
+				(CCPA) as amended by the California Privacy Rights Act (CPRA).
 			</p>
 
-			<h2>2. Information We Collect</h2>
+			<h2 className="text-lg mt-2">2. Information We Collect</h2>
+
+			<p>
+				In the past 12 months, we have collected the following categories of
+				personal information:
+			</p>
+
 			<ul>
 				<li>
-					<strong>Registration Data:</strong> name, email address (direct signup
-					or via Google/Facebook).
+					<strong>Identifiers:</strong> Your name and email address when you
+					register for an account directly or through a third party like Google
+					or Facebook.
 				</li>
 				<li>
-					<strong>Usage Data:</strong> logs of your interactions (pages viewed,
-					features used, timestamps).
+					<strong>
+						Internet or Other Electronic Network Activity Information:
+					</strong>{" "}
+					Information about how you interact with our website, such as your IP
+					address, pages viewed, features used, and timestamps. This data is
+					collected through session replay technology and analytics tools.
 				</li>
 				<li>
-					<strong>Analytics Data:</strong> aggregated data for product
-					improvement and marketing (via LogRocket, etc.).
-				</li>
-				<li>
-					<strong>Billing Data:</strong> none collected directly; all payment
-					info is processed by Stripe.
-				</li>
-				<li>
-					<strong>Cookies and Tracking:</strong> strictly necessary cookies for
-					authentication and session management.
+					<strong>Inferences Drawn from Personal Information:</strong> We use
+					the data we collect to analyze your learning patterns and improve our
+					AI teaching algorithms to better serve you.
 				</li>
 			</ul>
 
-			<h2>3. How We Use Your Information</h2>
+			<p>
+				We do not directly collect or store any sensitive personal information
+				(such as payment card data) or protected classifications. All payment
+				information is securely processed by our third-party payment processor,
+				Stripe.
+			</p>
+
+			<h2 className="text-lg mt-2">3. How We Use Your Information</h2>
+
+			<p>
+				We collect and use your personal information for the following business
+				purposes:
+			</p>
+
 			<ul>
 				<li>
-					<strong>Authentication & Account Management:</strong> name, email.
-				</li>
-				<li>
-					<strong>Service Improvement:</strong> usage and analytics data to
-					refine AI teaching algorithms.
-				</li>
-				<li>
-					<strong>Customer Support & Communication:</strong> via email.
-				</li>
-				<li>
-					<strong>Marketing & Analytics:</strong> aggregate data to improve the
-					Service and promotions.
-				</li>
-				<li>
-					<strong>Legal Compliance & Security:</strong> encryption and access
-					controls to protect your data.
+					<strong>To provide and manage the Service:</strong> We use your
+					Identifiers to create, authenticate, and manage your account.
 				</li>
 			</ul>
 
-			<h2>4. Third-Party Processors</h2>
+			<p>
+				For product improvement and analytics: We use Internet or Other
+				Electronic Network Activity Information to understand user behavior,
+				refine our AI teaching algorithms, and improve the overall Service.
+			</p>
+
+			<p>
+				For customer support and communication: We use your Identifiers to
+				communicate with you about your account and respond to your support
+				requests.
+			</p>
+
+			<p>
+				For security and legal compliance: We use various data to monitor for
+				and prevent fraudulent activity and to comply with legal obligations.
+			</p>
+
+			<h2 className="text-lg mt-2">4. Your California Privacy Rights</h2>
+
+			<p>
+				If you are a California resident, the CCPA grants you specific rights
+				regarding your personal information. You have the right to:
+			</p>
+
 			<ul>
 				<li>
-					<strong>Hosting:</strong> Render (website), Neon (database).
-				</li>
-				<li>
-					<strong>Analytics:</strong> LogRocket.
-				</li>
-				<li>
-					<strong>Payments:</strong> Stripe.
-				</li>
-				<li>
-					<strong>Email Delivery:</strong> TBD (transactional/promotional).
+					<strong>Right to Know:</strong> You can request to know what personal
+					information we have collected about you, including the categories of
+					information, the sources from which it was collected, the business
+					purposes for collecting it, and the categories of third parties with
+					whom it was shared.
 				</li>
 			</ul>
+
 			<p>
-				All third parties process data on our behalf under appropriate
-				confidentiality and security obligations.
+				<strong>Right to Delete:</strong> You can request that we delete the
+				personal information we have collected from you.
 			</p>
 
-			<h2>5. Data Retention and Deletion</h2>
 			<p>
-				We retain your data as long as your account is active or as needed to
-				provide the Service. You may delete your account and all associated data
-				at any time via account settings. After deletion, we purge your data
-				from our systems and instruct processors to delete residual copies per
-				their policies.
+				<strong>Right to Correct:</strong> You can request that we correct
+				inaccurate personal information we maintain about you.
 			</p>
 
-			<h2>6. Data Security</h2>
 			<p>
-				We employ industry-standard encryption in transit and at rest,
-				role-based access controls, regular audits, and monitoring to safeguard
-				your data.
+				<strong>
+					Right to Opt-Out of the "Sale" or "Sharing" of Personal Information:
+				</strong>{" "}
+				The CCPA gives you the right to opt out of the "sale" or "sharing" of
+				your personal information. We do not sell your personal information.
+				However, we do share your Internet or Other Electronic Network Activity
+				Information with our analytics providers to serve you with cross-context
+				behavioral advertising (e.g., personalized ads on other websites).
 			</p>
 
-			<h2>7. International Transfers</h2>
+			<h2 className="text-lg mt-2">How to Exercise Your Rights</h2>
+
+			<p>You may exercise your rights by:</p>
+
+			<ul>
+				<li>
+					Submitting a request through our dedicated Privacy Request Form at
+					[Insert Link to Privacy Request Form].
+				</li>
+			</ul>
+
+			<p>Emailing your request to dan@axelby.com.</p>
+
 			<p>
-				Your data may be stored and processed in the U.S. By using the Service,
-				you consent to transfer of your data to the U.S., which may have
-				different data protection laws.
+				We will verify your identity before processing any request. We will not
+				discriminate against you for exercising your CCPA rights.
 			</p>
 
-			<h2>8. Your Rights</h2>
+			<h2 className="text-lg mt-2">5. Data Retention</h2>
+
 			<p>
-				Depending on your jurisdiction, you may have rights to access, correct,
-				delete, export, or restrict processing of your personal data. To
-				exercise these rights, contact:
-				<a href="mailto:dan@axelby.com">dan@axelby.com</a>
+				We retain each category of personal information for as long as it is
+				reasonably necessary to fulfill the purposes for which it was collected.
+				For example, we retain your Identifiers until you delete your account to
+				provide you with the Service. We retain Internet or Other Electronic
+				Network Activity Information for up to 12 months for analytics and
+				security purposes.
 			</p>
 
-			<h2>9. Changes to This Policy</h2>
+			<h2 className="text-lg mt-2">6. Third-Party Processors</h2>
+
 			<p>
-				We may update this Privacy Policy. We will post the revised version at{" "}
-				<a href={`${siteUrl}/privacy`}>/privacy</a> with a new “Last Updated”
-				date. Continued use after changes constitutes acceptance.
+				We use the following third-party service providers who process data on
+				our behalf under strict confidentiality and security obligations:
 			</p>
 
-			<h2>10. Contact</h2>
+			<ul>
+				<li>
+					<strong>Hosting:</strong> Render (website), Neon (database)
+				</li>
+				<li>
+					<strong>Analytics:</strong> LogRocket (for session replay and
+					analytics)
+				</li>
+			</ul>
+
 			<p>
-				For privacy inquiries, please email
-				<a href="mailto:dan@axelby.com">dan@axelby.com</a>.
+				<strong>Payments:</strong> Stripe
+			</p>
+
+			<p>
+				<strong>Email Delivery:</strong> We have not yet selected a service for
+				transactional and promotional emails.
+			</p>
+
+			<h2 className="text-lg mt-2">7. Data Security</h2>
+
+			<p>
+				We employ industry-standard security measures, including encryption of
+				data in transit and at rest, regular security audits, and access
+				controls to protect your information.
+			</p>
+
+			<h2 className="text-lg mt-2">8. International Transfers</h2>
+
+			<p>
+				Your data may be stored and processed in the United States, where our
+				company is based. By using the Service, you consent to the transfer of
+				your data to the U.S.
+			</p>
+
+			<h2 className="text-lg mt-2">9. Changes to This Policy</h2>
+
+			<p>
+				We may update this Privacy Policy from time to time. We will notify you
+				of any changes by posting the new policy on this page with an updated
+				"Last Updated" date. Your continued use of the Service after any changes
+				constitutes acceptance of the new policy.
+			</p>
+
+			<h2 className="text-lg mt-2">10. Contact</h2>
+
+			<p>
+				If you have questions about this policy or our privacy practices, please
+				contact us at{" "}
+				<a href="mailto:dan@knowledgegap.guide">dan@knowledgegap.guide</a>.
 			</p>
 		</Layout>
 	);

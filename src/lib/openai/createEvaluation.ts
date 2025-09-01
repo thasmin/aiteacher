@@ -14,7 +14,12 @@ interface QuestionData {
 	feedback: string;
 }
 
-export default async function createEvaluation(
+/**
+ * Completes an evaluation by:
+ * 1. Updating the current evaluation with final score and gradedAt
+ * 2. Creating a new evaluation with updated lesson/knowledge gap for future study
+ */
+export default async function completeEvaluation(
 	session: { userId: string },
 	evalId: number,
 ) {
@@ -35,7 +40,7 @@ export default async function createEvaluation(
 		.where("e.userId", "=", session.userId)
 		.execute();
 	if (chapters.length === 0)
-		throw new Error("createEvaluation: No chapter found");
+		throw new Error("completeEvaluation: No chapter found");
 	const chapter = chapters[0];
 
 	const answerCount = await db
@@ -48,7 +53,7 @@ export default async function createEvaluation(
 		.where("q.evalId", "=", evalId)
 		.executeTakeFirst();
 	if (answerCount && answerCount.qCount !== answerCount.aCount)
-		throw new Error("createEvaluation: At least one question not answered");
+		throw new Error("completeEvaluation: At least one question not answered");
 
 	const questions = await db
 		.selectFrom("questions as q")
@@ -78,7 +83,7 @@ export default async function createEvaluation(
 			output.push(
 				`gave the answer "${qd.answerText}", received a score of ${qd.score}, and got the feedback "${qd.feedback}"`,
 			);
-		else throw new Error("createEvaluation: Unknown question type");
+		else throw new Error("completeEvaluation: Unknown question type");
 		return output.join(" ");
 	};
 	const answerDescriptions = questions.map(answerDescription).join("\n");
@@ -101,11 +106,11 @@ Please start the lesson by identifying what the student got wrong
 and proceed with the information necessary for the student to get the next question right.
 The lesson should be direct and concise.
 		`,
-		temperature: 0.7,
 		text: {
 			format: zodTextFormat(
 				z.object({
 					score: z.number().min(0).max(100),
+					knowledgeGap: z.string(),
 					lesson: z.string(),
 				}),
 				"evaluation",
@@ -128,8 +133,43 @@ The lesson should be direct and concise.
 		.set({
 			gradedAt: new Date(),
 			score: content.score,
+			knowledgeGap: content.knowledgeGap,
 			lesson: content.lesson,
 		})
 		.where("id", "=", evalId)
-		.execute();
+		.executeTakeFirstOrThrow();
+
+	// Get the loId for creating the new evaluation
+	const currentEval = await db
+		.selectFrom("evaluations")
+		.select(["loId"])
+		.where("id", "=", evalId)
+		.executeTakeFirstOrThrow();
+	return db.transaction().execute(async (trx) => {
+		// Step 1: Complete the current evaluation (preserve original lesson/knowledge gap)
+		await trx
+			.updateTable("evaluations")
+			.set({
+				gradedAt: new Date(),
+				score: content.score,
+				// Keep original lesson/knowledgeGap that student actually studied
+			})
+			.where("id", "=", evalId)
+			.execute();
+
+		// Step 2: Create new evaluation with updated lesson/knowledge gap for future study
+		const newEvalId = await trx
+			.insertInto("evaluations")
+			.values({
+				loId: currentEval.loId,
+				userId: session.userId,
+				lesson: content.lesson, // Updated lesson based on performance
+				knowledgeGap: content.knowledgeGap, // Refined knowledge gap
+				// gradedAt remains null (draft state for future study)
+			})
+			.returning("id")
+			.execute()
+			.then((r) => r[0].id);
+		return newEvalId;
+	});
 }

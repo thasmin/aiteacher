@@ -12,7 +12,7 @@ import LoadingModal from "../../components/LoadingModal";
 import { useTRPC } from "../../trpc/react";
 
 export const Route = createFileRoute(
-	"/title/$titleSlug/chapter/$chapterSlug_/",
+	"/certification/$titleSlug/chapter/$chapterSlug_/",
 )({
 	params: z.object({
 		titleSlug: z.string(),
@@ -70,7 +70,7 @@ function RouteComponent() {
 					<p>Please go back and try again.</p>
 					<Link
 						className="block rounded-xl bg-[#165DFB] text-white p-2 mt-2 mx-auto w-full max-w-xs sm:max-w-sm"
-						to="/title/$slug/progress"
+						to="/certification/$slug/progress"
 						params={{ slug: titleSlug }}
 					>
 						Go back
@@ -97,7 +97,7 @@ function RouteComponent() {
 						<p>Please go back and try again.</p>
 						<Link
 							className="block rounded-xl bg-[#165DFB] text-white p-2 mt-2 mx-auto w-full max-w-xs sm:max-w-sm"
-							to="/title/$slug/progress"
+							to="/certification/$slug/progress"
 							params={{ slug: titleSlug }}
 						>
 							Go back
@@ -107,7 +107,7 @@ function RouteComponent() {
 			);
 		return (
 			<Navigate
-				to="/title/$titleSlug/chapter/$chapterSlug/lesson/$loSlug"
+				to="/certification/$titleSlug/chapter/$chapterSlug/lesson/$loSlug"
 				params={{ titleSlug, chapterSlug, loSlug }}
 			/>
 		);

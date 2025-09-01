@@ -13,7 +13,7 @@ const AllDone: React.FC<Props> = ({ titleSlug }) => {
 			</div>
 
 			<Link
-				to="/title/$slug"
+				to="/certification/$slug"
 				params={{ slug: titleSlug }}
 				className="px-5 py-3 bg-black text-white rounded-full inline-flex items-center gap-2"
 			>

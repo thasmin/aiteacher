@@ -6,7 +6,12 @@ import { createRouter as createTanStackRouter } from "@tanstack/react-router";
 import { routerWithQueryClient } from "@tanstack/react-router-with-query";
 import { createIsomorphicFn } from "@tanstack/react-start";
 import { getHeaders } from "@tanstack/react-start/server";
-import { createTRPCClient, httpBatchStreamLink } from "@trpc/client";
+import {
+	createTRPCClient,
+	httpBatchStreamLink,
+	httpSubscriptionLink,
+	splitLink,
+} from "@trpc/client";
 import { createTRPCOptionsProxy } from "@trpc/tanstack-react-query";
 import LogRocket from "logrocket";
 import React from "react";
@@ -44,10 +49,17 @@ const getUrl = createIsomorphicFn()
 export function createRouter() {
 	const trpcRouter = createTRPCClient<TRPCRouter>({
 		links: [
-			httpBatchStreamLink({
-				transformer: superjson,
-				url: getUrl(),
-				headers: getIncomingHeaders(),
+			splitLink({
+				condition: (op) => op.type === "subscription",
+				true: httpSubscriptionLink({
+					transformer: superjson,
+					url: getUrl(),
+				}),
+				false: httpBatchStreamLink({
+					transformer: superjson,
+					url: getUrl(),
+					headers: getIncomingHeaders(),
+				}),
 			}),
 		],
 	});

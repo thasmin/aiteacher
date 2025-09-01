@@ -151,7 +151,7 @@ async function getAssessmentsForAnonymous(
 		...c,
 		score: null,
 		tookAssessment: false,
-		hasAccess: false,
+		hasAccess: c.num === 1,
 		los: los
 			.filter((lo) => lo.chapterId === c.id)
 			.map((lo) => ({ ...lo, score: null })),
@@ -277,11 +277,17 @@ async function getProgress(slug: string, userId: string) {
 
 	const lastChapterLOs = await db
 		.selectFrom("learningObjectives as lo")
-		.leftJoin("latestEvaluations as e", (join) =>
+		.leftJoin("evaluations as e", (join) =>
 			join.onRef("e.loId", "=", "lo.id").on("e.userId", "=", userId),
 		)
 		.where("lo.chapterId", "=", lastActivity.chapterId)
-		.select(["lo.id", "lo.name", "lo.slug", "e.score as score"])
+		.select([
+			"lo.id",
+			"lo.name",
+			"lo.slug",
+			"e.score as score",
+			"e.knowledgeGap",
+		])
 		.execute();
 	const common = { lastActivity, titleId, titleName, lastChapterLOs };
 

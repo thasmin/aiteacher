@@ -76,6 +76,7 @@ export interface Evaluations {
 	createdAt: GeneratedAlways<Date>;
 	gradedAt: Timestamp | null;
 	id: GeneratedAlways<number>;
+	knowledgeGap: string | null;
 	lesson: string | null;
 	loId: number;
 	score: number | null;
@@ -126,7 +127,7 @@ export interface MagicLinkRequests {
 	id: GeneratedAlways<number>;
 	email: string;
 	ipAddress: string;
-	createdAt: GeneratedAlways<Date>;
+	createdAt: Generated<Date>;
 }
 
 export interface Questions {

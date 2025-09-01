@@ -1,26 +1,33 @@
-import z from "zod";
-import { log, logError, notifyBugsnag } from "../../postgres/utils";
+import {
+	log,
+	logError,
+	notifyBugsnag,
+	startBugsnag,
+} from "../../postgres/utils";
 import db from "../lib/db/db";
-import createEvaluation from "../lib/openai/createEvaluation";
+import completeEvaluation from "../lib/openai/createEvaluation";
 import getAnswerFeedback from "../lib/openai/getAnswerFeedback";
 import generateQuestions from "../lib/openai/getQuestion";
 import {
 	checkAllLearningObjectivesCompleted,
 	generateFlashcardsForUser,
 } from "../trpc/chapters";
+import {
+	createFlashcardsJob,
+	createLessonsJob,
+	type FeedbackJob,
+	type FlashcardsJob,
+	isFeedbackJob,
+	isFlashcardsJob,
+	isLessonsJob,
+	type LessonsJob,
+	QueueJobSchema,
+} from "./jobTypes";
 import { getBoss } from "./pgBoss";
 
-async function queryLessons(job: unknown) {
-	const jobData = z
-		.object({
-			data: z.object({
-				loId: z.number(),
-				userId: z.string(),
-				timestamp: z.number(),
-			}),
-		})
-		.parse(job);
-	const { loId, userId, timestamp } = jobData.data;
+const queryLessons = async (job: LessonsJob) => {
+	const { loId, userId } = job;
+	const { timestamp } = job;
 	const newerEvals = await db
 		.selectFrom("evaluations")
 		.where("loId", "=", loId)
@@ -41,20 +48,11 @@ async function queryLessons(job: unknown) {
 	log("retrieving questions for loId", loId, "userId", userId);
 	await generateQuestions(loId, userId);
 	log("retrieved questions for loId", loId, "userId", userId);
-}
+};
 
-export async function queryFlashcards(job: unknown) {
-	const jobData = z
-		.object({
-			data: z.object({
-				chapterId: z.number(),
-				titleId: z.number(),
-				userId: z.string(),
-				timestamp: z.number(),
-			}),
-		})
-		.parse(job);
-	const { chapterId, titleId, userId, timestamp } = jobData.data;
+const queryFlashcards = async (job: FlashcardsJob) => {
+	const { chapterId, titleId, userId } = job;
+	const { timestamp } = job;
 
 	const newerEvals = await db
 		.selectFrom("evaluations as e")
@@ -78,20 +76,10 @@ export async function queryFlashcards(job: unknown) {
 	log("Generating flashcards for chapterId", chapterId, "userId", userId);
 	await generateFlashcardsForUser(titleId, chapterId, userId);
 	log("Generated flashcards for chapterId", chapterId, "userId", userId);
-}
+};
 
-export async function queryFeedback(job: unknown) {
-	const jobData = z
-		.object({
-			data: z.object({
-				evalId: z.number(),
-				answerIds: z.array(z.number()),
-				userId: z.string(),
-				timestamp: z.number(),
-			}),
-		})
-		.parse(job);
-	const { evalId, answerIds, userId } = jobData.data;
+const queryFeedback = async (job: FeedbackJob) => {
+	const { evalId, answerIds, userId } = job;
 
 	log("Processing feedback for evalId", evalId, "userId", userId);
 
@@ -99,8 +87,8 @@ export async function queryFeedback(job: unknown) {
 		await Promise.all(answerIds.map((id) => getAnswerFeedback(id)));
 		log("Completed feedback processing for", answerIds.length, "answers");
 
-		await createEvaluation({ userId }, evalId);
-		log("Created evaluation for evalId", evalId);
+		await completeEvaluation({ userId }, evalId);
+		log("Completed evaluation for evalId", evalId);
 
 		try {
 			const evaluation = await db
@@ -119,15 +107,14 @@ export async function queryFeedback(job: unknown) {
 
 				if (allCompleted) {
 					const boss = await getBoss();
+					const flashcardsJob = createFlashcardsJob({
+						chapterId: evaluation.chapterId,
+						titleId: evaluation.titleId,
+						userId: userId,
+					});
 					await boss.send({
 						name: "llm-queue",
-						data: {
-							query: "flashcards",
-							chapterId: evaluation.chapterId,
-							titleId: evaluation.titleId,
-							userId: userId,
-							timestamp: Date.now(),
-						},
+						data: flashcardsJob,
 					});
 					log(
 						"Queued flashcard generation for chapterId",
@@ -151,14 +138,13 @@ export async function queryFeedback(job: unknown) {
 
 			if (loId) {
 				const boss = await getBoss();
+				const lessonsJob = createLessonsJob({
+					loId,
+					userId: userId,
+				});
 				await boss.send({
 					name: "llm-queue",
-					data: {
-						query: "lessons",
-						loId,
-						userId: userId,
-						timestamp: Date.now(),
-					},
+					data: lessonsJob,
 				});
 				log("Queued lesson generation for loId", loId);
 			}
@@ -173,25 +159,26 @@ export async function queryFeedback(job: unknown) {
 		notifyBugsnag(`Error processing feedback for evalId ${evalId}:`, error);
 		throw error;
 	}
-}
+};
 
-export async function handleJob(job: unknown): Promise<unknown> {
+export async function handleJob(job: unknown): Promise<void> {
 	try {
-		const queryData = z
-			.object({
-				data: z.object({
-					query: z.enum(["lessons", "flashcards", "feedback"]),
-				}),
-			})
-			.parse(job);
-		const query = queryData.data.query;
-		if (query === "lessons") return await queryLessons(job);
-		if (query === "flashcards") return await queryFlashcards(job);
-		if (query === "feedback") return await queryFeedback(job);
-		logError("Unknown query type:", query);
-		throw new Error(`Unknown query type: ${query}`);
+		// Parse and validate the job data using our schema
+		const parsedJob = QueueJobSchema.parse(job);
+
+		// Use type guards for type-safe handling
+		if (isLessonsJob(parsedJob.data)) {
+			return await queryLessons(parsedJob.data);
+		}
+		if (isFlashcardsJob(parsedJob.data)) {
+			return await queryFlashcards(parsedJob.data);
+		}
+		if (isFeedbackJob(parsedJob.data)) {
+			return await queryFeedback(parsedJob.data);
+		}
 	} catch (error) {
 		logError("Error with job query:", error);
+		notifyBugsnag(`Error with job query: ${JSON.stringify(job)}`, error);
 		throw error;
 	}
 }
@@ -224,6 +211,7 @@ async function startWorker() {
 
 if (import.meta.main) {
 	try {
+		startBugsnag();
 		await startWorker();
 		process.exit(0);
 	} catch (error) {

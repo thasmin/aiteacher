@@ -18,7 +18,17 @@ import { ToastProvider } from "../components/ToastContext";
 import { auth } from "../lib/auth";
 import { authClient } from "../lib/authClient";
 import appCss from "../lib/global.css?url";
+import { facebookPixel, googleTag, gtmTag, heapTag } from "../lib/tracking";
 import type { TRPCRouter } from "../trpc/router";
+
+declare global {
+	interface Window {
+		heap?: {
+			identify: (id: string) => void;
+			addUserProperties: (props: Record<string, string>) => void;
+		};
+	}
+}
 
 export const toUser = (
 	session: Awaited<ReturnType<typeof auth.api.getSession>>,
@@ -59,6 +69,12 @@ export const Route = createRootRouteWithContext<{
 			{ title: "Knowledge Gap Guide" },
 		],
 		links: [{ rel: "stylesheet", href: appCss }],
+		scripts: [
+			{ children: facebookPixel },
+			gtmTag,
+			{ children: googleTag },
+			{ children: heapTag },
+		],
 	}),
 	beforeLoad: async ({ context: { queryClient, trpc } }) => {
 		const session = await getSession();
@@ -74,6 +90,13 @@ export const Route = createRootRouteWithContext<{
 				name: session.name,
 				email: session.email,
 			});
+			if (typeof window !== "undefined" && window.heap) {
+				window.heap.identify(session.userId);
+				window.heap.addUserProperties({
+					name: session.name,
+					email: session.email,
+				});
+			}
 		}
 	},
 	errorComponent: (props) => {
@@ -101,10 +124,12 @@ function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
 			<head>
 				<HeadContent />
 			</head>
-			<body className="text-[#1A1D20] bg-gradient-to-b from-[#D9D9D9] to-gray-300">
-				<ToastProvider>{children}</ToastProvider>
+			<body className="text-[#1A1D20] bg-gray-300">
 				<TanStackRouterDevtools position="bottom-right" />
 				<ReactQueryDevtools buttonPosition="bottom-right" />
+				<div className="bg-gradient-to-b from-[#D9D9D9] to-gray-300 bg-no-repeat">
+					<ToastProvider>{children}</ToastProvider>
+				</div>
 				<Scripts />
 			</body>
 		</html>

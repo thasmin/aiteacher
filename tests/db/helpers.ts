@@ -11,6 +11,7 @@ export async function createTestUser(
 		name: string;
 		role: string;
 		stripeCustomerId: string;
+		isAnonymous: boolean;
 	}> = {},
 ) {
 	const now = new Date();
@@ -22,7 +23,7 @@ export async function createTestUser(
 		role: "student",
 		stripeCustomerId: `cus_test_${uniqueId}`,
 		emailVerified: true,
-		isAnonymous: false,
+		isAnonymous: overrides.isAnonymous || false,
 		createdAt: now,
 		updatedAt: now,
 		...overrides,
@@ -145,6 +146,7 @@ export async function createTestEvaluation(
 	loId: number,
 	overrides: Partial<{
 		lesson: string;
+		knowledgeGap: string;
 		score: number | null;
 		gradedAt: Date;
 	}> = {},
@@ -152,7 +154,8 @@ export async function createTestEvaluation(
 	const defaultEval = {
 		userId,
 		loId,
-		lesson: "Test lesson content",
+		lesson: overrides.lesson ?? "Test lesson content",
+		knowledgeGap: overrides.knowledgeGap ?? "Test knowledge gap content",
 		score: 85,
 		gradedAt: new Date(),
 		...overrides,
@@ -282,24 +285,53 @@ export async function createTestSession(
 	};
 }
 
+export async function createTestChapterAssessment(
+	chapterId: number,
+	userId: string,
+	overrides: Partial<{
+		answer: string;
+		score: number;
+	}> = {},
+) {
+	const uniqueId = getUniqueId();
+	const defaultAssessment = {
+		chapterId,
+		userId,
+		answer: overrides.answer ?? `Test chapter assessment answer ${uniqueId}`,
+		score: overrides.score ?? 75,
+		createdAt: new Date(),
+	};
+
+	const result = await testDb
+		.insertInto("chapterAssessments")
+		.values(defaultAssessment)
+		.returningAll()
+		.executeTakeFirstOrThrow();
+
+	return result;
+}
+
 export async function createTestAnswer(
 	questionId: number,
 	userId: string,
 	overrides: Partial<{
-		answerText: string;
 		score: number | null;
 		feedback: string | null;
+		answerText: string;
+		selectedOption: number | null;
+		isCorrect: boolean | null;
+		isComplete: boolean;
 	}> = {},
 ) {
-	const uniqueId = getUniqueId();
 	const defaultAnswer = {
 		questionId,
 		userId,
-		answerText: overrides.answerText || `Test answer ${uniqueId}`,
-		score: overrides.score !== undefined ? overrides.score : 85,
-		feedback:
-			overrides.feedback !== undefined ? overrides.feedback : "Good answer!",
-		isComplete: true,
+		score: overrides.score ?? null,
+		answerText: overrides.answerText ?? null,
+		feedback: overrides.feedback ?? null,
+		isCorrect: overrides.isCorrect ?? null,
+		selectedOption: overrides.selectedOption ?? null,
+		isComplete: overrides.isComplete ?? true,
 	};
 
 	const result = await testDb

@@ -1,7 +1,7 @@
-import { createFileRoute } from "@tanstack/react-router";
-import EmailSignupForm from "../components/EmailSignupForm";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import Layout from "../components/Layout";
 import Logo from "../components/Logo";
+import PricingBanner from "../components/PricingBanner";
 import { stripedBorderStyle } from "../lib/clientUtils";
 
 export const Route = createFileRoute("/intro")({
@@ -15,13 +15,14 @@ function IntroPage() {
 	return (
 		<Layout>
 			<div className="max-w-6xl mx-auto">
+				<PricingBanner />
 				{/* Hero Section - Career Change Focus */}
-				<section className="text-center py-16 px-4">
+				<section className="text-center pt-4 pb-8 px-4">
 					<div className="mb-8">
 						<div className="inline-flex items-center gap-3 px-6 py-3 bg-emerald-50 border-2 border-emerald-200 rounded-full mb-6">
 							<div className="w-3 h-3 bg-emerald-500 rounded-full animate-pulse" />
 							<span className="text-lg font-bold text-emerald-800">
-								🌟 New to AWS? Start Here
+								🌟 New to AWS? Start Learning Now
 							</span>
 						</div>
 					</div>
@@ -46,15 +47,27 @@ function IntroPage() {
 					</p>
 
 					<div className="mb-8">
-						<EmailSignupForm
-							size="large"
-							placeholder="Enter your email to start your journey"
-							buttonText="🚀 Begin My Career Change"
-							buttonColor="emerald"
-							successMessage="🎉 Welcome to your new career path! We'll be in touch soon."
-						/>
+						<Link
+							to="/certifications"
+							className="group relative px-8 md:px-10 py-3 md:py-4 text-white rounded-full font-semibold text-lg md:text-xl flex items-center gap-3 bg-emerald-600 hover:bg-emerald-500 transition-all duration-300 hover:scale-105 shadow-lg mx-auto w-fit"
+						>
+							<span className="relative z-10">🚀 Begin My Career Change</span>
+							<svg
+								viewBox="0 0 20 20"
+								fill="none"
+								className="group-hover:translate-x-1 transition-transform duration-300 w-6 h-6"
+							>
+								<path
+									d="M4 10H16M16 10L10 4M16 10L10 16"
+									stroke="white"
+									strokeWidth="2"
+									strokeLinecap="round"
+									strokeLinejoin="round"
+								/>
+							</svg>
+						</Link>
 						<p className="text-sm text-gray-600 mt-3">
-							Be among the first to start your career transformation
+							Start your career transformation today
 						</p>
 					</div>
 
@@ -259,11 +272,25 @@ function IntroPage() {
 						</div>
 
 						<div className="text-center">
-							<EmailSignupForm
-								buttonText="Start My Journey"
-								placeholder="Ready to begin? Enter your email"
-								buttonColor="emerald"
-							/>
+							<Link
+								to="/certifications"
+								className="group relative px-8 md:px-10 py-3 md:py-4 text-white rounded-full font-semibold text-lg md:text-xl flex items-center gap-3 bg-emerald-600 hover:bg-emerald-500 transition-all duration-300 hover:scale-105 shadow-lg mx-auto w-fit"
+							>
+								<span className="relative z-10">Start My Journey</span>
+								<svg
+									viewBox="0 0 20 20"
+									fill="none"
+									className="group-hover:translate-x-1 transition-transform duration-300 w-6 h-6"
+								>
+									<path
+										d="M4 10H16M16 10L10 4M16 10L10 16"
+										stroke="white"
+										strokeWidth="2"
+										strokeLinecap="round"
+										strokeLinejoin="round"
+									/>
+								</svg>
+							</Link>
 						</div>
 					</div>
 				</section>
@@ -573,12 +600,27 @@ function IntroPage() {
 								</p>
 
 								<div className="mb-8">
-									<EmailSignupForm
-										size="large"
-										buttonText="🚀 Start My Career Change"
-										placeholder="Enter email to begin your transformation"
-										buttonColor="emerald"
-									/>
+									<Link
+										to="/certifications"
+										className="group relative px-8 md:px-10 py-3 md:py-4 text-white rounded-full font-semibold text-lg md:text-xl flex items-center gap-3 bg-emerald-600 hover:bg-emerald-500 transition-all duration-300 hover:scale-105 shadow-lg mx-auto w-fit"
+									>
+										<span className="relative z-10">
+											🚀 Start My Career Change
+										</span>
+										<svg
+											viewBox="0 0 20 20"
+											fill="none"
+											className="group-hover:translate-x-1 transition-transform duration-300 w-6 h-6"
+										>
+											<path
+												d="M4 10H16M16 10L10 4M16 10L10 16"
+												stroke="white"
+												strokeWidth="2"
+												strokeLinecap="round"
+												strokeLinejoin="round"
+											/>
+										</svg>
+									</Link>
 								</div>
 
 								<div className="grid md:grid-cols-3 gap-6 text-sm text-gray-600">
@@ -597,8 +639,7 @@ function IntroPage() {
 								</div>
 
 								<p className="text-sm text-gray-500 mt-6">
-									Launch day: September 15, 2025 • Join the waitlist for early
-									access
+									Available now • Start your AWS certification journey today
 								</p>
 							</div>
 						</div>

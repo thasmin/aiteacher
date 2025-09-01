@@ -5,10 +5,11 @@ import { marked } from "marked";
 import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
 import Layout from "../../components/Layout";
+import { stripedBorderStyle } from "../../lib/clientUtils";
 import { useTRPC } from "../../trpc/react";
 
 export const Route = createFileRoute(
-	"/title/$titleSlug/chapter/$chapterSlug_/flashcards",
+	"/certification/$titleSlug/chapter/$chapterSlug_/flashcards",
 )({
 	component: RouteComponent,
 	loader: async ({
@@ -52,7 +53,10 @@ function RouteComponent() {
 	};
 
 	return (
-		<Layout title={flashcardsQuery.data?.chapterName}>
+		<Layout
+			title={flashcardsQuery.data?.chapterName}
+			backTo={`/certification/${titleSlug}/progress`}
+		>
 			<div className="h-full flex flex-col gap-4">
 				{flashcardsQuery.data?.flashcards &&
 				flashcardsQuery.data.flashcards.length === 0 ? (
@@ -77,34 +81,42 @@ function RouteComponent() {
 										className="min-w-full h-full cursor-pointer text-left"
 										onClick={toggleFlip}
 										onKeyDown={(e) => {
-											if (e.key === "Enter" || e.key === " ") {
-												toggleFlip();
-											}
+											if (e.key === "Enter" || e.key === " ") toggleFlip();
 										}}
 									>
 										<div className="relative w-full h-52 sm:h-64 md:h-80 perspective-distant">
 											<div
-												className={`absolute w-full h-full rounded-4xl transition-transform duration-500 ease-in-out transform-3d ${isFlipped ? "rotate-y-180" : ""}`}
+												className={`absolute w-full h-full transition-transform duration-500 ease-in-out transform-3d ${isFlipped ? "rotate-y-180" : ""}`}
 											>
-												<div className="absolute w-full h-full backface-hidden rounded-4xl bg-blue-50 border border-gray-200 shadow-md flex items-center justify-center p-6 text-center">
-													<div
-														className="text-lg font-medium"
-														dangerouslySetInnerHTML={{
-															__html: marked(
-																flashcards[currentCardIndex]?.front,
-															),
-														}}
-													/>
+												<div
+													className="absolute w-full h-full backface-hidden rounded-4xl p-2.5"
+													style={stripedBorderStyle("#71BBD1")}
+												>
+													<div className="w-full h-full rounded-3xl bg-sky-light shadow-md flex items-center justify-center p-6 text-center">
+														<div
+															className="text-lg font-medium"
+															dangerouslySetInnerHTML={{
+																__html: marked(
+																	flashcards[currentCardIndex]?.front,
+																),
+															}}
+														/>
+													</div>
 												</div>
-												<div className="absolute w-full h-full backface-hidden rotate-y-180 rounded-4xl bg-amber-50 border border-gray-200 shadow-md flex items-center justify-center p-6 text-center">
-													<div
-														className="text-lg"
-														dangerouslySetInnerHTML={{
-															__html: marked(
-																flashcards[currentCardIndex]?.back,
-															),
-														}}
-													/>
+												<div
+													className="absolute w-full h-full backface-hidden rotate-y-180 rounded-4xl p-2.5"
+													style={stripedBorderStyle("#FFBB21")}
+												>
+													<div className="w-full h-full rounded-3xl bg-golden-light shadow-md flex items-center justify-center p-6 text-center">
+														<div
+															className="text-lg"
+															dangerouslySetInnerHTML={{
+																__html: marked(
+																	flashcards[currentCardIndex]?.back,
+																),
+															}}
+														/>
+													</div>
 												</div>
 											</div>
 										</div>

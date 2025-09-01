@@ -29,12 +29,13 @@ export const Route = createFileRoute("/todo")({
 			trpc.session.getProgress.queryOptions(),
 		);
 		if (progress.status === "no-session") throw redirect({ to: "/login" });
-		if (progress.status === "no-title") throw redirect({ to: "/titles" });
+		if (progress.status === "no-title")
+			throw redirect({ to: "/certifications" });
 		if (progress.status === "no-chapters") {
 			notifyBugsnag(
 				`latest title has no chapters for user id + ${session.userId}`,
 			);
-			throw redirect({ to: "/titles" });
+			throw redirect({ to: "/certifications" });
 		}
 
 		await Promise.all([
@@ -117,7 +118,13 @@ interface TodoChapterProps {
 		num: number;
 		name: string;
 		slug: string;
-		los: { id: number; name: string; slug: string; score: number }[];
+		los: {
+			id: number;
+			name: string;
+			slug: string;
+			score: number;
+			knowledgeGap: string | null;
+		}[];
 		hasAssessment: boolean | number;
 	};
 }
@@ -156,7 +163,7 @@ const TodoChapter: React.FC<TodoChapterProps> = ({
 				</div>
 				{status === "completed" && (
 					<Link
-						to="/title/$titleSlug/chapter/$chapterSlug/flashcards"
+						to="/certification/$titleSlug/chapter/$chapterSlug/flashcards"
 						params={{
 							titleSlug,
 							chapterSlug: chapter.slug,
@@ -169,7 +176,7 @@ const TodoChapter: React.FC<TodoChapterProps> = ({
 				{status === "next-up" && chapter.hasAssessment && (
 					<Link
 						className="mx-3 bg-sky-dark text-white rounded-3xl font-bold p-2.5"
-						to="/title/$titleSlug/chapter/$chapterSlug/lesson/$loSlug"
+						to="/certification/$titleSlug/chapter/$chapterSlug/lesson/$loSlug"
 						params={{
 							titleSlug,
 							chapterSlug: chapter.slug,
@@ -184,7 +191,7 @@ const TodoChapter: React.FC<TodoChapterProps> = ({
 				{status === "next-up" && !chapter.hasAssessment && (
 					<Link
 						className="mx-3 bg-sky-dark text-white rounded-3xl font-bold p-2.5"
-						to="/title/$titleSlug/chapter/$chapterSlug"
+						to="/certification/$titleSlug/chapter/$chapterSlug"
 						params={{
 							titleSlug,
 							chapterSlug: chapter.slug,
@@ -196,7 +203,7 @@ const TodoChapter: React.FC<TodoChapterProps> = ({
 				{status === "in-progress" && (
 					<Link
 						className="mx-2 bg-golden rounded-full p-2 text-sm font-semibold"
-						to="/title/$titleSlug/chapter/$chapterSlug/lesson/$loSlug"
+						to="/certification/$titleSlug/chapter/$chapterSlug/lesson/$loSlug"
 						params={{
 							titleSlug,
 							chapterSlug: chapter.slug,
@@ -211,7 +218,7 @@ const TodoChapter: React.FC<TodoChapterProps> = ({
 				{status === "not-started" && (
 					<Link
 						className="mx-2 border-gray-dark border-2 text-gray-dark bg-white rounded-full p-2 text-sm font-semibold"
-						to="/title/$titleSlug/chapter/$chapterSlug"
+						to="/certification/$titleSlug/chapter/$chapterSlug"
 						params={{
 							titleSlug,
 							chapterSlug: chapter.slug,
@@ -231,27 +238,38 @@ const TodoChapter: React.FC<TodoChapterProps> = ({
 								<li
 									key={lo.id}
 									className={clsx(
-										"flex items-center gap-1 pl-2 justify-between font-light",
-										lo.id === nextLoId && "p-1",
+										"flex flex-col gap-1 pl-2 justify-between font-light",
 										lo.id === nextLoId
-											? "bg-sky-dark/15 rounded-full shadow-inner"
+											? "bg-sky-dark/15 rounded-3xl shadow-inner px-1 py-2"
 											: "text-sky-dark px-1",
 									)}
 								>
-									{lo.name}
-									<Link
-										className={clsx(
-											"text-xs p-2 rounded-full text-sky-dark bg-white border-sky-dark border-2 font-semibold",
-										)}
-										to="/title/$titleSlug/chapter/$chapterSlug/lesson/$loSlug"
-										params={{
-											titleSlug,
-											chapterSlug: chapter.slug,
-											loSlug: lo.slug,
-										}}
-									>
-										{lo.score >= 90 ? "Review" : "Study"}
-									</Link>
+									<div className="flex items-center justify-between">
+										{lo.name}
+										<Link
+											className={clsx(
+												"text-xs p-2 rounded-full text-sky-dark bg-white border-sky-dark border-2 font-semibold",
+											)}
+											to="/certification/$titleSlug/chapter/$chapterSlug/lesson/$loSlug"
+											params={{
+												titleSlug,
+												chapterSlug: chapter.slug,
+												loSlug: lo.slug,
+											}}
+										>
+											{lo.score >= 90 ? "Review" : "Study"}
+										</Link>
+									</div>
+									{lo.knowledgeGap && lo.score < 90 && (
+										<div className="mt-1 ml-2">
+											<div className="font-medium text-yellow-800 text-xs mb-1">
+												Knowledge Gap:
+											</div>
+											<div className="prose-xs text-gray-600">
+												{lo.knowledgeGap}
+											</div>
+										</div>
+									)}
 								</li>
 							))}
 						</ol>
