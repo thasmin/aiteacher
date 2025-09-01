@@ -77,6 +77,7 @@ export default async function getAnswerFeedback(
 				stream: true,
 				onEvent: ({ event, data: eventData }) => {
 					if (event === "provider-event" && eventData.type === "text-delta") {
+						//@ts-expect-error types are incorrect
 						streamedFeedback += eventData.textDelta;
 						db.updateTable("answers")
 							.set({ score: score, feedback: streamedFeedback })
@@ -150,6 +151,7 @@ export default async function getAnswerFeedback(
 			stream: true,
 			onEvent: ({ event, data: eventData }) => {
 				if (event === "provider-event" && eventData.type === "text-delta") {
+					//@ts-expect-error types are incorrect
 					completeResponse += eventData.textDelta;
 
 					try {

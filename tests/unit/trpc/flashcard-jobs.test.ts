@@ -1,4 +1,15 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+// Simple mock setup without mockImplementation
+vi.mock("../../../src/workers/pgBoss", () => ({
+	getBoss: vi
+		.fn()
+		.mockResolvedValue({ send: vi.fn().mockResolvedValue("job-id") }),
+	queueFeedbackJob: vi.fn().mockResolvedValue("job-id"),
+	queueLessonsJob: vi.fn().mockResolvedValue("job-id"),
+	findActiveLessonsJob: vi.fn().mockResolvedValue(null),
+}));
+
 import { losRouter } from "../../../src/trpc/los";
 import {
 	createTestChapter,
@@ -13,11 +24,10 @@ import { setupTestDatabase } from "../../db/setup-test-db";
 import { testDb } from "../../db/test-db";
 import { mockSession } from "./utils";
 
-vi.mock("../../../src/workers/pgBoss", () => ({
-	getBoss: vi.fn().mockResolvedValue({
-		send: vi.fn().mockResolvedValue("job-id"),
-	}),
-}));
+// Get the mocked functions
+const { queueFeedbackJob, queueLessonsJob } = (await vi.importMock(
+	"../../../src/workers/pgBoss",
+)) as any;
 
 vi.mock("../../../src/lib/openai/createEvaluation", () => ({
 	default: vi.fn().mockResolvedValue(undefined),
@@ -66,20 +76,11 @@ describe("Answer Submission with Streaming", () => {
 				answerIds: expect.arrayContaining([expect.any(Number)]),
 			});
 
-			const { getBoss } = await import("../../../src/workers/pgBoss");
-			const mockGetBoss = vi.mocked(getBoss);
-			expect(mockGetBoss).toHaveBeenCalled();
-			const mockBoss = await mockGetBoss.mock.results[0].value;
-			expect(mockBoss.send).toHaveBeenCalledWith({
-				name: "llm-queue",
-				data: {
-					query: "feedback",
-					evalId: eval1.id,
-					answerIds: expect.arrayContaining([expect.any(Number)]),
-					userId: user.id,
-					timestamp: expect.any(Number),
-				},
-			});
+			expect(queueFeedbackJob).toHaveBeenCalledWith(
+				eval1.id,
+				expect.arrayContaining([expect.any(Number)]),
+				user.id,
+			);
 		});
 
 		it("should queue lessons job when multiple choice answers are incorrect", async () => {
@@ -109,19 +110,7 @@ describe("Answer Submission with Streaming", () => {
 				},
 			]);
 
-			const { getBoss } = await import("../../../src/workers/pgBoss");
-			const mockGetBoss = vi.mocked(getBoss);
-			const mockBoss = await mockGetBoss.mock.results[0].value;
-			expect(mockBoss.send).toHaveBeenCalledWith(
-				expect.objectContaining({
-					data: expect.objectContaining({
-						query: "lessons",
-						loId: lo1.id,
-						userId: user.id,
-						timestamp: expect.any(Number),
-					}),
-				}),
-			);
+			expect(queueLessonsJob).toHaveBeenCalledWith(lo1.id, user.id);
 		});
 
 		it("should not queue lessons job when multiple choice answers are correct", async () => {
@@ -151,16 +140,7 @@ describe("Answer Submission with Streaming", () => {
 				},
 			]);
 
-			const { getBoss } = await import("../../../src/workers/pgBoss");
-			const mockGetBoss = vi.mocked(getBoss);
-			const mockBoss = await mockGetBoss.mock.results[0].value;
-			expect(mockBoss.send).not.toHaveBeenCalledWith(
-				expect.objectContaining({
-					data: expect.objectContaining({
-						query: "lessons",
-					}),
-				}),
-			);
+			expect(queueLessonsJob).not.toHaveBeenCalled();
 		});
 
 		it("should create answer records with isComplete false for multiple choice questions", async () => {

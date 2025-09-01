@@ -1,37 +1,33 @@
 import { z } from "zod";
 
-// Base job structure
-interface BaseJob<T extends string, D> {
-	query: T;
-	data: D;
-	timestamp: number;
-}
-
 // Individual job data schemas
 export const LessonsJobDataSchema = z.object({
+	query: z.literal("lessons"),
 	loId: z.number(),
 	userId: z.string(),
+	timestamp: z.number(),
 });
 
 export const FlashcardsJobDataSchema = z.object({
+	query: z.literal("flashcards"),
 	chapterId: z.number(),
 	titleId: z.number(),
 	userId: z.string(),
+	timestamp: z.number(),
 });
 
 export const FeedbackJobDataSchema = z.object({
+	query: z.literal("feedback"),
 	evalId: z.number(),
 	answerIds: z.array(z.number()),
 	userId: z.string(),
+	timestamp: z.number(),
 });
 
 // Job type definitions using tagged unions
-export interface LessonsJob
-	extends BaseJob<"lessons", z.infer<typeof LessonsJobDataSchema>> {}
-export interface FlashcardsJob
-	extends BaseJob<"flashcards", z.infer<typeof FlashcardsJobDataSchema>> {}
-export interface FeedbackJob
-	extends BaseJob<"feedback", z.infer<typeof FeedbackJobDataSchema>> {}
+export type LessonsJob = z.infer<typeof LessonsJobDataSchema>;
+export type FlashcardsJob = z.infer<typeof FlashcardsJobDataSchema>;
+export type FeedbackJob = z.infer<typeof FeedbackJobDataSchema>;
 
 // Tagged union of all job types
 export type QueueJob = LessonsJob | FlashcardsJob | FeedbackJob;
@@ -44,47 +40,38 @@ export const isFlashcardsJob = (job: QueueJob): job is FlashcardsJob =>
 export const isFeedbackJob = (job: QueueJob): job is FeedbackJob =>
 	job.query === "feedback";
 
-// Schema for validating incoming jobs
-export const QueueJobSchema = z.discriminatedUnion("query", [
-	z.object({
-		query: z.literal("lessons"),
-		data: LessonsJobDataSchema,
-		timestamp: z.number(),
-	}),
-	z.object({
-		query: z.literal("flashcards"),
-		data: FlashcardsJobDataSchema,
-		timestamp: z.number(),
-	}),
-	z.object({
-		query: z.literal("feedback"),
-		data: FeedbackJobDataSchema,
-		timestamp: z.number(),
-	}),
-]);
-export type JobSchema = z.infer<typeof QueueJobSchema>;
+// Schema for validating incoming jobs from pg-boss
+export const QueueJobSchema = z.object({
+	name: z.string(),
+	data: z.discriminatedUnion("query", [
+		LessonsJobDataSchema,
+		FlashcardsJobDataSchema,
+		FeedbackJobDataSchema,
+	]),
+});
+export type JobSchema = z.infer<typeof QueueJobSchema>["data"];
 
 // Job creation helpers with proper typing
 export const createLessonsJob = (
-	data: z.infer<typeof LessonsJobDataSchema>,
+	data: Omit<z.infer<typeof LessonsJobDataSchema>, "query" | "timestamp">,
 ): LessonsJob => ({
+	...data,
 	query: "lessons",
-	data,
 	timestamp: Date.now(),
 });
 
 export const createFlashcardsJob = (
-	data: z.infer<typeof FlashcardsJobDataSchema>,
+	data: Omit<z.infer<typeof FlashcardsJobDataSchema>, "query" | "timestamp">,
 ): FlashcardsJob => ({
+	...data,
 	query: "flashcards",
-	data,
 	timestamp: Date.now(),
 });
 
 export const createFeedbackJob = (
-	data: z.infer<typeof FeedbackJobDataSchema>,
+	data: Omit<z.infer<typeof FeedbackJobDataSchema>, "query" | "timestamp">,
 ): FeedbackJob => ({
+	...data,
 	query: "feedback",
-	data,
 	timestamp: Date.now(),
 });

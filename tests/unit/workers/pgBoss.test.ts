@@ -52,7 +52,7 @@ const {
 describe("PgBoss Functions - Improved Tests", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
-		mockSend.mockResolvedValue("job-id-123");
+		mockSend.mockReturnValue("job-id-123");
 		mockJobs.length = 0; // Clear mock jobs array
 	});
 
@@ -109,7 +109,8 @@ describe("PgBoss Functions - Improved Tests", () => {
 					name: "llm-queue",
 					data: {
 						query: "lessons",
-						data: { loId, userId },
+						loId,
+						userId,
 						timestamp: expect.any(Number),
 					},
 				});
@@ -126,7 +127,8 @@ describe("PgBoss Functions - Improved Tests", () => {
 					name: "llm-queue",
 					data: {
 						query: "lessons",
-						data: { loId: 999, userId: "different-user" },
+						loId: 999,
+						userId: "different-user",
 						timestamp: expect.any(Number),
 					},
 				});
@@ -146,7 +148,9 @@ describe("PgBoss Functions - Improved Tests", () => {
 					name: "llm-queue",
 					data: {
 						query: "flashcards",
-						data: { chapterId, titleId, userId },
+						chapterId,
+						titleId,
+						userId,
 						timestamp: expect.any(Number),
 					},
 				});
@@ -166,7 +170,9 @@ describe("PgBoss Functions - Improved Tests", () => {
 					name: "llm-queue",
 					data: {
 						query: "feedback",
-						data: { evalId, answerIds, userId },
+						evalId,
+						answerIds,
+						userId,
 						timestamp: expect.any(Number),
 					},
 				});
@@ -179,7 +185,9 @@ describe("PgBoss Functions - Improved Tests", () => {
 					name: "llm-queue",
 					data: {
 						query: "feedback",
-						data: { evalId: 101, answerIds: [], userId: "user-101" },
+						evalId: 101,
+						answerIds: [],
+						userId: "user-101",
 						timestamp: expect.any(Number),
 					},
 				});
@@ -193,11 +201,9 @@ describe("PgBoss Functions - Improved Tests", () => {
 					name: "llm-queue",
 					data: {
 						query: "feedback",
-						data: {
-							evalId: 101,
-							answerIds: largeAnswerIds,
-							userId: "user-101",
-						},
+						evalId: 101,
+						answerIds: largeAnswerIds,
+						userId: "user-101",
 						timestamp: expect.any(Number),
 					},
 				});
@@ -239,7 +245,8 @@ describe("PgBoss Functions - Improved Tests", () => {
 					id: "test-job-1",
 					data: {
 						query: "lessons",
-						data: { loId: 123, userId: "user-123" },
+						loId: 123,
+						userId: "user-123",
 						timestamp: Date.now(),
 					},
 					state: "active",
@@ -254,7 +261,8 @@ describe("PgBoss Functions - Improved Tests", () => {
 					id: "test-job-2",
 					data: {
 						query: "lessons",
-						data: { loId: 456, userId: "user-456" },
+						loId: 456,
+						userId: "user-456",
 						timestamp: Date.now(),
 					},
 					state: "created",
@@ -269,7 +277,8 @@ describe("PgBoss Functions - Improved Tests", () => {
 					id: "test-job-3",
 					data: {
 						query: "lessons",
-						data: { loId: 789, userId: "user-789" },
+						loId: 789,
+						userId: "user-789",
 						timestamp: Date.now(),
 					},
 					state: "retry",
@@ -284,7 +293,8 @@ describe("PgBoss Functions - Improved Tests", () => {
 					id: "test-job-4",
 					data: {
 						query: "lessons",
-						data: { loId: 123, userId: "different-user" },
+						loId: 123,
+						userId: "different-user",
 						timestamp: Date.now(),
 					},
 					state: "active",
@@ -299,7 +309,8 @@ describe("PgBoss Functions - Improved Tests", () => {
 					id: "test-job-5",
 					data: {
 						query: "flashcards", // Different query type
-						data: { loId: 123, userId: "user-123" },
+						loId: 123,
+						userId: "user-123",
 						timestamp: Date.now(),
 					},
 					state: "active",
@@ -332,7 +343,9 @@ describe("PgBoss Functions - Improved Tests", () => {
 					id: "test-flashcard-job-1",
 					data: {
 						query: "flashcards",
-						data: { chapterId: 456, titleId: 789, userId: "user-456" },
+						chapterId: 456,
+						titleId: 789,
+						userId: "user-456",
 						timestamp: Date.now(),
 					},
 					state: "active",
@@ -347,7 +360,9 @@ describe("PgBoss Functions - Improved Tests", () => {
 					id: "test-flashcard-job-2",
 					data: {
 						query: "flashcards",
-						data: { chapterId: 456, titleId: 999, userId: "user-456" }, // Different titleId
+						chapterId: 456,
+						titleId: 999,
+						userId: "user-456", // Different titleId
 						timestamp: Date.now(),
 					},
 					state: "active",
@@ -362,7 +377,9 @@ describe("PgBoss Functions - Improved Tests", () => {
 					id: "test-flashcard-job-3",
 					data: {
 						query: "flashcards",
-						data: { chapterId: 456, titleId: 789, userId: "different-user" }, // Different userId
+						chapterId: 456,
+						titleId: 789,
+						userId: "different-user", // Different userId
 						timestamp: Date.now(),
 					},
 					state: "active",
@@ -384,7 +401,9 @@ describe("PgBoss Functions - Improved Tests", () => {
 					id: "test-feedback-job-1",
 					data: {
 						query: "feedback",
-						data: { evalId: 101, answerIds: [1, 2, 3], userId: "user-101" },
+						evalId: 101,
+						answerIds: [1, 2, 3],
+						userId: "user-101",
 						timestamp: Date.now(),
 					},
 					state: "active",
@@ -399,7 +418,9 @@ describe("PgBoss Functions - Improved Tests", () => {
 					id: "test-feedback-job-2",
 					data: {
 						query: "feedback",
-						data: { evalId: 101, answerIds: [1, 2], userId: "user-101" }, // Different length
+						evalId: 101,
+						answerIds: [1, 2],
+						userId: "user-101", // Different length
 						timestamp: Date.now(),
 					},
 					state: "active",
@@ -414,7 +435,9 @@ describe("PgBoss Functions - Improved Tests", () => {
 					id: "test-feedback-job-3",
 					data: {
 						query: "feedback",
-						data: { evalId: 101, answerIds: [3, 2, 1], userId: "user-101" }, // Different order
+						evalId: 101,
+						answerIds: [3, 2, 1],
+						userId: "user-101", // Different order
 						timestamp: Date.now(),
 					},
 					state: "active",
@@ -429,7 +452,9 @@ describe("PgBoss Functions - Improved Tests", () => {
 					id: "test-feedback-job-4",
 					data: {
 						query: "feedback",
-						data: { evalId: 101, answerIds: [], userId: "user-101" },
+						evalId: 101,
+						answerIds: [],
+						userId: "user-101",
 						timestamp: Date.now(),
 					},
 					state: "active",
@@ -444,7 +469,9 @@ describe("PgBoss Functions - Improved Tests", () => {
 					id: "test-feedback-job-5",
 					data: {
 						query: "feedback",
-						data: { evalId: 101, answerIds: [], userId: "user-101" },
+						evalId: 101,
+						answerIds: [],
+						userId: "user-101",
 						timestamp: Date.now(),
 					},
 					state: "active",
@@ -459,11 +486,9 @@ describe("PgBoss Functions - Improved Tests", () => {
 					id: "test-feedback-job-6",
 					data: {
 						query: "feedback",
-						data: {
-							evalId: 101,
-							answerIds: "not-an-array",
-							userId: "user-101",
-						},
+						evalId: 101,
+						answerIds: "not-an-array",
+						userId: "user-101",
 						timestamp: Date.now(),
 					},
 					state: "active",
@@ -558,7 +583,7 @@ describe("PgBoss Functions - Improved Tests", () => {
 					name: "llm-queue",
 					data: {
 						query: testCase.name,
-						data: testCase.expectedData,
+						...testCase.expectedData,
 						timestamp: expect.any(Number),
 					},
 				});
@@ -588,11 +613,10 @@ describe("PgBoss API Contract Tests (For Reference)", () => {
 			const call = mockSend.mock.calls[0][0];
 			expect(call).toEqual({
 				name: "llm-queue",
-				data: {
+				data: expect.objectContaining({
 					query,
-					data: expect.any(Object),
 					timestamp: expect.any(Number),
-				},
+				}),
 			});
 		}
 	});

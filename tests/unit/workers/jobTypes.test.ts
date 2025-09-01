@@ -21,8 +21,10 @@ describe("Job Types", () => {
 		describe("LessonsJobDataSchema", () => {
 			it("should validate valid lessons job data", () => {
 				const validData = {
+					query: "lessons" as const,
 					loId: 123,
 					userId: "user-123",
+					timestamp: Date.now(),
 				};
 
 				const result = LessonsJobDataSchema.parse(validData);
@@ -51,9 +53,11 @@ describe("Job Types", () => {
 		describe("FlashcardsJobDataSchema", () => {
 			it("should validate valid flashcards job data", () => {
 				const validData = {
+					query: "flashcards" as const,
 					chapterId: 456,
 					titleId: 789,
 					userId: "user-456",
+					timestamp: Date.now(),
 				};
 
 				const result = FlashcardsJobDataSchema.parse(validData);
@@ -83,9 +87,11 @@ describe("Job Types", () => {
 		describe("FeedbackJobDataSchema", () => {
 			it("should validate valid feedback job data", () => {
 				const validData = {
+					query: "feedback" as const,
 					evalId: 101,
 					answerIds: [1, 2, 3],
 					userId: "user-101",
+					timestamp: Date.now(),
 				};
 
 				const result = FeedbackJobDataSchema.parse(validData);
@@ -126,12 +132,13 @@ describe("Job Types", () => {
 	describe("QueueJobSchema Validation", () => {
 		it("should validate valid lessons job", () => {
 			const validJob = {
-				query: "lessons" as const,
+				name: "llm-queue",
 				data: {
+					query: "lessons" as const,
 					loId: 123,
 					userId: "user-123",
+					timestamp: Date.now(),
 				},
-				timestamp: Date.now(),
 			};
 
 			const result = QueueJobSchema.parse(validJob);
@@ -140,13 +147,14 @@ describe("Job Types", () => {
 
 		it("should validate valid flashcards job", () => {
 			const validJob = {
-				query: "flashcards" as const,
+				name: "llm-queue",
 				data: {
+					query: "flashcards" as const,
 					chapterId: 456,
 					titleId: 789,
 					userId: "user-456",
+					timestamp: Date.now(),
 				},
-				timestamp: Date.now(),
 			};
 
 			const result = QueueJobSchema.parse(validJob);
@@ -155,13 +163,14 @@ describe("Job Types", () => {
 
 		it("should validate valid feedback job", () => {
 			const validJob = {
-				query: "feedback" as const,
+				name: "llm-queue",
 				data: {
+					query: "feedback" as const,
 					evalId: 101,
 					answerIds: [1, 2, 3],
 					userId: "user-101",
+					timestamp: Date.now(),
 				},
-				timestamp: Date.now(),
 			};
 
 			const result = QueueJobSchema.parse(validJob);
@@ -170,11 +179,12 @@ describe("Job Types", () => {
 
 		it("should reject unknown query types", () => {
 			const invalidJob = {
-				query: "unknown",
+				name: "llm-queue",
 				data: {
+					query: "unknown",
 					someField: "value",
+					timestamp: Date.now(),
 				},
-				timestamp: Date.now(),
 			};
 
 			expect(() => QueueJobSchema.parse(invalidJob)).toThrow();
@@ -182,13 +192,14 @@ describe("Job Types", () => {
 
 		it("should reject jobs with wrong data structure for query type", () => {
 			const invalidJob = {
-				query: "lessons",
+				name: "llm-queue",
 				data: {
+					query: "lessons",
 					chapterId: 456, // Wrong data structure for lessons job
 					titleId: 789,
 					userId: "user-456",
+					timestamp: Date.now(),
 				},
-				timestamp: Date.now(),
 			};
 
 			expect(() => QueueJobSchema.parse(invalidJob)).toThrow();
@@ -196,12 +207,13 @@ describe("Job Types", () => {
 
 		it("should reject jobs missing timestamp", () => {
 			const invalidJob = {
-				query: "lessons",
+				name: "llm-queue",
 				data: {
+					query: "lessons",
 					loId: 123,
 					userId: "user-123",
+					// Missing timestamp
 				},
-				// Missing timestamp
 			};
 
 			expect(() => QueueJobSchema.parse(invalidJob)).toThrow();
@@ -211,19 +223,24 @@ describe("Job Types", () => {
 	describe("Type Guards", () => {
 		const lessonsJob: LessonsJob = {
 			query: "lessons",
-			data: { loId: 123, userId: "user-123" },
+			loId: 123,
+			userId: "user-123",
 			timestamp: Date.now(),
 		};
 
 		const flashcardsJob: FlashcardsJob = {
 			query: "flashcards",
-			data: { chapterId: 456, titleId: 789, userId: "user-456" },
+			chapterId: 456,
+			titleId: 789,
+			userId: "user-456",
 			timestamp: Date.now(),
 		};
 
 		const feedbackJob: FeedbackJob = {
 			query: "feedback",
-			data: { evalId: 101, answerIds: [1, 2, 3], userId: "user-101" },
+			evalId: 101,
+			answerIds: [1, 2, 3],
+			userId: "user-101",
 			timestamp: Date.now(),
 		};
 
@@ -268,7 +285,8 @@ describe("Job Types", () => {
 				const job = createLessonsJob(data);
 
 				expect(job.query).toBe("lessons");
-				expect(job.data).toEqual(data);
+				expect(job.loId).toBe(data.loId);
+				expect(job.userId).toBe(data.userId);
 				expect(job.timestamp).toBeTypeOf("number");
 				expect(job.timestamp).toBeGreaterThan(0);
 			});
@@ -289,7 +307,9 @@ describe("Job Types", () => {
 				const job = createFlashcardsJob(data);
 
 				expect(job.query).toBe("flashcards");
-				expect(job.data).toEqual(data);
+				expect(job.chapterId).toBe(data.chapterId);
+				expect(job.titleId).toBe(data.titleId);
+				expect(job.userId).toBe(data.userId);
 				expect(job.timestamp).toBeTypeOf("number");
 				expect(job.timestamp).toBeGreaterThan(0);
 			});
@@ -314,7 +334,9 @@ describe("Job Types", () => {
 				const job = createFeedbackJob(data);
 
 				expect(job.query).toBe("feedback");
-				expect(job.data).toEqual(data);
+				expect(job.evalId).toBe(data.evalId);
+				expect(job.answerIds).toEqual(data.answerIds);
+				expect(job.userId).toBe(data.userId);
 				expect(job.timestamp).toBeTypeOf("number");
 				expect(job.timestamp).toBeGreaterThan(0);
 			});
@@ -353,24 +375,24 @@ describe("Job Types", () => {
 			for (const job of jobs) {
 				if (isLessonsJob(job)) {
 					// TypeScript should know this is a LessonsJob
-					expect(job.data.loId).toBeTypeOf("number");
-					expect(job.data.userId).toBeTypeOf("string");
+					expect(job.loId).toBeTypeOf("number");
+					expect(job.userId).toBeTypeOf("string");
 					// @ts-expect-error - chapterId should not exist on lessons job
-					expect(job.data.chapterId).toBeUndefined();
+					expect(job.chapterId).toBeUndefined();
 				} else if (isFlashcardsJob(job)) {
 					// TypeScript should know this is a FlashcardsJob
-					expect(job.data.chapterId).toBeTypeOf("number");
-					expect(job.data.titleId).toBeTypeOf("number");
-					expect(job.data.userId).toBeTypeOf("string");
+					expect(job.chapterId).toBeTypeOf("number");
+					expect(job.titleId).toBeTypeOf("number");
+					expect(job.userId).toBeTypeOf("string");
 					// @ts-expect-error - loId should not exist on flashcards job
-					expect(job.data.loId).toBeUndefined();
+					expect(job.loId).toBeUndefined();
 				} else if (isFeedbackJob(job)) {
 					// TypeScript should know this is a FeedbackJob
-					expect(job.data.evalId).toBeTypeOf("number");
-					expect(Array.isArray(job.data.answerIds)).toBe(true);
-					expect(job.data.userId).toBeTypeOf("string");
+					expect(job.evalId).toBeTypeOf("number");
+					expect(Array.isArray(job.answerIds)).toBe(true);
+					expect(job.userId).toBeTypeOf("string");
 					// @ts-expect-error - loId should not exist on feedback job
-					expect(job.data.loId).toBeUndefined();
+					expect(job.loId).toBeUndefined();
 				}
 			}
 		});
