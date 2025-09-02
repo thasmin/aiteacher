@@ -41,7 +41,7 @@ export default async function createChapterAssessment(
 		model: "gpt-5-mini",
 		input: `
 A student is preparing for a certification test on ${chapter.titleName}.
-They are studying a chapter titled ${chapter.chapterName}f.
+They are studying a chapter titled ${chapter.chapterName}.
 To assess their understanding of this chapter, they are presented with the question: "${chapter.question}".
 Their response is: ${answer}.
 In this chapter, there are specific learning objectives that the student should work on.
