@@ -1,9 +1,8 @@
 import { redirect } from "@tanstack/react-router";
-import { zodTextFormat } from "openai/helpers/zod";
 import { z } from "zod";
 import { notifyBugsnag } from "../../../postgres/utils";
 import { getSession } from "../auth";
-import { openai } from "./common";
+import { openai, zodTextFormat } from "./common";
 
 export default async function generateTitle(titleName: string) {
 	const session = await getSession();

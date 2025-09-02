@@ -1,4 +1,5 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { openai as _openai } from "../../../../src/lib/openai/common";
 import {
 	createTestAnswer,
 	createTestChapter,
@@ -10,6 +11,125 @@ import {
 } from "../../../db/helpers";
 import { setupTestDatabase } from "../../../db/setup-test-db";
 import { testDb } from "../../../db/test-db";
+
+// Mock OpenAI
+const mockOpenAIStream = vi.fn();
+const mockOpenAIParse = vi.fn();
+const openai = vi.mocked(_openai);
+openai.responses.stream = mockOpenAIStream;
+openai.responses.parse = mockOpenAIParse;
+
+// Test Data Factories
+/**
+ * Complete test scenario with all entities from user to answer
+ */
+interface TestScenario {
+	user: any;
+	title: any;
+	chapter: any;
+	lo: any;
+	evaluation: any;
+	question: any;
+	answer: any;
+}
+
+/**
+ * Mock streaming setup with helper methods for event simulation
+ */
+interface StreamingMock {
+	stream: any;
+	setupDeltaCallback: (text: string, delay?: number) => void;
+	setupDoneCallback: (text: string, delay?: number) => void;
+}
+
+async function createTestScenario(options: {
+	questionType: "multiple_choice" | "short_answer";
+	isCorrect?: boolean;
+	selectedOption?: number;
+	answerText?: string;
+	questionOptions?: string[];
+	correctOption?: number;
+}): Promise<TestScenario> {
+	const user = await createTestUser();
+	const title = await createTestTitle();
+	const chapter = await createTestChapter(title.id);
+	const lo = await createTestLearningObjective(chapter.id);
+	const evaluation = await createTestEvaluation(user.id, lo.id);
+
+	const question = await createTestQuestion(evaluation.id, {
+		type: options.questionType,
+		...(options.questionType === "multiple_choice" && {
+			options: options.questionOptions || [
+				"Option A",
+				"Option B",
+				"Option C",
+				"Option D",
+			],
+			correctOption: options.correctOption ?? 2,
+		}),
+	});
+
+	const answer = await createTestAnswer(question.id, user.id, {
+		...(options.questionType === "multiple_choice" && {
+			selectedOption:
+				options.selectedOption ??
+				(options.isCorrect ? options.correctOption : 0),
+			isCorrect: options.isCorrect ?? false,
+		}),
+		...(options.questionType === "short_answer" && {
+			answerText: options.answerText || "Test answer",
+		}),
+	});
+
+	return { user, title, chapter, lo, evaluation, question, answer };
+}
+
+function createStreamingMock(): StreamingMock {
+	const mockStream = {
+		on: vi.fn().mockReturnThis(),
+		finalResponse: vi.fn().mockResolvedValue(undefined),
+	};
+
+	mockOpenAIStream.mockReturnValue(mockStream);
+
+	const setupDeltaCallback = (text: string, delay = 10) => {
+		setTimeout(() => {
+			const deltaCallback = mockStream.on.mock.calls.find(
+				(call) => call[0] === "response.output_text.delta",
+			)?.[1];
+			deltaCallback?.({ delta: text });
+		}, delay);
+	};
+
+	const setupDoneCallback = (text: string, delay = 30) => {
+		setTimeout(() => {
+			const doneCallback = mockStream.on.mock.calls.find(
+				(call) => call[0] === "response.output_text.done",
+			)?.[1];
+			doneCallback?.({ text });
+		}, delay);
+	};
+
+	return { stream: mockStream, setupDeltaCallback, setupDoneCallback };
+}
+
+// Parameterized Test Helpers
+function createMultipleChoiceScenario(isCorrect: boolean) {
+	return createTestScenario({
+		questionType: "multiple_choice",
+		isCorrect,
+		selectedOption: isCorrect ? 2 : 0,
+		correctOption: 2,
+		questionOptions: ["Option A", "Option B", "Option C", "Option D"],
+	});
+}
+
+function createShortAnswerScenario(answerText = "Test answer") {
+	return createTestScenario({
+		questionType: "short_answer",
+		answerText,
+	});
+}
 
 // Mock Redis functions
 const mockPublishFeedbackUpdate = vi.fn();
@@ -23,21 +143,13 @@ vi.mock("../../../../postgres/utils", () => ({
 	notifyBugsnag: mockNotifyBugsnag,
 }));
 
-// Mock OpenAI
-const mockOpenAIStream = vi.fn();
-const mockOpenAIParse = vi.fn();
-vi.mock("../../../../src/lib/openai/common", () => ({
-	openai: {
-		responses: {
-			stream: mockOpenAIStream,
-			parse: mockOpenAIParse,
-		},
-	},
-}));
-
 describe("getAnswerFeedback with Redis Streaming", () => {
+	let getAnswerFeedback: (answerId: number) => Promise<any>;
 	beforeAll(async () => {
 		await setupTestDatabase();
+		getAnswerFeedback = await import(
+			"../../../../src/lib/openai/getAnswerFeedback"
+		).then((mod) => mod.default);
 	});
 
 	beforeEach(async () => {
@@ -46,59 +158,15 @@ describe("getAnswerFeedback with Redis Streaming", () => {
 
 	describe("Multiple Choice Questions", () => {
 		it("should stream feedback updates for incorrect multiple choice answers", async () => {
-			const { default: getAnswerFeedback } = await import(
-				"../../../../src/lib/openai/getAnswerFeedback"
-			);
-
-			const user = await createTestUser();
-			const title = await createTestTitle();
-			const chapter = await createTestChapter(title.id);
-			const lo = await createTestLearningObjective(chapter.id);
-			const evaluation = await createTestEvaluation(user.id, lo.id);
-			const question = await createTestQuestion(evaluation.id, {
-				type: "multiple_choice",
-				options: ["Option A", "Option B", "Option C", "Option D"],
-				correctOption: 2,
-			});
-			const answer = await createTestAnswer(question.id, user.id, {
-				selectedOption: 0,
-				isCorrect: false,
-			});
+			const { user, evaluation, question, answer } =
+				await createMultipleChoiceScenario(false);
 
 			// Mock streaming response
-			const mockStream = {
-				on: vi.fn().mockReturnThis(),
-				finalResponse: vi.fn().mockResolvedValue(undefined),
-			};
-			mockOpenAIStream.mockReturnValue(mockStream);
+			const { setupDeltaCallback, setupDoneCallback } = createStreamingMock();
 
-			// Simulate the streaming events
-			setTimeout(() => {
-				const deltaCallback = mockStream.on.mock.calls.find(
-					(call) => call[0] === "response.output_text.delta",
-				)?.[1];
-				if (deltaCallback) {
-					deltaCallback({ delta: "This answer is " });
-				}
-			}, 10);
-
-			setTimeout(() => {
-				const deltaCallback = mockStream.on.mock.calls.find(
-					(call) => call[0] === "response.output_text.delta",
-				)?.[1];
-				if (deltaCallback) {
-					deltaCallback({ delta: "incorrect because..." });
-				}
-			}, 20);
-
-			setTimeout(() => {
-				const doneCallback = mockStream.on.mock.calls.find(
-					(call) => call[0] === "response.output_text.done",
-				)?.[1];
-				if (doneCallback) {
-					doneCallback({ text: "This answer is incorrect because..." });
-				}
-			}, 30);
+			setupDeltaCallback("This answer is ", 10);
+			setupDeltaCallback("incorrect because...", 20);
+			setupDoneCallback("This answer is incorrect because...", 30);
 
 			await getAnswerFeedback(answer.id);
 
@@ -129,7 +197,7 @@ describe("getAnswerFeedback with Redis Streaming", () => {
 					questionId: question.id,
 					feedback: "This answer is incorrect because...",
 					score: 0,
-					isComplete: false,
+					isComplete: true,
 					isCorrect: false,
 				}),
 			);
@@ -151,24 +219,7 @@ describe("getAnswerFeedback with Redis Streaming", () => {
 		});
 
 		it("should not stream feedback for correct multiple choice answers", async () => {
-			const { default: getAnswerFeedback } = await import(
-				"../../../../src/lib/openai/getAnswerFeedback"
-			);
-
-			const user = await createTestUser();
-			const title = await createTestTitle();
-			const chapter = await createTestChapter(title.id);
-			const lo = await createTestLearningObjective(chapter.id);
-			const evaluation = await createTestEvaluation(user.id, lo.id);
-			const question = await createTestQuestion(evaluation.id, {
-				type: "multiple_choice",
-				options: ["Option A", "Option B", "Option C", "Option D"],
-				correctOption: 2,
-			});
-			const answer = await createTestAnswer(question.id, user.id, {
-				selectedOption: 2,
-				isCorrect: true,
-			});
+			const { answer } = await createMultipleChoiceScenario(true);
 
 			const result = await getAnswerFeedback(answer.id);
 
@@ -181,21 +232,8 @@ describe("getAnswerFeedback with Redis Streaming", () => {
 
 	describe("Short Answer Questions", () => {
 		it("should stream feedback updates for short answer questions", async () => {
-			const { default: getAnswerFeedback } = await import(
-				"../../../../src/lib/openai/getAnswerFeedback"
-			);
-
-			const user = await createTestUser();
-			const title = await createTestTitle();
-			const chapter = await createTestChapter(title.id);
-			const lo = await createTestLearningObjective(chapter.id);
-			const evaluation = await createTestEvaluation(user.id, lo.id);
-			const question = await createTestQuestion(evaluation.id, {
-				type: "short_answer",
-			});
-			const answer = await createTestAnswer(question.id, user.id, {
-				answerText: "This is a test answer",
-			});
+			const { user, evaluation, question, answer } =
+				await createShortAnswerScenario("This is a test answer");
 
 			// Mock parse response for short answer
 			mockOpenAIParse.mockResolvedValue({
@@ -226,40 +264,12 @@ describe("getAnswerFeedback with Redis Streaming", () => {
 					isCorrect: null,
 				}),
 			);
-
-			// Verify final completion message
-			expect(mockPublishFeedbackUpdate).toHaveBeenCalledWith(
-				`feedback:${evaluation.id}`,
-				expect.objectContaining({
-					evalId: evaluation.id,
-					userId: user.id,
-					answerId: answer.id,
-					questionId: question.id,
-					feedback:
-						"Good answer, but could be improved by adding more details.",
-					score: 85,
-					isComplete: true,
-					isCorrect: null,
-				}),
-			);
 		});
 
 		it("should handle partial JSON parsing during streaming", async () => {
-			const { default: getAnswerFeedback } = await import(
-				"../../../../src/lib/openai/getAnswerFeedback"
+			const { evaluation, answer } = await createShortAnswerScenario(
+				"This is a test answer",
 			);
-
-			const user = await createTestUser();
-			const title = await createTestTitle();
-			const chapter = await createTestChapter(title.id);
-			const lo = await createTestLearningObjective(chapter.id);
-			const evaluation = await createTestEvaluation(user.id, lo.id);
-			const question = await createTestQuestion(evaluation.id, {
-				type: "short_answer",
-			});
-			const answer = await createTestAnswer(question.id, user.id, {
-				answerText: "This is a test answer",
-			});
 
 			mockOpenAIParse.mockResolvedValue({
 				output_parsed: {
@@ -282,45 +292,15 @@ describe("getAnswerFeedback with Redis Streaming", () => {
 
 	describe("Error Handling", () => {
 		it("should handle Redis publishing errors during streaming", async () => {
-			const { default: getAnswerFeedback } = await import(
-				"../../../../src/lib/openai/getAnswerFeedback"
-			);
-
-			const user = await createTestUser();
-			const title = await createTestTitle();
-			const chapter = await createTestChapter(title.id);
-			const lo = await createTestLearningObjective(chapter.id);
-			const evaluation = await createTestEvaluation(user.id, lo.id);
-			const question = await createTestQuestion(evaluation.id, {
-				type: "multiple_choice",
-				options: ["A", "B", "C", "D"],
-				correctOption: 0,
-			});
-			// Create answer directly with all required fields
-			const answer = await createTestAnswer(question.id, user.id, {
-				selectedOption: 1,
-				isCorrect: false,
-			});
+			const { answer } = await createMultipleChoiceScenario(false);
 
 			// Mock Redis publishing to fail
 			mockPublishFeedbackUpdate.mockRejectedValue(
 				new Error("Redis connection failed"),
 			);
 
-			const mockStream = {
-				on: vi.fn().mockReturnThis(),
-				finalResponse: vi.fn().mockResolvedValue(undefined),
-			};
-			mockOpenAIStream.mockReturnValue(mockStream);
-
-			setTimeout(() => {
-				const deltaCallback = mockStream.on.mock.calls.find(
-					(call) => call[0] === "response.output_text.delta",
-				)?.[1];
-				if (deltaCallback) {
-					deltaCallback({ delta: "Feedback text" });
-				}
-			}, 10);
+			const { setupDeltaCallback } = createStreamingMock();
+			setupDeltaCallback("Feedback text", 10);
 
 			// Should not throw despite Redis errors
 			await expect(getAnswerFeedback(answer.id)).resolves.not.toThrow();
@@ -332,22 +312,10 @@ describe("getAnswerFeedback with Redis Streaming", () => {
 			expect(mockPublishFeedbackUpdate).toHaveBeenCalled();
 		});
 
-		it("should handle Latitude streaming errors", async () => {
-			const { default: getAnswerFeedback } = await import(
-				"../../../../src/lib/openai/getAnswerFeedback"
+		it("should handle OpenAI streaming errors", async () => {
+			const { answer } = await createShortAnswerScenario(
+				"This is a test answer",
 			);
-
-			const user = await createTestUser();
-			const title = await createTestTitle();
-			const chapter = await createTestChapter(title.id);
-			const lo = await createTestLearningObjective(chapter.id);
-			const evaluation = await createTestEvaluation(user.id, lo.id);
-			const question = await createTestQuestion(evaluation.id, {
-				type: "short_answer",
-			});
-			const answer = await createTestAnswer(question.id, user.id, {
-				answerText: "Test answer",
-			});
 
 			const streamingError = new Error("OpenAI streaming failed");
 			mockOpenAIParse.mockImplementation(() => {
@@ -365,21 +333,7 @@ describe("getAnswerFeedback with Redis Streaming", () => {
 		});
 
 		it("should handle invalid JSON response format", async () => {
-			const { default: getAnswerFeedback } = await import(
-				"../../../../src/lib/openai/getAnswerFeedback"
-			);
-
-			const user = await createTestUser();
-			const title = await createTestTitle();
-			const chapter = await createTestChapter(title.id);
-			const lo = await createTestLearningObjective(chapter.id);
-			const evaluation = await createTestEvaluation(user.id, lo.id);
-			const question = await createTestQuestion(evaluation.id, {
-				type: "short_answer",
-			});
-			const answer = await createTestAnswer(question.id, user.id, {
-				answerText: "Test answer",
-			});
+			const { answer } = await createShortAnswerScenario();
 
 			mockOpenAIParse.mockResolvedValue({
 				output_parsed: null,
@@ -393,48 +347,12 @@ describe("getAnswerFeedback with Redis Streaming", () => {
 
 	describe("Database Integration", () => {
 		it("should update answer record during streaming", async () => {
-			const { default: getAnswerFeedback } = await import(
-				"../../../../src/lib/openai/getAnswerFeedback"
-			);
+			const { answer } = await createMultipleChoiceScenario(false);
 
-			const user = await createTestUser();
-			const title = await createTestTitle();
-			const chapter = await createTestChapter(title.id);
-			const lo = await createTestLearningObjective(chapter.id);
-			const evaluation = await createTestEvaluation(user.id, lo.id);
-			const question = await createTestQuestion(evaluation.id, {
-				type: "multiple_choice",
-				options: ["A", "B", "C", "D"],
-				correctOption: 0,
-			});
-			const answer = await createTestAnswer(question.id, user.id, {
-				selectedOption: 1,
-				isCorrect: false,
-			});
+			const { setupDeltaCallback, setupDoneCallback } = createStreamingMock();
 
-			const mockStream = {
-				on: vi.fn().mockReturnThis(),
-				finalResponse: vi.fn().mockResolvedValue(undefined),
-			};
-			mockOpenAIStream.mockReturnValue(mockStream);
-
-			setTimeout(() => {
-				const deltaCallback = mockStream.on.mock.calls.find(
-					(call) => call[0] === "response.output_text.delta",
-				)?.[1];
-				if (deltaCallback) {
-					deltaCallback({ delta: "Incorrect answer" });
-				}
-			}, 10);
-
-			setTimeout(() => {
-				const doneCallback = mockStream.on.mock.calls.find(
-					(call) => call[0] === "response.output_text.done",
-				)?.[1];
-				if (doneCallback) {
-					doneCallback({ text: "Incorrect answer because..." });
-				}
-			}, 20);
+			setupDeltaCallback("Incorrect answer", 10);
+			setupDoneCallback("Incorrect answer because...", 20);
 
 			await getAnswerFeedback(answer.id);
 

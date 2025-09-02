@@ -1,8 +1,7 @@
-import { zodTextFormat } from "openai/helpers/zod";
 import { z } from "zod";
 import { notifyBugsnag } from "../../../postgres/utils";
 import db from "../db/db";
-import { openai } from "./common";
+import { openai, zodTextFormat } from "./common";
 
 interface QuestionData {
 	questionId: number;

@@ -12,15 +12,6 @@ import {
 import { setupTestDatabase } from "../../../db/setup-test-db";
 import { testDb } from "../../../db/test-db";
 
-// Mock the openai API
-vi.mock("../../../../src/lib/openai/common", () => ({
-	openai: {
-		responses: {
-			parse: vi.fn(),
-		},
-	},
-}));
-
 describe("completeEvaluation", () => {
 	beforeAll(async () => {
 		await setupTestDatabase();

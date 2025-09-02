@@ -1,10 +1,9 @@
 import { sql } from "kysely";
-import { zodTextFormat } from "openai/helpers/zod";
-import { z } from "zod";
+import * as z from "zod";
 import { notifyBugsnag } from "../../../postgres/utils";
 import db from "../db/db";
 import { searchSimilarQuestions } from "../db/practiceExamQuestions";
-import { openai } from "./common";
+import { openai, zodTextFormat } from "./common";
 
 interface Question {
 	id: number;
@@ -159,7 +158,6 @@ Incorrect options should be similar to the correct option except for a small det
 Here are some similar questions that you can use as a model for the questions you generate. Do not reuse these questions exactly.
 ${exampleQuestions}
 		`,
-		temperature: 0.7,
 		text: {
 			format: zodTextFormat(
 				z.object({

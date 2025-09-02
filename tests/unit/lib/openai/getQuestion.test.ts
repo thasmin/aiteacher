@@ -10,15 +10,6 @@ import {
 import { setupTestDatabase } from "../../../db/setup-test-db";
 import { testDb } from "../../../db/test-db";
 
-// Mock the openai module
-vi.mock("../../../../src/lib/openai/common", () => ({
-	openai: {
-		responses: {
-			parse: vi.fn(),
-		},
-	},
-}));
-
 describe("Enhanced Question Generation", () => {
 	beforeAll(async () => {
 		await setupTestDatabase();
@@ -114,7 +105,6 @@ describe("Enhanced Question Generation", () => {
 			expect.objectContaining({
 				model: "gpt-5-mini",
 				input: expect.stringContaining("Test Title"),
-				temperature: 0.7,
 			}),
 		);
 
@@ -171,7 +161,6 @@ describe("Enhanced Question Generation", () => {
 			2,
 			expect.objectContaining({
 				model: "gpt-5-mini",
-				temperature: 0.7,
 			}),
 		);
 

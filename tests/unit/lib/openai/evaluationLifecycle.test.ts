@@ -12,15 +12,6 @@ import {
 import { setupTestDatabase } from "../../../db/setup-test-db";
 import { testDb } from "../../../db/test-db";
 
-// Mock the openai API
-vi.mock("../../../../src/lib/openai/common", () => ({
-	openai: {
-		responses: {
-			parse: vi.fn(),
-		},
-	},
-}));
-
 // Mock the similar questions search
 vi.mock("../../../../src/lib/db/practiceExamQuestions", () => ({
 	searchSimilarQuestions: vi.fn().mockResolvedValue([]),

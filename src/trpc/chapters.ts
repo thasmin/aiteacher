@@ -1,9 +1,8 @@
 import { TRPCError } from "@trpc/server";
-import { zodTextFormat } from "openai/helpers/zod";
 import z from "zod";
 import { notifyBugsnag } from "../../postgres/utils";
 import db from "../lib/db/db";
-import { openai } from "../lib/openai/common";
+import { openai, zodTextFormat } from "../lib/openai/common";
 import generateChapterAssessment from "../lib/openai/generateChapterAssessment";
 import { getExistingFlashcards } from "../lib/openai/getFlashcards";
 import { adminProcedure, authedProcedure } from "./common";
@@ -74,7 +73,6 @@ Each side of the flashcard and the justification can only have markdown formatte
 Here are the questions they had trouble with:
 ${wrongAnswerDescription}
 		`,
-		temperature: 0.7,
 		text: {
 			format: zodTextFormat(
 				z.object({
@@ -344,7 +342,6 @@ They have already completed their study of this chapter to their satisfaction, b
 Please create some flashcards that will ensure that they remember this material when they take the exam. The front of the flashcards should be similar to questions that are on the exam and the back should be the correct answer to that question. These flashcards should be comprehensive and cover everything on the exam that is related to this chapter.
 Each side of the flashcard can only have markdown formatted text. Do not make all of the text bold.
 							`,
-							temperature: 0.7,
 							text: {
 								format: zodTextFormat(
 									z.object({

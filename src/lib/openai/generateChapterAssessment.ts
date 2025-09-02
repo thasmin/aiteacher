@@ -1,9 +1,8 @@
-import { zodTextFormat } from "openai/helpers/zod.mjs";
 import z from "zod";
 import { notifyBugsnag } from "../../../postgres/utils";
 import { queueLessonsJob } from "../../workers/pgBoss";
 import db from "../db/db";
-import { openai } from "./common";
+import { openai, zodTextFormat } from "./common";
 
 export default async function createChapterAssessment(
 	session: { userId: string },

@@ -1,9 +1,8 @@
-import { zodTextFormat } from "openai/helpers/zod";
 import { z } from "zod";
 import { notifyBugsnag } from "../../../postgres/utils";
 import db from "../db/db";
 import { publishFeedbackUpdate } from "../redis";
-import { openai } from "./common";
+import { openai, zodTextFormat } from "./common";
 
 interface AnswerFeedback {
 	answerId: number;
@@ -87,13 +86,6 @@ The options were: ${parameters.options}
 They answered "${parameters.answerText}"
 In twenty words or less, explain why their answer is correct or incorrect. Do not address the student or say that the answer is correct or incorrect, just explain why.`,
 						stream: true,
-						temperature: 0.7,
-						text: {
-							format: zodTextFormat(
-								z.object({ feedback: z.string() }),
-								"mc_question_feedback",
-							),
-						},
 					})
 					.on("response.refusal.done", (event) => {
 						notifyBugsnag(
