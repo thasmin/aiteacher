@@ -1,9 +1,8 @@
 import { sql } from "kysely";
-import * as z from "zod";
 import { notifyBugsnag } from "../../../postgres/utils";
 import db from "../db/db";
 import { searchSimilarQuestions } from "../db/practiceExamQuestions";
-import { openai, zodTextFormat } from "./common";
+import operations from "./operations";
 
 interface Question {
 	id: number;
@@ -94,29 +93,13 @@ export default async function generateQuestions(
 		.executeTakeFirstOrThrow();
 
 	// Step 1: Generate lesson content first
-	const lessonResult = await openai.responses.parse({
-		model: "gpt-5-mini",
-		input: `
-You're teaching a student preparing for an exam on ${titleName}. They are studying a chapter titled "${chapterName}". Your student aims to master the learning objective "${loName}", which is defined as "${loDescription}".
-${scoreMessage}
-Please create a comprehensive lesson that addresses the student's knowledge gaps and helps them master the learning objective. The lesson should be directed towards the student and begin with a section outlining their knowledge gap. Avoid including next steps in the lesson. Format the lesson in markdown.
-		`,
-		text: {
-			format: zodTextFormat(
-				z.object({
-					knowledgeGap: z.string(),
-					lesson: z.string(),
-				}),
-				"lesson_content",
-			),
-		},
+	const lessonParsed = await operations.parse.lesson({
+		titleName,
+		chapterName,
+		loName,
+		loDescription,
+		scoreMessage,
 	});
-
-	const lessonParsed = lessonResult.output_parsed;
-	if (!lessonParsed) {
-		notifyBugsnag("getQuestions: No lesson response from OpenAI");
-		throw new Error("getQuestions: No lesson response from OpenAI");
-	}
 
 	// Step 2: Use the lesson content to find similar practice questions
 	let exampleQuestions = "";
@@ -142,43 +125,14 @@ Please create a comprehensive lesson that addresses the student's knowledge gaps
 	}
 
 	// Step 3: Generate questions using the example questions
-	const questionsResult = await openai.responses.parse({
-		model: "gpt-5-mini",
-		input: `
-You're teaching a student who is trying to pass an exam on ${titleName}.
-They are studying a chapter called "${chapterName}".
-Your student is trying to learn the learning objective "${loName}".
-which is defined as "${loDescription}".
-The lesson generated for them is:
-${lessonParsed.lesson}
-Please create enough multiple choice questions for this student to test their knowledge of the learning objective.
-The multiple choice questions should have 3-5 options where only one is correct.
-The multiple choice questions should be challenging to an expert in the subject.
-Incorrect options should be similar to the correct option except for a small detail that makes it clearly incorrect.
-Here are some similar questions that you can use as a model for the questions you generate. Do not reuse these questions exactly.
-${exampleQuestions}
-		`,
-		text: {
-			format: zodTextFormat(
-				z.object({
-					multipleChoiceQuestions: z.array(
-						z.object({
-							text: z.string(),
-							options: z.array(z.string()).length(4),
-							correctOption: z.number().min(0).max(3),
-						}),
-					),
-				}),
-				"multiple_choice_questions",
-			),
-		},
+	const questionsParsed = await operations.parse.questions({
+		titleName,
+		chapterName,
+		loName,
+		loDescription,
+		lesson: lessonParsed.lesson,
+		exampleQuestions,
 	});
-
-	const questionsParsed = questionsResult.output_parsed;
-	if (!questionsParsed) {
-		notifyBugsnag("getQuestions: No questions response from OpenAI");
-		throw new Error("getQuestions: No questions response from OpenAI");
-	}
 
 	// Two-phase evaluation lifecycle:
 	// Phase 1 (here): Create draft evaluation with lesson/knowledge gap for immediate study
@@ -221,7 +175,7 @@ ${exampleQuestions}
 		}
 
 		await Promise.all(
-			questionsParsed.multipleChoiceQuestions.map((question) =>
+			questionsParsed.map((question) =>
 				trx
 					.insertInto("questions")
 					.values({

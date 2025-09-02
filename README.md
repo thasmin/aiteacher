@@ -97,12 +97,15 @@ The application uses OpenAI's GPT models to generate custom content:
 - **Feedback**: Real-time streaming feedback on user answers with live updates
 
 ### OpenAI Integration Details
-The application uses OpenAI's GPT-4o-mini model for all LLM operations, leveraging structured outputs with JSON schema validation to ensure reliable and type-safe responses. This approach provides:
+The application uses OpenAI's GPT-4o-mini model for all LLM operations, leveraging structured outputs with JSON schema validation to ensure reliable and type-safe responses. The LLM integration is built with a clean abstraction layer that separates prompts, models, and response schemas for easy testing and maintenance.
 
+**Key Features:**
+- **Separation of Concerns**: Prompts, models, and response schemas are completely separate
 - **Type Safety**: Zod schemas validate all AI responses at runtime
 - **Structured Data**: Consistent JSON format for parsing AI-generated content
 - **Error Handling**: Robust error handling for API failures and malformed responses
 - **Cost Efficiency**: GPT-4o-mini provides excellent performance at lower cost than larger models
+- **Future-Proof**: Easy to test different models and prompt variations
 
 ### Implementation
 - [`src/lib/openai/common.ts`](src/lib/openai/common.ts): Core OpenAI integration
