@@ -175,7 +175,7 @@ export default async function generateQuestions(
 		}
 
 		await Promise.all(
-			questionsParsed.map((question) =>
+			questionsParsed.multipleChoiceQuestions.map((question) =>
 				trx
 					.insertInto("questions")
 					.values({

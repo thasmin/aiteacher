@@ -114,7 +114,7 @@ export type LLMOperation<
 
 // Default configuration
 export const DEFAULT_LLM_CONFIG: LLMConfig = {
-	model: "gpt-4o-mini", // Corrected from "gpt-5-mini"
+	model: "gpt-5-mini",
 	temperature: 0.7,
 	maxTokens: 4000,
 };

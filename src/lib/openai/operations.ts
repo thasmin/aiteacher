@@ -80,13 +80,15 @@ Here are some similar questions that you can use as a model for the questions yo
 		lesson: z.string(),
 		exampleQuestions: z.string(),
 	}),
-	responseSchema: z.array(
-		z.object({
-			text: z.string(),
-			options: z.array(z.string()).length(4),
-			correctOption: z.number().min(0).max(3),
-		}),
-	),
+	responseSchema: z.object({
+		multipleChoiceQuestions: z.array(
+			z.object({
+				text: z.string(),
+				options: z.array(z.string()).length(4),
+				correctOption: z.number().min(0).max(3),
+			}),
+		),
+	}),
 });
 
 const parseShortAnswerFeedback = llmParse({

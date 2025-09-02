@@ -211,7 +211,7 @@ describe("completeEvaluation", () => {
 
 		await expect(
 			completeEvaluation({ userId: user.id }, originalEvaluation.id),
-		).rejects.toThrow("createEvaluation: No response from OpenAI");
+		).rejects.toThrow("create-evaluation: No response from OpenAI");
 
 		// Verify original evaluation wasn't modified
 		const unchangedEvaluation = await testDb

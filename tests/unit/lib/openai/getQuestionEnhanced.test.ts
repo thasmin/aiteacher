@@ -28,6 +28,7 @@ describe("Enhanced Question Generation with Two-Step Process", () => {
 					output_parsed: {
 						lesson:
 							"This is a comprehensive lesson about the learning objective covering key concepts and practical applications.",
+						knowledgeGap: "Key concepts",
 					},
 				}) as any;
 			}
@@ -244,7 +245,7 @@ describe("Enhanced Question Generation with Two-Step Process", () => {
 
 		await expect(
 			generateQuestions(learningObjective.id, user.id),
-		).rejects.toThrow("getQuestions: No lesson response from OpenAI");
+		).rejects.toThrow("generate-lesson: No response from OpenAI");
 	});
 
 	it("should handle errors gracefully when questions generation fails", async () => {
@@ -257,6 +258,7 @@ describe("Enhanced Question Generation with Two-Step Process", () => {
 				return Promise.resolve({
 					output_parsed: {
 						lesson: "This is a test lesson.",
+						knowledgeGap: "Key concepts",
 					},
 				}) as any;
 			}
@@ -290,6 +292,6 @@ describe("Enhanced Question Generation with Two-Step Process", () => {
 
 		await expect(
 			generateQuestions(learningObjective.id, user.id),
-		).rejects.toThrow("getQuestions: No questions response from OpenAI");
+		).rejects.toThrow("generate-questions: No response from OpenAI");
 	});
 });

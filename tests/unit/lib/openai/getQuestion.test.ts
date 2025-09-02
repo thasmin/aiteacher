@@ -27,6 +27,7 @@ describe("Enhanced Question Generation", () => {
 				return Promise.resolve({
 					output_parsed: {
 						lesson: "This is a test lesson about the learning objective.",
+						knowledgeGap: "Key concepts",
 					},
 				}) as any;
 			}
@@ -213,7 +214,7 @@ describe("Enhanced Question Generation", () => {
 
 		await expect(
 			generateQuestions(learningObjective.id, user.id),
-		).rejects.toThrow("getQuestions: No lesson response from OpenAI");
+		).rejects.toThrow("generate-lesson: No response from OpenAI");
 	});
 
 	it("should handle questions generation failure gracefully", async () => {
@@ -228,6 +229,7 @@ describe("Enhanced Question Generation", () => {
 				return Promise.resolve({
 					output_parsed: {
 						lesson: "This is a test lesson.",
+						knowledgeGap: "Key concepts",
 					},
 				}) as any;
 			}
@@ -262,7 +264,7 @@ describe("Enhanced Question Generation", () => {
 
 		await expect(
 			generateQuestions(learningObjective.id, user.id),
-		).rejects.toThrow("getQuestions: No questions response from OpenAI");
+		).rejects.toThrow("generate-questions: No response from OpenAI");
 	});
 
 	it("should use lesson content for similarity search instead of LO description", async () => {
@@ -310,6 +312,7 @@ describe("Enhanced Question Generation", () => {
 					output_parsed: {
 						lesson:
 							"This lesson covers advanced machine learning concepts including neural networks and deep learning algorithms.",
+						knowledgeGap: "Key concepts",
 					},
 				}) as any;
 			}
@@ -371,6 +374,7 @@ describe("Enhanced Question Generation", () => {
 				return Promise.resolve({
 					output_parsed: {
 						lesson: "This is a test lesson about the learning objective.",
+						knowledgeGap: "Key concepts",
 					},
 				}) as any;
 			}
