@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { DEFAULT_LLM_CONFIG, llmParse, llmStream } from "./llm";
 
-const parseEvaluation = llmParse({
+// Configuration objects for LLM operations
+export const evaluationConfig = {
 	name: "create-evaluation",
 	config: DEFAULT_LLM_CONFIG,
 	template: `
@@ -32,9 +33,9 @@ The lesson should be direct and concise.`,
 		knowledgeGap: z.string(),
 		lesson: z.string(),
 	}),
-});
+};
 
-const parseLesson = llmParse({
+export const lessonConfig = {
 	name: "generate-lesson",
 	config: DEFAULT_LLM_CONFIG,
 	template: `
@@ -53,9 +54,9 @@ Please create a comprehensive lesson that addresses the student's knowledge gaps
 		knowledgeGap: z.string(),
 		lesson: z.string(),
 	}),
-});
+};
 
-const parseQuestions = llmParse({
+export const questionsConfig = {
 	name: "generate-questions",
 	config: DEFAULT_LLM_CONFIG,
 	template: `
@@ -89,9 +90,9 @@ Here are some similar questions that you can use as a model for the questions yo
 			}),
 		),
 	}),
-});
+};
 
-const parseShortAnswerFeedback = llmParse({
+export const shortAnswerFeedbackConfig = {
 	name: "short-answer-feedback",
 	config: DEFAULT_LLM_CONFIG,
 	template: `
@@ -118,9 +119,9 @@ Assume the student has read the chapter and knows the content.
 		score: z.number().min(0).max(100),
 		feedback: z.string(),
 	}),
-});
+};
 
-const parseMultipleChoiceFeedback = llmParse({
+export const multipleChoiceFeedbackConfig = {
 	name: "multiple-choice-feedback",
 	config: DEFAULT_LLM_CONFIG,
 	template: `
@@ -143,9 +144,9 @@ In twenty words or less, explain why their answer is correct or incorrect. Do no
 		answerText: z.string(),
 	}),
 	responseSchema: z.string(),
-});
+};
 
-const parseChapterAssessment = llmParse({
+export const chapterAssessmentConfig = {
 	name: "chapter-assessment",
 	config: DEFAULT_LLM_CONFIG,
 	template: `
@@ -178,9 +179,9 @@ For each learning objective:
 			}),
 		),
 	}),
-});
+};
 
-const parseLOs = llmParse({
+export const losConfig = {
 	name: "generate-los",
 	config: DEFAULT_LLM_CONFIG,
 	template: `
@@ -207,9 +208,9 @@ There are many other chapters in this title, so these learning objectives should
 			}),
 		),
 	}),
-});
+};
 
-const parseTitle = llmParse({
+export const titleConfig = {
 	name: "generate-title",
 	config: DEFAULT_LLM_CONFIG,
 	template: `
@@ -237,9 +238,9 @@ Additionally, describe what potential gaps would remain in the student's knowled
 			}),
 		),
 	}),
-});
+};
 
-const parsePersonalizedFlashcards = llmParse({
+export const personalizedFlashcardsConfig = {
 	name: "personalized-flashcards",
 	config: DEFAULT_LLM_CONFIG,
 	template: `
@@ -267,9 +268,9 @@ Here are the questions they had trouble with:
 			}),
 		),
 	}),
-});
+};
 
-const parseGeneralFlashcards = llmParse({
+export const generalFlashcardsConfig = {
 	name: "general-flashcards",
 	config: DEFAULT_LLM_CONFIG,
 	template: `
@@ -294,46 +295,22 @@ Each side of the flashcard can only have markdown formatted text. Do not make al
 			}),
 		),
 	}),
-});
-
-const streamMultipleChoiceFeedback = llmStream({
-	name: "multiple-choice-feedback",
-	config: DEFAULT_LLM_CONFIG,
-	template: `
-A student is preparing for a certification test on {{titleName}}.
-They are studying a chapter titled {{chapterName}}.
-Your student is trying to learn the learning objective "{{loName}}".
-which is defined as "{{loDescription}}".
-They were asked the question "{{questionText}}"
-The options were: {{options}}
-They answered "{{answerText}}"
-In twenty words or less, explain why their answer is correct or incorrect. Do not address the student or say that the answer is correct or incorrect, just explain why.
-`,
-	parameters: z.object({
-		titleName: z.string(),
-		chapterName: z.string(),
-		loName: z.string(),
-		loDescription: z.string(),
-		questionText: z.string(),
-		options: z.string(),
-		answerText: z.string(),
-	}),
-});
+};
 
 export default {
 	parse: {
-		evaluation: parseEvaluation,
-		lesson: parseLesson,
-		questions: parseQuestions,
-		multipleChoiceFeedback: parseMultipleChoiceFeedback,
-		shortAnswerFeedback: parseShortAnswerFeedback,
-		chapterAssessment: parseChapterAssessment,
-		los: parseLOs,
-		title: parseTitle,
-		personalizedFlashcards: parsePersonalizedFlashcards,
-		generalFlashcards: parseGeneralFlashcards,
+		evaluation: llmParse(evaluationConfig),
+		lesson: llmParse(lessonConfig),
+		questions: llmParse(questionsConfig),
+		shortAnswerFeedback: llmParse(shortAnswerFeedbackConfig),
+		multipleChoiceFeedback: llmParse(multipleChoiceFeedbackConfig),
+		chapterAssessment: llmParse(chapterAssessmentConfig),
+		los: llmParse(losConfig),
+		title: llmParse(titleConfig),
+		personalizedFlashcards: llmParse(personalizedFlashcardsConfig),
+		generalFlashcards: llmParse(generalFlashcardsConfig),
 	},
 	stream: {
-		multipleChoiceFeedback: streamMultipleChoiceFeedback,
+		multipleChoiceFeedback: llmStream(multipleChoiceFeedbackConfig),
 	},
 };
