@@ -1,8 +1,6 @@
-import z from "zod";
-import { notifyBugsnag } from "../../../postgres/utils";
 import { queueLessonsJob } from "../../workers/pgBoss";
 import db from "../db/db";
-import { openai, zodTextFormat } from "./common";
+import operations from "./operations";
 
 export default async function createChapterAssessment(
 	session: { userId: string },
@@ -37,43 +35,13 @@ export default async function createChapterAssessment(
 				`Learning objective ${lo.num + 1} is called "${lo.name}" and can be described by "${lo.description}"`,
 		)
 		.join("\n");
-	const result = await openai.responses.parse({
-		model: "gpt-5-mini",
-		input: `
-A student is preparing for a certification test on ${chapter.titleName}.
-They are studying a chapter titled ${chapter.chapterName}.
-To assess their understanding of this chapter, they are presented with the question: "${chapter.question}".
-Their response is: ${answer}.
-In this chapter, there are specific learning objectives that the student should work on.
-${loDescriptions}
-Please provide an score between 60 and 100 that reflects how well the student answered the question.
-For each learning objective:
-1. Evaluate the student's knowledge on a scale from 60 to 100, reflecting the student's understanding based on their answer. Once the student masters all learning objectives, they should be able to answer all final exam questions related to this chapter accurately.
-2. Indicate whether the student already has a firm grasp of this learning objective and further studying will be ineffective compared to studying other learning objectives for this test.
-		`,
-		text: {
-			format: zodTextFormat(
-				z.object({
-					score: z.number().min(0).max(100),
-					learningObjectives: z.array(
-						z.object({
-							name: z.string(),
-							score: z.number().min(0).max(100),
-							knowledgeGap: z.string(),
-							shouldNotStudy: z.boolean(),
-						}),
-					),
-				}),
-				"chapter_assessment",
-			),
-		},
+	const parsed = await operations.parse.chapterAssessment({
+		titleName: chapter.titleName,
+		chapterName: chapter.chapterName,
+		question: chapter.question,
+		answer,
+		loDescriptions,
 	});
-
-	const parsed = result.output_parsed;
-	if (!parsed) {
-		notifyBugsnag("createChapterAssessment: No response from OpenAI");
-		throw new Error("createChapterAssessment: No response from OpenAI");
-	}
 
 	await db.transaction().execute(async (trx) => {
 		await trx

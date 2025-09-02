@@ -2,9 +2,9 @@ import { TRPCError } from "@trpc/server";
 import z from "zod";
 import { notifyBugsnag } from "../../postgres/utils";
 import db from "../lib/db/db";
-import { openai, zodTextFormat } from "../lib/openai/common";
 import generateChapterAssessment from "../lib/openai/generateChapterAssessment";
 import { getExistingFlashcards } from "../lib/openai/getFlashcards";
+import operations from "../lib/openai/operations";
 import { adminProcedure, authedProcedure } from "./common";
 import { createTRPCRouter } from "./init";
 
@@ -61,39 +61,12 @@ export async function generateFlashcardsForUser(
 		})
 		.join("\n\n");
 
-	const result = await openai.responses.parse({
-		model: "gpt-5-mini",
-		input: `
-You are preparing a student to take an exam on ${title.name}. You are an expert in this field.
-We are focusing on the chapter called ${chapter.name} which is described as ${chapter.description}.
-They have already completed their study of this chapter to their satisfaction, but they would like to review the material to make sure they have not forgotten anything.
-There already are flashcards for all of the material in the chapter, but we would like to add some flashcards to reinforce the concepts that the student had trouble learning. 
-For each flashcard, please add a brief justification about why this flashcard was included. This justification should be directed at the student.
-Each side of the flashcard and the justification can only have markdown formatted text. Do not make the entirety of the text bold.
-Here are the questions they had trouble with:
-${wrongAnswerDescription}
-		`,
-		text: {
-			format: zodTextFormat(
-				z.object({
-					flashcards: z.array(
-						z.object({
-							front: z.string(),
-							back: z.string(),
-							justification: z.string(),
-						}),
-					),
-				}),
-				"personalized_flashcards",
-			),
-		},
+	const parsed = await operations.parse.personalizedFlashcards({
+		titleName: title.name,
+		chapterName: chapter.name,
+		chapterDescription: chapter.description,
+		wrongAnswerDescription,
 	});
-
-	const parsed = result.output_parsed;
-	if (!parsed) {
-		notifyBugsnag("generateFlashcardsForUser: No response from OpenAI");
-		throw new Error("generateFlashcardsForUser: No response from OpenAI");
-	}
 
 	await db.transaction().execute(async (trx) => {
 		await trx
@@ -332,40 +305,12 @@ export const chaptersRouter = createTRPCRouter({
 			await db.transaction().execute(async (trx) => {
 				await Promise.all(
 					chapters.map(async (chapter) => {
-						const result = await openai.responses.parse({
-							model: "gpt-5-mini",
-							input: `
-You are preparing a student to take an exam on ${titleData[0].titleName}. You are an expert in this field.
-The content has been divided into chapters to help the student focus on one subject at a time. The chapters are: ${titleData.map((t) => t.chapterName).join("\n")}.
-We are focusing on the chapter called ${chapter.name} which is described as ${chapter.description}.
-They have already completed their study of this chapter to their satisfaction, but they would like to review the material to make sure they have not forgotten anything.
-Please create some flashcards that will ensure that they remember this material when they take the exam. The front of the flashcards should be similar to questions that are on the exam and the back should be the correct answer to that question. These flashcards should be comprehensive and cover everything on the exam that is related to this chapter.
-Each side of the flashcard can only have markdown formatted text. Do not make all of the text bold.
-							`,
-							text: {
-								format: zodTextFormat(
-									z.object({
-										flashcards: z.array(
-											z.object({
-												front: z.string(),
-												back: z.string(),
-											}),
-										),
-									}),
-									"general_flashcards",
-								),
-							},
+						const parsed = await operations.parse.generalFlashcards({
+							titleName: titleData[0].titleName,
+							chapterList: titleData.map((t) => t.chapterName).join("\n"),
+							chapterName: chapter.name,
+							chapterDescription: chapter.description,
 						});
-
-						const parsed = result.output_parsed;
-						if (!parsed) {
-							notifyBugsnag(
-								"generateFlashcardsForTitle: No response from OpenAI",
-							);
-							throw new Error(
-								"generateFlashcardsForTitle: No response from OpenAI",
-							);
-						}
 						await Promise.all(
 							parsed.flashcards.map((flashcard) =>
 								trx

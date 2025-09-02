@@ -340,7 +340,7 @@ describe("getAnswerFeedback with Redis Streaming", () => {
 			} as any);
 
 			await expect(getAnswerFeedback(answer.id)).rejects.toThrow(
-				"getAnswerFeedback: No response from OpenAI",
+				"short-answer-feedback: No response from OpenAI",
 			);
 		});
 	});

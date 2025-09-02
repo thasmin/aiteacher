@@ -1,8 +1,7 @@
-import { z } from "zod";
 import { notifyBugsnag } from "../../../postgres/utils";
 import db from "../db/db";
 import { publishFeedbackUpdate } from "../redis";
-import { openai, zodTextFormat } from "./common";
+import operations from "./operations";
 
 interface AnswerFeedback {
 	answerId: number;
@@ -62,11 +61,11 @@ export default async function getAnswerFeedback(
 		loName: data.loName,
 		loDescription: data.loDescription,
 		questionText: data.questionText,
-		options: data.options?.join("\n"),
+		options: data.options?.join("\n") ?? "",
 		answerText:
 			data.questionType === "multiple_choice"
-				? data.options?.[data.selectedOption ?? 0]
-				: data.answerText,
+				? (data.options?.[data.selectedOption ?? 0] ?? "")
+				: (data.answerText ?? ""),
 	};
 	if (data.questionType === "multiple_choice" && data.isCorrect !== null) {
 		score = data.isCorrect ? 100 : 0;
@@ -74,26 +73,9 @@ export default async function getAnswerFeedback(
 
 		if (!data.isCorrect) {
 			try {
-				await openai.responses
-					.stream({
-						model: "gpt-5-mini",
-						input: `A student is preparing for a certification test on ${parameters.titleName}.
-They are studying a chapter titled ${parameters.chapterName}.
-Your student is trying to learn the learning objective "${parameters.loName}".
-which is defined as "${parameters.loDescription}".
-They were asked the question "${parameters.questionText}"
-The options were: ${parameters.options}
-They answered "${parameters.answerText}"
-In twenty words or less, explain why their answer is correct or incorrect. Do not address the student or say that the answer is correct or incorrect, just explain why.`,
-						stream: true,
-					})
-					.on("response.refusal.done", (event) => {
-						notifyBugsnag(
-							`get-mc-question-feedback refusal for ${answerId}: ${event.refusal}`,
-						);
-					})
-					.on("response.output_text.delta", (event) => {
-						streamedFeedback += event.delta;
+				await operations.stream.multipleChoiceFeedback(parameters, {
+					onDelta: (delta) => {
+						streamedFeedback += delta;
 						db.updateTable("answers")
 							.set({
 								score: score,
@@ -120,12 +102,12 @@ In twenty words or less, explain why their answer is correct or incorrect. Do no
 									e,
 								),
 							);
-					})
-					.on("response.output_text.done", (event) => {
+					},
+					onComplete: (fullText) => {
 						db.updateTable("answers")
 							.set({
 								score: score,
-								feedback: event.text,
+								feedback: fullText,
 								isComplete: true,
 							})
 							.where("id", "=", answerId)
@@ -136,7 +118,7 @@ In twenty words or less, explain why their answer is correct or incorrect. Do no
 									userId: data.userId,
 									answerId: data.answerId,
 									questionId: data.questionId,
-									feedback: event.text,
+									feedback: fullText,
 									score: score,
 									isComplete: true,
 									isCorrect: data.isCorrect,
@@ -148,8 +130,14 @@ In twenty words or less, explain why their answer is correct or incorrect. Do no
 									e,
 								),
 							);
-					})
-					.finalResponse();
+					},
+					onError: (error) => {
+						notifyBugsnag(
+							`get-mc-question-feedback error for ${answerId}:`,
+							error,
+						);
+					},
+				});
 			} catch (error) {
 				notifyBugsnag(`get-mc-question-feedback error for ${answerId}:`, error);
 				throw error;
@@ -159,36 +147,7 @@ In twenty words or less, explain why their answer is correct or incorrect. Do no
 		feedback = streamedFeedback;
 	} else if (data.questionType === "short_answer" && data.answerText) {
 		try {
-			const result = await openai.responses.parse({
-				model: "gpt-5-mini",
-				input: `
-A student is preparing for a certification test on ${parameters.titleName}.
-They are studying a chapter titled ${parameters.chapterName}.
-Your student is trying to learn the learning objective "${parameters.loName}".
-which is defined as "${parameters.loDescription}".
-They were asked the question "${parameters.questionText}"
-They answered "${parameters.answerText}"
-Please grade their answer using a score between 1 and 100, give them feedback,
-and give them some next steps to improve their understanding of the learning objective.
-It is important that the next steps are distinct and actionable. Giving only one next step is acceptable.
-Assume the student has read the chapter and knows the content.
-				`,
-				text: {
-					format: zodTextFormat(
-						z.object({
-							score: z.number().min(0).max(100),
-							feedback: z.string(),
-						}),
-						"answer_evaluation",
-					),
-				},
-			});
-
-			const content = result.output_parsed;
-			if (!content) {
-				notifyBugsnag("getAnswerFeedback: No response from OpenAI");
-				throw new Error("getAnswerFeedback: No response from OpenAI");
-			}
+			const content = await operations.parse.shortAnswerFeedback(parameters);
 
 			score = content.score;
 			feedback = content.feedback;

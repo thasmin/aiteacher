@@ -1,8 +1,7 @@
-import { z } from "zod";
 import { notifyBugsnag } from "../../../postgres/utils";
 import { getSession } from "../auth";
 import db from "../db/db";
-import { openai, zodTextFormat } from "./common";
+import operations from "./operations";
 
 export default async function generateLOs(chapterId: number) {
 	const session = await getSession();
@@ -26,39 +25,12 @@ export default async function generateLOs(chapterId: number) {
 	if (!chapters.find((c) => c.chapterId === chapterId))
 		return notifyBugsnag("generateLOs: Chapter not found in title");
 
-	const result = await openai.responses.parse({
-		model: "gpt-5-mini",
-		input: `
-You are preparing a student to take an exam on ${chapters[0].titleName}. You are an expert in this field.
-The content has been divided into chapters to help the student focus on one subject at a time.
-The list of chapters is: ${chapters.map((c) => c.chapterName).join(", ")}.
-Think about the chapter called ${chapters.find((c) => c.chapterId === chapterId)?.chapterName} and what the student needs to know to pass the exam.
-Please generate a list of three to five learning objectives for this chapter. Try to minimize the number of learning objectives.
-The learning objectives should be specific to this chapter and should not include information that primarily belongs in another chapter.
-Each learning objective should have a name and a description.
-When the student has mastered the learning objectives, they should be able to correctly answer the exam questions that are related to this chapter.
-There are many other chapters in this title, so these learning objectives should be specific to this chapter.
-		`,
-		text: {
-			format: zodTextFormat(
-				z.object({
-					learningObjectives: z.array(
-						z.object({
-							name: z.string(),
-							description: z.string(),
-						}),
-					),
-				}),
-				"learning_objectives",
-			),
-		},
+	const parsed = await operations.parse.los({
+		titleName: chapters[0].titleName,
+		chapterList: chapters.map((c) => c.chapterName).join(", "),
+		chapterName:
+			chapters.find((c) => c.chapterId === chapterId)?.chapterName ?? "",
 	});
-
-	const parsed = result.output_parsed;
-	if (!parsed) {
-		notifyBugsnag("generateLOs: No response from OpenAI");
-		throw new Error("generateLOs: No response from OpenAI");
-	}
 
 	const ret: number[] = await db.transaction().execute(async (trx) => {
 		await trx

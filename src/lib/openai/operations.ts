@@ -145,6 +145,157 @@ In twenty words or less, explain why their answer is correct or incorrect. Do no
 	responseSchema: z.string(),
 });
 
+const parseChapterAssessment = llmParse({
+	name: "chapter-assessment",
+	config: DEFAULT_LLM_CONFIG,
+	template: `
+A student is preparing for a certification test on {{titleName}}.
+They are studying a chapter titled {{chapterName}}.
+To assess their understanding of this chapter, they are presented with the question: "{{question}}".
+Their response is: {{answer}}.
+In this chapter, there are specific learning objectives that the student should work on.
+{{loDescriptions}}
+Please provide an score between 60 and 100 that reflects how well the student answered the question.
+For each learning objective:
+1. Evaluate the student's knowledge on a scale from 60 to 100, reflecting the student's understanding based on their answer. Once the student masters all learning objectives, they should be able to answer all final exam questions related to this chapter accurately.
+2. Indicate whether the student already has a firm grasp of this learning objective and further studying will be ineffective compared to studying other learning objectives for this test.
+`,
+	parameters: z.object({
+		titleName: z.string(),
+		chapterName: z.string(),
+		question: z.string(),
+		answer: z.string(),
+		loDescriptions: z.string(),
+	}),
+	responseSchema: z.object({
+		score: z.number().min(0).max(100),
+		learningObjectives: z.array(
+			z.object({
+				name: z.string(),
+				score: z.number().min(0).max(100),
+				knowledgeGap: z.string(),
+				shouldNotStudy: z.boolean(),
+			}),
+		),
+	}),
+});
+
+const parseLOs = llmParse({
+	name: "generate-los",
+	config: DEFAULT_LLM_CONFIG,
+	template: `
+You are preparing a student to take an exam on {{titleName}}. You are an expert in this field.
+The content has been divided into chapters to help the student focus on one subject at a time.
+The list of chapters is: {{chapterList}}.
+Think about the chapter called {{chapterName}} and what the student needs to know to pass the exam.
+Please generate a list of three to five learning objectives for this chapter. Try to minimize the number of learning objectives.
+The learning objectives should be specific to this chapter and should not include information that primarily belongs in another chapter.
+Each learning objective should have a name and a description.
+When the student has mastered the learning objectives, they should be able to correctly answer the exam questions that are related to this chapter.
+There are many other chapters in this title, so these learning objectives should be specific to this chapter.
+`,
+	parameters: z.object({
+		titleName: z.string(),
+		chapterList: z.string(),
+		chapterName: z.string(),
+	}),
+	responseSchema: z.object({
+		learningObjectives: z.array(
+			z.object({
+				name: z.string(),
+				description: z.string(),
+			}),
+		),
+	}),
+});
+
+const parseTitle = llmParse({
+	name: "generate-title",
+	config: DEFAULT_LLM_CONFIG,
+	template: `
+You're writing a book to help students pass the {{titleName}} exam. Do not include chapters about why or how to take the exam. Structure the book into chapters, each with a title, a brief description, and a pre-chapter question to assess prior knowledge. Do not refer to the chapter in the description. Aim to minimize the number of chapters while ensuring that learning the content in each chapter enables students to pass the exam.
+For each chapter, create 1 to 5 unique learning objectives that comprehensively cover the chapter's material. Each learning objective should have a name and a brief description. Aim to minimize the number of objectives while ensuring all content is addressed, and feel free to combine related objectives where appropriate.
+When the student has learned all of the learning objectives, they should be able to pass the exam.
+Additionally, describe what potential gaps would remain in the student's knowledge after learning all of the learning objectives.
+`,
+	parameters: z.object({
+		titleName: z.string(),
+	}),
+	responseSchema: z.object({
+		title: z.string(),
+		chapters: z.array(
+			z.object({
+				title: z.string(),
+				description: z.string(),
+				assessmentQuestion: z.string(),
+				learningObjectives: z.array(
+					z.object({
+						name: z.string(),
+						description: z.string(),
+					}),
+				),
+			}),
+		),
+	}),
+});
+
+const parsePersonalizedFlashcards = llmParse({
+	name: "personalized-flashcards",
+	config: DEFAULT_LLM_CONFIG,
+	template: `
+You are preparing a student to take an exam on {{titleName}}. You are an expert in this field.
+We are focusing on the chapter called {{chapterName}} which is described as {{chapterDescription}}.
+They have already completed their study of this chapter to their satisfaction, but they would like to review the material to make sure they have not forgotten anything.
+There already are flashcards for all of the material in the chapter, but we would like to add some flashcards to reinforce the concepts that the student had trouble learning.
+For each flashcard, please add a brief justification about why this flashcard was included. This justification should be directed at the student.
+Each side of the flashcard and the justification can only have markdown formatted text. Do not make the entirety of the text bold.
+Here are the questions they had trouble with:
+{{wrongAnswerDescription}}
+`,
+	parameters: z.object({
+		titleName: z.string(),
+		chapterName: z.string(),
+		chapterDescription: z.string(),
+		wrongAnswerDescription: z.string(),
+	}),
+	responseSchema: z.object({
+		flashcards: z.array(
+			z.object({
+				front: z.string(),
+				back: z.string(),
+				justification: z.string(),
+			}),
+		),
+	}),
+});
+
+const parseGeneralFlashcards = llmParse({
+	name: "general-flashcards",
+	config: DEFAULT_LLM_CONFIG,
+	template: `
+You are preparing a student to take an exam on {{titleName}}. You are an expert in this field.
+The content has been divided into chapters to help the student focus on one subject at a time. The chapters are: {{chapterList}}.
+We are focusing on the chapter called {{chapterName}} which is described as {{chapterDescription}}.
+They have already completed their study of this chapter to their satisfaction, but they would like to review the material to make sure they have not forgotten anything.
+Please create some flashcards that will ensure that they remember this material when they take the exam. The front of the flashcards should be similar to questions that are on the exam and the back should be the correct answer to that question. These flashcards should be comprehensive and cover everything on the exam that is related to this chapter.
+Each side of the flashcard can only have markdown formatted text. Do not make all of the text bold.
+`,
+	parameters: z.object({
+		titleName: z.string(),
+		chapterList: z.string(),
+		chapterName: z.string(),
+		chapterDescription: z.string(),
+	}),
+	responseSchema: z.object({
+		flashcards: z.array(
+			z.object({
+				front: z.string(),
+				back: z.string(),
+			}),
+		),
+	}),
+});
+
 const streamMultipleChoiceFeedback = llmStream({
 	name: "multiple-choice-feedback",
 	config: DEFAULT_LLM_CONFIG,
@@ -176,6 +327,11 @@ export default {
 		questions: parseQuestions,
 		multipleChoiceFeedback: parseMultipleChoiceFeedback,
 		shortAnswerFeedback: parseShortAnswerFeedback,
+		chapterAssessment: parseChapterAssessment,
+		los: parseLOs,
+		title: parseTitle,
+		personalizedFlashcards: parsePersonalizedFlashcards,
+		generalFlashcards: parseGeneralFlashcards,
 	},
 	stream: {
 		multipleChoiceFeedback: streamMultipleChoiceFeedback,
