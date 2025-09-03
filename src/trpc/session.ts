@@ -134,7 +134,7 @@ export const sessionRouter = createTRPCRouter({
 			const query = await db
 				.with("evals", (eb) =>
 					eb
-						.selectFrom("evaluations as e")
+						.selectFrom("latestEvaluations as e")
 						.select(["e.loId", "e.gradedAt"])
 						.innerJoin("learningObjectives as lo", "lo.id", "e.loId")
 						.innerJoin("chapters as c", "c.id", "lo.chapterId")
@@ -170,7 +170,7 @@ export const sessionRouter = createTRPCRouter({
 							seb
 								.fn<string>("generate_series", [
 									"d",
-									sql.raw("current_timestamp"),
+									sql.raw("current_timestamp + '1 day'::interval"),
 									sql.raw("'1 day'::interval"),
 								])
 								.as("d"),
@@ -214,6 +214,8 @@ export const sessionRouter = createTRPCRouter({
 					"assessmentDates.count as assessments",
 					"evalDates.count as evals",
 				]);
+			console.log(query.compile().sql);
+			console.log(query.compile().parameters);
 			return query.execute();
 		}),
 });
