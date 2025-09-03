@@ -11,16 +11,6 @@ import {
 } from "../../../db/helpers";
 import { setupTestDatabase } from "../../../db/setup-test-db";
 import { testDb } from "../../../db/test-db";
-import { mockLatitudeSuccess } from "../../../mocks/latitude";
-
-// Mock the latitude API
-vi.mock("../../../../src/lib/openai/common", () => ({
-	latitude: {
-		prompts: {
-			run: vi.fn(),
-		},
-	},
-}));
 
 describe("Historical Preservation vs New Content Generation", () => {
 	beforeAll(async () => {
@@ -33,18 +23,17 @@ describe("Historical Preservation vs New Content Generation", () => {
 
 	it("should preserve exact content student studied in completed evaluation", async () => {
 		// Mock AI response with different content
-		mockLatitudeSuccess({
-			response: {
-				streamType: "object",
-				object: {
-					score: 85,
-					lesson:
-						"COMPLETELY DIFFERENT lesson content that should go to new evaluation",
-					knowledgeGap:
-						"COMPLETELY DIFFERENT knowledge gap that should go to new evaluation",
-				},
+		const { openai } = await import("../../../../src/lib/openai/common");
+		const mockOpenAI = vi.mocked(openai.responses.parse);
+		mockOpenAI.mockResolvedValue({
+			output_parsed: {
+				score: 85,
+				lesson:
+					"COMPLETELY DIFFERENT lesson content that should go to new evaluation",
+				knowledgeGap:
+					"COMPLETELY DIFFERENT knowledge gap that should go to new evaluation",
 			},
-		});
+		} as any);
 
 		const user = await createTestUser();
 		const title = await createTestTitle();
@@ -171,16 +160,15 @@ describe("Historical Preservation vs New Content Generation", () => {
 			});
 
 			// Mock AI response for this session
-			mockLatitudeSuccess({
-				response: {
-					streamType: "object",
-					object: {
-						score: session.expectedScore,
-						lesson: session.aiGeneratedLesson,
-						knowledgeGap: session.aiGeneratedGap,
-					},
+			const { openai } = await import("../../../../src/lib/openai/common");
+			const mockOpenAI = vi.mocked(openai.responses.parse);
+			mockOpenAI.mockResolvedValue({
+				output_parsed: {
+					score: session.expectedScore,
+					lesson: session.aiGeneratedLesson,
+					knowledgeGap: session.aiGeneratedGap,
 				},
-			});
+			} as any);
 
 			const newEvalId = await completeEvaluation({ userId: user.id }, evalId);
 			completedEvaluations.push(newEvalId);
@@ -246,17 +234,16 @@ describe("Historical Preservation vs New Content Generation", () => {
 		});
 
 		// Mock AI response that would update content for future study
-		mockLatitudeSuccess({
-			response: {
-				streamType: "object",
-				object: {
-					score: 75,
-					lesson: "UPDATED: Advanced trigonometry with unit circle focus",
-					knowledgeGap:
-						"UPDATED: Student needs practice with radians and special angles",
-				},
+		const { openai } = await import("../../../../src/lib/openai/common");
+		const mockOpenAI = vi.mocked(openai.responses.parse);
+		mockOpenAI.mockResolvedValue({
+			output_parsed: {
+				score: 75,
+				lesson: "UPDATED: Advanced trigonometry with unit circle focus",
+				knowledgeGap:
+					"UPDATED: Student needs practice with radians and special angles",
 			},
-		});
+		} as any);
 
 		await completeEvaluation({ userId: user.id }, evaluation.id);
 
@@ -332,16 +319,15 @@ describe("Historical Preservation vs New Content Generation", () => {
 			isCorrect: true,
 		});
 
-		mockLatitudeSuccess({
-			response: {
-				streamType: "object",
-				object: {
-					score: 90,
-					lesson: "Method B: Learning fractions through decimal conversion",
-					knowledgeGap: "Student ready for advanced fraction operations",
-				},
+		const { openai } = await import("../../../../src/lib/openai/common");
+		const mockOpenAI = vi.mocked(openai.responses.parse);
+		mockOpenAI.mockResolvedValue({
+			output_parsed: {
+				score: 90,
+				lesson: "Method B: Learning fractions through decimal conversion",
+				knowledgeGap: "Student ready for advanced fraction operations",
 			},
-		});
+		} as any);
 
 		await completeEvaluation({ userId: user.id }, evaluation.id);
 

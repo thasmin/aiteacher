@@ -1,14 +1,7 @@
 import { notifyBugsnag } from "../../../postgres/utils";
 import { getSession } from "../auth";
 import db from "../db/db";
-import { latitude } from "./common";
-
-interface Response {
-	learningObjectives: {
-		name: string;
-		description: string;
-	}[];
-}
+import operations from "./operations";
 
 export default async function generateLOs(chapterId: number) {
 	const session = await getSession();
@@ -27,23 +20,17 @@ export default async function generateLOs(chapterId: number) {
 			selectFrom("chapters").select("titleId").where("id", "=", chapterId),
 		)
 		.execute();
-	if (chapters.length === 0) {
-		notifyBugsnag("No chapter found");
-		return null;
-	}
+	if (chapters.length === 0)
+		return notifyBugsnag("generateLOs: No chapter found");
+	if (!chapters.find((c) => c.chapterId === chapterId))
+		return notifyBugsnag("generateLOs: Chapter not found in title");
 
-	const result = await latitude.prompts.run("generate-los", {
-		parameters: {
-			titleName: chapters[0].titleName,
-			chapterNameList: chapters.map((c) => c.chapterName).join(", "),
-			chapterName: chapters.find((c) => c.chapterId === chapterId)?.chapterName,
-		},
+	const parsed = await operations.parse.los({
+		titleName: chapters[0].titleName,
+		chapterList: chapters.map((c) => c.chapterName).join(", "),
+		chapterName:
+			chapters.find((c) => c.chapterId === chapterId)?.chapterName ?? "",
 	});
-	const parsed =
-		result?.response.streamType === "object"
-			? (result.response.object as Response)
-			: null;
-	if (!parsed) throw new Error("generateLOs: No response from Latitude");
 
 	const ret: number[] = await db.transaction().execute(async (trx) => {
 		await trx

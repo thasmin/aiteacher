@@ -2,26 +2,13 @@ import { sql } from "kysely";
 import { notifyBugsnag } from "../../../postgres/utils";
 import db from "../db/db";
 import { searchSimilarQuestions } from "../db/practiceExamQuestions";
-import { latitude } from "./common";
+import operations from "./operations";
 
 interface Question {
 	id: number;
 	text: string;
 	type: "short_answer" | "multiple_choice";
 	options: string[] | null;
-}
-
-interface LessonResponse {
-	lesson: string;
-	knowledgeGap: string;
-}
-
-interface QuestionsResponse {
-	multipleChoiceQuestions: {
-		text: string;
-		options: string[];
-		correctOption: number;
-	}[];
 }
 
 export default async function generateQuestions(
@@ -106,21 +93,13 @@ export default async function generateQuestions(
 		.executeTakeFirstOrThrow();
 
 	// Step 1: Generate lesson content first
-	const lessonResult = await latitude.prompts.run("generate-lesson", {
-		parameters: {
-			titleName,
-			chapterName,
-			loName,
-			loDescription,
-			scoreMessage,
-		},
+	const lessonParsed = await operations.parse.lesson({
+		titleName,
+		chapterName,
+		loName,
+		loDescription,
+		scoreMessage,
 	});
-	const lessonParsed =
-		lessonResult?.response.streamType === "object"
-			? (lessonResult.response.object as LessonResponse)
-			: null;
-	if (!lessonParsed)
-		throw new Error("getQuestions: No lesson response from Latitude");
 
 	// Step 2: Use the lesson content to find similar practice questions
 	let exampleQuestions = "";
@@ -146,22 +125,14 @@ export default async function generateQuestions(
 	}
 
 	// Step 3: Generate questions using the example questions
-	const questionsResult = await latitude.prompts.run("generate-questions", {
-		parameters: {
-			titleName,
-			chapterName,
-			loName,
-			loDescription,
-			lesson: lessonParsed.lesson,
-			exampleQuestions,
-		},
+	const questionsParsed = await operations.parse.questions({
+		titleName,
+		chapterName,
+		loName,
+		loDescription,
+		lesson: lessonParsed.lesson,
+		exampleQuestions,
 	});
-	const questionsParsed =
-		questionsResult?.response.streamType === "object"
-			? (questionsResult.response.object as QuestionsResponse)
-			: null;
-	if (!questionsParsed)
-		throw new Error("getQuestions: No questions response from Latitude");
 
 	// Two-phase evaluation lifecycle:
 	// Phase 1 (here): Create draft evaluation with lesson/knowledge gap for immediate study

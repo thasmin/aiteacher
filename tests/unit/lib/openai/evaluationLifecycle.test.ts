@@ -11,16 +11,6 @@ import {
 } from "../../../db/helpers";
 import { setupTestDatabase } from "../../../db/setup-test-db";
 import { testDb } from "../../../db/test-db";
-import { mockLatitudeSuccess } from "../../../mocks/latitude";
-
-// Mock the latitude API
-vi.mock("../../../../src/lib/openai/common", () => ({
-	latitude: {
-		prompts: {
-			run: vi.fn(),
-		},
-	},
-}));
 
 // Mock the similar questions search
 vi.mock("../../../../src/lib/db/practiceExamQuestions", () => ({
@@ -39,29 +29,25 @@ describe("Two-Phase Evaluation Lifecycle", () => {
 	describe("Phase 1: Draft Creation", () => {
 		it("should create new draft evaluation when none exists", async () => {
 			// Mock AI responses
-			mockLatitudeSuccess({
-				response: {
-					streamType: "object",
-					object: {
-						lesson: "Initial lesson content",
-						knowledgeGap: "Initial knowledge gap",
-					},
+			const { openai } = await import("../../../../src/lib/openai/common");
+			const mockOpenAI = vi.mocked(openai.responses.parse);
+			mockOpenAI.mockResolvedValueOnce({
+				output_parsed: {
+					lesson: "Initial lesson content",
+					knowledgeGap: "Initial knowledge gap",
 				},
-			});
-			mockLatitudeSuccess({
-				response: {
-					streamType: "object",
-					object: {
-						multipleChoiceQuestions: [
-							{
-								text: "Test question?",
-								options: ["A", "B", "C", "D"],
-								correctOption: 1,
-							},
-						],
-					},
+			} as any);
+			mockOpenAI.mockResolvedValueOnce({
+				output_parsed: {
+					multipleChoiceQuestions: [
+						{
+							text: "Test question?",
+							options: ["A", "B", "C", "D"],
+							correctOption: 1,
+						},
+					],
 				},
-			});
+			} as any);
 
 			const user = await createTestUser();
 			const title = await createTestTitle();
@@ -96,33 +82,27 @@ describe("Two-Phase Evaluation Lifecycle", () => {
 		});
 
 		it("should reuse existing draft evaluation", async () => {
-			const { latitude } = await import("../../../../src/lib/openai/common");
-			const mockRun = vi.mocked(latitude.prompts.run);
+			const { openai } = await import("../../../../src/lib/openai/common");
+			const mockOpenAI = vi.mocked(openai.responses.parse);
 
 			// First call - create initial evaluation
-			mockLatitudeSuccess({
-				response: {
-					streamType: "object",
-					object: {
-						lesson: "Original lesson",
-						knowledgeGap: "Original gap",
-					},
+			mockOpenAI.mockResolvedValueOnce({
+				output_parsed: {
+					lesson: "Original lesson",
+					knowledgeGap: "Original gap",
 				},
-			});
-			mockLatitudeSuccess({
-				response: {
-					streamType: "object",
-					object: {
-						multipleChoiceQuestions: [
-							{
-								text: "Question 1",
-								options: ["A", "B", "C", "D"],
-								correctOption: 0,
-							},
-						],
-					},
+			} as any);
+			mockOpenAI.mockResolvedValueOnce({
+				output_parsed: {
+					multipleChoiceQuestions: [
+						{
+							text: "Question 1",
+							options: ["A", "B", "C", "D"],
+							correctOption: 0,
+						},
+					],
 				},
-			});
+			} as any);
 
 			const user = await createTestUser();
 			const title = await createTestTitle();
@@ -146,33 +126,26 @@ describe("Two-Phase Evaluation Lifecycle", () => {
 				.execute();
 
 			// Clear mock call history
-			mockRun.mockClear();
+			mockOpenAI.mockClear();
 
 			// Mock second call - should only generate questions, not lesson
-			mockLatitudeSuccess({
-				response: {
-					streamType: "object",
-					object: {
-						lesson: "Redone lesson",
-						knowledgeGap: "Redone knowledge gap",
-					},
+			mockOpenAI.mockResolvedValueOnce({
+				output_parsed: {
+					lesson: "Redone lesson",
+					knowledgeGap: "Redone knowledge gap",
 				},
-			});
-
-			mockLatitudeSuccess({
-				response: {
-					streamType: "object",
-					object: {
-						multipleChoiceQuestions: [
-							{
-								text: "Question 2",
-								options: ["A", "B", "C", "D"],
-								correctOption: 1,
-							},
-						],
-					},
+			} as any);
+			mockOpenAI.mockResolvedValueOnce({
+				output_parsed: {
+					multipleChoiceQuestions: [
+						{
+							text: "Question 2",
+							options: ["A", "B", "C", "D"],
+							correctOption: 1,
+						},
+					],
 				},
-			});
+			} as any);
 
 			// Second call should reuse the existing evaluation
 			const questions = await generateQuestions(lo.id, user.id);
@@ -203,29 +176,25 @@ describe("Two-Phase Evaluation Lifecycle", () => {
 	describe("Phase 2: Completion and New Draft", () => {
 		it("should complete evaluation and create new draft in single transaction", async () => {
 			// Setup initial evaluation
-			mockLatitudeSuccess({
-				response: {
-					streamType: "object",
-					object: {
-						lesson: "Original lesson for study",
-						knowledgeGap: "Original gap for motivation",
-					},
+			const { openai } = await import("../../../../src/lib/openai/common");
+			const mockOpenAI = vi.mocked(openai.responses.parse);
+			mockOpenAI.mockResolvedValueOnce({
+				output_parsed: {
+					lesson: "Original lesson for study",
+					knowledgeGap: "Original gap for motivation",
 				},
-			});
-			mockLatitudeSuccess({
-				response: {
-					streamType: "object",
-					object: {
-						multipleChoiceQuestions: [
-							{
-								text: "What is 2+2?",
-								options: ["3", "4", "5", "6"],
-								correctOption: 1,
-							},
-						],
-					},
+			} as any);
+			mockOpenAI.mockResolvedValueOnce({
+				output_parsed: {
+					multipleChoiceQuestions: [
+						{
+							text: "What is 2+2?",
+							options: ["3", "4", "5", "6"],
+							correctOption: 1,
+						},
+					],
 				},
-			});
+			} as any);
 
 			const user = await createTestUser();
 			const title = await createTestTitle();
@@ -251,16 +220,13 @@ describe("Two-Phase Evaluation Lifecycle", () => {
 			});
 
 			// Mock completion response
-			mockLatitudeSuccess({
-				response: {
-					streamType: "object",
-					object: {
-						score: 75,
-						lesson: "Updated lesson based on wrong answer",
-						knowledgeGap: "Refined gap focusing on arithmetic",
-					},
+			mockOpenAI.mockResolvedValue({
+				output_parsed: {
+					score: 75,
+					lesson: "Updated lesson based on wrong answer",
+					knowledgeGap: "Refined gap focusing on arithmetic",
 				},
-			});
+			} as any);
 
 			// Phase 2: Complete evaluation
 			await completeEvaluation({ userId: user.id }, originalEvaluation.id);
@@ -302,26 +268,22 @@ describe("Two-Phase Evaluation Lifecycle", () => {
 			await createTestChapterAssessment(chapter.id, user.id);
 
 			// Cycle 1: Initial study
-			mockLatitudeSuccess({
-				response: {
-					streamType: "object",
-					object: { lesson: "Lesson 1", knowledgeGap: "Gap 1" },
+			const { openai } = await import("../../../../src/lib/openai/common");
+			const mockOpenAI = vi.mocked(openai.responses.parse);
+			mockOpenAI.mockResolvedValueOnce({
+				output_parsed: { lesson: "Lesson 1", knowledgeGap: "Gap 1" },
+			} as any);
+			mockOpenAI.mockResolvedValueOnce({
+				output_parsed: {
+					multipleChoiceQuestions: [
+						{
+							text: "Q1",
+							options: ["A", "B", "C", "D"],
+							correctOption: 0,
+						},
+					],
 				},
-			});
-			mockLatitudeSuccess({
-				response: {
-					streamType: "object",
-					object: {
-						multipleChoiceQuestions: [
-							{
-								text: "Q1",
-								options: ["A", "B", "C", "D"],
-								correctOption: 0,
-							},
-						],
-					},
-				},
-			});
+			} as any);
 
 			const questions1 = await generateQuestions(lo.id, user.id);
 			await createTestAnswer(questions1[0].id, user.id, {
@@ -329,16 +291,13 @@ describe("Two-Phase Evaluation Lifecycle", () => {
 				isCorrect: false,
 			});
 
-			mockLatitudeSuccess({
-				response: {
-					streamType: "object",
-					object: {
-						score: 60,
-						lesson: "Lesson 2 (improved)",
-						knowledgeGap: "Gap 2 (refined)",
-					},
+			mockOpenAI.mockResolvedValue({
+				output_parsed: {
+					score: 60,
+					lesson: "Lesson 2 (improved)",
+					knowledgeGap: "Gap 2 (refined)",
 				},
-			});
+			} as any);
 
 			const eval1 = await testDb
 				.selectFrom("evaluations")
@@ -351,29 +310,23 @@ describe("Two-Phase Evaluation Lifecycle", () => {
 			await completeEvaluation({ userId: user.id }, eval1.id);
 
 			// Cycle 2: Study again with improved content
-			mockLatitudeSuccess({
-				response: {
-					streamType: "object",
-					object: {
-						lesson: "Lesson 2 (improved)",
-						knowledgeGap: "Gap 2 (refined)",
-					},
+			mockOpenAI.mockResolvedValueOnce({
+				output_parsed: {
+					lesson: "Lesson 2 (improved)",
+					knowledgeGap: "Gap 2 (refined)",
 				},
-			});
-			mockLatitudeSuccess({
-				response: {
-					streamType: "object",
-					object: {
-						multipleChoiceQuestions: [
-							{
-								text: "Q2",
-								options: ["A", "B", "C", "D"],
-								correctOption: 2,
-							},
-						],
-					},
+			} as any);
+			mockOpenAI.mockResolvedValueOnce({
+				output_parsed: {
+					multipleChoiceQuestions: [
+						{
+							text: "Q2",
+							options: ["A", "B", "C", "D"],
+							correctOption: 2,
+						},
+					],
 				},
-			});
+			} as any);
 
 			const questions2 = await generateQuestions(lo.id, user.id);
 			await createTestAnswer(questions2[0].id, user.id, {
@@ -381,16 +334,13 @@ describe("Two-Phase Evaluation Lifecycle", () => {
 				isCorrect: true,
 			});
 
-			mockLatitudeSuccess({
-				response: {
-					streamType: "object",
-					object: {
-						score: 95,
-						lesson: "Lesson 3 (mastery)",
-						knowledgeGap: "Gap 3 (minimal)",
-					},
+			mockOpenAI.mockResolvedValue({
+				output_parsed: {
+					score: 95,
+					lesson: "Lesson 3 (mastery)",
+					knowledgeGap: "Gap 3 (minimal)",
 				},
-			});
+			} as any);
 
 			const eval2 = await testDb
 				.selectFrom("evaluations")
@@ -439,26 +389,22 @@ describe("Two-Phase Evaluation Lifecycle", () => {
 			await createTestChapterAssessment(chapter.id, user.id);
 
 			// Setup evaluation and completion
-			mockLatitudeSuccess({
-				response: {
-					streamType: "object",
-					object: { lesson: "Test lesson", knowledgeGap: "Test gap" },
+			const { openai } = await import("../../../../src/lib/openai/common");
+			const mockOpenAI = vi.mocked(openai.responses.parse);
+			mockOpenAI.mockResolvedValueOnce({
+				output_parsed: { lesson: "Test lesson", knowledgeGap: "Test gap" },
+			} as any);
+			mockOpenAI.mockResolvedValueOnce({
+				output_parsed: {
+					multipleChoiceQuestions: [
+						{
+							text: "Test?",
+							options: ["A", "B", "C", "D"],
+							correctOption: 0,
+						},
+					],
 				},
-			});
-			mockLatitudeSuccess({
-				response: {
-					streamType: "object",
-					object: {
-						multipleChoiceQuestions: [
-							{
-								text: "Test?",
-								options: ["A", "B", "C", "D"],
-								correctOption: 0,
-							},
-						],
-					},
-				},
-			});
+			} as any);
 
 			const questions = await generateQuestions(lo.id, user.id);
 			await createTestAnswer(questions[0].id, user.id, {
@@ -466,16 +412,13 @@ describe("Two-Phase Evaluation Lifecycle", () => {
 				isCorrect: false,
 			});
 
-			mockLatitudeSuccess({
-				response: {
-					streamType: "object",
-					object: {
-						score: 88,
-						lesson: "Updated lesson",
-						knowledgeGap: "Updated gap",
-					},
+			mockOpenAI.mockResolvedValue({
+				output_parsed: {
+					score: 88,
+					lesson: "Updated lesson",
+					knowledgeGap: "Updated gap",
 				},
-			});
+			} as any);
 
 			const evaluation = await testDb
 				.selectFrom("evaluations")

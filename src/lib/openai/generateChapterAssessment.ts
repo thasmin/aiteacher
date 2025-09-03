@@ -1,16 +1,6 @@
 import { queueLessonsJob } from "../../workers/pgBoss";
 import db from "../db/db";
-import { latitude } from "./common";
-
-interface LLMResponse {
-	score: number;
-	learningObjectives: {
-		name: string;
-		score: number;
-		shouldNotStudy: boolean;
-		knowledgeGap: string;
-	}[];
-}
+import operations from "./operations";
 
 export default async function createChapterAssessment(
 	session: { userId: string },
@@ -39,28 +29,19 @@ export default async function createChapterAssessment(
 		.where("deleted", "=", false)
 		.orderBy("num")
 		.execute();
-	const result = await latitude.prompts.run("create-chapter-assessment", {
-		versionUuid: "a711484b-a5fb-452b-82f1-07d45c4e6069",
-		parameters: {
-			titleName: chapter.titleName,
-			chapterName: chapter.chapterName,
-			question: chapter.question,
-			answer: answer,
-			loDescriptions: learningObjectives
-				.map(
-					(lo) =>
-						`Learning objective ${lo.num + 1} is called "${lo.name}" and can be described by "${lo.description}"`,
-				)
-				.join("\n"),
-		},
+	const loDescriptions = learningObjectives
+		.map(
+			(lo) =>
+				`Learning objective ${lo.num + 1} is called "${lo.name}" and can be described by "${lo.description}"`,
+		)
+		.join("\n");
+	const parsed = await operations.parse.chapterAssessment({
+		titleName: chapter.titleName,
+		chapterName: chapter.chapterName,
+		question: chapter.question,
+		answer,
+		loDescriptions,
 	});
-
-	const parsed =
-		result?.response.streamType === "object"
-			? (result.response.object as LLMResponse)
-			: null;
-	if (!parsed)
-		throw new Error("createChapterAssessment: No response from Latitude");
 
 	await db.transaction().execute(async (trx) => {
 		await trx

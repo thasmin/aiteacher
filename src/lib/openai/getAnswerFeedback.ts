@@ -1,7 +1,7 @@
 import { notifyBugsnag } from "../../../postgres/utils";
 import db from "../db/db";
 import { publishFeedbackUpdate } from "../redis";
-import { latitude } from "./common";
+import operations from "./operations";
 
 interface AnswerFeedback {
 	answerId: number;
@@ -61,26 +61,39 @@ export default async function getAnswerFeedback(
 		loName: data.loName,
 		loDescription: data.loDescription,
 		questionText: data.questionText,
-		options: data.options?.join("\n"),
+		options: data.options?.join("\n") ?? "",
 		answerText:
 			data.questionType === "multiple_choice"
-				? data.options?.[data.selectedOption ?? 0]
-				: data.answerText,
+				? (data.options?.[data.selectedOption ?? 0] ?? "")
+				: (data.answerText ?? ""),
 	};
 	if (data.questionType === "multiple_choice" && data.isCorrect !== null) {
 		score = data.isCorrect ? 100 : 0;
 		let streamedFeedback = "";
 
 		if (!data.isCorrect) {
-			await latitude.prompts.run("get-mc-question-feedback", {
-				parameters,
-				stream: true,
-				onEvent: ({ event, data: eventData }) => {
-					if (event === "provider-event" && eventData.type === "text-delta") {
-						//@ts-expect-error types are incorrect
-						streamedFeedback += eventData.textDelta;
+			try {
+				await operations.stream.multipleChoiceFeedback(parameters, {
+					onDelta: (delta) => {
+						streamedFeedback += delta;
+						publishFeedbackUpdate(`feedback:${data.evalId}`, {
+							evalId: data.evalId,
+							userId: data.userId,
+							answerId: data.answerId,
+							questionId: data.questionId,
+							feedback: streamedFeedback,
+							score: score,
+							isComplete: false,
+							isCorrect: data.isCorrect,
+						});
+					},
+					onComplete: (fullText) => {
 						db.updateTable("answers")
-							.set({ score: score, feedback: streamedFeedback })
+							.set({
+								score: score,
+								feedback: fullText,
+								isComplete: true,
+							})
 							.where("id", "=", answerId)
 							.execute()
 							.then(() => {
@@ -89,172 +102,67 @@ export default async function getAnswerFeedback(
 									userId: data.userId,
 									answerId: data.answerId,
 									questionId: data.questionId,
-									feedback: streamedFeedback,
+									feedback: fullText,
 									score: score,
-									isComplete: false,
+									isComplete: true,
 									isCorrect: data.isCorrect,
 								});
 							})
 							.catch((e) =>
 								notifyBugsnag(
-									`get-mc-question-feedback error onEvent for ${answerId}:`,
+									`get-mc-question-feedback output_text.done error streaming for ${answerId}:`,
 									e,
 								),
 							);
-					}
-				},
-				onFinished: (responseData) => {
-					streamedFeedback = responseData.response.text;
-					db.updateTable("answers")
-						.set({ score: score, feedback: streamedFeedback, isComplete: true })
-						.where("id", "=", answerId)
-						.execute()
-						.then(() => {
-							publishFeedbackUpdate(`feedback:${data.evalId}`, {
-								evalId: data.evalId,
-								userId: data.userId,
-								answerId: data.answerId,
-								questionId: data.questionId,
-								feedback: streamedFeedback,
-								score: score,
-								isComplete: true,
-								isCorrect: data.isCorrect,
-							});
-						})
-						.catch((e) =>
-							notifyBugsnag(
-								`get-mc-question-feedback error onFinished for ${answerId}:`,
-								e,
-							),
+					},
+					onError: (error) => {
+						notifyBugsnag(
+							`get-mc-question-feedback error for ${answerId}:`,
+							error,
 						);
-					feedback = responseData.response.text;
-				},
-				onError: (error) => {
-					notifyBugsnag(
-						`get-mc-question-feedback error onError for ${answerId}:`,
-						error,
-					);
-					throw error;
-				},
-			});
+					},
+				});
+			} catch (error) {
+				notifyBugsnag(`get-mc-question-feedback error for ${answerId}:`, error);
+				throw error;
+			}
 		}
 
 		feedback = streamedFeedback;
 	} else if (data.questionType === "short_answer" && data.answerText) {
-		let streamedFeedback = "";
-		let parsedScore: number | null = null;
-		let completeResponse = "";
-		let hasError = false;
+		try {
+			const content = await operations.parse.shortAnswerFeedback(parameters);
 
-		await latitude.prompts.run("get-answer-feedback", {
-			parameters,
-			stream: true,
-			onEvent: ({ event, data: eventData }) => {
-				if (event === "provider-event" && eventData.type === "text-delta") {
-					//@ts-expect-error types are incorrect
-					completeResponse += eventData.textDelta;
+			score = content.score;
+			feedback = content.feedback;
 
-					try {
-						const parsed = JSON.parse(completeResponse);
-						if (parsed.score !== undefined && parsed.feedback !== undefined) {
-							parsedScore = parsed.score;
-							streamedFeedback = parsed.feedback;
+			publishFeedbackUpdate(`feedback:${data.evalId}`, {
+				evalId: data.evalId,
+				userId: data.userId,
+				answerId: data.answerId,
+				questionId: data.questionId,
+				feedback: content.feedback,
+				score: content.score,
+				isComplete: true,
+				isCorrect: data.isCorrect,
+			});
 
-							db.updateTable("answers")
-								.set({ score: parsedScore, feedback: streamedFeedback })
-								.where("id", "=", answerId)
-								.execute()
-								.then(() => {
-									publishFeedbackUpdate(`feedback:${data.evalId}`, {
-										evalId: data.evalId,
-										userId: data.userId,
-										answerId: data.answerId,
-										questionId: data.questionId,
-										feedback: streamedFeedback,
-										score: parsedScore,
-										isComplete: false,
-										isCorrect: data.isCorrect,
-									});
-								})
-								.catch((e) => notifyBugsnag("get-answer-feedback error:", e));
-						}
-					} catch {
-						// Response not complete JSON yet, continue streaming
-						const feedbackMatch = completeResponse.match(
-							/"feedback":\s*"([^"]*)/,
-						);
-						if (feedbackMatch) {
-							const partialFeedback = feedbackMatch[1];
-							if (partialFeedback !== streamedFeedback) {
-								streamedFeedback = partialFeedback;
-								db.updateTable("answers")
-									.set({ feedback: streamedFeedback })
-									.where("id", "=", answerId)
-									.execute()
-									.then(() => {
-										publishFeedbackUpdate(`feedback:${data.evalId}`, {
-											evalId: data.evalId,
-											userId: data.userId,
-											answerId: data.answerId,
-											questionId: data.questionId,
-											feedback: streamedFeedback,
-											score: parsedScore,
-											isComplete: false,
-											isCorrect: data.isCorrect,
-										});
-									})
-									.catch((e) =>
-										notifyBugsnag("get-answer-feedback error 2:", e),
-									);
-							}
-						}
-					}
-				}
-			},
-			onFinished: () => {
-				try {
-					const parsed = JSON.parse(completeResponse);
-					if (parsed.score !== undefined && parsed.feedback !== undefined) {
-						parsedScore = parsed.score;
-						streamedFeedback = parsed.feedback;
-					}
-					db.updateTable("answers")
-						.set({ isComplete: true })
-						.where("id", "=", answerId)
-						.execute()
-						.then(() => {
-							publishFeedbackUpdate(`feedback:${data.evalId}`, {
-								evalId: data.evalId,
-								userId: data.userId,
-								answerId: data.answerId,
-								questionId: data.questionId,
-								feedback: streamedFeedback,
-								score: parsedScore,
-								isComplete: true,
-								isCorrect: data.isCorrect,
-							});
-						})
-						.catch((e) => notifyBugsnag("completing answer:", e));
-				} catch (error) {
-					notifyBugsnag("get-answer-feedback final parse error:", error);
-					throw new Error(
-						"getAnswerFeedback: Invalid response format from Latitude",
-					);
-				}
-			},
-			onError: (error) => {
-				hasError = true;
-				notifyBugsnag("get-answer-feedback streaming error:", error);
-			},
-		});
-
-		if (!hasError && parsedScore === null)
-			notifyBugsnag("get-answer-feedback: No score parsed from response");
-
-		score = parsedScore;
-		feedback = streamedFeedback;
+			await db
+				.updateTable("answers")
+				.set({ score, feedback, isComplete: true })
+				.where("id", "=", answerId)
+				.execute();
+		} catch (error) {
+			notifyBugsnag(`get-short-answer-feedback error for ${answerId}:`, error);
+			throw error;
+		}
 	} else {
-		throw new Error("Unable to determine question type or missing answer text");
+		notifyBugsnag(
+			"getAnswerFeedback: Unable to determine question type or missing answer text",
+		);
+		throw new Error(
+			"getAnswerFeedback: Unable to determine question type or missing answer text",
+		);
 	}
 
 	await db

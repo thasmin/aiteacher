@@ -17,7 +17,15 @@ vi.mock("../postgres/utils", async () => {
 });
 
 vi.mock("../src/lib/openai/common", () => {
-	return { latitude: { prompts: { run: vi.fn() } } };
+	return {
+		openai: {
+			responses: {
+				parse: vi.fn(),
+				stream: vi.fn(),
+			},
+		},
+		zodTextFormat: vi.fn(),
+	};
 });
 
 vi.mock("../src/lib/auth", () => ({

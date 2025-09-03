@@ -1,21 +1,5 @@
 import db from "../db/db";
-import { latitude } from "./common";
-
-interface QuestionData {
-	questionId: number;
-	questionText: string;
-	type: "multiple_choice" | "short_answer";
-	answerId: number;
-	answerText: string;
-	score: number;
-	feedback: string;
-}
-
-interface Response {
-	score: number;
-	lesson: string;
-	knowledgeGap: string;
-}
+import operations from "./operations";
 
 /**
  * Completes an evaluation by:
@@ -67,6 +51,7 @@ export default async function completeEvaluation(
 			"q.type",
 			"a.id as answerId",
 			"a.answerText",
+			"a.isCorrect",
 			"a.score",
 			"a.feedback",
 		])
@@ -74,43 +59,46 @@ export default async function completeEvaluation(
 		.orderBy("q.id")
 		.execute();
 
-	const answerDescription = (qd: QuestionData) => {
+	const answerDescription = (qd: (typeof questions)[0]) => {
 		const output: string[] = [
 			`The student was asked a ${qd.type.replace("_", " ")} question "${qd.questionText}" and`,
 		];
 		if (qd.type === "multiple_choice")
-			output.push(
-				qd.score === 100 ? "answered correctly" : "answered incorrectly",
-			);
-		else if (qd.type === "short_answer")
-			output.push(
-				`gave the answer "${qd.answerText}", received a score of ${qd.score}, and got the feedback "${qd.feedback}"`,
-			);
-		else throw new Error("completeEvaluation: Unknown question type");
+			output.push(qd.isCorrect ? "answered correctly" : "answered incorrectly");
+		else if (qd.type === "short_answer") {
+			let scoreFeedback = "";
+			if (qd.score && qd.feedback)
+				scoreFeedback = `, received a score of ${qd.score}, and got the feedback "${qd.feedback}"`;
+			output.push(`gave the answer "${qd.answerText}"${scoreFeedback}`);
+		} else throw new Error("completeEvaluation: Unknown question type");
 		return output.join(" ");
 	};
 	const answerDescriptions = questions.map(answerDescription).join("\n");
-	const result = await latitude.prompts.run("create-evaluation", {
-		versionUuid: "a711484b-a5fb-452b-82f1-07d45c4e6069",
-		parameters: {
-			titleName: chapter.titleName,
-			chapterName: chapter.chapterName,
-			loName: chapter.loName,
-			loDescription: chapter.loDescription,
-			answerDescriptions: answerDescriptions,
-		},
+
+	const parsed = await operations.parse.evaluation({
+		titleName: chapter.titleName,
+		chapterName: chapter.chapterName,
+		loName: chapter.loName,
+		loDescription: chapter.loDescription,
+		answerDescriptions,
 	});
-	const parsed =
-		result?.response.streamType === "object"
-			? (result.response.object as Response)
-			: null;
-	if (!parsed) throw new Error("completeEvaluation: No response from Latitude");
+
 	// Get the loId for creating the new evaluation
 	const currentEval = await db
 		.selectFrom("evaluations")
 		.select(["loId"])
 		.where("id", "=", evalId)
 		.executeTakeFirstOrThrow();
+
+	let newEvalId = await db
+		.selectFrom("evaluations")
+		.where("loId", "=", currentEval.loId)
+		.where("userId", "=", session.userId)
+		.where("gradedAt", "is", null)
+		.where("id", ">", evalId)
+		.select("id")
+		.executeTakeFirst()
+		.then((r) => r?.id);
 
 	return db.transaction().execute(async (trx) => {
 		// Step 1: Complete the current evaluation (preserve original lesson/knowledge gap)
@@ -125,18 +113,29 @@ export default async function completeEvaluation(
 			.execute();
 
 		// Step 2: Create new evaluation with updated lesson/knowledge gap for future study
-		const newEvalId = await trx
-			.insertInto("evaluations")
-			.values({
-				loId: currentEval.loId,
-				userId: session.userId,
-				lesson: parsed.lesson, // Updated lesson based on performance
-				knowledgeGap: parsed.knowledgeGap, // Refined knowledge gap
-				// gradedAt remains null (draft state for future study)
-			})
-			.returning("id")
-			.execute()
-			.then((r) => r[0].id);
+		if (newEvalId) {
+			await trx
+				.updateTable("evaluations")
+				.set({
+					lesson: parsed.lesson,
+					knowledgeGap: parsed.knowledgeGap,
+				})
+				.where("id", "=", newEvalId)
+				.execute();
+		} else {
+			newEvalId = await trx
+				.insertInto("evaluations")
+				.values({
+					loId: currentEval.loId,
+					userId: session.userId,
+					lesson: parsed.lesson, // Updated lesson based on performance
+					knowledgeGap: parsed.knowledgeGap, // Refined knowledge gap
+					// gradedAt remains null (draft state for future study)
+				})
+				.returning("id")
+				.execute()
+				.then((r) => r[0].id);
+		}
 		return newEvalId;
 	});
 }

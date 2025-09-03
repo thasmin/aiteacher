@@ -86,18 +86,29 @@ The project uses a custom migration system:
 - `src/routes/api/stripe-webhook.tsx`: Webhook endpoint
 - `src/lib/db/subscription.ts` and `src/lib/db/titlePurchase.ts`: Database operations
 
-## LLM Integration with Latitude.so
+## LLM Integration with OpenAI
 
 ### Content Generation
-The application uses LLMs through Latitude.so to generate custom content:
+The application uses OpenAI's GPT models to generate custom content:
 
 - **Flashcards**: Generated based on user answers and chapter content
 - **Questions**: Created for evaluating user understanding
 - **Lessons**: Personalized learning content
 - **Feedback**: Real-time streaming feedback on user answers with live updates
 
+### OpenAI Integration Details
+The application uses OpenAI's GPT-4o-mini model for all LLM operations, leveraging structured outputs with JSON schema validation to ensure reliable and type-safe responses. The LLM integration is built with a clean abstraction layer that separates prompts, models, and response schemas for easy testing and maintenance.
+
+**Key Features:**
+- **Separation of Concerns**: Prompts, models, and response schemas are completely separate
+- **Type Safety**: Zod schemas validate all AI responses at runtime
+- **Structured Data**: Consistent JSON format for parsing AI-generated content
+- **Error Handling**: Robust error handling for API failures and malformed responses
+- **Cost Efficiency**: GPT-4o-mini provides excellent performance at lower cost than larger models
+- **Future-Proof**: Easy to test different models and prompt variations
+
 ### Implementation
-- [`src/lib/openai/common.ts`](src/lib/openai/common.ts): Core Latitude.so integration
+- [`src/lib/openai/common.ts`](src/lib/openai/common.ts): Core OpenAI integration
 - [`src/lib/openai/getAnswerFeedback.ts`](src/lib/openai/getAnswerFeedback.ts): Streaming answer feedback with real-time updates
 - [`src/workers/llmQueueWorker.ts`](src/workers/llmQueueWorker.ts): Background processing for LLM tasks
 
@@ -260,7 +271,7 @@ The application features a sophisticated real-time streaming feedback system tha
 
 #### Streaming Implementation
 - **[`getAnswerFeedback()`](src/lib/openai/getAnswerFeedback.ts)**: Enhanced with streaming capabilities
-  - Uses Latitude.so streaming API with `onEvent`, `onFinished`, and `onError` handlers
+  - Uses OpenAI's structured outputs API with JSON schema validation for reliable parsing
   - Updates database in real-time as feedback is generated
   - Handles both multiple choice and short answer question types
   - Manages partial JSON parsing for streaming short answer feedback
@@ -372,8 +383,7 @@ Key environment variables required:
 - `REDIS_URL`: Redis connection string for pub/sub functionality
 - `STRIPE_SECRET_KEY`: Stripe API secret key
 - `STRIPE_WEBHOOK_SECRET`: Secret for Stripe webhook verification
-- `LATITUDE_API_KEY`: API key for Latitude.so
-- `LATITUDE_PROJECT_ID`: Project ID for Latitude.so
+- `OPENAI_API_KEY`: API key for OpenAI
 - `WEBSITE_URL`: Base URL of the website
 
 See `.env.local` for a complete list of environment variables.

@@ -6,12 +6,10 @@ import {
 } from "../../postgres/utils";
 import db from "../lib/db/db";
 import completeEvaluation from "../lib/openai/createEvaluation";
+import generateFlashcardsForUser from "../lib/openai/generateFlashcardsForUser";
 import getAnswerFeedback from "../lib/openai/getAnswerFeedback";
 import generateQuestions from "../lib/openai/getQuestion";
-import {
-	checkAllLearningObjectivesCompleted,
-	generateFlashcardsForUser,
-} from "../trpc/chapters";
+import { checkAllLearningObjectivesCompleted } from "../trpc/chapters";
 import {
 	createFlashcardsJob,
 	createLessonsJob,
@@ -84,11 +82,15 @@ const queryFeedback = async (job: FeedbackJob) => {
 	log("Processing feedback for evalId", evalId, "userId", userId);
 
 	try {
-		await Promise.all(answerIds.map((id) => getAnswerFeedback(id)));
-		log("Completed feedback processing for", answerIds.length, "answers");
-
-		await completeEvaluation({ userId }, evalId);
-		log("Completed evaluation for evalId", evalId);
+		await Promise.all([
+			...answerIds.map((id) => getAnswerFeedback(id)),
+			completeEvaluation({ userId }, evalId),
+		]);
+		log(
+			"Completed feedback processing and evaluation for",
+			answerIds.length,
+			"answers",
+		);
 
 		try {
 			const evaluation = await db
