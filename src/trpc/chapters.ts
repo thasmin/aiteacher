@@ -1,95 +1,12 @@
 import { TRPCError } from "@trpc/server";
 import z from "zod";
-import { notifyBugsnag } from "../../postgres/utils";
 import db from "../lib/db/db";
 import generateChapterAssessment from "../lib/openai/generateChapterAssessment";
+import generateFlashcardsForTitle from "../lib/openai/generateFlashcardsForTitle";
+import generateFlashcardsForUser from "../lib/openai/generateFlashcardsForUser";
 import { getExistingFlashcards } from "../lib/openai/getFlashcards";
-import operations from "../lib/openai/operations";
 import { adminProcedure, authedProcedure } from "./common";
 import { createTRPCRouter } from "./init";
-
-export async function generateFlashcardsForUser(
-	titleId: number,
-	chapterId: number,
-	userId: string,
-) {
-	const wrongAnswersQuery = await db
-		.selectFrom("evaluations as e")
-		.innerJoin("learningObjectives as lo", "e.loId", "lo.id")
-		.innerJoin("questions as q", "q.evalId", "e.id")
-		.innerJoin("answers as a", "a.questionId", "q.id")
-		.where("lo.chapterId", "=", chapterId)
-		.where("e.userId", "=", userId)
-		.where("a.score", "<", 100)
-		.select([
-			"q.text",
-			"q.type",
-			"q.options",
-			"q.correctOption",
-			"a.selectedOption",
-		]);
-	const chapterQuery = db
-		.selectFrom("chapters as c")
-		.select(["c.name", "c.description"]);
-	const titleQuery = db
-		.selectFrom("titles as t")
-		.select(["t.name"])
-		.where("t.id", "=", titleId);
-	const [wrongAnswers, chapter, title] = await Promise.all([
-		wrongAnswersQuery.execute(),
-		chapterQuery.executeTakeFirst(),
-		titleQuery.executeTakeFirst(),
-	]);
-	if (wrongAnswers.length === 0) return;
-	if (!chapter)
-		throw new TRPCError({
-			code: "NOT_FOUND",
-			message: "Chapter not found",
-		});
-	if (!title)
-		throw new TRPCError({
-			code: "NOT_FOUND",
-			message: "Title not found",
-		});
-
-	const wrongAnswerDescription = wrongAnswers
-		.filter((wa) => wa.type === "multiple_choice")
-		.map((wa) => {
-			return `Question: ${wa.text}
-			Correct Option: ${wa.options?.[wa.correctOption ?? 0]}
-			Their Answer: ${wa.options?.[wa.selectedOption ?? 0]}`;
-		})
-		.join("\n\n");
-
-	const parsed = await operations.parse.personalizedFlashcards({
-		titleName: title.name,
-		chapterName: chapter.name,
-		chapterDescription: chapter.description,
-		wrongAnswerDescription,
-	});
-
-	await db.transaction().execute(async (trx) => {
-		await trx
-			.deleteFrom("flashcards")
-			.where("chapterId", "=", chapterId)
-			.where("userId", "=", userId)
-			.execute();
-		await Promise.all(
-			parsed.flashcards.map((flashcard) =>
-				trx
-					.insertInto("flashcards")
-					.values({
-						chapterId,
-						userId,
-						front: flashcard.front,
-						back: flashcard.back,
-						justification: flashcard.justification,
-					})
-					.execute(),
-			),
-		);
-	});
-}
 
 export async function checkAllLearningObjectivesCompleted(
 	chapterId: number,
@@ -257,7 +174,7 @@ export const chaptersRouter = createTRPCRouter({
 				if (userFlashcards.length === 0) {
 					await generateFlashcardsForUser(
 						chapter.titleId,
-						3, //chapter.id,
+						chapter.id,
 						session.userId,
 					);
 				}
@@ -275,57 +192,6 @@ export const chaptersRouter = createTRPCRouter({
 	generateFlashcardsForTitle: adminProcedure
 		.input(z.object({ titleSlug: z.string() }))
 		.mutation(async ({ input: { titleSlug } }) => {
-			const chapters = await db
-				.selectFrom("chapters as c")
-				.innerJoin("titles as t", "c.titleId", "t.id")
-				.where("t.slug", "=", titleSlug)
-				.where("c.id", "not in", (eb) =>
-					eb
-						.selectFrom("flashcards as f")
-						.select("f.chapterId")
-						.where("f.userId", "is", null),
-				)
-				.select(["c.id", "c.name", "c.description"])
-				.execute();
-			if (chapters.length === 0) {
-				return { status: "no-chapters" as const };
-			}
-
-			const titleData = await db
-				.selectFrom("titles as t")
-				.innerJoin("chapters as c", "c.titleId", "t.id")
-				.select(["t.name as titleName", "c.name as chapterName"])
-				.where("t.slug", "=", titleSlug)
-				.execute();
-			if (titleData.length === 0) {
-				notifyBugsnag("generateFlashcardsForTitle: No title found");
-				return { status: "no-title" as const };
-			}
-
-			await db.transaction().execute(async (trx) => {
-				await Promise.all(
-					chapters.map(async (chapter) => {
-						const parsed = await operations.parse.generalFlashcards({
-							titleName: titleData[0].titleName,
-							chapterList: titleData.map((t) => t.chapterName).join("\n"),
-							chapterName: chapter.name,
-							chapterDescription: chapter.description,
-						});
-						await Promise.all(
-							parsed.flashcards.map((flashcard) =>
-								trx
-									.insertInto("flashcards")
-									.values({
-										chapterId: chapter.id,
-										userId: null,
-										front: flashcard.front,
-										back: flashcard.back,
-									})
-									.execute(),
-							),
-						);
-					}),
-				);
-			});
+			return await generateFlashcardsForTitle(titleSlug);
 		}),
 });
