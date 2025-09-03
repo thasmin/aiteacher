@@ -277,7 +277,7 @@ async function getProgress(slug: string, userId: string) {
 
 	const lastChapterLOs = await db
 		.selectFrom("learningObjectives as lo")
-		.leftJoin("evaluations as e", (join) =>
+		.leftJoin("latestEvaluations as e", (join) =>
 			join.onRef("e.loId", "=", "lo.id").on("e.userId", "=", userId),
 		)
 		.where("lo.chapterId", "=", lastActivity.chapterId)
