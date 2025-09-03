@@ -76,32 +76,16 @@ export default async function getAnswerFeedback(
 				await operations.stream.multipleChoiceFeedback(parameters, {
 					onDelta: (delta) => {
 						streamedFeedback += delta;
-						db.updateTable("answers")
-							.set({
-								score: score,
-								feedback: streamedFeedback,
-								isComplete: false,
-							})
-							.where("id", "=", answerId)
-							.execute()
-							.then(() => {
-								publishFeedbackUpdate(`feedback:${data.evalId}`, {
-									evalId: data.evalId,
-									userId: data.userId,
-									answerId: data.answerId,
-									questionId: data.questionId,
-									feedback: streamedFeedback,
-									score: score,
-									isComplete: false,
-									isCorrect: data.isCorrect,
-								});
-							})
-							.catch((e) =>
-								notifyBugsnag(
-									`get-mc-question-feedback output_text.delta error streaming for ${answerId}:`,
-									e,
-								),
-							);
+						publishFeedbackUpdate(`feedback:${data.evalId}`, {
+							evalId: data.evalId,
+							userId: data.userId,
+							answerId: data.answerId,
+							questionId: data.questionId,
+							feedback: streamedFeedback,
+							score: score,
+							isComplete: false,
+							isCorrect: data.isCorrect,
+						});
 					},
 					onComplete: (fullText) => {
 						db.updateTable("answers")
