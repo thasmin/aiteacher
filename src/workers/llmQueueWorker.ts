@@ -196,7 +196,7 @@ async function startWorker() {
 	});
 	const boss = await getBoss();
 	await boss.createQueue("llm-queue");
-	const workers = Array.from({ length: 5 }, (_, i) =>
+	const workers = Array.from({ length: 25 }, (_, i) =>
 		boss.work("llm-queue", async (jobs) => {
 			log(
 				`Worker ${i + 1} processing job:`,
@@ -206,8 +206,8 @@ async function startWorker() {
 		}),
 	);
 	log("LLM Queue Worker started successfully.");
-	const result = await Promise.all(workers);
-	log("All workers are settled.", result);
+	await Promise.all(workers);
+	log("All workers are settled.");
 	while (true) await new Promise((resolve) => setTimeout(resolve, 10000));
 }
 
