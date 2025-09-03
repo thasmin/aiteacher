@@ -214,8 +214,6 @@ export const sessionRouter = createTRPCRouter({
 					"assessmentDates.count as assessments",
 					"evalDates.count as evals",
 				]);
-			console.log(query.compile().sql);
-			console.log(query.compile().parameters);
 			return query.execute();
 		}),
 });
