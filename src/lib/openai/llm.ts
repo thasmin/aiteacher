@@ -8,6 +8,7 @@ export interface LLMConfig {
 	model: string;
 	temperature?: number;
 	maxTokens?: number;
+	reasoning?: { effort: "minimal" | "low" | "medium" | "high" };
 }
 
 function renderPrompt<TParams extends z.ZodRawShape>(
@@ -49,6 +50,7 @@ export function llmParse<
 			model: config.model,
 			input: promptText,
 			text,
+			reasoning: config.reasoning,
 		});
 		const parsed = result.output_parsed;
 		if (!parsed) {
@@ -115,6 +117,5 @@ export type LLMOperation<
 // Default configuration
 export const DEFAULT_LLM_CONFIG: LLMConfig = {
 	model: "gpt-5-mini",
-	temperature: 0.7,
-	maxTokens: 4000,
+	reasoning: { effort: "minimal" },
 };
