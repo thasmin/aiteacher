@@ -85,8 +85,20 @@ async function createTestScenario(options: {
 }
 
 function createStreamingMock(): StreamingMock {
+	// Store handlers to avoid race condition
+	let deltaHandler: ((event: { delta: string }) => void) | null = null;
+	let doneHandler: ((event: { text: string }) => void) | null = null;
+
 	const mockStream = {
-		on: vi.fn().mockReturnThis(),
+		on: vi.fn().mockImplementation((event: string, handler: any) => {
+			// Immediately store handlers when they're registered
+			if (event === "response.output_text.delta") {
+				deltaHandler = handler;
+			} else if (event === "response.output_text.done") {
+				doneHandler = handler;
+			}
+			return mockStream;
+		}),
 		finalResponse: vi.fn().mockResolvedValue(undefined),
 	};
 
@@ -94,19 +106,15 @@ function createStreamingMock(): StreamingMock {
 
 	const setupDeltaCallback = (text: string, delay = 10) => {
 		setTimeout(() => {
-			const deltaCallback = mockStream.on.mock.calls.find(
-				(call) => call[0] === "response.output_text.delta",
-			)?.[1];
-			deltaCallback?.({ delta: text });
+			// Use stored handler directly instead of searching mock calls
+			deltaHandler?.({ delta: text });
 		}, delay);
 	};
 
 	const setupDoneCallback = (text: string, delay = 30) => {
 		setTimeout(() => {
-			const doneCallback = mockStream.on.mock.calls.find(
-				(call) => call[0] === "response.output_text.done",
-			)?.[1];
-			doneCallback?.({ text });
+			// Use stored handler directly instead of searching mock calls
+			doneHandler?.({ text });
 		}, delay);
 	};
 
@@ -164,11 +172,10 @@ describe("getAnswerFeedback with Redis Streaming", () => {
 			// Mock streaming response
 			const { setupDeltaCallback, setupDoneCallback } = createStreamingMock();
 
-			const promise = getAnswerFeedback(answer.id);
+			await getAnswerFeedback(answer.id);
 			setupDeltaCallback("This answer is ", 10);
 			setupDeltaCallback("incorrect because...", 20);
 			setupDoneCallback("This answer is incorrect because...", 30);
-			await promise;
 
 			// Wait for async operations
 			await new Promise((resolve) => setTimeout(resolve, 40));
