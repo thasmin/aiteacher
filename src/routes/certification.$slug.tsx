@@ -16,8 +16,10 @@ import db from "../lib/db/db";
 import { useTRPC } from "../trpc/react";
 
 const updateEmailFn = createServerFn({ method: "POST" })
-	.validator(z.email())
+	.validator(z.string())
 	.handler(async ({ data: email }) => {
+		const parsed = z.email().safeParse(email);
+		if (!parsed.success) throw new Error("Please enter a valid email address.");
 		const session = await getSession();
 		if (!session) return;
 		const dupeEmail = await db
@@ -92,7 +94,6 @@ function AnonymousStartCard({ slug }: AnonymousStartCardProps) {
 			// Sign in anonymously
 			const session = await authClient.getSession().then((s) => s.data);
 			if (!session) await authClient.signIn.anonymous();
-
 			await updateEmailMutation.mutateAsync({ data: email });
 
 			// Navigate to first chapter
@@ -150,6 +151,11 @@ function AnonymousStartCard({ slug }: AnonymousStartCardProps) {
 										className="mt-4 w-full px-3 py-2 border rounded-lg text-sm"
 										value={email}
 										onChange={(e) => setEmail(e.target.value)}
+										required
+										pattern="^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$"
+										onKeyDown={(e) => {
+											if (e.key === "Enter") handleStartLearning();
+										}}
 									/>
 									<button
 										type="button"
