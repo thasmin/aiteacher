@@ -1,14 +1,41 @@
 import * as Dialog from "@radix-ui/react-dialog";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createServerFn, useServerFn } from "@tanstack/react-start";
 import clsx from "clsx";
 import { useCallback, useEffect, useState } from "react";
 import { z } from "zod";
 import Layout from "../components/Layout";
 import Paywall from "../components/Paywall";
 import TitlePopupContent from "../components/TitlePopupContent";
+import { useToast } from "../components/ToastContext";
+import { getSession } from "../lib/auth";
+import { authClient } from "../lib/authClient";
 import { scoreBG, stripedBorderStyle } from "../lib/clientUtils";
+import db from "../lib/db/db";
 import { useTRPC } from "../trpc/react";
+
+const updateEmailFn = createServerFn({ method: "POST" })
+	.validator(z.email())
+	.handler(async ({ data: email }) => {
+		const session = await getSession();
+		if (!session) return;
+		const dupeEmail = await db
+			.selectFrom("users")
+			.where("email", "=", email)
+			.where("id", "!=", session.userId)
+			.select("id")
+			.executeTakeFirst();
+		if (dupeEmail) throw new Error("That email address is already taken.");
+		const userId = await db
+			.updateTable("users")
+			.set({ name: "", email, isAnonymous: false })
+			.where("id", "=", session.userId)
+			.where("isAnonymous", "=", true)
+			.returning("id")
+			.execute();
+		if (!userId) throw new Error("Failed to update user.");
+	});
 
 export const Route = createFileRoute("/certification/$slug")({
 	component: RouteComponent,
@@ -28,6 +55,119 @@ export const Route = createFileRoute("/certification/$slug")({
 		return { session };
 	},
 });
+
+interface AnonymousStartCardProps {
+	slug: string;
+}
+
+function AnonymousStartCard({ slug }: AnonymousStartCardProps) {
+	const navigate = useNavigate();
+	const trpc = useTRPC();
+	const titleQuery = useQuery(trpc.titles.bySlug.queryOptions({ slug }));
+	const assessmentsQuery = useQuery(
+		trpc.titles.assessments.queryOptions({ slug }),
+	);
+
+	const toast = useToast();
+	const [email, setEmail] = useState("");
+	const [isLoading, setIsLoading] = useState(false);
+
+	const updateEmailMutation = useMutation({
+		mutationFn: useServerFn(updateEmailFn),
+	});
+
+	const handleStartLearning = async () => {
+		try {
+			setIsLoading(true);
+
+			// Get the first chapter (chapters are ordered by num, first one has access)
+			const firstChapter = assessmentsQuery.data?.find(
+				(chapter) => chapter.hasAccess,
+			);
+			if (!firstChapter)
+				return toast.show("No accessible first chapter found", {
+					type: "error",
+				});
+
+			// Sign in anonymously
+			const session = await authClient.getSession().then((s) => s.data);
+			if (!session) await authClient.signIn.anonymous();
+
+			await updateEmailMutation.mutateAsync({ data: email });
+
+			// Navigate to first chapter
+			navigate({
+				to: "/certification/$titleSlug/chapter/$chapterSlug",
+				params: {
+					titleSlug: slug,
+					chapterSlug: firstChapter.slug,
+				},
+			});
+		} catch (error) {
+			authClient.signOut();
+			toast.show(error.message ?? "Failed to start learning", {
+				type: "error",
+			});
+		} finally {
+			setIsLoading(false);
+		}
+	};
+
+	return (
+		<div
+			className="w-full md:w-auto md:flex-1 md:min-w-[300px] md:max-w-[400px] h-[240px] md:h-[300px] grid rounded-4xl p-2.5 shadow-lg isolate order-first md:order-none"
+			style={stripedBorderStyle(titleQuery.data?.color ?? "#fdf6f0")}
+		>
+			<div className="col-start-1 row-start-1 bg-white rounded-2xl w-full h-full border border-gray-200 p-6 z-20 flex flex-col justify-center items-center text-center">
+				<h3 className="font-semibold mb-2 text-lg">Try it out!</h3>
+				<p className="text-sm mb-4 text-gray-600">
+					Get started with the first chapter right away.
+				</p>
+				<Dialog.Root>
+					<Dialog.Trigger
+						disabled={isLoading}
+						className="bg-sky-dark disabled:opacity-50 text-white px-6 py-3 rounded-lg text-sm font-medium transition-all hover:scale-105 disabled:scale-100"
+					>
+						{isLoading ? "Starting..." : "Start Learning"}
+					</Dialog.Trigger>
+					<Dialog.Portal>
+						<Dialog.Overlay className="fixed inset-0 bg-black/10 backdrop-blur" />
+						<Dialog.Content className="fixed inset-0 flex items-center justify-center">
+							<div
+								className="bg-white rounded-3xl shadow-lg border-2 border-sky p-3 mx-4"
+								style={stripedBorderStyle("sky")}
+							>
+								<div className="bg-white rounded-2xl p-4 md:p-6 lg:min-w-sm">
+									<Dialog.Title>
+										Enter your email address to get started
+									</Dialog.Title>
+									<Dialog.Description className="text-sm text-gray-600">
+										We'll use this email to track your progress.
+									</Dialog.Description>
+									<input
+										type="email"
+										placeholder="Enter your email"
+										className="mt-4 w-full px-3 py-2 border rounded-lg text-sm"
+										value={email}
+										onChange={(e) => setEmail(e.target.value)}
+									/>
+									<button
+										type="button"
+										onClick={handleStartLearning}
+										disabled={isLoading || !email}
+										className="mt-4 bg-sky-dark disabled:opacity-50 text-white px-6 py-3 rounded-lg text-sm font-medium transition-all hover:scale-105 disabled:scale-100 w-full"
+									>
+										{isLoading ? "Starting..." : "Start Learning"}
+									</button>
+								</div>
+							</div>
+						</Dialog.Content>
+					</Dialog.Portal>
+				</Dialog.Root>
+			</div>
+		</div>
+	);
+}
 
 interface NextActionCardProps {
 	slug: string;
@@ -191,7 +331,11 @@ function RouteComponent() {
 					</div>
 				</div>
 
-				<NextActionCard slug={slug} />
+				{session ? (
+					<NextActionCard slug={slug} />
+				) : (
+					<AnonymousStartCard slug={slug} />
+				)}
 
 				{assessmentsQuery.data?.map((chapter, index) => (
 					<Dialog.Root

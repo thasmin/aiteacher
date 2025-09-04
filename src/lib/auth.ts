@@ -291,6 +291,7 @@ export const auth = betterAuth({
 		user: {
 			create: {
 				after: async (user) => {
+					if (user.isAnonymous) return;
 					const stripe = getStripeClient();
 					if (!stripe) return;
 					const stripeCustomer = await stripe.customers.create({
