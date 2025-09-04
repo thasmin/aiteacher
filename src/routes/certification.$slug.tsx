@@ -138,7 +138,22 @@ function AnonymousStartCard({ slug }: AnonymousStartCardProps) {
 								className="bg-white rounded-3xl shadow-lg border-2 border-sky p-3 mx-4"
 								style={stripedBorderStyle("sky")}
 							>
-								<div className="bg-white rounded-2xl p-4 md:p-6 lg:min-w-sm">
+								<div className="bg-white rounded-2xl p-4 md:p-6 lg:min-w-sm relative">
+									<Dialog.Close className="absolute top-3 right-3 text-gray-500 hover:text-gray-700">
+										<svg
+											className="h-6 w-6"
+											viewBox="0 0 24 24"
+											fill="none"
+											stroke="currentColor"
+											strokeWidth={2}
+										>
+											<path
+												strokeLinecap="round"
+												strokeLinejoin="round"
+												d="M6 18L18 6M6 6l12 12"
+											/>
+										</svg>
+									</Dialog.Close>
 									<Dialog.Title>
 										Enter your email address to get started
 									</Dialog.Title>
