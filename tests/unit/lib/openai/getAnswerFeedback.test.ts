@@ -164,17 +164,22 @@ describe("getAnswerFeedback with Redis Streaming", () => {
 			// Mock streaming response
 			const { setupDeltaCallback, setupDoneCallback } = createStreamingMock();
 
+			const promise = getAnswerFeedback(answer.id);
 			setupDeltaCallback("This answer is ", 10);
 			setupDeltaCallback("incorrect because...", 20);
 			setupDoneCallback("This answer is incorrect because...", 30);
-
-			await getAnswerFeedback(answer.id);
+			await promise;
 
 			// Wait for async operations
 			await new Promise((resolve) => setTimeout(resolve, 40));
 
 			// Verify Redis publishing was called during streaming
-			expect(mockPublishFeedbackUpdate).toHaveBeenCalledWith(
+			// Should have 3 calls: two deltas and one completion
+			expect(mockPublishFeedbackUpdate).toHaveBeenCalledTimes(3);
+
+			// First call should be the first delta
+			expect(mockPublishFeedbackUpdate).toHaveBeenNthCalledWith(
+				1,
 				`feedback:${evaluation.id}`,
 				expect.objectContaining({
 					evalId: evaluation.id,
@@ -188,7 +193,9 @@ describe("getAnswerFeedback with Redis Streaming", () => {
 				}),
 			);
 
-			expect(mockPublishFeedbackUpdate).toHaveBeenCalledWith(
+			// Second call should be the second delta with accumulated text
+			expect(mockPublishFeedbackUpdate).toHaveBeenNthCalledWith(
+				2,
 				`feedback:${evaluation.id}`,
 				expect.objectContaining({
 					evalId: evaluation.id,
@@ -197,13 +204,14 @@ describe("getAnswerFeedback with Redis Streaming", () => {
 					questionId: question.id,
 					feedback: "This answer is incorrect because...",
 					score: 0,
-					isComplete: true,
+					isComplete: false,
 					isCorrect: false,
 				}),
 			);
 
-			// Verify final completion message
-			expect(mockPublishFeedbackUpdate).toHaveBeenCalledWith(
+			// Third call should be the completion
+			expect(mockPublishFeedbackUpdate).toHaveBeenNthCalledWith(
+				3,
 				`feedback:${evaluation.id}`,
 				expect.objectContaining({
 					evalId: evaluation.id,
@@ -299,11 +307,12 @@ describe("getAnswerFeedback with Redis Streaming", () => {
 				new Error("Redis connection failed"),
 			);
 
+			const promise = getAnswerFeedback(answer.id);
 			const { setupDeltaCallback } = createStreamingMock();
 			setupDeltaCallback("Feedback text", 10);
 
 			// Should not throw despite Redis errors
-			await expect(getAnswerFeedback(answer.id)).resolves.not.toThrow();
+			await expect(promise).resolves.not.toThrow();
 
 			// Wait for async operations
 			await new Promise((resolve) => setTimeout(resolve, 20));
@@ -351,10 +360,10 @@ describe("getAnswerFeedback with Redis Streaming", () => {
 
 			const { setupDeltaCallback, setupDoneCallback } = createStreamingMock();
 
+			const promise = getAnswerFeedback(answer.id);
 			setupDeltaCallback("Incorrect answer", 10);
 			setupDoneCallback("Incorrect answer because...", 20);
-
-			await getAnswerFeedback(answer.id);
+			await promise;
 
 			// Wait for async operations
 			await new Promise((resolve) => setTimeout(resolve, 30));

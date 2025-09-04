@@ -16,8 +16,10 @@ import { testDb } from "../../db/test-db";
 
 const mockGenerateFlashcardsForUser = vi.fn();
 const mockCheckAllLearningObjectivesCompleted = vi.fn();
+vi.mock("../../../src/lib/openai/generateFlashcardsForUser", () => ({
+	default: mockGenerateFlashcardsForUser,
+}));
 vi.mock("../../../src/trpc/chapters", () => ({
-	generateFlashcardsForUser: mockGenerateFlashcardsForUser,
 	checkAllLearningObjectivesCompleted: mockCheckAllLearningObjectivesCompleted,
 }));
 const mockGenerateQuestions = vi.fn();
