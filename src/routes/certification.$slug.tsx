@@ -33,7 +33,7 @@ const updateEmailFn = createServerFn({ method: "POST" })
 			.where("id", "=", session.userId)
 			.where("isAnonymous", "=", true)
 			.returning("id")
-			.execute();
+			.executeTakeFirst();
 		if (!userId) throw new Error("Failed to update user.");
 	});
 
