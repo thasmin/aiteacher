@@ -161,7 +161,7 @@ function IntroPage() {
 							>
 								<div className="bg-white p-6 rounded-2xl">
 									<div className="flex items-center mb-6">
-										<div className="bg-emerald-500 text-white w-12 h-12 rounded-full flex items-center justify-center font-bold text-xl mr-4">
+										<div className="bg-emerald-500 text-white w-8 h-8 md:w-12 md:h-12 shrink-0 rounded-full flex items-center justify-center font-bold text-xl mr-2 md:mr-4">
 											1
 										</div>
 										<h3 className="text-2xl font-bold text-gray-900">
@@ -190,7 +190,7 @@ function IntroPage() {
 							>
 								<div className="bg-white p-6 rounded-2xl">
 									<div className="flex items-center mb-6">
-										<div className="bg-blue-500 text-white w-12 h-12 rounded-full flex items-center justify-center font-bold text-xl mr-4">
+										<div className="bg-blue-500 text-white w-8 h-8 md:w-12 md:h-12 shrink-0 rounded-full flex items-center justify-center font-bold text-xl mr-2 md:mr-4">
 											2
 										</div>
 										<h3 className="text-2xl font-bold text-gray-900">
@@ -219,7 +219,7 @@ function IntroPage() {
 							>
 								<div className="bg-white p-6 rounded-2xl">
 									<div className="flex items-center mb-6">
-										<div className="bg-purple-500 text-white w-12 h-12 rounded-full flex items-center justify-center font-bold text-xl mr-4">
+										<div className="bg-purple-500 text-white w-8 h-8 md:w-12 md:h-12 shrink-0 rounded-full flex items-center justify-center font-bold text-xl mr-2 md:mr-4">
 											3
 										</div>
 										<h3 className="text-2xl font-bold text-gray-900">
@@ -248,7 +248,7 @@ function IntroPage() {
 							>
 								<div className="bg-white p-6 rounded-2xl">
 									<div className="flex items-center mb-6">
-										<div className="bg-yellow-500 text-white w-12 h-12 rounded-full flex items-center justify-center font-bold text-xl mr-4">
+										<div className="bg-yellow-500 text-white w-8 h-8 md:w-12 md:h-12 shrink-0 rounded-full flex items-center justify-center font-bold text-xl mr-2 md:mr-4">
 											4
 										</div>
 										<h3 className="text-2xl font-bold text-gray-900">
