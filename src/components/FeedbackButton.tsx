@@ -49,7 +49,6 @@ export default function FeedbackButton() {
 		}
 	};
 
-	console.log("session", !session || session.isAnonymous, session);
 	return (
 		<Dialog.Root open={isOpen} onOpenChange={handleOpenChange}>
 			<Dialog.Trigger
