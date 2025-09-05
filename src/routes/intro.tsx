@@ -13,7 +13,7 @@ export const Route = createFileRoute("/intro")({
 
 function IntroPage() {
 	return (
-		<Layout>
+		<Layout hideFeedback>
 			<div className="max-w-6xl mx-auto">
 				<PricingBanner />
 				{/* Hero Section - Career Change Focus */}

@@ -56,9 +56,16 @@ interface Props {
 		| "/certifications"
 		| `/certification/${string}`
 		| `/certification/${string}/progress`;
+	hideFeedback?: boolean;
 	children: React.ReactNode;
 }
-const Layout = ({ title, icons = "todo", backTo, children }: Props) => {
+const Layout = ({
+	title,
+	icons = "todo",
+	backTo,
+	hideFeedback,
+	children,
+}: Props) => {
 	return (
 		<div>
 			<header>
@@ -163,7 +170,7 @@ const Layout = ({ title, icons = "todo", backTo, children }: Props) => {
 			<main className="relative p-2 md:p-4 flex-1 max-w-full md:max-w-6xl mx-auto">
 				{children}
 			</main>
-			<FeedbackButton />
+			{!hideFeedback && <FeedbackButton />}
 		</div>
 	);
 };

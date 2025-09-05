@@ -1,5 +1,6 @@
 import * as Dialog from "@radix-ui/react-dialog";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import clsx from "clsx";
 import { useState } from "react";
 import { stripedBorderStyle } from "../lib/clientUtils";
 import { useTRPC } from "../trpc/react";
@@ -11,6 +12,8 @@ export default function FeedbackButton() {
 	const [error, setError] = useState("");
 
 	const trpc = useTRPC();
+	const sessionQuery = useQuery(trpc.session.getSession.queryOptions());
+	const session = sessionQuery.data;
 	const feedbackMutation = useMutation(
 		trpc.feedback.sendFeedback.mutationOptions({
 			onSuccess: () => {
@@ -46,10 +49,14 @@ export default function FeedbackButton() {
 		}
 	};
 
+	console.log("session", !session || session.isAnonymous, session);
 	return (
 		<Dialog.Root open={isOpen} onOpenChange={handleOpenChange}>
 			<Dialog.Trigger
-				className="fixed bottom-6 right-6 z-50 bg-white border-2 border-sky rounded-full p-1 shadow-lg transition-all duration-300 hover:scale-105 focus:outline-none focus:ring-4 focus:ring-sky/20"
+				className={clsx(
+					"fixed bottom-6 right-6 z-50 bg-white border-2 border-sky rounded-full p-1 shadow-lg transition-all duration-300 hover:scale-105 focus:outline-none focus:ring-4 focus:ring-sky/20",
+					(!session || session.isAnonymous) && "hidden",
+				)}
 				style={stripedBorderStyle("sky")}
 				title="Send Feedback"
 			>

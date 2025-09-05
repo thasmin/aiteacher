@@ -13,7 +13,7 @@ export const Route = createFileRoute("/launch")({
 
 function HomeAlt() {
 	return (
-		<Layout>
+		<Layout hideFeedback>
 			<div className="max-w-5xl mx-auto">
 				<PricingBanner />
 				{/* Hero Section - More Focused */}

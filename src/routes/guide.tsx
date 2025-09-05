@@ -13,7 +13,7 @@ export const Route = createFileRoute("/guide")({
 
 function GuideComponent() {
 	return (
-		<Layout>
+		<Layout hideFeedback>
 			<div className="max-w-6xl mx-auto">
 				<PricingBanner />
 				{/* Hero Section */}

@@ -15,7 +15,7 @@ function Home() {
 	const { session } = Route.useLoaderData();
 
 	return (
-		<Layout>
+		<Layout hideFeedback>
 			<div className="max-w-6xl mx-auto">
 				<PricingBanner />
 				<section className="text-center pt-4 pb-8 px-4">
