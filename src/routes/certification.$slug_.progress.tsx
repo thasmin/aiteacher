@@ -9,7 +9,7 @@ import CommonProgress from "../components/progress/CommonProgress";
 import NeedsAssessment from "../components/progress/NeedsAssessment";
 import SuggestAssignment from "../components/progress/SuggestAssignment";
 import SuggestLO from "../components/progress/SuggestLO";
-import { properCase } from "../lib/clientUtils";
+import { properCase, stripedBorderStyle } from "../lib/clientUtils";
 import { useTRPC } from "../trpc/react";
 
 export const Route = createFileRoute("/certification/$slug_/progress")({
@@ -72,44 +72,49 @@ function RouteComponent() {
 			/>
 
 			<div className="max-w-3xl mx-auto">
-				<div className="rounded-3xl bg-white p-6 mb-6 shadow-md">
-					{data.common && (
-						<div className="text-2xl font-bold mb-3 flex gap-2">
-							<div>
-								🎉 {properCase(data.common.lastActivity.activity)} finished!
+				<div
+					className="rounded-4xl p-2.5 mb-6"
+					style={stripedBorderStyle("#71BBD1")}
+				>
+					<div className="rounded-3xl bg-white p-6 shadow-md">
+						{data.common && (
+							<div className="text-2xl font-bold mb-3 flex gap-2 flex-col md:flex-row">
+								<div>
+									🎉 {properCase(data.common.lastActivity.activity)} finished!
+								</div>
+								{(data.common.lastActivity.score ?? 0) > 90 && (
+									<div>Great job!</div>
+								)}
 							</div>
-							{(data.common.lastActivity.score ?? 0) > 90 && (
-								<div>Great job!</div>
-							)}
-						</div>
-					)}
-					<div className="my-4 h-0.5 rounded-full bg-gray-400" />
+						)}
+						<div className="my-4 h-0.5 rounded-full bg-gray-400" />
 
-					{data.status === "needs-assessment" && (
-						<NeedsAssessment data={data} titleSlug={slug} />
-					)}
+						{data.status === "needs-assessment" && (
+							<NeedsAssessment data={data} titleSlug={slug} />
+						)}
 
-					{data.status === "suggest-assessment" && (
-						<SuggestAssignment data={data} titleSlug={slug} />
-					)}
+						{data.status === "suggest-assessment" && (
+							<SuggestAssignment data={data} titleSlug={slug} />
+						)}
 
-					{data.status === "suggest-lo" && (
-						<SuggestLO
-							data={data}
+						{data.status === "suggest-lo" && (
+							<SuggestLO
+								data={data}
+								titleSlug={slug}
+								onShowPaywall={() => setShowPaywall(true)}
+							/>
+						)}
+
+						{data.status === "all-done" && <AllDone titleSlug={slug} />}
+
+						<div className="my-4 h-0.5 rounded-full bg-gray-400" />
+
+						<CommonProgress
+							data={data.common}
 							titleSlug={slug}
 							onShowPaywall={() => setShowPaywall(true)}
 						/>
-					)}
-
-					{data.status === "all-done" && <AllDone titleSlug={slug} />}
-
-					<div className="my-4 h-0.5 rounded-full bg-gray-400" />
-
-					<CommonProgress
-						data={data.common}
-						titleSlug={slug}
-						onShowPaywall={() => setShowPaywall(true)}
-					/>
+					</div>
 				</div>
 			</div>
 		</Layout>

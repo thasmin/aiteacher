@@ -10,6 +10,7 @@ import GradingModal from "../../components/GradingModal";
 import Layout from "../../components/Layout";
 import LoadingLessonModal from "../../components/LoadingLessonModal";
 import { useToast } from "../../components/ToastContext";
+import { stripedBorderStyle } from "../../lib/clientUtils";
 import { useTRPC } from "../../trpc/react";
 
 export const Route = createFileRoute(
@@ -170,24 +171,27 @@ function RouteComponent() {
 									animate={{ opacity: 1, x: 0 }}
 									exit={{ x: -200, opacity: 0 }}
 									transition={{ duration: 0.3 }}
-									className="rounded-4xl overflow-hidden flex-1 bg-white w-full"
+									className="rounded-4xl overflow-hidden flex-1 w-full p-2.5"
+									style={stripedBorderStyle("#71BBD1")}
 								>
-									<div className="min-w-full h-full overflow-scroll">
-										<h2 className="text-xl font-bold px-10 md:px-20 py-4 border-b border-[#F1F0EC]">
-											Assess your knowledge
-										</h2>
-										{(lo.lesson ?? "") === "" && (
-											<div className="text-gray-500 text-center mt-5">
-												<div className="animate-spin border-t-2 border-gray-200 rounded-full w-6 h-6 mx-auto" />
-												Loading lesson...
-											</div>
-										)}
-										<div
-											className="prose max-w-full px-10 md:px-20 py-4 prose-hr:my-8"
-											dangerouslySetInnerHTML={{
-												__html: marked(lo.lesson ?? "") as string,
-											}}
-										/>
+									<div className="rounded-3xl overflow-hidden bg-white min-w-full h-full">
+										<div className="min-w-full h-full overflow-scroll">
+											<h2 className="text-xl font-bold px-10 md:px-20 py-4 border-b border-[#F1F0EC]">
+												Assess your knowledge
+											</h2>
+											{(lo.lesson ?? "") === "" && (
+												<div className="text-gray-500 text-center mt-5">
+													<div className="animate-spin border-t-2 border-gray-200 rounded-full w-6 h-6 mx-auto" />
+													Loading lesson...
+												</div>
+											)}
+											<div
+												className="prose max-w-full px-10 md:px-20 py-4 prose-hr:my-8"
+												dangerouslySetInnerHTML={{
+													__html: marked(lo.lesson ?? "") as string,
+												}}
+											/>
+										</div>
 									</div>
 								</motion.li>
 							)}
@@ -198,14 +202,17 @@ function RouteComponent() {
 									animate={{ opacity: 1, x: 0 }}
 									exit={{ x: -200, opacity: 0 }}
 									transition={{ duration: 0.3 }}
-									className="rounded-4xl overflow-hidden flex-1 bg-white w-full"
+									className="rounded-4xl overflow-hidden flex-1 w-full p-2.5"
+									style={stripedBorderStyle("#71BBD1")}
 								>
-									<AskQuestion
-										index={currentCardIndex - 1}
-										question={questions[currentCardIndex - 1]}
-										answer={answers[currentCardIndex - 1] ?? ""}
-										onAnswer={(a) => handleAnswer(currentCardIndex - 1, a)}
-									/>
+									<div className="rounded-3xl overflow-hidden bg-white min-w-full h-full">
+										<AskQuestion
+											index={currentCardIndex - 1}
+											question={questions[currentCardIndex - 1]}
+											answer={answers[currentCardIndex - 1] ?? ""}
+											onAnswer={(a) => handleAnswer(currentCardIndex - 1, a)}
+										/>
+									</div>
 								</motion.li>
 							)}
 						</AnimatePresence>
