@@ -12,7 +12,7 @@ Your student is trying to learn the learning objective "{{loName}}"
 which is defined as "{{loDescription}}".
 They were asked some questions to test their knowledge of the learning objective.
 {{answerDescriptions}}
-Please give an score from 60 to 100 that represents their knowledge of the learning objective.
+Please give an integer score from 60 to 100 that represents their knowledge of the learning objective.
 To create this score, each correct multiple choice question is scored as 100 and each incorrect multiple choice question is scored as 60.
 Combine the scores of each multiple choice question and short answer question to create the final score.
 Short answer questions should count five times towards the final score.
@@ -41,7 +41,10 @@ export const lessonConfig = {
 	template: `
 You're teaching a student preparing for an exam on {{titleName}}. They are studying a chapter titled "{{chapterName}}". Your student aims to master the learning objective "{{loName}}", which is defined as "{{loDescription}}".
 {{scoreMessage}}
-Please create a comprehensive lesson that addresses the student's knowledge gaps and helps them master the learning objective. The lesson should be directed towards the student and begin with a section outlining their knowledge gap. Avoid including next steps in the lesson. Format the lesson in markdown.
+Please create a comprehensive lesson that addresses the student's knowledge gaps and helps them master the learning objective.
+The lesson should be directed towards the student and begin with a section outlining their knowledge gap.
+Avoid including next steps in the lesson.
+Format the lesson in markdown. Please use proper headings and subheadings.
 `,
 	parameters: z.object({
 		titleName: z.string(),
@@ -67,8 +70,10 @@ which is defined as "{{loDescription}}".
 The lesson generated for them is:
 {{lesson}}
 Please create enough multiple choice questions for this student to test their knowledge of the learning objective.
+Please avoid creating more than 10 multiple choice questions and avoid creating questions that test the exact same knowledge as another question.
 The multiple choice questions should have 3-5 options where only one is correct.
 The multiple choice questions should be challenging to an expert in the subject.
+The options might be randomized and should not have a letter in front of them.
 Incorrect options should be similar to the correct option except for a small detail that makes it clearly incorrect.
 Here are some similar questions that you can use as a model for the questions you generate. Do not reuse these questions exactly.
 {{exampleQuestions}}
@@ -102,7 +107,7 @@ Your student is trying to learn the learning objective "{{loName}}".
 which is defined as "{{loDescription}}".
 They were asked the question "{{questionText}}"
 They answered "{{answerText}}"
-Please grade their answer using a score between 1 and 100, give them feedback,
+Please grade their answer using an integer score between 1 and 100, give them feedback,
 and give them some next steps to improve their understanding of the learning objective.
 It is important that the next steps are distinct and actionable. Giving only one next step is acceptable.
 Assume the student has read the chapter and knows the content.
@@ -156,9 +161,9 @@ To assess their understanding of this chapter, they are presented with the quest
 Their response is: {{answer}}.
 In this chapter, there are specific learning objectives that the student should work on.
 {{loDescriptions}}
-Please provide an score between 60 and 100 that reflects how well the student answered the question.
+Please provide an integer score between 60 and 100 that reflects how well the student answered the question.
 For each learning objective:
-1. Evaluate the student's knowledge on a scale from 60 to 100, reflecting the student's understanding based on their answer. Once the student masters all learning objectives, they should be able to answer all final exam questions related to this chapter accurately.
+1. Evaluate the student's knowledge with an integer on a scale from 60 to 100, reflecting the student's understanding based on their answer. Once the student masters all learning objectives, they should be able to answer all final exam questions related to this chapter accurately.
 2. Indicate whether the student already has a firm grasp of this learning objective and further studying will be ineffective compared to studying other learning objectives for this test.
 `,
 	parameters: z.object({
