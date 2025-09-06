@@ -82,7 +82,7 @@ function RouteComponent() {
 								<div>
 									🎉 {properCase(data.common.lastActivity.activity)} finished!
 								</div>
-								{(data.common.lastActivity.score ?? 0) > 90 && (
+								{(data.common.lastActivity.score ?? 0) >= 90 && (
 									<div>Great job!</div>
 								)}
 							</div>

@@ -43,7 +43,7 @@ const CommonProgress: React.FC<Props> = ({
 							...stripedBorderStyle(
 								lo.score === null
 									? "gray-light"
-									: lo.score > 90
+									: lo.score >= 90
 										? "sage"
 										: "coral",
 							),
@@ -70,7 +70,7 @@ const CommonProgress: React.FC<Props> = ({
 									</div>
 								</div>
 							)}
-							{lo.score && lo.score > 90 && (
+							{lo.score && lo.score >= 90 && (
 								<div className="font-medium text-green-800 mb-1">
 									Great job!
 								</div>

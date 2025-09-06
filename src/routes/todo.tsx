@@ -146,7 +146,7 @@ const TodoChapter: React.FC<TodoChapterProps> = ({
 			<div className="flex items-center gap-1">
 				<PctCircle
 					percentage={
-						(chapter.los.filter((lo) => lo.score > 90).length /
+						(chapter.los.filter((lo) => lo.score >= 90).length /
 							chapter.los.length) *
 						100
 					}

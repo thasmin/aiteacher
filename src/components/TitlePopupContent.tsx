@@ -174,7 +174,7 @@ const TitlePopupContent: React.FC<Props> = ({
 										<div className="flex gap-1 justify-between items-center text-sm">
 											<div>{lo.name}</div>
 											<div className="bg-white rounded w-8 h-8 flex items-center justify-center">
-												{(lo.score ?? 0) > 90 && <CheckIcon />}
+												{(lo.score ?? 0) >= 90 && <CheckIcon />}
 											</div>
 										</div>
 									</li>
