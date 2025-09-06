@@ -26,7 +26,7 @@ let initted = false;
 if (import.meta.env.PROD && !initted) {
 	Bugsnag.start({
 		apiKey: "d9f888a016f899759a20f192893d1712",
-		appVersion: "0.9.0",
+		appVersion: "0.9.1",
 		plugins: [new BugsnagPluginReact()],
 	});
 	BugsnagPerformance.start({
