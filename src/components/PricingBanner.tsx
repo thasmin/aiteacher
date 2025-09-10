@@ -1,7 +1,15 @@
 import { Link } from "@tanstack/react-router";
 import { stripedBorderStyle } from "../lib/clientUtils";
 
-export default function PricingBanner() {
+interface Props {
+	ctaText?: string;
+	ctaHref?: string;
+}
+
+export default function PricingBanner({
+	ctaText = "Choose your certification",
+	ctaHref = "/certifications",
+}: Props) {
 	return (
 		<div
 			className="bg-white p-4 md:p-6 rounded-3xl shadow-lg border-2 border-orchid mb-8 mx-4"
@@ -22,10 +30,10 @@ export default function PricingBanner() {
 					knowledge gaps.
 				</p>
 				<Link
-					to="/certifications"
+					to={ctaHref}
 					className="text-sm text-gray-600 border-2 border-orchid rounded-full py-2 px-4 md:px-12 mt-4 block mx-auto max-w-[300px] transition-all duration-200 hover:bg-orchid hover:text-white hover:border-orchid hover:scale-105 focus:outline-none focus:ring-2 focus:ring-orchid shadow-xl"
 				>
-					Choose your certification
+					{ctaText}
 				</Link>
 			</div>
 		</div>

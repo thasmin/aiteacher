@@ -21,6 +21,7 @@ import { Route as LaunchRouteImport } from './routes/launch'
 import { Route as IntroRouteImport } from './routes/intro'
 import { Route as GuideRouteImport } from './routes/guide'
 import { Route as CertificationsRouteImport } from './routes/certifications'
+import { Route as CcpRouteImport } from './routes/ccp'
 import { Route as AccountRouteImport } from './routes/account'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
@@ -90,6 +91,11 @@ const GuideRoute = GuideRouteImport.update({
 const CertificationsRoute = CertificationsRouteImport.update({
   id: '/certifications',
   path: '/certifications',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CcpRoute = CcpRouteImport.update({
+  id: '/ccp',
+  path: '/ccp',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AccountRoute = AccountRouteImport.update({
@@ -192,6 +198,7 @@ const ApiAuthSplatServerRoute = ApiAuthSplatServerRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/account': typeof AccountRoute
+  '/ccp': typeof CcpRoute
   '/certifications': typeof CertificationsRoute
   '/guide': typeof GuideRoute
   '/intro': typeof IntroRoute
@@ -219,6 +226,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/account': typeof AccountRoute
+  '/ccp': typeof CcpRoute
   '/certifications': typeof CertificationsRoute
   '/guide': typeof GuideRoute
   '/intro': typeof IntroRoute
@@ -247,6 +255,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/account': typeof AccountRoute
+  '/ccp': typeof CcpRoute
   '/certifications': typeof CertificationsRoute
   '/guide': typeof GuideRoute
   '/intro': typeof IntroRoute
@@ -276,6 +285,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/account'
+    | '/ccp'
     | '/certifications'
     | '/guide'
     | '/intro'
@@ -303,6 +313,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/account'
+    | '/ccp'
     | '/certifications'
     | '/guide'
     | '/intro'
@@ -330,6 +341,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/account'
+    | '/ccp'
     | '/certifications'
     | '/guide'
     | '/intro'
@@ -358,6 +370,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AccountRoute: typeof AccountRoute
+  CcpRoute: typeof CcpRoute
   CertificationsRoute: typeof CertificationsRoute
   GuideRoute: typeof GuideRoute
   IntroRoute: typeof IntroRoute
@@ -482,6 +495,13 @@ declare module '@tanstack/react-router' {
       path: '/certifications'
       fullPath: '/certifications'
       preLoaderRoute: typeof CertificationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ccp': {
+      id: '/ccp'
+      path: '/ccp'
+      fullPath: '/ccp'
+      preLoaderRoute: typeof CcpRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/account': {
@@ -620,6 +640,7 @@ declare module '@tanstack/react-start/server' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AccountRoute: AccountRoute,
+  CcpRoute: CcpRoute,
   CertificationsRoute: CertificationsRoute,
   GuideRoute: GuideRoute,
   IntroRoute: IntroRoute,

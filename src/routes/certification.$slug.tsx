@@ -120,9 +120,9 @@ function AnonymousStartCard({ slug }: AnonymousStartCardProps) {
 			style={stripedBorderStyle(titleQuery.data?.color ?? "#fdf6f0")}
 		>
 			<div className="col-start-1 row-start-1 bg-white rounded-2xl w-full h-full border border-gray-200 p-6 z-20 flex flex-col justify-center items-center text-center">
-				<h3 className="font-semibold mb-2 text-lg">Try it out!</h3>
+				<h3 className="font-semibold mb-2 text-lg">Get started for free!</h3>
 				<p className="text-sm mb-4 text-gray-600">
-					Get started with the first chapter right away.
+					Jump right in, no credit card required.
 				</p>
 				<Dialog.Root>
 					<Dialog.Trigger
