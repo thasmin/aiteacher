@@ -64,7 +64,7 @@ const AssessmentLayout: React.FC<Props> = ({ chapter }) => {
 
 	return (
 		<div className="rounded-4xl p-2.5" style={stripedBorderStyle("#71BBD1")}>
-			<div className="relative rounded-3xl bg-white flex flex-col px-10 md:px-20 pt-5 gap-6">
+			<div className="relative rounded-3xl bg-white flex flex-col px-10 md:px-20 pt-5 pb-10 gap-6">
 				<GradingModal show={showGradingModal} />
 				<h2 className="text-xl font-bold tracking-tight">
 					Assess your knowledge
