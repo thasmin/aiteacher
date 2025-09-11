@@ -8,18 +8,24 @@ interface ShowDefaultsDialogProps {
 	onClose: () => void;
 }
 
-export default function ShowDefaultsDialog({ loId, onClose }: ShowDefaultsDialogProps) {
+export default function ShowDefaultsDialog({
+	loId,
+	onClose,
+}: ShowDefaultsDialogProps) {
 	const trpc = useTRPC();
-	
+
 	const defaultContent = useQuery(
 		trpc.admin.getDefaultContent.queryOptions(
-			{ loId: loId! },
-			{ enabled: loId !== null }
-		)
+			{ loId: loId ?? 0 },
+			{ enabled: loId !== null },
+		),
 	);
 
 	return (
-		<Dialog.Root open={loId !== null} onOpenChange={(open) => !open && onClose()}>
+		<Dialog.Root
+			open={loId !== null}
+			onOpenChange={(open) => !open && onClose()}
+		>
 			<Dialog.Portal>
 				<Dialog.Overlay className="fixed inset-0 bg-black/50 backdrop-blur-sm transition-all duration-200" />
 				<Dialog.Content className="fixed inset-0 z-10 flex items-center justify-center">
@@ -29,24 +35,30 @@ export default function ShowDefaultsDialog({ loId, onClose }: ShowDefaultsDialog
 								Default Content: {defaultContent.data?.loName || "Loading..."}
 							</Dialog.Title>
 						</div>
-						
+
 						<div className="flex-1 overflow-y-auto p-6">
 							{defaultContent.isLoading && (
 								<div className="flex items-center justify-center h-32">
-									<div className="text-gray-600">Loading default content...</div>
+									<div className="text-gray-600">
+										Loading default content...
+									</div>
 								</div>
 							)}
-							
+
 							{defaultContent.data && (
 								<div className="space-y-6">
 									{/* Default Lesson */}
 									<div>
-										<h3 className="text-lg font-semibold mb-3 text-gray-900">Default Lesson</h3>
+										<h3 className="text-lg font-semibold mb-3 text-gray-900">
+											Default Lesson
+										</h3>
 										<div className="border rounded-lg p-4 bg-gray-50">
 											<div
 												className="prose max-w-full prose-hr:my-8"
 												dangerouslySetInnerHTML={{
-													__html: marked(defaultContent.data.defaultLesson) as string,
+													__html: marked(
+														defaultContent.data.defaultLesson,
+													) as string,
 												}}
 											/>
 										</div>
@@ -59,32 +71,37 @@ export default function ShowDefaultsDialog({ loId, onClose }: ShowDefaultsDialog
 										</h3>
 										<div className="space-y-4">
 											{defaultContent.data.questions.map((question, index) => (
-												<div key={question.id} className="border rounded-lg p-4 bg-white">
+												<div
+													key={question.id}
+													className="border rounded-lg p-4 bg-white"
+												>
 													<div className="font-medium mb-3 text-gray-900">
 														Question {index + 1}: {question.text}
 													</div>
-													
-													{question.type === "multiple_choice" && question.options && (
-														<div className="ml-4 space-y-2">
-															{(question.options as string[]).map((option, optIndex) => (
-																<div
-																	key={optIndex}
-																	className={`p-3 rounded-lg ${
-																		optIndex === question.correctOption
-																			? "bg-green-100 border border-green-300 text-green-800"
-																			: "bg-gray-50 text-gray-700"
-																	}`}
-																>
-																	{String.fromCharCode(65 + optIndex)}. {option}
-																	{optIndex === question.correctOption && (
-																		<span className="ml-2 text-green-600 font-medium">
-																			✓ Correct
-																		</span>
-																	)}
-																</div>
-															))}
-														</div>
-													)}
+
+													{question.type === "multiple_choice" &&
+														question.options && (
+															<div className="ml-4 space-y-2">
+																{question.options.map((option, optIndex) => (
+																	<div
+																		key={optIndex}
+																		className={`p-3 rounded-lg ${
+																			optIndex === question.correctOption
+																				? "bg-green-100 border border-green-300 text-green-800"
+																				: "bg-gray-50 text-gray-700"
+																		}`}
+																	>
+																		{String.fromCharCode(65 + optIndex)}.{" "}
+																		{option}
+																		{optIndex === question.correctOption && (
+																			<span className="ml-2 text-green-600 font-medium">
+																				✓ Correct
+																			</span>
+																		)}
+																	</div>
+																))}
+															</div>
+														)}
 												</div>
 											))}
 										</div>
