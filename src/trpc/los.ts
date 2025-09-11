@@ -201,10 +201,19 @@ export const losRouter = createTRPCRouter({
 						code: "INTERNAL_SERVER_ERROR",
 						message: "Failed to create lesson generation job",
 					});
+				const POLL_INTERVAL_MS = 500;
+				const MAX_WAIT_MS = 30000; // 30 seconds
+				const startTime = Date.now();
 				while (
 					(await findJob(activeJobId).then((j) => j?.state)) === "active"
 				) {
-					await new Promise((resolve) => setTimeout(resolve, 500));
+					if (Date.now() - startTime > MAX_WAIT_MS) {
+						throw new TRPCError({
+							code: "INTERNAL_SERVER_ERROR",
+							message: "Timed out waiting for lesson generation job to complete",
+						});
+					}
+					await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
 				}
 				const lesson = await db
 					.selectFrom("evaluations as e")
