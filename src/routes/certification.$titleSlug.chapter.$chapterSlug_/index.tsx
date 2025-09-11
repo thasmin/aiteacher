@@ -78,6 +78,14 @@ function RouteComponent() {
 			</Layout>
 		);
 
+	if (status === "needs-assessment")
+		return (
+			<Navigate
+				to="/certification/$titleSlug/chapter/$chapterSlug/assessment"
+				params={{ titleSlug, chapterSlug }}
+			/>
+		);
+
 	if (status === "success") {
 		const loSlug = los.find((lo) => lo.score === null || lo.score < 90)?.slug;
 		if (!loSlug)

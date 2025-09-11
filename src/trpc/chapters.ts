@@ -64,8 +64,8 @@ export const chaptersRouter = createTRPCRouter({
 	los: authedProcedure
 		.input(z.object({ titleSlug: z.string(), chapterSlug: z.string() }))
 		.query(async ({ ctx: { session }, input: { titleSlug, chapterSlug } }) => {
-			// Check if chapter exists and user has access - no longer require assessment
-			const chapterExists = await db
+			// Check if chapter exists and user has access
+			const chapterData = await db
 				.selectFrom("chapters as c")
 				.innerJoin("titles as t", "t.id", "c.titleId")
 				.innerJoin("hasAccess as ha", (join) =>
@@ -73,13 +73,48 @@ export const chaptersRouter = createTRPCRouter({
 						.onRef("ha.chapterId", "=", "c.id")
 						.on("ha.userId", "=", session.userId),
 				)
-				.select(["c.id as chapterId", "ha.hasAccess"])
+				.leftJoin("chapterAssessments as ca", (join) =>
+					join
+						.onRef("ca.chapterId", "=", "c.id")
+						.on("ca.userId", "=", session.userId),
+				)
+				.select([
+					"c.id as chapterId",
+					"ha.hasAccess",
+					"ca.id as assessmentId",
+				])
 				.where("c.slug", "=", chapterSlug)
 				.where("t.slug", "=", titleSlug)
 				.executeTakeFirst();
 
-			if (!chapterExists) return { status: "no-session" as const };
-			if (!chapterExists.hasAccess) return { status: "no-access" as const };
+			if (!chapterData) return { status: "no-session" as const };
+			if (!chapterData.hasAccess) return { status: "no-access" as const };
+
+			// Check if we need assessment - only if no assessment exists AND no default content available
+			if (!chapterData.assessmentId) {
+				// Check if all learning objectives have default content
+				const losWithDefaultContent = await db
+					.selectFrom("learningObjectives as lo")
+					.innerJoin("chapters as c", "lo.chapterId", "c.id")
+					.innerJoin("titles as t", "c.titleId", "t.id")
+					.leftJoin("questions as q", "q.loId", "lo.id")
+					.select([
+						"lo.id",
+						"lo.defaultLesson",
+						"q.id as questionId",
+					])
+					.where("c.slug", "=", chapterSlug)
+					.where("t.slug", "=", titleSlug)
+					.execute();
+
+				const hasAnyDefaultContent = losWithDefaultContent.some(
+					(lo) => lo.defaultLesson && lo.defaultLesson !== "" && lo.questionId
+				);
+
+				if (!hasAnyDefaultContent) {
+					return { status: "needs-assessment" as const };
+				}
+			}
 
 			const data = await db
 				.selectFrom("chapters as c")
