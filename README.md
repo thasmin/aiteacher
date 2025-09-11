@@ -218,24 +218,29 @@ The worker system has been refactored to use strongly typed job definitions with
 
 This refactoring establishes a solid foundation for future worker system enhancements while maintaining the existing functionality and improving code quality.
 
-## Dual Learning Paths: Personalized vs Non-Personalized
+## Flexible Learning Paths: Optional Assessments
 
-The platform supports two learning approaches:
+The platform supports flexible learning approaches where assessments are optional:
 
-### Personalized Path
-Chapter Assessment → Personalized Lessons → Evaluation
-- AI generates custom content based on assessment responses
-- Questions tailored to individual knowledge gaps
+### Direct Learning Path (Default)
+Students can access learning objectives immediately without assessments:
+- **Access**: Navigate directly to lesson pages via learning objective links
+- **Content**: Uses default lessons stored in `learning_objectives.default_lesson`
+- **Questions**: Default questions linked to learning objectives via `questions.lo_id`
+- **Upgrade Option**: Non-personalized lessons display a prompt to get personalized content
 
-### Non-Personalized Path  
-Skip Assessment → Default Lessons → Evaluation
-- Uses pre-defined lessons from `learning_objectives.default_lesson`
-- Questions linked directly to learning objectives via `questions.lo_id`
+### Personalized Learning Path (Via Assessment)
+Students can choose personalized content through chapter assessments:
+- **Entry**: Click "Get a personalized lesson" button or access `/assessment` route
+- **Process**: Take chapter-wide assessment to gauge knowledge gaps
+- **Content**: AI generates custom lessons based on assessment responses
+- **Questions**: Tailored questions generated based on individual knowledge gaps
 
-### Implementation
-- Questions can link to either `eval_id` (personalized) or `lo_id` (default)
-- System auto-creates evaluations when students answer default questions
-- [`generateQuestions()`](src/lib/openai/getQuestion.ts) checks for default questions first
+### System Architecture
+- **Default Content Creation**: Admins can generate default lessons and questions via admin interface
+- **Automatic Evaluation Creation**: System creates evaluations when students access lessons (using default or personalized content)
+- **Seamless Transitions**: Students can upgrade from default to personalized content at any time
+- **Dual Question System**: Questions link to either `eval_id` (personalized) or `lo_id` (default)
 
 ## Redis Pub/Sub Implementation
 
@@ -430,18 +435,18 @@ The application uses a sophisticated data model system that tracks user progress
 
 ### Data Flow Through User Journey
 
-#### 1. Learning Path Selection
-When a user starts a new chapter, they can choose between two learning paths:
+#### 1. Flexible Learning Access
+Students can access learning objectives through multiple pathways:
 
-**Personalized Path (Traditional):**
-1. **Chapter Assessment Creation**: The system prompts for a chapter assessment via [`chapters.gradeAssessment`](src/trpc/chapters.ts:198)
-2. **Assessment Processing**: [`generateChapterAssessment()`](src/lib/openai/generateChapterAssessment.ts) uses LLM to evaluate the user's initial knowledge
-3. **Database Update**: A new record is inserted into [`chapter_assessments`](postgres/01_schema.sql:78) with the user's answer and score
+**Direct Access (Default Experience):**
+1. **Immediate Learning**: Students navigate directly to learning objectives from chapter pages
+2. **Default Content Usage**: System automatically uses pre-defined content stored in `learning_objectives.default_lesson`
+3. **Automatic Evaluation Creation**: [`trpc.los.questions`](src/trpc/los.ts) creates evaluations from default content when none exist
 
-**Non-Personalized Path (Direct Access):**
-1. **Direct Chapter Access**: Students can skip the chapter assessment entirely
-2. **Default Content**: Learning objectives use pre-defined default lessons stored in the `default_lesson` field
-3. **Default Questions**: Questions are linked directly to learning objectives via `lo_id` rather than evaluations
+**Assessment-Based Personalization (Optional):**
+1. **Assessment Entry**: Students choose "Get a personalized lesson" from lesson pages or access `/assessment` route
+2. **Chapter Assessment**: [`chapters.gradeAssessment`](src/trpc/chapters.ts:198) processes student responses
+3. **Personalized Generation**: [`generateChapterAssessment()`](src/lib/openai/generateChapterAssessment.ts) creates tailored lessons based on knowledge gaps
 
 #### 2. Learning Objective Evaluation Cycle
 For each learning objective in a chapter, the process varies by path:
