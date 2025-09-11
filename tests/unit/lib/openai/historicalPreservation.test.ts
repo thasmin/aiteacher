@@ -171,7 +171,7 @@ describe("Historical Preservation vs New Content Generation", () => {
 			} as any);
 
 			const newEvalId = await completeEvaluation({ userId: user.id }, evalId);
-			completedEvaluations.push(newEvalId);
+			if (newEvalId) completedEvaluations.push(newEvalId);
 		}
 
 		// Verify complete learning journey is preserved

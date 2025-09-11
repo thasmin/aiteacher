@@ -64,19 +64,22 @@ export const chaptersRouter = createTRPCRouter({
 	los: authedProcedure
 		.input(z.object({ titleSlug: z.string(), chapterSlug: z.string() }))
 		.query(async ({ ctx: { session }, input: { titleSlug, chapterSlug } }) => {
-			const assessmentData = await db
+			// Check if chapter exists and user has access - no longer require assessment
+			const chapterExists = await db
 				.selectFrom("chapters as c")
 				.innerJoin("titles as t", "t.id", "c.titleId")
-				.innerJoin("chapterAssessments as ca", (join) =>
+				.innerJoin("hasAccess as ha", (join) =>
 					join
-						.onRef("ca.chapterId", "=", "c.id")
-						.on("ca.userId", "=", session.userId),
+						.onRef("ha.chapterId", "=", "c.id")
+						.on("ha.userId", "=", session.userId),
 				)
-				.select(["c.id as chapterId"])
+				.select(["c.id as chapterId", "ha.hasAccess"])
 				.where("c.slug", "=", chapterSlug)
 				.where("t.slug", "=", titleSlug)
-				.execute();
-			if (!assessmentData[0]) return { status: "needs-assessment" as const };
+				.executeTakeFirst();
+
+			if (!chapterExists) return { status: "no-session" as const };
+			if (!chapterExists.hasAccess) return { status: "no-access" as const };
 
 			const data = await db
 				.selectFrom("chapters as c")

@@ -96,6 +96,7 @@ const saveTitle = createServerFn({ method: "POST" })
 									slug: lo.name.toLowerCase().replace(/\s+/g, "-"),
 									num: loIndex + 1,
 									description: lo.description,
+									defaultLesson: "",
 								})
 								.execute(),
 						),

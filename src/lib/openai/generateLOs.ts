@@ -52,6 +52,7 @@ export default async function generateLOs(chapterId: number) {
 					slug: name.replaceAll(" ", "-").toLowerCase(),
 					description: lo.description,
 					num: i,
+					defaultLesson: "",
 				})
 				.returning("id")
 				.executeTakeFirstOrThrow();

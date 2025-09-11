@@ -1,6 +1,8 @@
 import dayjs from "dayjs";
+import { sql } from "kysely";
 import z from "zod";
 import db from "../lib/db/db";
+import operations from "../lib/openai/operations";
 import { adminProcedure } from "./common";
 import { createTRPCRouter } from "./init";
 
@@ -12,6 +14,7 @@ interface ChapterWithLOs {
 		id: number;
 		name: string;
 		description: string;
+		defaultQuestionCount: number;
 	}[];
 }
 
@@ -64,18 +67,23 @@ export const adminRouter = createTRPCRouter({
 			const chapters = await db
 				.selectFrom("chapters as c")
 				.leftJoin("learningObjectives as lo", "lo.chapterId", "c.id")
+				.leftJoin("questions as q", (join) =>
+					join.onRef("q.loId", "=", "lo.id")
+				)
 				.select([
 					"c.id as chapterId",
-					"c.name as chapterName",
+					"c.name as chapterName", 
 					"c.num as chapterNum",
 					"lo.id as loId",
 					"lo.name as loName",
 					"lo.description as loDescription",
 				])
+				.select((eb) => eb.fn.count("q.id").as("defaultQuestionCount"))
 				.where("c.titleId", "=", titleId)
 				.where((eb) =>
 					eb.or([eb("lo.id", "is", null), eb("lo.deleted", "=", false)]),
 				)
+				.groupBy(["c.id", "c.name", "c.num", "lo.id", "lo.name", "lo.description"])
 				.orderBy("c.num")
 				.orderBy("lo.id")
 				.execute();
@@ -94,9 +102,87 @@ export const adminRouter = createTRPCRouter({
 						id: c.loId,
 						name: c.loName ?? "",
 						description: c.loDescription ?? "",
+						defaultQuestionCount: Number(c.defaultQuestionCount) || 0,
 					});
 				}
 				return acc;
 			}, [] as ChapterWithLOs[]);
+		}),
+
+	generateDefaultContent: adminProcedure
+		.input(z.object({ loId: z.number() }))
+		.mutation(async ({ input: { loId } }) => {
+			// Get learning objective and chapter info
+			const loInfo = await db
+				.selectFrom("learningObjectives as lo")
+				.innerJoin("chapters as c", "lo.chapterId", "c.id")
+				.innerJoin("titles as t", "c.titleId", "t.id")
+				.where("lo.id", "=", loId)
+				.select([
+					"t.name as titleName",
+					"c.name as chapterName",
+					"lo.name as loName",
+					"lo.description as loDescription",
+				])
+				.executeTakeFirstOrThrow();
+
+			// Generate default content using AI
+			const defaultContent = await operations.parse.defaultContent({
+				titleName: loInfo.titleName,
+				chapterName: loInfo.chapterName,
+				loName: loInfo.loName,
+				loDescription: loInfo.loDescription,
+			});
+
+			// Update learning objective with default lesson
+			await db
+				.updateTable("learningObjectives")
+				.set({ defaultLesson: defaultContent.lesson })
+				.where("id", "=", loId)
+				.execute();
+
+			// Insert default questions
+			await Promise.all(
+				defaultContent.multipleChoiceQuestions.map((question) =>
+					db
+						.insertInto("questions")
+						.values({
+							loId,
+							evalId: null,
+							text: question.text,
+							type: "multiple_choice",
+							options: sql`(${JSON.stringify(question.options)})::jsonb`,
+							correctOption: question.correctOption,
+						})
+						.execute(),
+				),
+			);
+
+			return { success: true };
+		}),
+
+	getDefaultContent: adminProcedure
+		.input(z.object({ loId: z.number() }))
+		.query(async ({ input: { loId } }) => {
+			// Get default lesson
+			const loInfo = await db
+				.selectFrom("learningObjectives")
+				.where("id", "=", loId)
+				.select(["name", "defaultLesson"])
+				.executeTakeFirstOrThrow();
+
+			// Get default questions
+			const questions = await db
+				.selectFrom("questions")
+				.where("loId", "=", loId)
+				.select(["id", "text", "type", "options", "correctOption"])
+				.orderBy("id")
+				.execute();
+
+			return {
+				loName: loInfo.name,
+				defaultLesson: loInfo.defaultLesson,
+				questions,
+			};
 		}),
 });

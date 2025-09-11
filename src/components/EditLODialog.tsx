@@ -30,6 +30,7 @@ const addLO = createServerFn({ method: "POST" })
 				description,
 				deleted: false,
 				num: (loCount[0]?.c as number) ?? 0,
+				defaultLesson: "",
 			})
 			.returning("id")
 			.execute();

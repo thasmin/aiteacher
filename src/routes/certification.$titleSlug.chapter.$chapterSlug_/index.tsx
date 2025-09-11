@@ -6,7 +6,6 @@ import {
 	redirect,
 } from "@tanstack/react-router";
 import { z } from "zod";
-import AssessmentLayout from "../../components/AssessmentLayout";
 import Layout from "../../components/Layout";
 import LoadingModal from "../../components/LoadingModal";
 import { useTRPC } from "../../trpc/react";
@@ -79,12 +78,7 @@ function RouteComponent() {
 			</Layout>
 		);
 
-	if (status === "needs-assessment")
-		return (
-			<Layout title={`Chapter ${chapter.chapterNum}: ${chapter.chapterName}`}>
-				<AssessmentLayout chapter={chapter} />
-			</Layout>
-		);
+	// Removed needs-assessment check - students can now jump directly to learning objectives
 
 	if (status === "success") {
 		const loSlug = los.find((lo) => lo.score === null || lo.score < 90)?.slug;

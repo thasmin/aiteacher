@@ -49,8 +49,9 @@ This project is a comprehensive learning platform powered by LLMs that generates
 ### Database Schema
 The database schema includes tables for:
 - Users and authentication (users, sessions, account, verification)
-- Content (titles, chapters, learning objectives)
+- Content (titles, chapters, learning objectives with default lesson support)
 - User progress (evaluations, answers)
+- Question management (questions linked to either evaluations or learning objectives directly)
 - Learning aids (flashcards linked to chapters, optionally associated with specific users)
 - Payments (subscriptions, title_purchases)
 
@@ -216,6 +217,25 @@ The worker system has been refactored to use strongly typed job definitions with
 - **Schema Evolution**: Zod schemas can be easily updated to support new job types or fields
 
 This refactoring establishes a solid foundation for future worker system enhancements while maintaining the existing functionality and improving code quality.
+
+## Dual Learning Paths: Personalized vs Non-Personalized
+
+The platform supports two learning approaches:
+
+### Personalized Path
+Chapter Assessment → Personalized Lessons → Evaluation
+- AI generates custom content based on assessment responses
+- Questions tailored to individual knowledge gaps
+
+### Non-Personalized Path  
+Skip Assessment → Default Lessons → Evaluation
+- Uses pre-defined lessons from `learning_objectives.default_lesson`
+- Questions linked directly to learning objectives via `questions.lo_id`
+
+### Implementation
+- Questions can link to either `eval_id` (personalized) or `lo_id` (default)
+- System auto-creates evaluations when students answer default questions
+- [`generateQuestions()`](src/lib/openai/getQuestion.ts) checks for default questions first
 
 ## Redis Pub/Sub Implementation
 
@@ -399,32 +419,46 @@ The application uses a sophisticated data model system that tracks user progress
 - **[`sessions`](postgres/01_schema.sql:15)**: Active user sessions with optional title tracking
 - **[`titles`](postgres/01_schema.sql:59)**: Educational courses/titles available to users
 - **[`chapters`](postgres/01_schema.sql:68)**: Individual chapters within each title
-- **[`learning_objectives`](postgres/01_schema.sql:87)**: Specific learning goals within chapters
+- **[`learning_objectives`](postgres/01_schema.sql:87)**: Specific learning goals within chapters with default lesson support
 
 #### Progress Tracking Models
 - **[`chapter_assessments`](postgres/01_schema.sql:78)**: Initial chapter assessments that determine user knowledge
 - **[`evaluations`](postgres/01_schema.sql:99)**: Learning objective evaluations with lessons and scores
-- **[`questions`](postgres/01_schema.sql:109)**: Generated questions for each evaluation
+- **[`questions`](postgres/01_schema.sql:109)**: Generated questions for evaluations or default questions linked directly to learning objectives
 - **[`answers`](postgres/01_schema.sql:123)**: User responses with feedback and scoring
 - **[`flashcards`](postgres/01_schema.sql:138)**: Personalized study aids generated from user performance
 
 ### Data Flow Through User Journey
 
-#### 1. Initial Assessment Phase
-When a user starts a new chapter:
+#### 1. Learning Path Selection
+When a user starts a new chapter, they can choose between two learning paths:
 
+**Personalized Path (Traditional):**
 1. **Chapter Assessment Creation**: The system prompts for a chapter assessment via [`chapters.gradeAssessment`](src/trpc/chapters.ts:198)
 2. **Assessment Processing**: [`generateChapterAssessment()`](src/lib/openai/generateChapterAssessment.ts) uses LLM to evaluate the user's initial knowledge
 3. **Database Update**: A new record is inserted into [`chapter_assessments`](postgres/01_schema.sql:78) with the user's answer and score
 
-#### 2. Learning Objective Evaluation Cycle
-For each learning objective in a chapter:
+**Non-Personalized Path (Direct Access):**
+1. **Direct Chapter Access**: Students can skip the chapter assessment entirely
+2. **Default Content**: Learning objectives use pre-defined default lessons stored in the `default_lesson` field
+3. **Default Questions**: Questions are linked directly to learning objectives via `lo_id` rather than evaluations
 
+#### 2. Learning Objective Evaluation Cycle
+For each learning objective in a chapter, the process varies by path:
+
+**Personalized Path:**
 1. **Question Generation**: [`generateQuestions()`](src/lib/openai/getQuestion.ts:27) creates personalized questions
    - **Phase 1**: Creates draft [`evaluations`](postgres/01_schema.sql:99) record with lesson and knowledge gap content for immediate study
    - Generates [`questions`](postgres/01_schema.sql:109) (multiple choice or short answer)
    - **Reuses Existing Drafts**: If an ungraded evaluation exists, reuses it and adds new questions
 
+**Non-Personalized Path:**
+1. **Default Content Access**: [`generateQuestions()`](src/lib/openai/getQuestion.ts:27) checks for default questions first
+   - Uses `default_lesson` content from learning objectives table
+   - Looks for questions with `lo_id` matching the learning objective
+   - Creates evaluations automatically when students submit answers to default questions
+
+**Common Flow (Both Paths):**
 2. **User Interaction**: Via [`lesson.$loSlug.tsx`](src/routes/certification.$titleSlug.chapter.$chapterSlug_/lesson.$loSlug.tsx:58)
    - User views lesson content and answers questions
    - Answers stored in session storage for persistence
@@ -434,7 +468,7 @@ For each learning objective in a chapter:
      - Creates [`answers`](postgres/01_schema.sql:123) records with `isComplete: false` 
      - Queues background feedback processing job
      - Enables real-time streaming updates via Redis pub/sub
-     - **Simplified Flow**: Marks evaluation as graded immediately to avoid complexity
+     - **Auto-Evaluation Creation**: For default questions, creates evaluations automatically during answer submission
 
 4. **Evaluation Completion**: [`completeEvaluation()`](src/lib/openai/createEvaluation.ts:25) finalizes the learning objective
    - Analyzes all answers to generate overall score and updated lesson content

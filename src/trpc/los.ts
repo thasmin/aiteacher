@@ -226,6 +226,11 @@ export const losRouter = createTRPCRouter({
 				});
 
 			const { evalId, loId } = evalIds[0];
+			
+			if (!evalId) throw new TRPCError({
+				code: "INTERNAL_SERVER_ERROR",
+				message: "Evaluation ID is missing",
+			});
 
 			// mark this evaluation as graded
 			await db

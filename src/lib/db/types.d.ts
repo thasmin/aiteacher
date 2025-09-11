@@ -121,6 +121,7 @@ export interface LearningObjectives {
 	id: GeneratedAlways<number>;
 	name: string;
 	num: number;
+	defaultLesson: string;
 }
 
 export interface MagicLinkRequests {
@@ -133,7 +134,8 @@ export interface MagicLinkRequests {
 export interface Questions {
 	correctOption: number | null;
 	id: GeneratedAlways<number>;
-	evalId: number;
+	evalId: number | null;
+	loId: number | null;
 	num: number | null;
 	options: string[] | null;
 	text: string;
