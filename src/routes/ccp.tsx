@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import Layout from "../components/Layout";
 import Logo from "../components/Logo";
 import PricingBanner from "../components/PricingBanner";
@@ -51,8 +51,9 @@ function CCPPage() {
 					</p>
 
 					<div className="mb-8">
-						<a
-							href="http://localhost:7332/certification/aws-certified-cloud-practitioner"
+						<Link
+							to="/certification/$slug"
+							params={{ slug: "aws-certified-cloud-practitioner" }}
 							className="group relative px-8 md:px-10 py-3 md:py-4 text-white rounded-full font-semibold text-lg md:text-xl flex items-center gap-3 bg-emerald-600 hover:bg-emerald-500 transition-all duration-300 hover:scale-105 shadow-lg mx-auto w-fit"
 						>
 							<span className="relative z-10">🚀 Start Your CCP Journey</span>
@@ -69,7 +70,7 @@ function CCPPage() {
 									strokeLinejoin="round"
 								/>
 							</svg>
-						</a>
+						</Link>
 						<p className="text-sm text-gray-600 mt-3">
 							Begin your AWS certification path
 						</p>
@@ -278,8 +279,9 @@ function CCPPage() {
 						</div>
 
 						<div className="text-center">
-							<a
-								href="http://localhost:7332/certification/aws-certified-cloud-practitioner"
+							<Link
+								to="/certification/$slug"
+								params={{ slug: "aws-certified-cloud-practitioner" }}
 								className="group relative px-8 md:px-10 py-3 md:py-4 text-white rounded-full font-semibold text-lg md:text-xl flex items-center gap-3 bg-emerald-600 hover:bg-emerald-500 transition-all duration-300 hover:scale-105 shadow-lg mx-auto w-fit"
 							>
 								<span className="relative z-10">Start Your CCP Journey</span>
@@ -296,7 +298,7 @@ function CCPPage() {
 										strokeLinejoin="round"
 									/>
 								</svg>
-							</a>
+							</Link>
 						</div>
 					</div>
 				</section>
@@ -622,8 +624,9 @@ function CCPPage() {
 								</p>
 
 								<div className="mb-8">
-									<a
-										href="http://localhost:7332/certification/aws-certified-cloud-practitioner"
+									<Link
+										to="/certification/$slug"
+										params={{ slug: "aws-certified-cloud-practitioner" }}
 										className="group relative px-8 md:px-10 py-3 md:py-4 text-white rounded-full font-semibold text-lg md:text-xl flex items-center gap-3 bg-emerald-600 hover:bg-emerald-500 transition-all duration-300 hover:scale-105 shadow-lg mx-auto w-fit"
 									>
 										<span className="relative z-10">
@@ -642,7 +645,7 @@ function CCPPage() {
 												strokeLinejoin="round"
 											/>
 										</svg>
-									</a>
+									</Link>
 								</div>
 
 								<div className="grid md:grid-cols-3 gap-6 text-sm text-gray-600">
