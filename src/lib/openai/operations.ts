@@ -302,6 +302,44 @@ Each side of the flashcard can only have markdown formatted text. Do not make al
 	}),
 };
 
+export const defaultContentConfig = {
+	name: "generate-default-content",
+	config: DEFAULT_LLM_CONFIG,
+	template: `
+You're preparing a student to take an exam on {{titleName}}. You are an expert in this field.
+They are studying a chapter titled "{{chapterName}}". 
+Your student aims to master the learning objective "{{loName}}", which is defined as "{{loDescription}}".
+
+First, create a comprehensive lesson that helps students master this learning objective.
+The lesson should be directed towards the student and cover all key concepts needed.
+Format the lesson in markdown. Please use proper headings and subheadings.
+The lesson should be self-contained and not assume prior personalized assessment.
+
+Then, create multiple choice questions to test the student's knowledge of the learning objective.
+Please create 3-7 multiple choice questions that comprehensively test this learning objective.
+The questions should be challenging to an expert in the subject.
+The multiple choice questions should have 4 options where only one is correct.
+The options should not have letters in front of them.
+Incorrect options should be similar to the correct option except for a small detail that makes it clearly incorrect.
+`,
+	parameters: z.object({
+		titleName: z.string(),
+		chapterName: z.string(),
+		loName: z.string(),
+		loDescription: z.string(),
+	}),
+	responseSchema: z.object({
+		lesson: z.string(),
+		multipleChoiceQuestions: z.array(
+			z.object({
+				text: z.string(),
+				options: z.array(z.string()).length(4),
+				correctOption: z.number().min(0).max(3),
+			}),
+		),
+	}),
+};
+
 export default {
 	parse: {
 		evaluation: llmParse(evaluationConfig),
@@ -314,6 +352,7 @@ export default {
 		title: llmParse(titleConfig),
 		personalizedFlashcards: llmParse(personalizedFlashcardsConfig),
 		generalFlashcards: llmParse(generalFlashcardsConfig),
+		defaultContent: llmParse(defaultContentConfig),
 	},
 	stream: {
 		multipleChoiceFeedback: llmStream(multipleChoiceFeedbackConfig),

@@ -73,6 +73,14 @@ export const queueFeedbackJob = async (
 	});
 };
 
+export const findJob = async (id: string) => {
+	return db
+		.selectFrom("pgboss.job as j")
+		.select(["id", "state"])
+		.where("j.id", "=", id)
+		.executeTakeFirst();
+};
+
 const findActiveJob = async (args: Omit<JobSchema, "timestamp">) => {
 	const jobs = await db
 		.selectFrom("pgboss.job as j")
@@ -99,7 +107,7 @@ const findActiveJob = async (args: Omit<JobSchema, "timestamp">) => {
 		});
 	});
 	if (!existingJob) return null;
-	return existingJob.state;
+	return { id: existingJob.id, state: existingJob.state };
 };
 
 export const findActiveLessonsJob = async (loId: number, userId: string) => {

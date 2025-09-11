@@ -15,18 +15,20 @@ export default async function generateQuestions(
 	loId: number,
 	userId: string,
 ): Promise<Question[]> {
-	const { titleName, chapterName, loName, loDescription } = await db
-		.selectFrom("learningObjectives as lo")
-		.innerJoin("chapters as c", "lo.chapterId", "c.id")
-		.innerJoin("titles as t", "c.titleId", "t.id")
-		.where("lo.id", "=", loId)
-		.select([
-			"t.name as titleName",
-			"c.name as chapterName",
-			"lo.name as loName",
-			"lo.description as loDescription",
-		])
-		.executeTakeFirstOrThrow();
+	const { titleName, chapterName, loName, loDescription, defaultLesson } =
+		await db
+			.selectFrom("learningObjectives as lo")
+			.innerJoin("chapters as c", "lo.chapterId", "c.id")
+			.innerJoin("titles as t", "c.titleId", "t.id")
+			.where("lo.id", "=", loId)
+			.select([
+				"t.name as titleName",
+				"c.name as chapterName",
+				"lo.name as loName",
+				"lo.description as loDescription",
+				"lo.defaultLesson as defaultLesson",
+			])
+			.executeTakeFirstOrThrow();
 
 	const latestEval = await db
 		.selectFrom("evaluations")
@@ -44,6 +46,54 @@ export default async function generateQuestions(
 			.selectAll()
 			.execute();
 		if (existingQuestions.length > 0) return existingQuestions;
+	}
+
+	// If no evaluation exists, check for default questions and create evaluation from them
+	if (!latestEval) {
+		const defaultQuestions = await db
+			.selectFrom("questions")
+			.where("loId", "=", loId)
+			.orderBy("type", "asc")
+			.selectAll()
+			.execute();
+		if (defaultQuestions.length > 0 && defaultLesson) {
+			// Create evaluation from default content
+			const evalId = await db
+				.insertInto("evaluations")
+				.values({
+					loId,
+					userId,
+					lesson: defaultLesson,
+					knowledgeGap:
+						"Review the lesson content and test your understanding with the questions below.",
+					gradedAt: null,
+				})
+				.returning("id")
+				.executeTakeFirstOrThrow();
+
+			// Copy default questions to the new evaluation
+			await Promise.all(
+				defaultQuestions.map((q) =>
+					db
+						.insertInto("questions")
+						.values({
+							evalId: evalId.id,
+							text: q.text,
+							type: q.type,
+							options: q.options,
+							correctOption: q.correctOption,
+						})
+						.execute(),
+				),
+			);
+
+			return db
+				.selectFrom("questions")
+				.where("evalId", "=", evalId.id)
+				.orderBy("type", "asc")
+				.select(["id", "text", "type", "options"])
+				.execute();
+		}
 	}
 	let scoreMessage = "";
 	if (latestEval) {
@@ -69,6 +119,7 @@ export default async function generateQuestions(
 			}),
 		].join("\n");
 	} else {
+		// Check if there's a chapter assessment
 		const assessment = await db
 			.selectFrom("chapterAssessments as ca")
 			.innerJoin("chapters as c", "ca.chapterId", "c.id")
@@ -76,12 +127,19 @@ export default async function generateQuestions(
 			.where("ca.userId", "=", userId)
 			.where("lo.id", "=", loId)
 			.select(["c.question", "ca.answer"])
-			.executeTakeFirstOrThrow();
-		scoreMessage = [
-			"The student previously answered a question for the chapter that contains this learning objective.",
-			`Question: ${assessment.question}`,
-			`Answer: ${assessment.answer}`,
-		].join("\n");
+			.executeTakeFirst();
+
+		if (assessment) {
+			scoreMessage = [
+				"The student previously answered a question for the chapter that contains this learning objective.",
+				`Question: ${assessment.question}`,
+				`Answer: ${assessment.answer}`,
+			].join("\n");
+		} else {
+			// No assessment - student is skipping directly to evaluation
+			scoreMessage =
+				"The student is starting this learning objective without a prior chapter assessment.";
+		}
 	}
 
 	const titleInfo = await db
@@ -93,13 +151,29 @@ export default async function generateQuestions(
 		.executeTakeFirstOrThrow();
 
 	// Step 1: Generate lesson content first
-	const lessonParsed = await operations.parse.lesson({
-		titleName,
-		chapterName,
-		loName,
-		loDescription,
-		scoreMessage,
-	});
+	// Use default lesson if no chapter assessment exists, otherwise generate personalized lesson
+	const useDefaultLesson =
+		scoreMessage ===
+		"The student is starting this learning objective without a prior chapter assessment.";
+
+	let lessonParsed: { lesson: string; knowledgeGap: string } | undefined;
+	if (useDefaultLesson && defaultLesson) {
+		// Use default lesson for non-personalized flow
+		lessonParsed = {
+			lesson: defaultLesson,
+			knowledgeGap:
+				"Review the lesson content and test your understanding with the questions below.",
+		};
+	} else {
+		// Generate personalized lesson based on assessment or previous performance
+		lessonParsed = await operations.parse.lesson({
+			titleName,
+			chapterName,
+			loName,
+			loDescription,
+			scoreMessage,
+		});
+	}
 
 	// Step 2: Use the lesson content to find similar practice questions
 	let exampleQuestions = "";

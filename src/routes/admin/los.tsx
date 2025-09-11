@@ -11,6 +11,7 @@ import { z } from "zod";
 import DeleteLODialog from "../../components/DeleteLODialog";
 import EditLODialog from "../../components/EditLODialog";
 import Layout from "../../components/Layout";
+import ShowDefaultsDialog from "../../components/ShowDefaultsDialog";
 import { getSession } from "../../lib/auth";
 import generateLOs from "../../lib/openai/generateLOs";
 import { useTRPC } from "../../trpc/react";
@@ -46,6 +47,15 @@ function RouteComponent() {
 
 	const queryClient = useQueryClient();
 
+	const generateDefaultContentMutation = useMutation(
+		trpc.admin.generateDefaultContent.mutationOptions({
+			onSuccess: () =>
+				queryClient.invalidateQueries(
+					trpc.admin.loadChaptersWithLOs.queryOptions({ titleId }),
+				),
+		}),
+	);
+
 	const [deletingLO, setDeletingLO] = useState<{ id: number; name: string }>();
 	const [editingLO, setEditingLO] = useState<{
 		id?: number;
@@ -53,6 +63,9 @@ function RouteComponent() {
 		name: string;
 		description: string;
 	} | null>(null);
+	const [showingDefaultsLoId, setShowingDefaultsLoId] = useState<number | null>(
+		null,
+	);
 	const handleAddLO = (chapterId: number) => {
 		setEditingLO({ chapterId, name: "", description: "" });
 	};
@@ -89,6 +102,10 @@ function RouteComponent() {
 						trpc.admin.loadChaptersWithLOs.queryOptions({ titleId }),
 					);
 				}}
+			/>
+			<ShowDefaultsDialog
+				loId={showingDefaultsLoId}
+				onClose={() => setShowingDefaultsLoId(null)}
 			/>
 
 			<div>Choose a title</div>
@@ -147,9 +164,35 @@ function RouteComponent() {
 								>
 									Delete
 								</button>
+								{lo.defaultQuestionCount === 0 ? (
+									<button
+										type="button"
+										className="border rounded p-1 bg-blue-50"
+										onClick={() =>
+											generateDefaultContentMutation.mutate({ loId: lo.id })
+										}
+										disabled={generateDefaultContentMutation.isPending}
+									>
+										{generateDefaultContentMutation.isPending &&
+										generateDefaultContentMutation.variables?.loId === lo.id
+											? "Generating..."
+											: "Generate"}
+									</button>
+								) : (
+									<button
+										type="button"
+										className="border rounded p-1 bg-green-50"
+										onClick={() => setShowingDefaultsLoId(lo.id)}
+									>
+										Show Defaults
+									</button>
+								)}
 								<div>
 									<div>{lo.name}</div>
 									<div>{lo.description}</div>
+									<div className="text-sm text-gray-600">
+										Default Questions: {lo.defaultQuestionCount}
+									</div>
 								</div>
 							</div>
 						))}

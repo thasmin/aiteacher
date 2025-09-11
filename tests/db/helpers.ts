@@ -128,7 +128,7 @@ export async function createTestLearningObjective(
 		description: "Test learning objective description",
 		num: 1,
 		deleted: false,
-		initialLesson: "Test initial lesson content",
+		defaultLesson: "Test initial lesson content",
 		...overrides,
 	};
 

@@ -49,8 +49,9 @@ This project is a comprehensive learning platform powered by LLMs that generates
 ### Database Schema
 The database schema includes tables for:
 - Users and authentication (users, sessions, account, verification)
-- Content (titles, chapters, learning objectives)
+- Content (titles, chapters, learning objectives with default lesson support)
 - User progress (evaluations, answers)
+- Question management (questions linked to either evaluations or learning objectives directly)
 - Learning aids (flashcards linked to chapters, optionally associated with specific users)
 - Payments (subscriptions, title_purchases)
 
@@ -216,6 +217,30 @@ The worker system has been refactored to use strongly typed job definitions with
 - **Schema Evolution**: Zod schemas can be easily updated to support new job types or fields
 
 This refactoring establishes a solid foundation for future worker system enhancements while maintaining the existing functionality and improving code quality.
+
+## Flexible Learning Paths: Optional Assessments
+
+The platform supports flexible learning approaches where assessments are optional:
+
+### Direct Learning Path (Default)
+Students can access learning objectives immediately without assessments:
+- **Access**: Navigate directly to lesson pages via learning objective links
+- **Content**: Uses default lessons stored in `learning_objectives.default_lesson`
+- **Questions**: Default questions linked to learning objectives via `questions.lo_id`
+- **Upgrade Option**: Non-personalized lessons display a prompt to get personalized content
+
+### Personalized Learning Path (Via Assessment)
+Students can choose personalized content through chapter assessments:
+- **Entry**: Click "Get a personalized lesson" button or access `/assessment` route
+- **Process**: Take chapter-wide assessment to gauge knowledge gaps
+- **Content**: AI generates custom lessons based on assessment responses
+- **Questions**: Tailored questions generated based on individual knowledge gaps
+
+### System Architecture
+- **Default Content Creation**: Admins can generate default lessons and questions via admin interface
+- **Automatic Evaluation Creation**: System creates evaluations when students access lessons (using default or personalized content)
+- **Seamless Transitions**: Students can upgrade from default to personalized content at any time
+- **Dual Question System**: Questions link to either `eval_id` (personalized) or `lo_id` (default)
 
 ## Redis Pub/Sub Implementation
 
@@ -399,42 +424,61 @@ The application uses a sophisticated data model system that tracks user progress
 - **[`sessions`](postgres/01_schema.sql:15)**: Active user sessions with optional title tracking
 - **[`titles`](postgres/01_schema.sql:59)**: Educational courses/titles available to users
 - **[`chapters`](postgres/01_schema.sql:68)**: Individual chapters within each title
-- **[`learning_objectives`](postgres/01_schema.sql:87)**: Specific learning goals within chapters
+- **[`learning_objectives`](postgres/01_schema.sql:87)**: Specific learning goals within chapters with default lesson support
 
 #### Progress Tracking Models
 - **[`chapter_assessments`](postgres/01_schema.sql:78)**: Initial chapter assessments that determine user knowledge
 - **[`evaluations`](postgres/01_schema.sql:99)**: Learning objective evaluations with lessons and scores
-- **[`questions`](postgres/01_schema.sql:109)**: Generated questions for each evaluation
+- **[`questions`](postgres/01_schema.sql:109)**: Generated questions for evaluations or default questions linked directly to learning objectives
 - **[`answers`](postgres/01_schema.sql:123)**: User responses with feedback and scoring
 - **[`flashcards`](postgres/01_schema.sql:138)**: Personalized study aids generated from user performance
 
 ### Data Flow Through User Journey
 
-#### 1. Initial Assessment Phase
-When a user starts a new chapter:
+#### 1. Flexible Learning Access
+Students can access learning objectives through multiple pathways:
 
-1. **Chapter Assessment Creation**: The system prompts for a chapter assessment via [`chapters.gradeAssessment`](src/trpc/chapters.ts:198)
-2. **Assessment Processing**: [`generateChapterAssessment()`](src/lib/openai/generateChapterAssessment.ts) uses LLM to evaluate the user's initial knowledge
-3. **Database Update**: A new record is inserted into [`chapter_assessments`](postgres/01_schema.sql:78) with the user's answer and score
+**Direct Access (Default Experience):**
+1. **Immediate Learning**: Students navigate directly to learning objectives from chapter pages
+2. **Default Content Usage**: System automatically uses pre-defined content stored in `learning_objectives.default_lesson`
+3. **Automatic Evaluation Creation**: [`trpc.los.questions`](src/trpc/los.ts) creates evaluations from default content when none exist
+
+**Assessment-Based Personalization (Optional):**
+1. **Assessment Entry**: Students choose "Get a personalized lesson" from lesson pages or access `/assessment` route
+2. **Chapter Assessment**: [`chapters.gradeAssessment`](src/trpc/chapters.ts:198) processes student responses
+3. **Personalized Generation**: [`generateChapterAssessment()`](src/lib/openai/generateChapterAssessment.ts) creates tailored lessons based on knowledge gaps
 
 #### 2. Learning Objective Evaluation Cycle
-For each learning objective in a chapter:
+The system provides a unified evaluation experience regardless of content source:
 
-1. **Question Generation**: [`generateQuestions()`](src/lib/openai/getQuestion.ts:27) creates personalized questions
-   - **Phase 1**: Creates draft [`evaluations`](postgres/01_schema.sql:99) record with lesson and knowledge gap content for immediate study
-   - Generates [`questions`](postgres/01_schema.sql:109) (multiple choice or short answer)
-   - **Reuses Existing Drafts**: If an ungraded evaluation exists, reuses it and adds new questions
+**Content Loading and Evaluation Creation:**
+1. **Smart Content Detection**: [`trpc.los.questions`](src/trpc/los.ts) automatically determines content type
+   - **Default Content**: If `default_lesson` exists and default questions available, creates evaluation from pre-defined content
+   - **Personalized Content**: If no default content or assessment exists, generates AI-based personalized content
+   - **Existing Evaluations**: Reuses existing evaluations with unanswered questions
 
-2. **User Interaction**: Via [`lesson.$loSlug.tsx`](src/routes/certification.$titleSlug.chapter.$chapterSlug_/lesson.$loSlug.tsx:58)
-   - User views lesson content and answers questions
-   - Answers stored in session storage for persistence
+2. **Evaluation Structure**: All learning paths result in consistent evaluation records
+   - Creates [`evaluations`](postgres/01_schema.sql:99) with lesson content and metadata
+   - Copies questions to evaluation (from default templates or AI generation)
+   - Links questions via `eval_id` for consistent answer processing
 
-3. **Answer Processing**: Streaming mode for real-time feedback
-   - **Streaming**: [`los.submitAnswersForStreaming`](src/trpc/los.ts:200) mutation for real-time feedback
-     - Creates [`answers`](postgres/01_schema.sql:123) records with `isComplete: false` 
-     - Queues background feedback processing job
-     - Enables real-time streaming updates via Redis pub/sub
-     - **Simplified Flow**: Marks evaluation as graded immediately to avoid complexity
+**User Learning Experience:**
+3. **Lesson Interface**: [`lesson.$loSlug.tsx`](src/routes/certification.$titleSlug.chapter.$chapterSlug_/lesson.$loSlug.tsx)
+   - Displays lesson content with proper markdown rendering
+   - Shows personalization status and upgrade options for default content
+   - Card-based navigation through lesson and questions
+   - Session storage for answer persistence
+
+4. **Assessment Upgrade Path**: [`assessment.tsx`](src/routes/certification.$titleSlug.chapter.$chapterSlug_/assessment.tsx)
+   - Standalone assessment interface for chapter-wide evaluation  
+   - Accessible from lesson pages via "Get a personalized lesson" button
+   - Processes responses to generate personalized learning objectives
+
+**Answer Processing (Unified Flow):**
+5. **Real-time Feedback**: [`los.submitAnswersForStreaming`](src/trpc/los.ts:200) handles all question types
+   - Creates [`answers`](postgres/01_schema.sql:123) with streaming feedback support
+   - Background processing via Redis pub/sub for immediate updates
+   - Consistent evaluation completion regardless of content source
 
 4. **Evaluation Completion**: [`completeEvaluation()`](src/lib/openai/createEvaluation.ts:25) finalizes the learning objective
    - Analyzes all answers to generate overall score and updated lesson content
