@@ -1,10 +1,12 @@
 import { TRPCError } from "@trpc/server";
+import { sql } from "kysely";
 import z from "zod";
 import { log } from "../../postgres/utils";
 import db from "../lib/db/db";
 import { type FeedbackUpdate, subscribeFeedbackUpdates } from "../lib/redis";
 import {
 	findActiveLessonsJob,
+	findJob,
 	queueFeedbackJob,
 	queueLessonsJob,
 } from "../workers/pgBoss";
@@ -55,11 +57,91 @@ export const losRouter = createTRPCRouter({
 					.orderBy("e.createdAt", "desc")
 					.limit(1)
 					.executeTakeFirst();
-				if (!evaluation)
-					throw new TRPCError({
-						code: "NOT_FOUND",
-						message: "Evaluation not found",
-					});
+				if (!evaluation) {
+					// Check if learning objective has default content
+					const loWithDefaults = await db
+						.selectFrom("learningObjectives")
+						.where("id", "=", lo.id)
+						.select(["defaultLesson"])
+						.executeTakeFirstOrThrow();
+
+					const defaultQuestions = await db
+						.selectFrom("questions")
+						.where("loId", "=", lo.id)
+						.orderBy("type", "asc")
+						.selectAll()
+						.execute();
+
+					if (
+						loWithDefaults.defaultLesson === "" ||
+						defaultQuestions.length === 0
+					) {
+						throw new TRPCError({
+							code: "NOT_FOUND",
+							message: "No default content found",
+						});
+					}
+
+					// Create evaluation from default content
+					const newEvaluation = await db
+						.insertInto("evaluations")
+						.values({
+							loId: lo.id,
+							userId: session.userId,
+							lesson: loWithDefaults.defaultLesson,
+							knowledgeGap:
+								"Review the lesson content and test your understanding with the questions below.",
+							gradedAt: null,
+						})
+						.returning(["id", "lesson"])
+						.executeTakeFirstOrThrow();
+
+					// Copy default questions to the new evaluation
+					await Promise.all(
+						defaultQuestions.map((q) =>
+							db
+								.insertInto("questions")
+								.values({
+									evalId: newEvaluation.id,
+									loId: null, // Clear loId since it's now linked to evaluation
+									text: q.text,
+									type: q.type,
+									options: sql`(${JSON.stringify(q.options)})::jsonb`,
+									correctOption: q.correctOption,
+								})
+								.execute(),
+						),
+					);
+
+					const data = await db
+						.selectFrom("questions as q")
+						.leftJoin("answers as a", "q.id", "a.questionId")
+						.select([
+							"q.id as questionId",
+							"q.text as questionText",
+							"q.type",
+							"q.options",
+							"q.correctOption",
+							"a.id as answerId",
+						])
+						.where("a.id", "is", null)
+						.orderBy("q.type", "asc")
+						.orderBy("q.id")
+						.where("q.evalId", "=", newEvaluation.id)
+						.execute();
+
+					return {
+						personalized: false,
+						lo: { ...lo, lesson: newEvaluation.lesson },
+						questions: data.map((d) => ({
+							id: d.questionId,
+							text: d.questionText,
+							type: d.type,
+							options: d.options,
+							correctOption: d.correctOption,
+						})),
+					};
+				}
 
 				// if the latest evaluation has unanswered questions, return them
 				const data = await db
@@ -80,6 +162,7 @@ export const losRouter = createTRPCRouter({
 					.execute();
 				if (evaluation.lesson !== null && data.length > 0)
 					return {
+						personalized: true,
 						lo: { ...lo, lesson: evaluation.lesson },
 						questions: data.map((d) => ({
 							id: d.questionId,
@@ -91,11 +174,25 @@ export const losRouter = createTRPCRouter({
 					};
 
 				// make sure there is a job
-				if (!findActiveLessonsJob(lo.id, session.userId)) {
+				let activeJobId = await findActiveLessonsJob(
+					lo.id,
+					session.userId,
+				).then((j) => j?.id ?? null);
+				if (!activeJobId) {
 					log(
 						`queueing lesson generation for loId ${lo.id} user ${session.userId} because they were requested and missing and there was no job`,
 					);
-					await queueLessonsJob(lo.id, session.userId);
+					activeJobId = await queueLessonsJob(lo.id, session.userId);
+				}
+				if (activeJobId === null)
+					throw new TRPCError({
+						code: "INTERNAL_SERVER_ERROR",
+						message: "Failed to create lesson generation job",
+					});
+				while (
+					(await findJob(activeJobId).then((j) => j?.state)) === "active"
+				) {
+					await new Promise((resolve) => setTimeout(resolve, 500));
 				}
 				const lesson = await db
 					.selectFrom("evaluations as e")
@@ -106,7 +203,7 @@ export const losRouter = createTRPCRouter({
 					.limit(1)
 					.executeTakeFirstOrThrow()
 					.then((r) => r.lesson);
-				return { lo: { ...lo, lesson }, questions: [] };
+				return { personalized: true, lo: { ...lo, lesson }, questions: [] };
 			},
 		),
 
@@ -226,11 +323,12 @@ export const losRouter = createTRPCRouter({
 				});
 
 			const { evalId, loId } = evalIds[0];
-			
-			if (!evalId) throw new TRPCError({
-				code: "INTERNAL_SERVER_ERROR",
-				message: "Evaluation ID is missing",
-			});
+
+			if (!evalId)
+				throw new TRPCError({
+					code: "INTERNAL_SERVER_ERROR",
+					message: "Evaluation ID is missing",
+				});
 
 			// mark this evaluation as graded
 			await db
