@@ -78,8 +78,6 @@ function RouteComponent() {
 			</Layout>
 		);
 
-	// Removed needs-assessment check - students can now jump directly to learning objectives
-
 	if (status === "success") {
 		const loSlug = los.find((lo) => lo.score === null || lo.score < 90)?.slug;
 		if (!loSlug)

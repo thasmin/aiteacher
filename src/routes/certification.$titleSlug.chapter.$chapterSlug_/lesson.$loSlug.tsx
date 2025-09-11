@@ -1,5 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
+import {
+	createFileRoute,
+	Link,
+	redirect,
+	useRouter,
+} from "@tanstack/react-router";
 import { marked } from "marked";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState } from "react";
@@ -73,6 +78,7 @@ function RouteComponent() {
 		if (!loQuery.data?.lo.lesson) return;
 		if (loQuery.data.lo.lesson.length > 0) setHasLesson(true);
 	}, [loQuery.data]);
+	const isPersonalized = loQuery.data?.isPersonalized;
 	const lo = loQuery.data?.lo;
 	const questions = loQuery.data?.questions;
 
@@ -179,6 +185,21 @@ function RouteComponent() {
 											<h2 className="text-xl font-bold px-10 md:px-20 py-4 border-b border-[#F1F0EC]">
 												Assess your knowledge
 											</h2>
+											{!isPersonalized && (
+												<div className="px-10 md:px-20 py-4 border-b border-[#F1F0EC] flex flex-col items-start gap-2">
+													<div>
+														Would you like a personalized lesson based on your
+														knowledge gap?
+													</div>
+													<Link
+														to="/certification/$titleSlug/chapter/$chapterSlug/assessment"
+														params={{ titleSlug, chapterSlug }}
+														className="px-4 py-2 text-white rounded-lg font-semibold bg-sky-dark hover:bg-sky transition-colors"
+													>
+														Get a personalized lesson
+													</Link>
+												</div>
+											)}
 											{(lo.lesson ?? "") === "" && (
 												<div className="text-gray-500 text-center mt-5">
 													<div className="animate-spin border-t-2 border-gray-200 rounded-full w-6 h-6 mx-auto" />

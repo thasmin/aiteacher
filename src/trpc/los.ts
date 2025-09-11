@@ -131,7 +131,7 @@ export const losRouter = createTRPCRouter({
 						.execute();
 
 					return {
-						personalized: false,
+						isPersonalized: false,
 						lo: { ...lo, lesson: newEvaluation.lesson },
 						questions: data.map((d) => ({
 							id: d.questionId,
@@ -160,9 +160,21 @@ export const losRouter = createTRPCRouter({
 					.orderBy("q.id")
 					.where("q.evalId", "=", evaluation.id)
 					.execute();
+				// find out whether these questions are the lo's default
+				const defaultQuestionId = await db
+					.selectFrom("questions")
+					.where("loId", "=", lo.id)
+					.orderBy("type", "asc")
+					.select("id")
+					.limit(1)
+					.executeTakeFirst()
+					.then((q) => q?.id);
+				const isPersonalized = data.some(
+					(d) => d.questionId === defaultQuestionId,
+				);
 				if (evaluation.lesson !== null && data.length > 0)
 					return {
-						personalized: true,
+						isPersonalized,
 						lo: { ...lo, lesson: evaluation.lesson },
 						questions: data.map((d) => ({
 							id: d.questionId,
@@ -203,7 +215,7 @@ export const losRouter = createTRPCRouter({
 					.limit(1)
 					.executeTakeFirstOrThrow()
 					.then((r) => r.lesson);
-				return { personalized: true, lo: { ...lo, lesson }, questions: [] };
+				return { isPersonalized: true, lo: { ...lo, lesson }, questions: [] };
 			},
 		),
 
