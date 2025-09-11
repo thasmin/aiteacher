@@ -64,7 +64,8 @@ export default async function generateQuestions(
 					loId,
 					userId,
 					lesson: defaultLesson,
-					knowledgeGap: "Review the lesson content and test your understanding with the questions below.",
+					knowledgeGap:
+						"Review the lesson content and test your understanding with the questions below.",
 					gradedAt: null,
 				})
 				.returning("id")

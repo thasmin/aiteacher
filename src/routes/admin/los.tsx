@@ -63,7 +63,9 @@ function RouteComponent() {
 		name: string;
 		description: string;
 	} | null>(null);
-	const [showingDefaultsLoId, setShowingDefaultsLoId] = useState<number | null>(null);
+	const [showingDefaultsLoId, setShowingDefaultsLoId] = useState<number | null>(
+		null,
+	);
 	const handleAddLO = (chapterId: number) => {
 		setEditingLO({ chapterId, name: "", description: "" });
 	};

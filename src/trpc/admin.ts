@@ -68,11 +68,11 @@ export const adminRouter = createTRPCRouter({
 				.selectFrom("chapters as c")
 				.leftJoin("learningObjectives as lo", "lo.chapterId", "c.id")
 				.leftJoin("questions as q", (join) =>
-					join.onRef("q.loId", "=", "lo.id")
+					join.onRef("q.loId", "=", "lo.id"),
 				)
 				.select([
 					"c.id as chapterId",
-					"c.name as chapterName", 
+					"c.name as chapterName",
 					"c.num as chapterNum",
 					"lo.id as loId",
 					"lo.name as loName",
@@ -83,7 +83,14 @@ export const adminRouter = createTRPCRouter({
 				.where((eb) =>
 					eb.or([eb("lo.id", "is", null), eb("lo.deleted", "=", false)]),
 				)
-				.groupBy(["c.id", "c.name", "c.num", "lo.id", "lo.name", "lo.description"])
+				.groupBy([
+					"c.id",
+					"c.name",
+					"c.num",
+					"lo.id",
+					"lo.name",
+					"lo.description",
+				])
 				.orderBy("c.num")
 				.orderBy("lo.id")
 				.execute();

@@ -78,11 +78,7 @@ export const chaptersRouter = createTRPCRouter({
 						.onRef("ca.chapterId", "=", "c.id")
 						.on("ca.userId", "=", session.userId),
 				)
-				.select([
-					"c.id as chapterId",
-					"ha.hasAccess",
-					"ca.id as assessmentId",
-				])
+				.select(["c.id as chapterId", "ha.hasAccess", "ca.id as assessmentId"])
 				.where("c.slug", "=", chapterSlug)
 				.where("t.slug", "=", titleSlug)
 				.executeTakeFirst();
@@ -98,17 +94,13 @@ export const chaptersRouter = createTRPCRouter({
 					.innerJoin("chapters as c", "lo.chapterId", "c.id")
 					.innerJoin("titles as t", "c.titleId", "t.id")
 					.leftJoin("questions as q", "q.loId", "lo.id")
-					.select([
-						"lo.id",
-						"lo.defaultLesson",
-						"q.id as questionId",
-					])
+					.select(["lo.id", "lo.defaultLesson", "q.id as questionId"])
 					.where("c.slug", "=", chapterSlug)
 					.where("t.slug", "=", titleSlug)
 					.execute();
 
 				const hasAnyDefaultContent = losWithDefaultContent.some(
-					(lo) => lo.defaultLesson && lo.defaultLesson !== "" && lo.questionId
+					(lo) => lo.defaultLesson && lo.defaultLesson !== "" && lo.questionId,
 				);
 
 				if (!hasAnyDefaultContent) {

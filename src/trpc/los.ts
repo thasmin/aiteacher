@@ -210,7 +210,8 @@ export const losRouter = createTRPCRouter({
 					if (Date.now() - startTime > MAX_WAIT_MS) {
 						throw new TRPCError({
 							code: "INTERNAL_SERVER_ERROR",
-							message: "Timed out waiting for lesson generation job to complete",
+							message:
+								"Timed out waiting for lesson generation job to complete",
 						});
 					}
 					await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
