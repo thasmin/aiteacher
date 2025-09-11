@@ -17,7 +17,7 @@ function CCPPage() {
 			<div className="max-w-6xl mx-auto">
 				<PricingBanner
 					ctaText="Check out the syllabus"
-					ctaHref="/certifications/aws-cloud-certified-practitioner"
+					ctaHref="/certification/aws-certified-cloud-practitioner"
 				/>
 				{/* Hero Section - CCP Focus */}
 				<section className="text-center pt-4 pb-8 px-4">
