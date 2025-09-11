@@ -449,31 +449,36 @@ Students can access learning objectives through multiple pathways:
 3. **Personalized Generation**: [`generateChapterAssessment()`](src/lib/openai/generateChapterAssessment.ts) creates tailored lessons based on knowledge gaps
 
 #### 2. Learning Objective Evaluation Cycle
-For each learning objective in a chapter, the process varies by path:
+The system provides a unified evaluation experience regardless of content source:
 
-**Personalized Path:**
-1. **Question Generation**: [`generateQuestions()`](src/lib/openai/getQuestion.ts:27) creates personalized questions
-   - **Phase 1**: Creates draft [`evaluations`](postgres/01_schema.sql:99) record with lesson and knowledge gap content for immediate study
-   - Generates [`questions`](postgres/01_schema.sql:109) (multiple choice or short answer)
-   - **Reuses Existing Drafts**: If an ungraded evaluation exists, reuses it and adds new questions
+**Content Loading and Evaluation Creation:**
+1. **Smart Content Detection**: [`trpc.los.questions`](src/trpc/los.ts) automatically determines content type
+   - **Default Content**: If `default_lesson` exists and default questions available, creates evaluation from pre-defined content
+   - **Personalized Content**: If no default content or assessment exists, generates AI-based personalized content
+   - **Existing Evaluations**: Reuses existing evaluations with unanswered questions
 
-**Non-Personalized Path:**
-1. **Default Content Access**: [`generateQuestions()`](src/lib/openai/getQuestion.ts:27) checks for default questions first
-   - Uses `default_lesson` content from learning objectives table
-   - Looks for questions with `lo_id` matching the learning objective
-   - Creates evaluations automatically when students submit answers to default questions
+2. **Evaluation Structure**: All learning paths result in consistent evaluation records
+   - Creates [`evaluations`](postgres/01_schema.sql:99) with lesson content and metadata
+   - Copies questions to evaluation (from default templates or AI generation)
+   - Links questions via `eval_id` for consistent answer processing
 
-**Common Flow (Both Paths):**
-2. **User Interaction**: Via [`lesson.$loSlug.tsx`](src/routes/certification.$titleSlug.chapter.$chapterSlug_/lesson.$loSlug.tsx:58)
-   - User views lesson content and answers questions
-   - Answers stored in session storage for persistence
+**User Learning Experience:**
+3. **Lesson Interface**: [`lesson.$loSlug.tsx`](src/routes/certification.$titleSlug.chapter.$chapterSlug_/lesson.$loSlug.tsx)
+   - Displays lesson content with proper markdown rendering
+   - Shows personalization status and upgrade options for default content
+   - Card-based navigation through lesson and questions
+   - Session storage for answer persistence
 
-3. **Answer Processing**: Streaming mode for real-time feedback
-   - **Streaming**: [`los.submitAnswersForStreaming`](src/trpc/los.ts:200) mutation for real-time feedback
-     - Creates [`answers`](postgres/01_schema.sql:123) records with `isComplete: false` 
-     - Queues background feedback processing job
-     - Enables real-time streaming updates via Redis pub/sub
-     - **Auto-Evaluation Creation**: For default questions, creates evaluations automatically during answer submission
+4. **Assessment Upgrade Path**: [`assessment.tsx`](src/routes/certification.$titleSlug.chapter.$chapterSlug_/assessment.tsx)
+   - Standalone assessment interface for chapter-wide evaluation  
+   - Accessible from lesson pages via "Get a personalized lesson" button
+   - Processes responses to generate personalized learning objectives
+
+**Answer Processing (Unified Flow):**
+5. **Real-time Feedback**: [`los.submitAnswersForStreaming`](src/trpc/los.ts:200) handles all question types
+   - Creates [`answers`](postgres/01_schema.sql:123) with streaming feedback support
+   - Background processing via Redis pub/sub for immediate updates
+   - Consistent evaluation completion regardless of content source
 
 4. **Evaluation Completion**: [`completeEvaluation()`](src/lib/openai/createEvaluation.ts:25) finalizes the learning objective
    - Analyzes all answers to generate overall score and updated lesson content
