@@ -161,16 +161,16 @@ export const losRouter = createTRPCRouter({
 					.where("q.evalId", "=", evaluation.id)
 					.execute();
 				// find out whether these questions are the lo's default
-				const defaultQuestionId = await db
+				const defaultQuestionText = await db
 					.selectFrom("questions")
 					.where("loId", "=", lo.id)
 					.orderBy("type", "asc")
-					.select("id")
+					.select("text")
 					.limit(1)
 					.executeTakeFirst()
-					.then((q) => q?.id);
-				const isPersonalized = data.some(
-					(d) => d.questionId === defaultQuestionId,
+					.then((q) => q?.text);
+				const isPersonalized = !data.some(
+					(d) => d.questionText === defaultQuestionText,
 				);
 				if (evaluation.lesson !== null && data.length > 0)
 					return {
