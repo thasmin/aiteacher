@@ -316,7 +316,7 @@ Format the lesson in markdown. Please use proper headings and subheadings.
 The lesson should be self-contained and not assume prior personalized assessment.
 
 Then, create multiple choice questions to test the student's knowledge of the learning objective.
-Please create 3-7 multiple choice questions that comprehensively test this learning objective.
+Please create 6-9 multiple choice questions that comprehensively test this learning objective.
 The questions should be challenging to an expert in the subject.
 The multiple choice questions should have 4 options where only one is correct.
 The options should not have letters in front of them.
