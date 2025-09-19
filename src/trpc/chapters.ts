@@ -1,10 +1,15 @@
 import { TRPCError } from "@trpc/server";
+import type Redis from "ioredis";
 import z from "zod";
 import db from "../lib/db/db";
 import generateChapterAssessment from "../lib/openai/generateChapterAssessment";
 import generateFlashcardsForTitle from "../lib/openai/generateFlashcardsForTitle";
 import generateFlashcardsForUser from "../lib/openai/generateFlashcardsForUser";
 import { getExistingFlashcards } from "../lib/openai/getFlashcards";
+import {
+	type ChapterCompletionUpdate,
+	subscribeChapterCompletionUpdates,
+} from "../lib/redis";
 import { adminProcedure, authedProcedure } from "./common";
 import { createTRPCRouter } from "./init";
 
@@ -223,5 +228,35 @@ export const chaptersRouter = createTRPCRouter({
 		.input(z.object({ titleSlug: z.string() }))
 		.mutation(async ({ input: { titleSlug } }) => {
 			return await generateFlashcardsForTitle(titleSlug);
+		}),
+
+	completionFeedbackSubscription: authedProcedure
+		.input(z.object({ chapterId: z.number() }))
+		.subscription(async function* ({
+			ctx: { session },
+			input: { chapterId },
+			signal,
+		}) {
+			if (chapterId === 0) return;
+			let toSend: ChapterCompletionUpdate | null = null;
+			let subscriber: Redis | null = null;
+
+			try {
+				subscriber = await subscribeChapterCompletionUpdates(
+					session.userId,
+					chapterId,
+					(data) => {
+						toSend = data;
+					},
+				);
+
+				while (!signal?.aborted) {
+					if (toSend) yield toSend as ChapterCompletionUpdate;
+					toSend = null;
+					await new Promise((resolve) => setTimeout(resolve, 50));
+				}
+			} finally {
+				await subscriber?.quit();
+			}
 		}),
 });

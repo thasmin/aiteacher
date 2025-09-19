@@ -14,8 +14,8 @@ They were asked some questions to test their knowledge of the learning objective
 {{answerDescriptions}}
 Please give an integer score from 60 to 100 that represents their knowledge of the learning objective.
 To create this score, each correct multiple choice question is scored as 100 and each incorrect multiple choice question is scored as 60.
-Combine the scores of each multiple choice question and short answer question to create the final score.
-Short answer questions should count five times towards the final score.
+Then, create a one or two sentence summary of their knowledge gap based on the questions they got wrong.
+This knowledge gap summary should be directed towards the student.
 Please create a lesson with the information necessary to master the learning objective. The lesson should be directed towards the student. Do not include next steps in the lesson.
 The student can only read markdown-formatted text.
 Please start the lesson by identifying what the student got wrong
@@ -162,6 +162,8 @@ Their response is: {{answer}}.
 In this chapter, there are specific learning objectives that the student should work on.
 {{loDescriptions}}
 Please provide an integer score between 60 and 100 that reflects how well the student answered the question.
+Then please provide a one or two sentence summary of the student's strengths and knowledge gap based on their answer.
+This knowledge gap summary should be directed towards the student.
 For each learning objective:
 1. Evaluate the student's knowledge with an integer on a scale from 60 to 100, reflecting the student's understanding based on their answer. Once the student masters all learning objectives, they should be able to answer all final exam questions related to this chapter accurately.
 2. Indicate whether the student already has a firm grasp of this learning objective and further studying will be ineffective compared to studying other learning objectives for this test.
@@ -175,6 +177,7 @@ For each learning objective:
 	}),
 	responseSchema: z.object({
 		score: z.number().min(0).max(100),
+		knowledgeGap: z.string(),
 		learningObjectives: z.array(
 			z.object({
 				name: z.string(),
@@ -355,6 +358,7 @@ export default {
 		defaultContent: llmParse(defaultContentConfig),
 	},
 	stream: {
+		chapterAssessment: llmStream(chapterAssessmentConfig),
 		multipleChoiceFeedback: llmStream(multipleChoiceFeedbackConfig),
 	},
 };

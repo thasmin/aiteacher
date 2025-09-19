@@ -12,6 +12,13 @@ export interface FeedbackUpdate {
 	isComplete: boolean;
 }
 
+export interface ChapterCompletionUpdate {
+	userId: string;
+	chapterId: number;
+	knowledgeGap: string;
+	isComplete: boolean;
+}
+
 let publisher: Redis | null = null;
 
 const getRedisUrl = (): string => {
@@ -62,6 +69,51 @@ export const subscribeFeedbackUpdates = async (
 		return subscriber;
 	} catch (error) {
 		notifyBugsnag("Failed to subscribe to feedback updates:", error);
+		throw error;
+	}
+};
+
+const chapterCompletionChannel = (userId: string, chapterId: number) =>
+	`user${userId}:chapter:${chapterId}:knowledgeGap`;
+
+export const publishChapterCompletionUpdate = async (
+	data: ChapterCompletionUpdate,
+) => {
+	try {
+		const redis = getPublisher();
+		await redis.publish(
+			chapterCompletionChannel(data.userId, data.chapterId),
+			JSON.stringify(data),
+		);
+	} catch (error) {
+		notifyBugsnag("Failed to publish chapter completion update", error);
+		throw error;
+	}
+};
+
+export const subscribeChapterCompletionUpdates = async (
+	userId: string,
+	chapterId: number,
+	callback: (data: ChapterCompletionUpdate) => void,
+) => {
+	try {
+		const redisUrl = getRedisUrl();
+		const subscriber = new Redis(redisUrl);
+		await subscriber.subscribe(chapterCompletionChannel(userId, chapterId));
+		subscriber.on("message", (_channel, message) => {
+			if (!message) return;
+			try {
+				callback(JSON.parse(message));
+			} catch (error) {
+				notifyBugsnag(
+					"Failed to parse chapter completion update message",
+					error,
+				);
+			}
+		});
+		return subscriber;
+	} catch (error) {
+		notifyBugsnag("Failed to subscribe to chapter completion updates:", error);
 		throw error;
 	}
 };
