@@ -403,4 +403,423 @@ describe("Redis Pub/Sub", () => {
 			);
 		});
 	});
+
+	describe("Chapter Completion Pub/Sub", () => {
+		describe("publishChapterCompletionUpdate", () => {
+			it("should publish chapter completion update to Redis channel", async () => {
+				// Set environment variable before importing
+				vi.stubEnv("REDIS_URL", "redis://localhost:6379");
+
+				const { publishChapterCompletionUpdate } = await import(
+					"../../../src/lib/redis"
+				);
+
+				const data = {
+					userId: "user-123",
+					chapterId: 456,
+					knowledgeGap:
+						"You have a good understanding of basic concepts but need to work on advanced topics.",
+					isComplete: true,
+				};
+
+				mockPublish.mockResolvedValue(1);
+
+				await publishChapterCompletionUpdate(data);
+
+				const expectedChannel = `user${data.userId}:chapter:${data.chapterId}:knowledgeGap`;
+				expect(mockPublish).toHaveBeenCalledWith(
+					expectedChannel,
+					JSON.stringify(data),
+				);
+			});
+
+			it("should handle Redis publish errors for chapter completion", async () => {
+				// Set environment variable before importing
+				vi.stubEnv("REDIS_URL", "redis://localhost:6379");
+
+				const { publishChapterCompletionUpdate } = await import(
+					"../../../src/lib/redis"
+				);
+
+				const data = {
+					userId: "user-123",
+					chapterId: 456,
+					knowledgeGap: "Test knowledge gap",
+					isComplete: false,
+				};
+
+				const publishError = new Error("Redis connection failed");
+				mockPublish.mockRejectedValue(publishError);
+
+				await expect(publishChapterCompletionUpdate(data)).rejects.toThrow(
+					"Redis connection failed",
+				);
+
+				expect(mockNotifyBugsnag).toHaveBeenCalledWith(
+					"Failed to publish chapter completion update",
+					publishError,
+				);
+			});
+
+			it("should handle streaming updates with partial content", async () => {
+				// Set environment variable before importing
+				vi.stubEnv("REDIS_URL", "redis://localhost:6379");
+
+				const { publishChapterCompletionUpdate } = await import(
+					"../../../src/lib/redis"
+				);
+
+				const partialData = {
+					userId: "user-456",
+					chapterId: 789,
+					knowledgeGap: "You need to work on",
+					isComplete: false,
+				};
+
+				mockPublish.mockResolvedValue(1);
+
+				await publishChapterCompletionUpdate(partialData);
+
+				const expectedChannel = `user${partialData.userId}:chapter:${partialData.chapterId}:knowledgeGap`;
+				expect(mockPublish).toHaveBeenCalledWith(
+					expectedChannel,
+					JSON.stringify(partialData),
+				);
+			});
+
+			it("should throw error when REDIS_URL is not set", async () => {
+				// Don't set REDIS_URL environment variable
+				delete process.env.REDIS_URL;
+
+				const { publishChapterCompletionUpdate } = await import(
+					"../../../src/lib/redis"
+				);
+
+				const data = {
+					userId: "user-123",
+					chapterId: 456,
+					knowledgeGap: "Test knowledge gap",
+					isComplete: true,
+				};
+
+				await expect(publishChapterCompletionUpdate(data)).rejects.toThrow(
+					"REDIS_URL environment variable is required",
+				);
+			});
+		});
+
+		describe("subscribeChapterCompletionUpdates", () => {
+			it("should subscribe to chapter completion Redis channel", async () => {
+				// Set environment variable before importing
+				vi.stubEnv("REDIS_URL", "redis://localhost:6379");
+
+				const { subscribeChapterCompletionUpdates } = await import(
+					"../../../src/lib/redis"
+				);
+
+				const userId = "user-123";
+				const chapterId = 456;
+				const callback = vi.fn();
+
+				mockSubscribe.mockResolvedValue(1);
+				mockOn.mockImplementation((event, handler) => {
+					if (event === "message") {
+						// Simulate receiving a message
+						setTimeout(() => {
+							const testMessage = {
+								userId,
+								chapterId,
+								knowledgeGap: "Great progress on understanding the concepts!",
+								isComplete: true,
+							};
+							handler(
+								`user${userId}:chapter:${chapterId}:knowledgeGap`,
+								JSON.stringify(testMessage),
+							);
+						}, 10);
+					}
+				});
+
+				const subscriber = await subscribeChapterCompletionUpdates(
+					userId,
+					chapterId,
+					callback,
+				);
+
+				const expectedChannel = `user${userId}:chapter:${chapterId}:knowledgeGap`;
+				expect(mockSubscribe).toHaveBeenCalledWith(expectedChannel);
+				expect(mockOn).toHaveBeenCalledWith("message", expect.any(Function));
+
+				// Wait for the message to be processed
+				await new Promise((resolve) => setTimeout(resolve, 20));
+
+				expect(callback).toHaveBeenCalledWith({
+					userId,
+					chapterId,
+					knowledgeGap: "Great progress on understanding the concepts!",
+					isComplete: true,
+				});
+				expect(subscriber).toBe(mockRedisInstance);
+			});
+
+			it("should handle JSON parsing errors in chapter completion messages", async () => {
+				// Set environment variable before importing
+				vi.stubEnv("REDIS_URL", "redis://localhost:6379");
+
+				const { subscribeChapterCompletionUpdates } = await import(
+					"../../../src/lib/redis"
+				);
+
+				const userId = "user-123";
+				const chapterId = 456;
+				const callback = vi.fn();
+
+				mockSubscribe.mockResolvedValue(1);
+				mockOn.mockImplementation((event, handler) => {
+					if (event === "message") {
+						// Simulate receiving invalid JSON
+						setTimeout(() => {
+							handler(
+								`user${userId}:chapter:${chapterId}:knowledgeGap`,
+								"invalid json",
+							);
+						}, 10);
+					}
+				});
+
+				await subscribeChapterCompletionUpdates(userId, chapterId, callback);
+
+				// Wait for the message to be processed
+				await new Promise((resolve) => setTimeout(resolve, 20));
+
+				expect(callback).not.toHaveBeenCalled();
+				expect(mockNotifyBugsnag).toHaveBeenCalledWith(
+					"Failed to parse chapter completion update message",
+					expect.any(Error),
+				);
+			});
+
+			it("should ignore empty chapter completion messages", async () => {
+				// Set environment variable before importing
+				vi.stubEnv("REDIS_URL", "redis://localhost:6379");
+
+				const { subscribeChapterCompletionUpdates } = await import(
+					"../../../src/lib/redis"
+				);
+
+				const userId = "user-123";
+				const chapterId = 456;
+				const callback = vi.fn();
+
+				mockSubscribe.mockResolvedValue(1);
+				mockOn.mockImplementation((event, handler) => {
+					if (event === "message") {
+						// Simulate receiving empty message
+						setTimeout(() => {
+							handler(`user${userId}:chapter:${chapterId}:knowledgeGap`, "");
+						}, 10);
+					}
+				});
+
+				await subscribeChapterCompletionUpdates(userId, chapterId, callback);
+
+				// Wait for the message to be processed
+				await new Promise((resolve) => setTimeout(resolve, 20));
+
+				expect(callback).not.toHaveBeenCalled();
+				expect(mockNotifyBugsnag).not.toHaveBeenCalled();
+			});
+
+			it("should handle chapter completion subscription errors", async () => {
+				// Set environment variable before importing
+				vi.stubEnv("REDIS_URL", "redis://localhost:6379");
+
+				const { subscribeChapterCompletionUpdates } = await import(
+					"../../../src/lib/redis"
+				);
+
+				const userId = "user-123";
+				const chapterId = 456;
+				const callback = vi.fn();
+				const subscribeError = new Error("Failed to subscribe");
+
+				mockSubscribe.mockRejectedValue(subscribeError);
+
+				await expect(
+					subscribeChapterCompletionUpdates(userId, chapterId, callback),
+				).rejects.toThrow("Failed to subscribe");
+
+				expect(mockNotifyBugsnag).toHaveBeenCalledWith(
+					"Failed to subscribe to chapter completion updates:",
+					subscribeError,
+				);
+			});
+
+			it("should handle multiple chapter completion messages in sequence", async () => {
+				// Set environment variable before importing
+				vi.stubEnv("REDIS_URL", "redis://localhost:6379");
+
+				const { subscribeChapterCompletionUpdates } = await import(
+					"../../../src/lib/redis"
+				);
+
+				const userId = "user-123";
+				const chapterId = 456;
+				const callback = vi.fn();
+				const messages = [
+					{
+						userId,
+						chapterId,
+						knowledgeGap: "You have a basic understanding",
+						isComplete: false,
+					},
+					{
+						userId,
+						chapterId,
+						knowledgeGap:
+							"You have a basic understanding but need to work on advanced concepts.",
+						isComplete: true,
+					},
+				];
+
+				mockSubscribe.mockResolvedValue(1);
+				mockOn.mockImplementation((event, handler) => {
+					if (event === "message") {
+						// Simulate receiving multiple messages
+						messages.forEach((msg, index) => {
+							setTimeout(
+								() => {
+									handler(
+										`user${userId}:chapter:${chapterId}:knowledgeGap`,
+										JSON.stringify(msg),
+									);
+								},
+								(index + 1) * 10,
+							);
+						});
+					}
+				});
+
+				await subscribeChapterCompletionUpdates(userId, chapterId, callback);
+
+				// Wait for all messages to be processed
+				await new Promise((resolve) => setTimeout(resolve, 50));
+
+				expect(callback).toHaveBeenCalledTimes(2);
+				expect(callback).toHaveBeenNthCalledWith(1, messages[0]);
+				expect(callback).toHaveBeenNthCalledWith(2, messages[1]);
+			});
+
+			it("should throw error when REDIS_URL is not set", async () => {
+				// Don't set REDIS_URL environment variable
+				delete process.env.REDIS_URL;
+
+				const { subscribeChapterCompletionUpdates } = await import(
+					"../../../src/lib/redis"
+				);
+
+				const userId = "user-123";
+				const chapterId = 456;
+				const callback = vi.fn();
+
+				await expect(
+					subscribeChapterCompletionUpdates(userId, chapterId, callback),
+				).rejects.toThrow("REDIS_URL environment variable is required");
+			});
+		});
+
+		describe("ChapterCompletionUpdate interface", () => {
+			it("should handle all required fields", async () => {
+				// Set environment variable before importing
+				vi.stubEnv("REDIS_URL", "redis://localhost:6379");
+
+				const { publishChapterCompletionUpdate } = await import(
+					"../../../src/lib/redis"
+				);
+
+				const completeData = {
+					userId: "test-user",
+					chapterId: 123,
+					knowledgeGap:
+						"Complete knowledge gap analysis with detailed feedback.",
+					isComplete: true,
+				};
+
+				mockPublish.mockResolvedValue(1);
+
+				await publishChapterCompletionUpdate(completeData);
+
+				const expectedChannel = `user${completeData.userId}:chapter:${completeData.chapterId}:knowledgeGap`;
+				expect(mockPublish).toHaveBeenCalledWith(
+					expectedChannel,
+					JSON.stringify(completeData),
+				);
+			});
+
+			it("should handle partial streaming data correctly", async () => {
+				// Set environment variable before importing
+				vi.stubEnv("REDIS_URL", "redis://localhost:6379");
+
+				const { publishChapterCompletionUpdate } = await import(
+					"../../../src/lib/redis"
+				);
+
+				const partialData = {
+					userId: "test-user",
+					chapterId: 123,
+					knowledgeGap: "Processing your assessment",
+					isComplete: false,
+				};
+
+				mockPublish.mockResolvedValue(1);
+
+				await publishChapterCompletionUpdate(partialData);
+
+				const expectedChannel = `user${partialData.userId}:chapter:${partialData.chapterId}:knowledgeGap`;
+				expect(mockPublish).toHaveBeenCalledWith(
+					expectedChannel,
+					JSON.stringify(partialData),
+				);
+			});
+		});
+
+		describe("Channel naming consistency", () => {
+			it("should use consistent channel patterns", async () => {
+				// Set environment variable before importing
+				vi.stubEnv("REDIS_URL", "redis://localhost:6379");
+
+				const {
+					publishChapterCompletionUpdate,
+					subscribeChapterCompletionUpdates,
+				} = await import("../../../src/lib/redis");
+
+				const userId = "user-789";
+				const chapterId = 321;
+				const callback = vi.fn();
+
+				mockPublish.mockResolvedValue(1);
+				mockSubscribe.mockResolvedValue(1);
+
+				// Publish a message
+				await publishChapterCompletionUpdate({
+					userId,
+					chapterId,
+					knowledgeGap: "Test message",
+					isComplete: false,
+				});
+
+				// Subscribe to the same channel
+				await subscribeChapterCompletionUpdates(userId, chapterId, callback);
+
+				const expectedChannel = `user${userId}:chapter:${chapterId}:knowledgeGap`;
+
+				// Both should use the same channel pattern
+				expect(mockPublish).toHaveBeenCalledWith(
+					expectedChannel,
+					expect.any(String),
+				);
+				expect(mockSubscribe).toHaveBeenCalledWith(expectedChannel);
+			});
+		});
+	});
 });

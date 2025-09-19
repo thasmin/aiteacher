@@ -166,6 +166,7 @@ interface LastActivity {
 	chapterSlug: string;
 	chapterId: number;
 	loId?: number;
+	knowledgeGap?: string;
 }
 
 async function getProgress(slug: string, userId: string) {
@@ -194,6 +195,7 @@ async function getProgress(slug: string, userId: string) {
 			"c.slug as chapterSlug",
 			"ca.answer",
 			"ca.score",
+			"ca.knowledgeGap",
 			"ha.hasAccess",
 		])
 		.executeTakeFirst();
@@ -247,6 +249,7 @@ async function getProgress(slug: string, userId: string) {
 				chapterName: assessment.chapterName,
 				chapterSlug: assessment.chapterSlug,
 				chapterHasAccess: assessment.hasAccess,
+				knowledgeGap: assessment.knowledgeGap ?? undefined,
 			};
 		}
 		if (activity === "evaluation" && evaluation) {

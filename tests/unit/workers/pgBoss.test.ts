@@ -253,7 +253,7 @@ describe("PgBoss Functions - Improved Tests", () => {
 				});
 
 				const result = await findActiveLessonsJob(123, "user-123");
-				expect(result).toBe("active");
+				expect(result).toStrictEqual({ id: "test-job-1", state: "active" });
 			});
 
 			it("should find created lessons job", async () => {
@@ -269,7 +269,7 @@ describe("PgBoss Functions - Improved Tests", () => {
 				});
 
 				const result = await findActiveLessonsJob(456, "user-456");
-				expect(result).toBe("created");
+				expect(result).toStrictEqual({ id: "test-job-2", state: "created" });
 			});
 
 			it("should find retry lessons job", async () => {
@@ -285,7 +285,7 @@ describe("PgBoss Functions - Improved Tests", () => {
 				});
 
 				const result = await findActiveLessonsJob(789, "user-789");
-				expect(result).toBe("retry");
+				expect(result).toStrictEqual({ id: "test-job-3", state: "retry" });
 			});
 
 			it("should not find jobs with different parameters", async () => {
@@ -352,7 +352,10 @@ describe("PgBoss Functions - Improved Tests", () => {
 				});
 
 				const result = await findActiveFlashcardsJob(456, 789, "user-456");
-				expect(result).toBe("active");
+				expect(result).toStrictEqual({
+					id: "test-flashcard-job-1",
+					state: "active",
+				});
 			});
 
 			it("should not find jobs with different parameters", async () => {
@@ -410,7 +413,10 @@ describe("PgBoss Functions - Improved Tests", () => {
 				});
 
 				const result = await findActiveFeedbackJob(101, [1, 2, 3], "user-101");
-				expect(result).toBe("active");
+				expect(result).toStrictEqual({
+					id: "test-feedback-job-1",
+					state: "active",
+				});
 			});
 
 			it("should handle different answer ID arrays correctly", async () => {
@@ -461,7 +467,10 @@ describe("PgBoss Functions - Improved Tests", () => {
 				});
 
 				const result = await findActiveFeedbackJob(101, [], "user-101");
-				expect(result).toBe("active");
+				expect(result).toStrictEqual({
+					id: "test-feedback-job-4",
+					state: "active",
+				});
 			});
 
 			it("should not match empty array with non-empty array", async () => {

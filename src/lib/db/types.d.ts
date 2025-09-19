@@ -49,6 +49,7 @@ export interface Answers {
 
 export interface ChapterAssessments {
 	answer: string | null;
+	knowledgeGap: string | null;
 	createdAt: GeneratedAlways<Date>;
 	chapterId: number;
 	id: GeneratedAlways<number>;

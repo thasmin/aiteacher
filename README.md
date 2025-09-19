@@ -54,6 +54,7 @@ The database schema includes tables for:
 - Question management (questions linked to either evaluations or learning objectives directly)
 - Learning aids (flashcards linked to chapters, optionally associated with specific users)
 - Payments (subscriptions, title_purchases)
+- Chapter assessments (chapter_assessments with real-time knowledge gap streaming support)
 
 ### Migration System
 The project uses a custom migration system:
@@ -111,6 +112,8 @@ The application uses OpenAI's GPT-4o-mini model for all LLM operations, leveragi
 ### Implementation
 - [`src/lib/openai/common.ts`](src/lib/openai/common.ts): Core OpenAI integration
 - [`src/lib/openai/getAnswerFeedback.ts`](src/lib/openai/getAnswerFeedback.ts): Streaming answer feedback with real-time updates
+- [`src/lib/openai/generateChapterAssessment.ts`](src/lib/openai/generateChapterAssessment.ts): Real-time streaming chapter assessment processing
+- [`src/lib/openai/llm.ts`](src/lib/openai/llm.ts): Enhanced LLM streaming operations with structured JSON parsing using `incomplete-json-parser`
 - [`src/workers/llmQueueWorker.ts`](src/workers/llmQueueWorker.ts): Background processing for LLM tasks
 
 ### Queue System
@@ -120,13 +123,20 @@ The application uses OpenAI's GPT-4o-mini model for all LLM operations, leveragi
 - Supports streaming feedback processing for real-time user experience
 
 ### Real-time Streaming Feedback with Redis Pub/Sub
-The application now supports real-time streaming of answer feedback using Redis as a pub/sub server:
+The application now supports real-time streaming for both answer feedback and chapter assessments using Redis as a pub/sub server:
 
+**Answer Feedback Streaming:**
 - **Redis Pub/Sub**: Real-time communication using Redis publish/subscribe for instant feedback updates
 - **WebSocket-like Experience**: tRPC subscriptions provide WebSocket-like real-time updates without polling
 - **Background Processing**: New `feedback` job type processes answer feedback asynchronously
 - **Completion Status**: [`answers.is_complete`](postgres/20250813013809_answers_is_complete.sql) field tracks feedback completion state
 - **Subscription Interface**: Frontend subscribes to Redis channels for real-time feedback updates
+
+**Chapter Assessment Streaming:**
+- **Real-time Knowledge Gap Updates**: Chapter assessments now stream knowledge gap analysis in real-time as the LLM generates responses
+- **Live Progress Display**: Users see immediate feedback on the progress page as their assessment is being processed
+- **Enhanced User Experience**: No more waiting for complete assessment results - users get instant insights into their knowledge gaps
+- **Structured JSON Streaming**: Uses `incomplete-json-parser` to handle partial JSON responses during streaming
 
 ## User Feedback System
 
@@ -254,6 +264,7 @@ The application uses Redis as a pub/sub server to enable real-time streaming fee
   - Error handling and connection management with Bugsnag integration
 
 #### Channel Structure
+**Answer Feedback Channels:**
 - **Channel Pattern**: `feedback:{evalId}` - Each evaluation gets its own Redis channel
 - **Message Format**: JSON-serialized [`FeedbackUpdate`](src/lib/redis.ts:8) objects containing:
   - `answerId`: Database ID of the answer being updated
@@ -265,6 +276,14 @@ The application uses Redis as a pub/sub server to enable real-time streaming fee
   - `isCorrect`: Boolean correctness flag
   - `isComplete`: Processing completion status
 
+**Chapter Assessment Channels:**
+- **Channel Pattern**: `user{userId}:chapter:{chapterId}:knowledgeGap` - Each user's chapter assessment gets its own channel
+- **Message Format**: JSON-serialized [`ChapterCompletionUpdate`](src/lib/redis.ts:15) objects containing:
+  - `userId`: User ID for security validation
+  - `chapterId`: Chapter ID being assessed
+  - `knowledgeGap`: Streaming knowledge gap analysis text
+  - `isComplete`: Processing completion status
+
 #### tRPC Integration
 - **[`router.tsx`](src/router.tsx)**: Enhanced tRPC client configuration
   - `splitLink()`: Routes subscriptions vs regular queries/mutations
@@ -272,11 +291,18 @@ The application uses Redis as a pub/sub server to enable real-time streaming fee
   - `httpBatchStreamLink()`: Maintains existing batch processing for non-subscription operations
 
 #### Subscription Management
+**Answer Feedback Subscriptions:**
 - **[`los.feedbackSubscription`](src/trpc/los.ts:576)**: tRPC subscription endpoint
   - Security validation: Ensures users can only subscribe to their own evaluations
   - Initial data loading: Sends existing answer data before streaming updates
   - Redis subscription lifecycle: Manages connection setup and cleanup
   - Message queuing: Handles Redis messages with internal queue for smooth delivery
+
+**Chapter Assessment Subscriptions:**
+- **[`chapters.completionFeedbackSubscription`](src/trpc/chapters.ts:233)**: Real-time chapter assessment feedback
+  - Security validation: Ensures users can only subscribe to their own assessments
+  - Live knowledge gap streaming: Updates the UI as LLM generates assessment analysis
+  - Automatic subscription cleanup: Manages Redis connection lifecycle properly
 
 ### Docker Configuration
 The [`docker-compose.yml`](docker-compose.yml) includes Redis services:

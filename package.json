@@ -38,6 +38,7 @@
 		"better-auth": "^1.3.7",
 		"clsx": "^2.1.1",
 		"dayjs": "^1.11.13",
+		"incomplete-json-parser": "^1.1.4",
 		"ioredis": "^5.7.0",
 		"kysely": "^0.28.5",
 		"logrocket": "^10.1.0",
