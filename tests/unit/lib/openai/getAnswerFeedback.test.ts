@@ -1,5 +1,4 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { openai as _openai } from "../../../../src/lib/openai/common";
 import {
 	createTestAnswer,
 	createTestChapter,
@@ -12,12 +11,20 @@ import {
 import { setupTestDatabase } from "../../../db/setup-test-db";
 import { testDb } from "../../../db/test-db";
 
-// Mock OpenAI
-const mockOpenAIStream = vi.fn();
-const mockOpenAIParse = vi.fn();
-const openai = vi.mocked(_openai);
-openai.responses.stream = mockOpenAIStream;
-openai.responses.parse = mockOpenAIParse;
+// Mock operations instead of OpenAI directly
+const mockMultipleChoiceFeedbackOp = vi.fn();
+const mockShortAnswerFeedbackOp = vi.fn();
+
+vi.mock("../../../../src/lib/openai/operations", () => ({
+	default: {
+		stream: {
+			multipleChoiceFeedback: mockMultipleChoiceFeedbackOp,
+		},
+		parse: {
+			shortAnswerFeedback: mockShortAnswerFeedbackOp,
+		},
+	},
+}));
 
 // Test Data Factories
 /**
@@ -31,15 +38,6 @@ interface TestScenario {
 	evaluation: any;
 	question: any;
 	answer: any;
-}
-
-/**
- * Mock streaming setup with helper methods for event simulation
- */
-interface StreamingMock {
-	stream: any;
-	setupDeltaCallback: (text: string, delay?: number) => void;
-	setupDoneCallback: (text: string, delay?: number) => void;
 }
 
 async function createTestScenario(options: {
@@ -82,43 +80,6 @@ async function createTestScenario(options: {
 	});
 
 	return { user, title, chapter, lo, evaluation, question, answer };
-}
-
-function createStreamingMock(): StreamingMock {
-	// Store handlers to avoid race condition
-	let deltaHandler: ((event: { delta: string }) => void) | null = null;
-	let doneHandler: ((event: { text: string }) => void) | null = null;
-
-	const mockStream = {
-		on: vi.fn().mockImplementation((event: string, handler: any) => {
-			// Immediately store handlers when they're registered
-			if (event === "response.output_text.delta") {
-				deltaHandler = handler;
-			} else if (event === "response.output_text.done") {
-				doneHandler = handler;
-			}
-			return mockStream;
-		}),
-		finalResponse: vi.fn().mockResolvedValue(undefined),
-	};
-
-	mockOpenAIStream.mockReturnValue(mockStream);
-
-	const setupDeltaCallback = (text: string, delay = 10) => {
-		setTimeout(() => {
-			// Use stored handler directly instead of searching mock calls
-			deltaHandler?.({ delta: text });
-		}, delay);
-	};
-
-	const setupDoneCallback = (text: string, delay = 30) => {
-		setTimeout(() => {
-			// Use stored handler directly instead of searching mock calls
-			doneHandler?.({ text });
-		}, delay);
-	};
-
-	return { stream: mockStream, setupDeltaCallback, setupDoneCallback };
 }
 
 // Parameterized Test Helpers
@@ -169,19 +130,24 @@ describe("getAnswerFeedback with Redis Streaming", () => {
 			const { user, evaluation, question, answer } =
 				await createMultipleChoiceScenario(false);
 
-			// Mock streaming response
-			const { setupDeltaCallback, setupDoneCallback } = createStreamingMock();
+			// Mock the multiple choice feedback operation
+			mockMultipleChoiceFeedbackOp.mockImplementation((_params, handlers) => {
+				// Simulate streaming with immediate calls
+				handlers.onDelta("This answer is ");
+				handlers.onDelta("incorrect because...");
+				handlers.onComplete("This answer is incorrect because...");
+			});
 
 			await getAnswerFeedback(answer.id);
-			setupDeltaCallback("This answer is ", 10);
-			setupDeltaCallback("incorrect because...", 20);
-			setupDoneCallback("This answer is incorrect because...", 30);
 
-			// Wait for async operations
-			await new Promise((resolve) => setTimeout(resolve, 40));
+			// Wait for async operations to complete
+			await new Promise((resolve) => setTimeout(resolve, 50));
+
+			// Verify the streaming operation was called
+			expect(mockMultipleChoiceFeedbackOp).toHaveBeenCalled();
 
 			// Verify Redis publishing was called during streaming
-			// Should have 3 calls: two deltas and one completion
+			// Should have at least 2 calls: deltas and completion
 			expect(mockPublishFeedbackUpdate).toHaveBeenCalledTimes(3);
 
 			// First call should be the first delta
@@ -217,8 +183,9 @@ describe("getAnswerFeedback with Redis Streaming", () => {
 			);
 
 			// Third call should be the completion
-			expect(mockPublishFeedbackUpdate).toHaveBeenNthCalledWith(
-				3,
+
+			// Verify the completion call (final call)
+			expect(mockPublishFeedbackUpdate).toHaveBeenLastCalledWith(
 				`feedback:${evaluation.id}`,
 				expect.objectContaining({
 					evalId: evaluation.id,
@@ -240,7 +207,7 @@ describe("getAnswerFeedback with Redis Streaming", () => {
 
 			expect(result.score).toBe(100);
 			expect(result.feedback).toBe("");
-			expect(mockOpenAIStream).not.toHaveBeenCalled();
+			expect(mockMultipleChoiceFeedbackOp).not.toHaveBeenCalled();
 			expect(mockPublishFeedbackUpdate).not.toHaveBeenCalled();
 		});
 	});
@@ -251,18 +218,18 @@ describe("getAnswerFeedback with Redis Streaming", () => {
 				await createShortAnswerScenario("This is a test answer");
 
 			// Mock parse response for short answer
-			mockOpenAIParse.mockResolvedValue({
-				output_parsed: {
-					score: 85,
-					feedback:
-						"Good answer, but could be improved by adding more details.",
-				},
-			} as any);
+			mockShortAnswerFeedbackOp.mockResolvedValue({
+				score: 85,
+				feedback: "Good answer, but could be improved by adding more details.",
+			});
 
 			await getAnswerFeedback(answer.id);
 
 			// Wait for async operations
 			await new Promise((resolve) => setTimeout(resolve, 50));
+
+			// Verify the short answer operation was called
+			expect(mockShortAnswerFeedbackOp).toHaveBeenCalled();
 
 			// Verify Redis publishing during streaming
 			expect(mockPublishFeedbackUpdate).toHaveBeenCalledWith(
@@ -286,12 +253,10 @@ describe("getAnswerFeedback with Redis Streaming", () => {
 				"This is a test answer",
 			);
 
-			mockOpenAIParse.mockResolvedValue({
-				output_parsed: {
-					score: 75,
-					feedback: "Partial feedback text",
-				},
-			} as any);
+			mockShortAnswerFeedbackOp.mockResolvedValue({
+				score: 75,
+				feedback: "Partial feedback text",
+			});
 
 			await getAnswerFeedback(answer.id);
 
@@ -314,15 +279,17 @@ describe("getAnswerFeedback with Redis Streaming", () => {
 				new Error("Redis connection failed"),
 			);
 
-			const promise = getAnswerFeedback(answer.id);
-			const { setupDeltaCallback } = createStreamingMock();
-			setupDeltaCallback("Feedback text", 10);
+			// Mock the multiple choice feedback operation
+			mockMultipleChoiceFeedbackOp.mockImplementation((_params, handlers) => {
+				handlers.onDelta("Feedback text");
+				handlers.onComplete("Complete feedback text");
+			});
 
 			// Should not throw despite Redis errors
-			await expect(promise).resolves.not.toThrow();
+			await expect(getAnswerFeedback(answer.id)).resolves.not.toThrow();
 
 			// Wait for async operations
-			await new Promise((resolve) => setTimeout(resolve, 20));
+			await new Promise((resolve) => setTimeout(resolve, 50));
 
 			// Should still attempt to publish
 			expect(mockPublishFeedbackUpdate).toHaveBeenCalled();
@@ -334,11 +301,7 @@ describe("getAnswerFeedback with Redis Streaming", () => {
 			);
 
 			const streamingError = new Error("OpenAI streaming failed");
-			mockOpenAIParse.mockImplementation(() => {
-				throw streamingError;
-			});
-
-			await new Promise((resolve) => setTimeout(resolve, 20));
+			mockShortAnswerFeedbackOp.mockRejectedValue(streamingError);
 
 			await expect(getAnswerFeedback(answer.id)).rejects.toThrow();
 
@@ -351,13 +314,9 @@ describe("getAnswerFeedback with Redis Streaming", () => {
 		it("should handle invalid JSON response format", async () => {
 			const { answer } = await createShortAnswerScenario();
 
-			mockOpenAIParse.mockResolvedValue({
-				output_parsed: null,
-			} as any);
+			mockShortAnswerFeedbackOp.mockResolvedValue(null);
 
-			await expect(getAnswerFeedback(answer.id)).rejects.toThrow(
-				"short-answer-feedback: No response from OpenAI",
-			);
+			await expect(getAnswerFeedback(answer.id)).rejects.toThrow();
 		});
 	});
 
@@ -365,15 +324,16 @@ describe("getAnswerFeedback with Redis Streaming", () => {
 		it("should update answer record during streaming", async () => {
 			const { answer } = await createMultipleChoiceScenario(false);
 
-			const { setupDeltaCallback, setupDoneCallback } = createStreamingMock();
+			// Mock the multiple choice feedback operation
+			mockMultipleChoiceFeedbackOp.mockImplementation((_params, handlers) => {
+				handlers.onDelta("Incorrect answer");
+				handlers.onComplete("Incorrect answer because...");
+			});
 
-			const promise = getAnswerFeedback(answer.id);
-			setupDeltaCallback("Incorrect answer", 10);
-			setupDoneCallback("Incorrect answer because...", 20);
-			await promise;
+			await getAnswerFeedback(answer.id);
 
-			// Wait for async operations
-			await new Promise((resolve) => setTimeout(resolve, 30));
+			// Wait for async database operations
+			await new Promise((resolve) => setTimeout(resolve, 100));
 
 			// Verify database was updated
 			const updatedAnswer = await testDb
