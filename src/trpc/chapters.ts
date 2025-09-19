@@ -238,22 +238,21 @@ export const chaptersRouter = createTRPCRouter({
 			signal,
 		}) {
 			if (chapterId === 0) return;
-			let toSend: ChapterCompletionUpdate | null = null;
+			let toSend: { knowledgeGap: string; isComplete: boolean } | null = null;
 			let subscriber: Redis | null = null;
 
 			try {
 				subscriber = await subscribeChapterCompletionUpdates(
 					session.userId,
 					chapterId,
-					(data) => {
-						toSend = data;
-					},
+					// biome-ignore lint/suspicious/noAssignInExpressions: this is intentional and return value is not used
+					(data) => (toSend = data),
 				);
 
 				while (!signal?.aborted) {
 					if (toSend) yield toSend as ChapterCompletionUpdate;
 					toSend = null;
-					await new Promise((resolve) => setTimeout(resolve, 50));
+					await new Promise((resolve) => setTimeout(resolve, 25));
 				}
 			} finally {
 				await subscriber?.quit();
