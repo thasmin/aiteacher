@@ -115,9 +115,7 @@ function RouteComponent() {
 					<li
 						key={q.id}
 						className="p-2.5 rounded-4xl mt-4"
-						style={stripedBorderStyle(
-							!q.isComplete ? "#D1D5DB" : q.isCorrect ? "#91C7AD" : "#FF928C",
-						)}
+						style={stripedBorderStyle(q.isCorrect ? "#91C7AD" : "#FF928C")}
 					>
 						<div className="rounded-3xl bg-white p-6 px-10 md:px-20">
 							<div className="text-3xl font-semibold">Question {index + 1}</div>

@@ -104,18 +104,23 @@ export function llmStream<
 					input: promptText,
 				})
 				.on("response.output_text.delta", (event) => {
+					if (responseSchema instanceof z.ZodString) {
+						return handlers.onDelta?.(
+							event.delta as DeepPartial<z.infer<typeof responseSchema>>,
+						);
+					}
 					parser.write(event.delta);
 					handlers.onDelta?.(
 						parser.getObjects() as DeepPartial<z.infer<typeof responseSchema>>,
 					);
 				})
-				.on("response.output_text.done", (_event) => {
-					const finalObjects = parser.getObjects();
-					const final =
-						responseSchema instanceof z.ZodObject
-							? responseSchema.parse(finalObjects)
-							: finalObjects;
-					handlers.onComplete?.(final);
+				.on("response.output_text.done", (event) => {
+					if (responseSchema instanceof z.ZodString) {
+						return handlers.onComplete?.(
+							event.text as z.infer<typeof responseSchema>,
+						);
+					}
+					handlers.onComplete?.(parser.getObjects());
 				})
 				.on("response.refusal.done", (event) => {
 					handlers.onError?.(new Error(`Refusal: ${event.refusal}`));
