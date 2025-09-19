@@ -101,13 +101,13 @@ export default async function createChapterAssessment(
 								...lo,
 								loId: learningObjectives.find((l) => l.name === lo.name)?.id,
 							}))
-							// TODO: Handle the unlikely case where the lo is not found
-							.filter((lo) => !!lo.loId)
 							.map(async (lo) => {
+								// TODO: Handle the unlikely case where the lo is not found
+								if (!lo.loId) return;
 								await trx
 									.insertInto("evaluations")
 									.values({
-										loId: lo.loId ?? 0,
+										loId: lo.loId,
 										userId: session.userId,
 										// make sure assessment is more recent activity
 										gradedAt: lo.shouldNotStudy
@@ -120,7 +120,7 @@ export default async function createChapterAssessment(
 								// create lesson and questions in background for each learning objective
 								// that the LLM says the user should study
 								if (!lo.shouldNotStudy)
-									queueLessonsJob(lo.loId ?? 0, session.userId);
+									queueLessonsJob(lo.loId, session.userId);
 							}),
 					);
 				});
