@@ -118,17 +118,29 @@ export async function createTestLearningObjective(
 		num: number;
 		deleted: boolean;
 		initialLesson: string;
+		defaultLesson: string;
 	}> = {},
 ) {
 	const uniqueId = getUniqueId();
+	
+	// Get the next available num for this chapter to avoid conflicts
+	const existingCount = await testDb
+		.selectFrom("learningObjectives")
+		.select(testDb.fn.count<number>("id").as("count"))
+		.where("chapterId", "=", chapterId)
+		.executeTakeFirst();
+	
+	const nextNum = (existingCount?.count || 0) + 1;
+	
 	const defaultLO = {
 		chapterId,
 		name: `Test LO ${uniqueId}`,
 		slug: `test-lo-${uniqueId}`,
 		description: "Test learning objective description",
-		num: 1,
+		num: nextNum,
 		deleted: false,
-		defaultLesson: "Test initial lesson content",
+		initialLesson: "Test initial lesson content",
+		defaultLesson: "Test default lesson content",
 		...overrides,
 	};
 
