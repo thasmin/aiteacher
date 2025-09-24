@@ -17,6 +17,7 @@ import { Route as ThankYouRouteImport } from './routes/thank-you'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as LogoutRouteImport } from './routes/logout'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as Launch2RouteImport } from './routes/launch2'
 import { Route as LaunchRouteImport } from './routes/launch'
 import { Route as IntroRouteImport } from './routes/intro'
 import { Route as GuideRouteImport } from './routes/guide'
@@ -72,6 +73,11 @@ const LogoutRoute = LogoutRouteImport.update({
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const Launch2Route = Launch2RouteImport.update({
+  id: '/launch2',
+  path: '/launch2',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LaunchRoute = LaunchRouteImport.update({
@@ -210,6 +216,7 @@ export interface FileRoutesByFullPath {
   '/guide': typeof GuideRoute
   '/intro': typeof IntroRoute
   '/launch': typeof LaunchRoute
+  '/launch2': typeof Launch2Route
   '/login': typeof LoginRoute
   '/logout': typeof LogoutRoute
   '/privacy': typeof PrivacyRoute
@@ -239,6 +246,7 @@ export interface FileRoutesByTo {
   '/guide': typeof GuideRoute
   '/intro': typeof IntroRoute
   '/launch': typeof LaunchRoute
+  '/launch2': typeof Launch2Route
   '/login': typeof LoginRoute
   '/logout': typeof LogoutRoute
   '/privacy': typeof PrivacyRoute
@@ -269,6 +277,7 @@ export interface FileRoutesById {
   '/guide': typeof GuideRoute
   '/intro': typeof IntroRoute
   '/launch': typeof LaunchRoute
+  '/launch2': typeof Launch2Route
   '/login': typeof LoginRoute
   '/logout': typeof LogoutRoute
   '/privacy': typeof PrivacyRoute
@@ -300,6 +309,7 @@ export interface FileRouteTypes {
     | '/guide'
     | '/intro'
     | '/launch'
+    | '/launch2'
     | '/login'
     | '/logout'
     | '/privacy'
@@ -329,6 +339,7 @@ export interface FileRouteTypes {
     | '/guide'
     | '/intro'
     | '/launch'
+    | '/launch2'
     | '/login'
     | '/logout'
     | '/privacy'
@@ -358,6 +369,7 @@ export interface FileRouteTypes {
     | '/guide'
     | '/intro'
     | '/launch'
+    | '/launch2'
     | '/login'
     | '/logout'
     | '/privacy'
@@ -388,6 +400,7 @@ export interface RootRouteChildren {
   GuideRoute: typeof GuideRoute
   IntroRoute: typeof IntroRoute
   LaunchRoute: typeof LaunchRoute
+  Launch2Route: typeof Launch2Route
   LoginRoute: typeof LoginRoute
   LogoutRoute: typeof LogoutRoute
   PrivacyRoute: typeof PrivacyRoute
@@ -481,6 +494,13 @@ declare module '@tanstack/react-router' {
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/launch2': {
+      id: '/launch2'
+      path: '/launch2'
+      fullPath: '/launch2'
+      preLoaderRoute: typeof Launch2RouteImport
       parentRoute: typeof rootRouteImport
     }
     '/launch': {
@@ -666,6 +686,7 @@ const rootRouteChildren: RootRouteChildren = {
   GuideRoute: GuideRoute,
   IntroRoute: IntroRoute,
   LaunchRoute: LaunchRoute,
+  Launch2Route: Launch2Route,
   LoginRoute: LoginRoute,
   LogoutRoute: LogoutRoute,
   PrivacyRoute: PrivacyRoute,
