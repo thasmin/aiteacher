@@ -204,24 +204,30 @@ function HomeAlt() {
 				background: "url('/launch/bg.svg') no-repeat top / contain",
 			}}
 		>
-			<header className="flex flex-col sm:flex-row gap-2 justify-between items-center p-4 md:p-8">
-				<div>
-					<img src="/launch/sitename.svg" alt="Knowledge Gap Guide" />
+			<header className="max-w-6xl mx-auto flex flex-col sm:flex-row gap-2 justify-between items-center p-4 md:p-8">
+				<div className="font-geist text-2xl tracking-tight">
+					<b>Knowledge Gap</b> Guide
 				</div>
 				<div className="flex gap-5 sm:gap-10 items-center">
-					{session.data ? (
-						<Link
-							to="/todo"
-							viewTransition
-							className="rounded-3xl bg-[#222222] text-white px-4 py-2"
-						>
-							Continue Learning
-						</Link>
-					) : (
-						<Link to="/login" viewTransition className="text-sm sm:text-base">
-							Login
-						</Link>
-					)}
+					{session.isLoading && <div className="py-2">&nbsp;</div>}
+					{!session.isLoading &&
+						(session.data ? (
+							<Link
+								to="/todo"
+								viewTransition
+								className="rounded-3xl bg-[#222222] text-white px-4 py-2"
+							>
+								Continue Learning
+							</Link>
+						) : (
+							<Link
+								to="/login"
+								viewTransition
+								className="text-sm sm:text-base py-2"
+							>
+								Login
+							</Link>
+						))}
 				</div>
 			</header>
 
@@ -239,12 +245,14 @@ function HomeAlt() {
 							Loading...
 						</div>
 					)}
-					{session.data?.user ? JSON.stringify(session.data) : ""}
 					{!session.isLoading && session.data?.user && (
-						<div className="text-sm sm:text-base px-3 sm:px-6 py-2 sm:py-4 w-[200px] sm:w-[330px] rounded-l-full">
-							{session.data.user.email ||
-								(session.data.user.isAnonymous ? "Anonymous User" : "User")}
-						</div>
+						<Link
+							to="/todo"
+							viewTransition
+							className="rounded-3xl bg-[#222222] text-white px-8 py-4 w-[200px] sm:w-[330px] text-center"
+						>
+							Continue Learning
+						</Link>
 					)}
 					{!session.isLoading && !session.data && (
 						<>
@@ -343,26 +351,43 @@ function HomeAlt() {
 						with the AWS Certified Cloud Practitioner certification.
 					</div>
 					<div className="my-6 rounded-full bg-white flex w-fit">
-						<input
-							className="text-sm sm:text-base px-3 sm:px-6 py-2 sm:py-4 w-[200px] sm:w-[330px] focus:outline-none focus-visible:outline-[#009AFF]"
-							placeholder="Email address"
-							type="email"
-							value={email}
-							onChange={(e) => setEmail(e.target.value)}
-							onKeyDown={(e) => {
-								if (e.key === "Enter" && email.trim()) {
-									handleStartLearning();
-								}
-							}}
-						/>
-						<button
-							type="button"
-							onClick={handleStartLearning}
-							disabled={isStarting || !email.trim()}
-							className="text-sm sm:text-base rounded-full bg-[#009AFF] border-[008DE9] text-white px-4 sm:px-8 py-2 sm:py-4 disabled:opacity-50 disabled:cursor-not-allowed"
-						>
-							Start your CCP certification
-						</button>
+						{session.isLoading && (
+							<div className="text-sm sm:text-base px-3 sm:px-6 py-2 sm:py-4 w-[200px] sm:w-[330px] rounded-l-full">
+								Loading...
+							</div>
+						)}
+						{!session.isLoading && session.data?.user && (
+							<Link
+								to="/todo"
+								viewTransition
+								className="rounded-3xl bg-[#222222] text-white px-8 py-4 w-[200px] sm:w-[330px] text-center"
+							>
+								Continue Learning
+							</Link>
+						)}
+						{!session.isLoading && !session.data && (
+							<>
+								<input
+									className="text-sm sm:text-base px-3 sm:px-6 py-2 sm:py-4 w-[200px] sm:w-[330px] focus:outline-none focus-visible:outline-[#009AFF]"
+									placeholder="Email address"
+									type="email"
+									value={email}
+									onChange={(e) => setEmail(e.target.value)}
+									onKeyDown={(e) => {
+										if (e.key === "Enter" && email.trim())
+											handleStartLearning();
+									}}
+								/>
+								<button
+									type="button"
+									onClick={handleStartLearning}
+									disabled={isStarting || !email.trim()}
+									className="text-sm sm:text-base rounded-full bg-[#009AFF] border-[008DE9] text-white px-4 sm:px-8 py-2 sm:py-4 disabled:opacity-50 disabled:cursor-not-allowed"
+								>
+									Start your CCP certification
+								</button>
+							</>
+						)}
 					</div>
 					<ul className="flex flex-col sm:flex-row justify-between text-sm items-center gap-2 sm:gap-0">
 						<li>
@@ -394,13 +419,11 @@ function HomeAlt() {
 			</section>
 
 			<footer className="py-8 text-sm text-center text-[#6E7376] flex flex-col sm:flex-row justify-between items-center gap-4 sm:gap-0 max-w-6xl mx-auto px-2">
-				<div className="flex items-center">
-					© 2025{" "}
-					<img
-						src="/launch/sitename.svg"
-						alt="knowledge gap guide"
-						className="h-4 ml-1"
-					/>
+				<div className="flex items-center gap-1">
+					© 2025
+					<div className="font-geist text-xl tracking-tight">
+						<b>Knowledge Gap</b> Guide
+					</div>
 				</div>
 				<div className="flex flex-col items-center sm:items-end gap-3">
 					<div className="flex gap-10 mb-2 font-semibold">
@@ -413,7 +436,11 @@ function HomeAlt() {
 								Continue Learning
 							</Link>
 						) : (
-							<Link to="/login" viewTransition>
+							<Link
+								to="/login"
+								viewTransition
+								className="rounded-3xl bg-[#222222] text-white px-4 py-2"
+							>
 								Login
 							</Link>
 						)}
