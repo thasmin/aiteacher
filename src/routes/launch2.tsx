@@ -201,10 +201,10 @@ function HomeAlt() {
 		<div
 			className="relative font-inter"
 			style={{
-				background: "url('/launch/bg.svg') no-repeat top / contain",
+				background: "url('/launch/bg.svg') no-repeat top / auto 800px",
 			}}
 		>
-			<header className="max-w-6xl mx-auto flex flex-col sm:flex-row gap-2 justify-between items-center p-4 md:p-8">
+			<header className="max-w-6xl mx-auto flex flex-col sm:flex-row gap-2 justify-between items-center py-4 md:py-8">
 				<div className="font-geist text-2xl tracking-tight">
 					<b>Knowledge Gap</b> Guide
 				</div>
@@ -231,57 +231,59 @@ function HomeAlt() {
 				</div>
 			</header>
 
-			<section className="mt-12 sm:mt-24 max-w-[900px] mx-auto px-2">
-				<h1 className="text-3xl sm:text-7xl">
-					Become AWS Cloud Certified the Smart Way
-				</h1>
-				<div className="mt-6 sm:text-xl">
-					Let AI pinpoint exactly what you need to know. Start for free, no
-					credit card required.
-				</div>
-				<div className="mt-12 rounded-full bg-white flex w-fit border border-[#EAEAEA]">
-					{session.isLoading && (
-						<div className="text-sm sm:text-base px-3 sm:px-6 py-2 sm:py-4 w-[200px] sm:w-[330px] rounded-l-full">
-							Loading...
-						</div>
-					)}
-					{!session.isLoading && session.data?.user && (
-						<Link
-							to="/todo"
-							viewTransition
-							className="rounded-3xl bg-[#222222] text-white px-8 py-4 w-[200px] sm:w-[330px] text-center"
-						>
-							Continue Learning
-						</Link>
-					)}
-					{!session.isLoading && !session.data && (
-						<>
-							<input
-								className="text-sm sm:text-base px-3 sm:px-6 py-2 sm:py-4 w-[200px] sm:w-[330px] rounded-l-full focus:outline-none focus-visible:outline-[#009AFF]"
-								placeholder="Email address"
-								type="email"
-								value={email}
-								onChange={(e) => setEmail(e.target.value)}
-								onKeyDown={(e) => {
-									if (e.key === "Enter" && !isStarting && email.trim()) {
-										handleStartLearning();
-									}
-								}}
-							/>
-							<button
-								type="button"
-								onClick={handleStartLearning}
-								disabled={isStarting || !email.trim()}
-								className="text-sm sm:text-base rounded-full bg-[#009AFF] border-[#008DE9] text-white px-4 sm:px-8 py-2 sm:py-4 disabled:opacity-50 disabled:cursor-not-allowed"
+			<section className="mt-12 sm:mt-24 max-w-6xl mx-auto px-2">
+				<div className="max-w-[1000px]">
+					<h1 className="text-3xl sm:text-[5rem] font-semibold tracking-wide">
+						Become AWS Cloud Certified the Smart Way
+					</h1>
+					<div className="mt-6 sm:text-xl">
+						Let AI pinpoint exactly what you need to know. Start for free, no
+						credit card required.
+					</div>
+					<div className="mt-12 rounded-full bg-white flex w-fit border border-[#EAEAEA]">
+						{session.isLoading && (
+							<div className="text-sm sm:text-base px-3 sm:px-6 py-2 sm:py-4 w-[200px] sm:w-[330px] rounded-l-full">
+								Loading...
+							</div>
+						)}
+						{!session.isLoading && session.data?.user && (
+							<Link
+								to="/todo"
+								viewTransition
+								className="rounded-3xl bg-[#222222] text-white px-8 py-4 w-[200px] sm:w-[330px] text-center"
 							>
-								Start chapter 1
-							</button>
-						</>
-					)}
+								Continue Learning
+							</Link>
+						)}
+						{!session.isLoading && !session.data && (
+							<>
+								<input
+									className="text-sm sm:text-base px-3 sm:px-6 py-2 sm:py-4 w-[200px] sm:w-[330px] rounded-l-full focus:outline-none focus-visible:outline-[#009AFF]"
+									placeholder="Email address"
+									type="email"
+									value={email}
+									onChange={(e) => setEmail(e.target.value)}
+									onKeyDown={(e) => {
+										if (e.key === "Enter" && !isStarting && email.trim()) {
+											handleStartLearning();
+										}
+									}}
+								/>
+								<button
+									type="button"
+									onClick={handleStartLearning}
+									disabled={isStarting || email.trim().length === 0}
+									className="text-sm sm:text-base rounded-full bg-[#009AFF] border-[#008DE9] text-white px-4 sm:px-8 py-2 sm:py-4"
+								>
+									Start chapter 1
+								</button>
+							</>
+						)}
+					</div>
 				</div>
 			</section>
 
-			<section className="my-12 sm:my-24 max-w-6xl mx-2 sm:mx-auto bg-white rounded-2xl px-7 sm:px-14 py-3 sm:py-6 flex flex-col sm:flex-row gap-10 items-center border border-[#EAEAEA]">
+			<section className="my-12 sm:my-24 max-w-6xl mx-2 sm:mx-auto flex flex-col sm:flex-row gap-10 items-center">
 				<div>
 					<h2 className="text-4xl">
 						Welcome to the future of AWS certification prep.
@@ -344,8 +346,8 @@ function HomeAlt() {
 			</section>
 
 			<section className="bg-[url('/launch/cta-bg.svg')] bg-cover bg-center py-12 md:py-32">
-				<div className="max-w-2xl mx-auto px-2">
-					<h2 className="text-4xl font-semibold">Ready to Earn Your CCP?</h2>
+				<div className="max-w-2xl mx-auto px-2 text-center">
+					<h2 className="text-5xl font-semibold">Ready to Earn Your CCP?</h2>
 					<div className="mt-4 text-lg">
 						Join thousands who have successfully transitioned to cloud careers
 						with the AWS Certified Cloud Practitioner certification.
@@ -382,7 +384,7 @@ function HomeAlt() {
 									type="button"
 									onClick={handleStartLearning}
 									disabled={isStarting || !email.trim()}
-									className="text-sm sm:text-base rounded-full bg-[#009AFF] border-[#008DE9] text-white px-4 sm:px-8 py-2 sm:py-4 disabled:opacity-50 disabled:cursor-not-allowed"
+									className="text-sm sm:text-base rounded-full bg-[#009AFF] border-[#008DE9] text-white px-4 sm:px-8 py-2 sm:py-4"
 								>
 									Start your CCP certification
 								</button>
