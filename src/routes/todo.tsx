@@ -173,7 +173,7 @@ const TodoChapter: React.FC<TodoChapterProps> = ({
 						Review
 					</Link>
 				)}
-				{status === "next-up" && chapter.hasAssessment && (
+				{status === "next-up" && (
 					<Link
 						className="mx-3 bg-sky-dark text-white rounded-3xl font-bold p-2.5"
 						to="/certification/$titleSlug/chapter/$chapterSlug/lesson/$loSlug"
@@ -183,18 +183,6 @@ const TodoChapter: React.FC<TodoChapterProps> = ({
 							loSlug:
 								chapter.los.find((lo) => lo.id === nextLoId)?.slug ??
 								chapter.los[0].slug,
-						}}
-					>
-						Study
-					</Link>
-				)}
-				{status === "next-up" && !chapter.hasAssessment && (
-					<Link
-						className="mx-3 bg-sky-dark text-white rounded-3xl font-bold p-2.5"
-						to="/certification/$titleSlug/chapter/$chapterSlug"
-						params={{
-							titleSlug,
-							chapterSlug: chapter.slug,
 						}}
 					>
 						Study
@@ -229,52 +217,51 @@ const TodoChapter: React.FC<TodoChapterProps> = ({
 				)}
 			</div>
 
-			{(status === "next-up" || status === "in-progress") &&
-				chapter.hasAssessment && (
-					<div className="mt-2 mx-3 flex flex-col gap-2">
-						<div className="text-black text-center">Learning Objectives</div>
-						<ol className="flex flex-col gap-2">
-							{chapter.los.map((lo) => (
-								<li
-									key={lo.id}
-									className={clsx(
-										"flex flex-col gap-1 pl-2 justify-between font-light",
-										lo.id === nextLoId
-											? "bg-sky-dark/15 rounded-3xl shadow-inner px-1 py-2"
-											: "text-sky-dark px-1",
-									)}
-								>
-									<div className="flex items-center justify-between">
-										{lo.name}
-										<Link
-											className={clsx(
-												"text-xs p-2 rounded-full text-sky-dark bg-white border-sky-dark border-2 font-semibold",
-											)}
-											to="/certification/$titleSlug/chapter/$chapterSlug/lesson/$loSlug"
-											params={{
-												titleSlug,
-												chapterSlug: chapter.slug,
-												loSlug: lo.slug,
-											}}
-										>
-											{lo.score >= 90 ? "Review" : "Study"}
-										</Link>
-									</div>
-									{lo.knowledgeGap && lo.score < 90 && (
-										<div className="mt-1 ml-2">
-											<div className="font-medium text-yellow-800 text-xs mb-1">
-												Knowledge Gap:
-											</div>
-											<div className="prose-xs text-gray-600">
-												{lo.knowledgeGap}
-											</div>
+			{(status === "next-up" || status === "in-progress") && (
+				<div className="mt-2 mx-3 flex flex-col gap-2">
+					<div className="text-black text-center">Learning Objectives</div>
+					<ol className="flex flex-col gap-2">
+						{chapter.los.map((lo) => (
+							<li
+								key={lo.id}
+								className={clsx(
+									"flex flex-col gap-1 pl-2 justify-between font-light",
+									lo.id === nextLoId
+										? "bg-sky-dark/15 rounded-3xl shadow-inner px-1 py-2"
+										: "text-sky-dark px-1",
+								)}
+							>
+								<div className="flex items-center justify-between">
+									{lo.name}
+									<Link
+										className={clsx(
+											"text-xs p-2 rounded-full text-sky-dark bg-white border-sky-dark border-2 font-semibold",
+										)}
+										to="/certification/$titleSlug/chapter/$chapterSlug/lesson/$loSlug"
+										params={{
+											titleSlug,
+											chapterSlug: chapter.slug,
+											loSlug: lo.slug,
+										}}
+									>
+										{lo.score >= 90 ? "Review" : "Study"}
+									</Link>
+								</div>
+								{lo.knowledgeGap && lo.score < 90 && (
+									<div className="mt-1 ml-2">
+										<div className="font-medium text-yellow-800 text-xs mb-1">
+											Knowledge Gap:
 										</div>
-									)}
-								</li>
-							))}
-						</ol>
-					</div>
-				)}
+										<div className="prose-xs text-gray-600">
+											{lo.knowledgeGap}
+										</div>
+									</div>
+								)}
+							</li>
+						))}
+					</ol>
+				</div>
+			)}
 		</>
 	);
 };
