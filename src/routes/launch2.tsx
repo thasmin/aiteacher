@@ -148,6 +148,65 @@ const ChapterTile: React.FC<ChapterTileProps> = ({
 	);
 };
 
+interface EmailStartFormProps {
+	email: string;
+	setEmail: (email: string) => void;
+	isSessionLoading: boolean;
+	hasSession: boolean;
+	isStarting: boolean;
+	onAction: () => void;
+	buttonText: string;
+}
+
+const EmailStartForm: React.FC<EmailStartFormProps> = ({
+	email,
+	setEmail,
+	isSessionLoading,
+	hasSession,
+	isStarting,
+	onAction,
+	buttonText,
+}) => {
+	if (isSessionLoading)
+		return (
+			<div className="text-sm md:text-base px-3 md:px-6 py-2 md:py-4 w-[200px] md:w-[330px] rounded-l-full">
+				Loading...
+			</div>
+		);
+	if (hasSession)
+		return (
+			<Link
+				to="/todo"
+				viewTransition
+				className="block rounded-3xl bg-[#222222] text-white px-8 py-4 w-[200px] md:w-[330px] text-center"
+			>
+				Continue Learning
+			</Link>
+		);
+	return (
+		<div className="bg-white rounded-full w-fit">
+			<input
+				className="text-sm md:text-base px-3 md:px-6 py-2 md:py-4 w-[200px] md:w-[330px] rounded-l-full focus:outline-none focus-visible:outline-[#009AFF]"
+				placeholder="Email address"
+				type="email"
+				value={email}
+				onChange={(e) => setEmail(e.target.value)}
+				onKeyDown={(e) => {
+					if (e.key === "Enter" && !isStarting && email.trim()) onAction();
+				}}
+			/>
+			<button
+				type="button"
+				onClick={onAction}
+				disabled={isStarting || email.trim().length === 0}
+				className="text-sm md:text-base rounded-full bg-[#009AFF] border-[#008DE9] text-white px-4 md:px-8 py-2 md:py-4"
+			>
+				{buttonText}
+			</button>
+		</div>
+	);
+};
+
 function HomeAlt() {
 	const { chapters } = Route.useLoaderData();
 	const [email, setEmail] = useState("");
@@ -204,11 +263,11 @@ function HomeAlt() {
 				background: "url('/launch/bg.svg') no-repeat top / auto 800px",
 			}}
 		>
-			<header className="max-w-6xl mx-auto flex flex-col sm:flex-row gap-2 justify-between items-center py-4 md:py-8">
+			<header className="max-w-6xl mx-auto flex flex-col md:flex-row gap-2 justify-between items-center py-4 md:py-8">
 				<div className="font-geist text-2xl tracking-tight">
 					<b>Knowledge Gap</b> Guide
 				</div>
-				<div className="flex gap-5 sm:gap-10 items-center">
+				<div className="flex gap-5 md:gap-10 items-center">
 					{session.isLoading && <div className="py-2">&nbsp;</div>}
 					{!session.isLoading &&
 						(session.data ? (
@@ -223,7 +282,7 @@ function HomeAlt() {
 							<Link
 								to="/login"
 								viewTransition
-								className="text-sm sm:text-base py-2"
+								className="text-sm md:text-base py-2"
 							>
 								Login
 							</Link>
@@ -231,59 +290,30 @@ function HomeAlt() {
 				</div>
 			</header>
 
-			<section className="mt-12 sm:mt-24 max-w-6xl mx-auto px-2">
+			<section className="mt-12 md:mt-24 max-w-6xl mx-auto px-2">
 				<div className="max-w-[1000px]">
-					<h1 className="text-3xl sm:text-[5rem] font-semibold tracking-wide">
+					<h1 className="text-3xl md:text-[5rem] font-semibold tracking-wide">
 						Become AWS Cloud Certified the Smart Way
 					</h1>
-					<div className="mt-6 sm:text-xl">
+					<div className="mt-6 md:text-xl">
 						Let AI pinpoint exactly what you need to know. Start for free, no
 						credit card required.
 					</div>
 					<div className="mt-12 rounded-full bg-white flex w-fit border border-[#EAEAEA]">
-						{session.isLoading && (
-							<div className="text-sm sm:text-base px-3 sm:px-6 py-2 sm:py-4 w-[200px] sm:w-[330px] rounded-l-full">
-								Loading...
-							</div>
-						)}
-						{!session.isLoading && session.data?.user && (
-							<Link
-								to="/todo"
-								viewTransition
-								className="rounded-3xl bg-[#222222] text-white px-8 py-4 w-[200px] sm:w-[330px] text-center"
-							>
-								Continue Learning
-							</Link>
-						)}
-						{!session.isLoading && !session.data && (
-							<>
-								<input
-									className="text-sm sm:text-base px-3 sm:px-6 py-2 sm:py-4 w-[200px] sm:w-[330px] rounded-l-full focus:outline-none focus-visible:outline-[#009AFF]"
-									placeholder="Email address"
-									type="email"
-									value={email}
-									onChange={(e) => setEmail(e.target.value)}
-									onKeyDown={(e) => {
-										if (e.key === "Enter" && !isStarting && email.trim()) {
-											handleStartLearning();
-										}
-									}}
-								/>
-								<button
-									type="button"
-									onClick={handleStartLearning}
-									disabled={isStarting || email.trim().length === 0}
-									className="text-sm sm:text-base rounded-full bg-[#009AFF] border-[#008DE9] text-white px-4 sm:px-8 py-2 sm:py-4"
-								>
-									Start chapter 1
-								</button>
-							</>
-						)}
+						<EmailStartForm
+							email={email}
+							setEmail={setEmail}
+							isSessionLoading={session.isLoading}
+							hasSession={!!session.data?.user}
+							isStarting={isStarting}
+							onAction={handleStartLearning}
+							buttonText="Start chapter 1"
+						/>
 					</div>
 				</div>
 			</section>
 
-			<section className="my-12 sm:my-24 max-w-6xl mx-2 sm:mx-auto flex flex-col sm:flex-row gap-10 items-center">
+			<section className="my-24 max-w-6xl mx-2 md:mx-auto flex flex-col md:flex-row gap-10 items-center">
 				<div>
 					<h2 className="text-4xl">
 						Welcome to the future of AWS certification prep.
@@ -310,7 +340,7 @@ function HomeAlt() {
 						</div>
 					</div>
 				</div>
-				<div className="max-w-full md:max-w-1/2 w-[450px] sm:h-[450px] p-4 sm:p-0 rounded-2xl bg-[url('/launch/screenshot-bg.svg')] shrink-0 flex items-center justify-center">
+				<div className="max-w-full md:max-w-1/2 w-[450px] md:h-[450px] p-4 md:p-0 rounded-2xl bg-[url('/launch/screenshot-bg.svg')] shrink-0 flex items-center justify-center">
 					<img
 						src="/launch/screenshot.svg"
 						alt="knowledge gap guide screenshot"
@@ -331,7 +361,7 @@ function HomeAlt() {
 						Your AWS Cloud Practitioner path is broken into focused chapters so
 						you can learn step by step, without getting overwhelmed:
 					</div>
-					<div className="grid sm:grid-cols-3 gap-7 mt-12">
+					<div className="grid md:grid-cols-3 gap-7 mt-12">
 						{chapters.map((chapter, index) => (
 							<ChapterTile
 								key={chapter.id}
@@ -345,6 +375,286 @@ function HomeAlt() {
 				</div>
 			</section>
 
+			<section
+				className="my-24 max-w-6xl mx-2 md:mx-auto px-2 md:p-24 rounded-3xl relative"
+				style={{
+					background: "url(/launch/diploma-bg.svg) no-repeat center / cover",
+				}}
+			>
+				<img
+					src="/launch/diploma.png"
+					alt="diploma"
+					className="absolute right-0 top-1/2 -translate-y-1/2 max-h-3/5 max-w-1/4"
+				/>
+				<div className="max-w-2xl p-12 md:p-0">
+					<div className="text-4xl">Ready to Get Started?</div>
+					<div className="mt-4 mb-8">
+						Take the first step toward your AWS certification. Enter your email
+						below and we’ll send you everything you need to begin — free, no
+						credit card required.
+					</div>
+					<EmailStartForm
+						email={email}
+						setEmail={setEmail}
+						isSessionLoading={session.isLoading}
+						hasSession={!!session.data?.user}
+						isStarting={isStarting}
+						onAction={handleStartLearning}
+						buttonText="Start chapter 1"
+					/>
+					<div className="mt-3 text-xs">
+						Take the first step toward your AWS certification.
+						<br />
+						Enter your email below and we’ll send you everything you need to
+						begin — free, no credit card required.
+					</div>
+				</div>
+			</section>
+
+			<section className="my-24 max-w-6xl mx-auto">
+				<div className="text-center text-4xl font-semibold">
+					See your journey, step by step:
+				</div>
+				<div className="grid grid-cols-1 md:grid-cols-[repeat(2,_440px)] gap-2 md:gap-8 mt-12 mx-2 md:mx-auto w-fit">
+					<div
+						className="p-8 rounded-3xl border border-[#EAEAEA] bg-white flex flex-col items-start h-[400px]"
+						style={{
+							background:
+								"url(/launch/job1.png) no-repeat bottom right / cover",
+						}}
+					>
+						<div className="rounded-lg bg-[#009AFF] px-2.5 py-1.5 text-white font-semibold">
+							1
+						</div>
+						<div className="text-2xl font-semibold my-2">
+							Earn Your Cloud Practitioner
+						</div>
+						<div className="text-sm">
+							Master the fundamentals of AWS Cloud concepts, services, and best
+							practices. Perfect for building your cloud foundation.
+						</div>
+						<div className="grow" />
+						<div className="rounded-3xl bg-white flex flex-col gap-1 p-4">
+							<div className="flex gap-2 items-center">
+								<div className="text-sm font-semibold">Entry Roles:</div>
+								<div className="rounded-lg bg-[#EFEFEF] px-2.5 py-1 text-xs">
+									$70k - $90k
+								</div>
+							</div>
+							<div className="text-xs">
+								Cloud Support Associate, Junior Cloud Engineer, AWS Sales
+								Specialist
+							</div>
+						</div>
+					</div>
+
+					<div
+						className="p-8 rounded-3xl border border-[#EAEAEA] bg-white flex flex-col items-start h-[400px]"
+						style={{
+							background:
+								"url(/launch/job2.png) no-repeat bottom right / cover",
+						}}
+					>
+						<div className="rounded-lg bg-[#737EFE] px-2.5 py-1.5 text-white font-semibold">
+							2
+						</div>
+						<div className="text-2xl font-semibold my-2">
+							Advance to Associate Level
+						</div>
+						<div className="text-sm">
+							Build on your foundation with Solutions Architect or Developer
+							Associate certifications for hands-on technical roles.
+						</div>
+						<div className="grow" />
+						<div className="rounded-3xl bg-white flex flex-col gap-1 p-4">
+							<div className="flex gap-2 items-center">
+								<div className="text-sm font-semibold">Mid-Level Roles:</div>
+								<div className="rounded-lg bg-[#EFEFEF] px-2.5 py-1 text-xs">
+									$90k - $130k
+								</div>
+							</div>
+							<div className="text-xs">
+								Cloud Engineer, Solutions Architect, DevOps Engineer
+							</div>
+						</div>
+					</div>
+
+					<div
+						className="p-8 rounded-3xl border border-[#EAEAEA] bg-white flex flex-col items-start h-[400px]"
+						style={{
+							background:
+								"url(/launch/job3.png) no-repeat bottom right / cover",
+						}}
+					>
+						<div className="rounded-lg bg-[#FD720C] px-2.5 py-1.5 text-white font-semibold">
+							3
+						</div>
+						<div className="text-2xl font-semibold my-2">
+							Reach Professional Level
+						</div>
+						<div className="text-sm">
+							Professional certifications position you for senior leadership and
+							specialized roles in cloud architecture.
+						</div>
+						<div className="grow" />
+						<div className="rounded-3xl bg-white flex flex-col gap-1 p-4">
+							<div className="flex gap-2 items-center">
+								<div className="text-sm font-semibold">Senior Roles:</div>
+								<div className="rounded-lg bg-[#EFEFEF] px-2.5 py-1 text-xs">
+									$130k - $200k
+								</div>
+							</div>
+							<div className="text-xs">
+								Principal Architect, Cloud Consultant, Technical Director
+							</div>
+						</div>
+					</div>
+
+					<div
+						className="p-8 rounded-3xl border border-[#EAEAEA] bg-white flex flex-col items-start h-[400px]"
+						style={{
+							background:
+								"url(/launch/job4.png) no-repeat bottom right / cover",
+						}}
+					>
+						<div className="rounded-lg bg-[#FF8F3A] px-2.5 py-1.5 text-white font-semibold">
+							4
+						</div>
+						<div className="text-2xl font-semibold my-2">
+							Become an AWS Expert
+						</div>
+						<div className="text-sm">
+							Specialty certifications in Security, Machine Learning, or
+							Networking make you an indispensable AWS expert.
+						</div>
+						<div className="grow" />
+						<div className="rounded-3xl bg-white flex flex-col gap-1 p-4">
+							<div className="flex gap-2 items-center">
+								<div className="text-sm font-semibold">Expert Roles:</div>
+								<div className="rounded-lg bg-[#EFEFEF] px-2.5 py-1 text-xs">
+									$200k+
+								</div>
+							</div>
+							<div className="text-xs">
+								Chief Cloud Officer, Independent Consultant, Startup cTO
+							</div>
+						</div>
+					</div>
+				</div>
+			</section>
+
+			<section className="my-24 max-w-6xl mx-auto">
+				<div className="text-center text-4xl font-semibold">
+					Accelerate your CCP Success
+				</div>
+				<div className="text-center max-w-2xl mx-auto mt-6">
+					Traditional study methods waste your time. We leverage AI to create
+					personalized learning paths specifically for the Cloud Practitioner
+					exam.
+				</div>
+				<div className="grid grid-cols-1 md:grid-cols-[repeat(2,_440px)] gap-2 md:gap-8 mt-12 mx-2 md:mx-auto md:w-fit">
+					<div className="p-6 rounded-3xl border border-[#EAEAEA] bg-white flex flex-col gap-8 items-start">
+						<div
+							className="rounded-3xl p-6 flex items-end"
+							style={{
+								background:
+									"url(/launch/accelerate-1.png) no-repeat center / cover, #EFEFEF",
+								width: "100%",
+								height: "200px",
+							}}
+						>
+							<div className="font-semibold text-2xl max-w-1/2">
+								Traditional Learning
+							</div>
+						</div>
+						<ul className="flex flex-col gap-2">
+							<li className="flex gap-2 items-center">
+								<img src="/launch/grayx.svg" alt="Gray X" className="w-6 h-6" />
+								<div className="text-xs text-[#373E43]">
+									Generic study guides that don't fit your background
+								</div>
+							</li>
+							<li className="flex gap-2 items-center">
+								<img src="/launch/grayx.svg" alt="Gray X" className="w-6 h-6" />
+								<div className="text-xs text-[#373E43]">
+									Study 200+ pages of AWS documentation
+								</div>
+							</li>
+							<li className="flex gap-2 items-center">
+								<img src="/launch/grayx.svg" alt="Gray X" className="w-6 h-6" />
+								<div className="text-xs text-[#373E43]">
+									Practice tests that don't explain why answers are wrong
+								</div>
+							</li>
+							<li className="flex gap-2 items-center">
+								<img src="/launch/grayx.svg" alt="Gray X" className="w-6 h-6" />
+								<div className="text-xs text-[#373E43]">
+									High failure rates on first attempt
+								</div>
+							</li>
+						</ul>
+					</div>
+
+					<div className="p-6 rounded-3xl border border-[#EAEAEA] bg-white flex flex-col gap-8 items-start">
+						<div
+							className="rounded-3xl p-6 flex items-end"
+							style={{
+								background:
+									"url(/launch/accelerate-2.png) no-repeat center / cover, #EFEFEF",
+								width: "100%",
+								height: "200px",
+							}}
+						>
+							<div className="font-semibold text-2xl max-w-1/2">
+								Our Smart Approach Learning
+							</div>
+						</div>
+						<ul className="flex flex-col gap-2">
+							<li className="flex gap-2 items-center">
+								<img
+									src="/launch/orangecheck.svg"
+									alt="Gray X"
+									className="w-6 h-6"
+								/>
+								<div className="text-xs text-[#373E43]">
+									Al-generated content tailored to your knowledge level
+								</div>
+							</li>
+							<li className="flex gap-2 items-center">
+								<img
+									src="/launch/orangecheck.svg"
+									alt="Gray X"
+									className="w-6 h-6"
+								/>
+								<div className="text-xs text-[#373E43]">
+									Focus only on CCP exam topics you need to learn
+								</div>
+							</li>
+							<li className="flex gap-2 items-center">
+								<img
+									src="/launch/orangecheck.svg"
+									alt="Gray X"
+									className="w-6 h-6"
+								/>
+								<div className="text-xs text-[#373E43]">
+									Real-time feedback explaining correct and incorrect answers
+								</div>
+							</li>
+							<li className="flex gap-2 items-center">
+								<img
+									src="/launch/orangecheck.svg"
+									alt="Gray X"
+									className="w-6 h-6"
+								/>
+								<div className="text-xs text-[#373E43]">
+									Proven success stories with first-attempt passes
+								</div>
+							</li>
+						</ul>
+					</div>
+				</div>
+			</section>
+
 			<section className="bg-[url('/launch/cta-bg.svg')] bg-cover bg-center py-12 md:py-32">
 				<div className="max-w-2xl mx-auto px-2 text-center">
 					<h2 className="text-5xl font-semibold">Ready to Earn Your CCP?</h2>
@@ -353,45 +663,17 @@ function HomeAlt() {
 						with the AWS Certified Cloud Practitioner certification.
 					</div>
 					<div className="my-6 rounded-full bg-white flex w-fit">
-						{session.isLoading && (
-							<div className="text-sm sm:text-base px-3 sm:px-6 py-2 sm:py-4 w-[200px] sm:w-[330px] rounded-l-full">
-								Loading...
-							</div>
-						)}
-						{!session.isLoading && session.data?.user && (
-							<Link
-								to="/todo"
-								viewTransition
-								className="rounded-3xl bg-[#222222] text-white px-8 py-4 w-[200px] sm:w-[330px] text-center"
-							>
-								Continue Learning
-							</Link>
-						)}
-						{!session.isLoading && !session.data && (
-							<>
-								<input
-									className="text-sm sm:text-base px-3 sm:px-6 py-2 sm:py-4 w-[200px] sm:w-[330px] focus:outline-none focus-visible:outline-[#009AFF]"
-									placeholder="Email address"
-									type="email"
-									value={email}
-									onChange={(e) => setEmail(e.target.value)}
-									onKeyDown={(e) => {
-										if (e.key === "Enter" && email.trim())
-											handleStartLearning();
-									}}
-								/>
-								<button
-									type="button"
-									onClick={handleStartLearning}
-									disabled={isStarting || !email.trim()}
-									className="text-sm sm:text-base rounded-full bg-[#009AFF] border-[#008DE9] text-white px-4 sm:px-8 py-2 sm:py-4"
-								>
-									Start your CCP certification
-								</button>
-							</>
-						)}
+						<EmailStartForm
+							email={email}
+							setEmail={setEmail}
+							isSessionLoading={session.isLoading}
+							hasSession={!!session.data?.user}
+							isStarting={isStarting}
+							onAction={handleStartLearning}
+							buttonText="Start chapter 1"
+						/>
 					</div>
-					<ul className="flex flex-col sm:flex-row justify-between text-sm items-center gap-2 sm:gap-0">
+					<ul className="flex flex-col md:flex-row justify-between text-sm items-center gap-2 md:gap-0">
 						<li>
 							<img
 								src="/launch/check.svg"
@@ -420,14 +702,14 @@ function HomeAlt() {
 				</div>
 			</section>
 
-			<footer className="py-8 text-sm text-center text-[#6E7376] flex flex-col sm:flex-row justify-between items-center gap-4 sm:gap-0 max-w-6xl mx-auto px-2">
+			<footer className="py-8 text-sm text-center text-[#6E7376] flex flex-col md:flex-row justify-between items-center gap-4 md:gap-0 max-w-6xl mx-auto px-2">
 				<div className="flex items-center gap-1">
 					© 2025
 					<div className="font-geist text-xl tracking-tight">
 						<b>Knowledge Gap</b> Guide
 					</div>
 				</div>
-				<div className="flex flex-col items-center sm:items-end gap-3">
+				<div className="flex flex-col items-center md:items-end gap-3">
 					<div className="flex gap-10 mb-2 font-semibold">
 						{session.data ? (
 							<Link
