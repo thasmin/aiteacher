@@ -104,7 +104,7 @@ const Layout = ({
 					)}
 				</div>
 			</div>
-			<main className="relative p-2 md:p-4 flex-1 max-w-full md:max-w-4xl mx-auto">
+			<main className="relative p-2 md:p-4 flex-1 max-w-full md:max-w-5xl mx-auto">
 				{children}
 			</main>
 			{!hideFeedback && <FeedbackButton />}

@@ -117,9 +117,9 @@ function AnonymousStartCard({ slug }: AnonymousStartCardProps) {
 	return (
 		<div
 			className="w-full md:w-auto md:flex-1 md:min-w-[300px] md:max-w-[400px] h-[240px] md:h-[300px] grid rounded-4xl p-2.5 shadow-lg isolate order-first md:order-none"
-			style={stripedBorderStyle(titleQuery.data?.color ?? "#fdf6f0")}
+			style={{ background: titleQuery.data?.color ?? "#fdf6f0" }}
 		>
-			<div className="col-start-1 row-start-1 bg-white rounded-2xl w-full h-full border border-gray-200 p-6 z-20 flex flex-col justify-center items-center text-center">
+			<div className="bg-white rounded-3xl p-6 z-20 flex flex-col justify-center items-center text-center">
 				<h3 className="font-semibold mb-2 text-lg">Get started for free!</h3>
 				<p className="text-sm mb-4 text-gray-600">
 					Jump right in, no credit card required.
@@ -138,7 +138,7 @@ function AnonymousStartCard({ slug }: AnonymousStartCardProps) {
 								className="bg-white rounded-3xl shadow-lg border-2 border-sky p-3 mx-4"
 								style={stripedBorderStyle("sky")}
 							>
-								<div className="bg-white rounded-2xl p-4 md:p-6 lg:min-w-sm relative">
+								<div className="bg-white rounded-3xl p-4 md:p-6 lg:min-w-sm relative">
 									<Dialog.Close className="absolute top-3 right-3 text-gray-500 hover:text-gray-700">
 										<svg
 											className="h-6 w-6"
@@ -238,9 +238,9 @@ function NextActionCard({ slug }: NextActionCardProps) {
 	return (
 		<div
 			className="w-full md:w-auto md:flex-1 md:min-w-[300px] md:max-w-[400px] h-[240px] md:h-[300px] grid rounded-4xl p-2.5 shadow-lg isolate order-first md:order-none"
-			style={stripedBorderStyle(titleQuery.data?.color ?? "#fdf6f0")}
+			style={{ background: titleQuery.data?.color ?? "#fdf6f0" }}
 		>
-			<div className="col-start-1 row-start-1 bg-white rounded-2xl w-full h-full border border-gray-200 p-6 z-20">
+			<div className="col-start-1 row-start-1 bg-white rounded-3xl w-full h-full p-6 z-20">
 				<div className="flex items-start gap-3">
 					<div className="flex-1">
 						<h3 className="font-semibold mb-1 text-lg">Next Steps</h3>
@@ -340,15 +340,20 @@ function RouteComponent() {
 				<div
 					className="grid rounded-4xl p-2.5 shadow-lg w-[180px] md:w-[210px] h-[240px] md:h-[300px] isolate"
 					style={{
-						...stripedBorderStyle(titleQuery.data?.color ?? "#fdf6f0"),
+						background: `${titleQuery.data?.color ?? "#fdf6f0"}`,
 						viewTransitionName: `folder-title-${titleQuery.data?.id}`,
 					}}
 				>
-					<div className="col-start-1 row-start-1 bg-white rounded-2xl w-full h-full border border-gray-200 flex flex-col justify-end p-4 gap-2 z-20">
-						<p className="text-xs text-gray-500">
-							{titleQuery.data?.tags.join(", ")}
-						</p>
-						<p className="font-bold">{titleQuery.data?.name}</p>
+					<div className="bg-white rounded-3xl">
+						<div
+							className="h-full flex flex-col justify-end p-4 gap-2 z-20"
+							style={{ background: `${titleQuery.data?.color ?? "#fdf6f0"}20` }}
+						>
+							<p className="text-xs text-gray-500">
+								{titleQuery.data?.tags.join(", ")}
+							</p>
+							<p className="font-bold">{titleQuery.data?.name}</p>
+						</div>
 					</div>
 				</div>
 
@@ -369,72 +374,79 @@ function RouteComponent() {
 							}
 						}}
 					>
-						<Dialog.Trigger asChild>
-							<button
-								type="button"
-								onClick={() => handleSelectChapter(chapter.slug)}
-								id={`chapter-${chapter.slug}`}
-								style={{ viewTransitionName: `chapter-${chapter.id}` }}
-								className={clsx(
-									"w-[160px] md:w-[200px] h-[240px] md:h-[300px]",
-									"px-3 md:px-6 py-5 md:py-10",
-									"text-left bg-white rounded-[2rem] flex flex-col gap-2 relative duration-300",
-									"hover:shadow-lg transition-all duration-500 hover:rotate-2",
-									{ "opacity-0": selectedChapterSlug === chapter.slug },
-								)}
-							>
-								{!chapter.hasAccess && (
-									<div className="absolute top-2 right-2 w-11 h-11 rounded-full text-2xl bg-[#F1F1F1] flex items-center justify-center">
-										<svg className="w-5 h-5 fill-none" viewBox="0 0 20 21">
-											<title>lock icon</title>
-											<path
-												d="M5.5 7.83315V7.07124C5.5 4.53882 7.50714 2.49982 10 2.49982C12.4929 2.49982 14.5 4.53882 14.5 7.07124V7.83315M5.5 7.83315C4.675 7.83315 4 8.51886 4 9.35696V16.976C4 17.8141 4.675 18.4998 5.5 18.4998H14.5C15.325 18.4998 16 17.8141 16 16.976V9.35696C16 8.51886 15.325 7.83315 14.5 7.83315M5.5 7.83315H14.5M10 13.9998V11.9998"
-												stroke="#262626"
-												strokeWidth="1.66667"
-												strokeLinecap="round"
-											/>
-										</svg>
+						<Dialog.Trigger
+							onClick={() => handleSelectChapter(chapter.slug)}
+							id={`chapter-${chapter.slug}`}
+							style={{ background: `${titleQuery.data?.color ?? "#fdf6f0"}` }}
+							className="rounded-4xl p-2.5 shadow-lg w-[180px] md:w-[210px] h-[240px] md:h-[300px] flex"
+						>
+							<div className="bg-white rounded-3xl">
+								<div
+									className={clsx(
+										"p-2.5 pt-10 h-full",
+										"text-left flex flex-col gap-2 relative justify-end",
+										"hover:shadow-lg transition-all duration-500 hover:rotate-2",
+										{ "opacity-0": selectedChapterSlug === chapter.slug },
+									)}
+									style={{
+										background: `${titleQuery.data?.color ?? "#fdf6f0"}20`,
+										viewTransitionName: `chapter-${chapter.id}`,
+									}}
+								>
+									{!chapter.hasAccess && (
+										<div className="absolute top-2 right-2 w-11 h-11 rounded-full text-2xl bg-[#F1F1F1] flex items-center justify-center">
+											<svg className="w-5 h-5 fill-none" viewBox="0 0 20 21">
+												<title>lock icon</title>
+												<path
+													d="M5.5 7.83315V7.07124C5.5 4.53882 7.50714 2.49982 10 2.49982C12.4929 2.49982 14.5 4.53882 14.5 7.07124V7.83315M5.5 7.83315C4.675 7.83315 4 8.51886 4 9.35696V16.976C4 17.8141 4.675 18.4998 5.5 18.4998H14.5C15.325 18.4998 16 17.8141 16 16.976V9.35696C16 8.51886 15.325 7.83315 14.5 7.83315M5.5 7.83315H14.5M10 13.9998V11.9998"
+													stroke="#262626"
+													strokeWidth="1.66667"
+													strokeLinecap="round"
+												/>
+											</svg>
+										</div>
+									)}
+									{chapter.hasAccess &&
+										chapter.los.every((lo) => lo.score && lo.score >= 90) && (
+											<div
+												className={clsx(
+													scoreBG(chapter.score),
+													"absolute top-2 right-2 w-11 h-11 rounded-full text-2xl flex items-center justify-center",
+												)}
+											>
+												<svg className="w-8 h-8 fill-none" viewBox="0 0 24 24">
+													<path
+														d="M6 12.5L10 16.5L18 8.5"
+														stroke="currentColor"
+														strokeWidth="2"
+														strokeLinecap="round"
+														strokeLinejoin="round"
+													/>
+												</svg>
+											</div>
+										)}
+									{chapter.hasAccess &&
+										!chapter.los.every((lo) => lo.score && lo.score >= 90) &&
+										chapter.los.some((lo) => lo.score) && (
+											<div className="absolute top-2 right-2 w-11 h-11 rounded-full text-2xl flex items-center justify-center bg-[#78D8FF]">
+												<svg className="w-8 h-8 fill-none" viewBox="0 0 24 24">
+													<path
+														d="M12 5v10 M8 15l4 4 4-4"
+														stroke="currentColor"
+														strokeWidth="2"
+														strokeLinecap="round"
+													/>
+												</svg>
+											</div>
+										)}
+									<div className="text-xs">Chapter {index + 1}</div>
+									<div className="font-semibold text-sm">{chapter.name}</div>
+									<div className="grow" />
+									<div className="mt-2 text-sm line-clamp-5 lg:line-clamp-7">
+										{chapter.description}
 									</div>
-								)}
-								{chapter.hasAccess &&
-									chapter.los.every((lo) => lo.score && lo.score >= 90) && (
-										<div
-											className={clsx(
-												scoreBG(chapter.score),
-												"absolute top-2 right-2 w-11 h-11 rounded-full text-2xl flex items-center justify-center",
-											)}
-										>
-											<svg className="w-8 h-8 fill-none" viewBox="0 0 24 24">
-												<path
-													d="M6 12.5L10 16.5L18 8.5"
-													stroke="currentColor"
-													strokeWidth="2"
-													strokeLinecap="round"
-													strokeLinejoin="round"
-												/>
-											</svg>
-										</div>
-									)}
-								{chapter.hasAccess &&
-									!chapter.los.every((lo) => lo.score && lo.score >= 90) &&
-									chapter.los.some((lo) => lo.score) && (
-										<div className="absolute top-2 right-2 w-11 h-11 rounded-full text-2xl flex items-center justify-center bg-[#78D8FF]">
-											<svg className="w-8 h-8 fill-none" viewBox="0 0 24 24">
-												<path
-													d="M12 5v10 M8 15l4 4 4-4"
-													stroke="currentColor"
-													strokeWidth="2"
-													strokeLinecap="round"
-												/>
-											</svg>
-										</div>
-									)}
-								<div className="text-xs">Chapter {index + 1}</div>
-								<div className="font-semibold text-sm">{chapter.name}</div>
-								<div className="mt-2 text-sm line-clamp-5 lg:line-clamp-7">
-									{chapter.description}
 								</div>
-							</button>
+							</div>
 						</Dialog.Trigger>
 						<Dialog.Portal>
 							<Dialog.Overlay className="fixed inset-0 bg-black/10 backdrop-blur" />
