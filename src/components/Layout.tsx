@@ -3,6 +3,8 @@ import { Link } from "@tanstack/react-router";
 import clsx from "clsx";
 import { stripedBorderStyle } from "../lib/clientUtils";
 import FeedbackButton from "./FeedbackButton";
+import PageFooter from "./PageFooter";
+import PageHeader from "./PageHeader";
 
 const TodoMenuItem = ({ className }: { className?: string }) => (
 	<div className={clsx("flex gap-2 items-center px-2 py-1", className)}>
@@ -67,16 +69,17 @@ const Layout = ({
 	children,
 }: Props) => {
 	return (
-		<div>
-			<header>
+		<div className="bg-[url(/header-bg.svg)] bg-no-repeat bg-[length:100%_auto]">
+			<PageHeader />
+			<div className="relative max-w-6xl mx-auto min-h-12 flex items-center justify-center text-[#001726]">
 				{typeof title === "string" ? (
-					<div className="p-4 mt-18 md:mt-0 text-2xl font-semibold tracking-tight text-center">
+					<div className="text-2xl font-semibold tracking-tight text-center">
 						{title}
 					</div>
 				) : (
-					<div className="p-4 mt-18 md:mt-0 text-2xl">{title}</div>
+					<div className="text-2xl">{title}</div>
 				)}
-				<div className="fixed top-0 left-0 right-0 flex justify-between p-4">
+				<div className="absolute top-0 left-0">
 					{backTo && (
 						<Link
 							to={backTo as string}
@@ -94,25 +97,25 @@ const Layout = ({
 					)}
 					{!backTo && (
 						<DropdownMenu.Root>
-							<DropdownMenu.Trigger
-								className="gap-2 rounded-xl text-black bg-white p-1"
-								style={stripedBorderStyle("gray-dark")}
-							>
-								<div className="p-1 bg-white flex items-center">
-									{icons === "todo" && <TodoMenuItem />}
-									{icons === "titles" && <CertificationsMenuItem />}
-									{icons === "account" && <AccountMenuItem />}
-									<svg className="ml-1 w-4 h-4" viewBox="0 0 16 16">
-										<path
-											d="M4 6l4 4 4-4"
-											stroke="currentColor"
-											strokeWidth="1.5"
-											strokeLinecap="round"
-											strokeLinejoin="round"
-											fill="none"
-										/>
-									</svg>
-								</div>
+							<DropdownMenu.Trigger className="px-4 py-3 bg-white rounded-lg flex items-center shadow-slight">
+								{icons === "todo" && <div>TO-DO</div>}
+								{icons === "titles" && <div>CERTIFICATIONS</div>}
+								{icons === "account" && <div>ACCOUNT</div>}
+								<svg
+									width="17"
+									height="17"
+									viewBox="0 0 17 17"
+									fill="none"
+									className="ml-0.5"
+								>
+									<path
+										d="M11.3473 7.17174L8.00896 10.5L4.68065 7.16169"
+										stroke="#001726"
+										strokeWidth="1.33333"
+										strokeLinecap="round"
+										strokeLinejoin="round"
+									/>
+								</svg>
 							</DropdownMenu.Trigger>
 							<DropdownMenu.Portal>
 								<DropdownMenu.Content
@@ -166,11 +169,12 @@ const Layout = ({
 					</div>
 					*/}
 				</div>
-			</header>
-			<main className="relative p-2 md:p-4 flex-1 max-w-full md:max-w-6xl mx-auto">
+			</div>
+			<main className="relative p-2 md:p-4 flex-1 max-w-full md:max-w-4xl mx-auto">
 				{children}
 			</main>
 			{!hideFeedback && <FeedbackButton />}
+			<PageFooter />
 		</div>
 	);
 };

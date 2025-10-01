@@ -15,7 +15,6 @@ import GradingModal from "../../components/GradingModal";
 import Layout from "../../components/Layout";
 import LoadingLessonModal from "../../components/LoadingLessonModal";
 import { useToast } from "../../components/ToastContext";
-import { stripedBorderStyle } from "../../lib/clientUtils";
 import { useTRPC } from "../../trpc/react";
 
 export const Route = createFileRoute(
@@ -163,12 +162,14 @@ function RouteComponent() {
 
 			{!loQuery.isLoading && !lo && (
 				<div className="flex items-center justify-center h-full">
-					<p className="text-lg text-gray-500">Lesson not found</p>
+					<div className="p-8 rounded-3xl border border-[#EAEAEA] bg-white shadow-slight">
+						<p className="text-lg text-[#373E43]">Lesson not found</p>
+					</div>
 				</div>
 			)}
 
 			{lo && questions !== undefined && (
-				<div className="h-full flex flex-col gap-4">
+				<div className="h-full flex flex-col gap-6">
 					<ul className="flex">
 						<AnimatePresence mode="popLayout">
 							{currentCardIndex === 0 && (
@@ -177,37 +178,33 @@ function RouteComponent() {
 									animate={{ opacity: 1, x: 0 }}
 									exit={{ x: -200, opacity: 0 }}
 									transition={{ duration: 0.3 }}
-									className="rounded-4xl overflow-hidden flex-1 w-full p-2.5"
-									style={stripedBorderStyle("#71BBD1")}
+									className="flex-1 w-full"
 								>
-									<div className="rounded-3xl overflow-hidden bg-white min-w-full h-full">
+									<div className="p-8 rounded-3xl border border-[#EAEAEA] bg-white min-w-full h-full shadow-slight">
 										<div className="min-w-full h-full overflow-scroll">
-											<h2 className="text-xl font-bold px-10 md:px-20 py-4 border-b border-[#F1F0EC]">
-												Assess your knowledge
-											</h2>
 											{!isPersonalized && (
-												<div className="px-10 md:px-20 py-4 border-b border-[#F1F0EC] flex flex-col items-start gap-2">
-													<div>
+												<div className="mb-6 p-6 rounded-2xl bg-[#F8F8F8] border border-[#EAEAEA] flex flex-col items-start gap-4">
+													<div className="text-[#373E43]">
 														Would you like a personalized lesson based on your
 														knowledge gap?
 													</div>
 													<Link
 														to="/certification/$titleSlug/chapter/$chapterSlug/assessment"
 														params={{ titleSlug, chapterSlug }}
-														className="px-4 py-2 text-white rounded-lg font-semibold bg-sky-dark hover:bg-sky transition-colors"
+														className="px-6 py-3 text-white rounded-3xl font-semibold bg-[#009AFF] hover:bg-[#008DE9] transition-colors"
 													>
 														Get a personalized lesson
 													</Link>
 												</div>
 											)}
 											{(lo.lesson ?? "") === "" && (
-												<div className="text-gray-500 text-center mt-5">
-													<div className="animate-spin border-t-2 border-gray-200 rounded-full w-6 h-6 mx-auto" />
-													Loading lesson...
+												<div className="text-[#373E43] text-center mt-8">
+													<div className="animate-spin border-t-2 border-[#EAEAEA] rounded-full w-6 h-6 mx-auto" />
+													<div className="mt-2">Loading lesson...</div>
 												</div>
 											)}
 											<div
-												className="prose max-w-full px-10 md:px-20 py-4 prose-hr:my-8"
+												className="prose max-w-full prose-hr:my-8 prose-headings:text-[#001726] prose-p:text-[#373E43] prose-strong:text-[#001726] prose-ul:text-[#373E43] prose-ol:text-[#373E43]"
 												dangerouslySetInnerHTML={{
 													__html: marked(lo.lesson ?? "") as string,
 												}}
@@ -223,10 +220,9 @@ function RouteComponent() {
 									animate={{ opacity: 1, x: 0 }}
 									exit={{ x: -200, opacity: 0 }}
 									transition={{ duration: 0.3 }}
-									className="rounded-4xl overflow-hidden flex-1 w-full p-2.5"
-									style={stripedBorderStyle("#71BBD1")}
+									className="flex-1 w-full"
 								>
-									<div className="rounded-3xl overflow-hidden bg-white min-w-full h-full">
+									<div className="p-8 rounded-3xl border border-[#EAEAEA] bg-white min-w-full h-full">
 										<AskQuestion
 											index={currentCardIndex - 1}
 											question={questions[currentCardIndex - 1]}
@@ -239,22 +235,18 @@ function RouteComponent() {
 						</AnimatePresence>
 					</ul>
 					<div className="flex justify-center">
-						<div className="flex items-center gap-1 px-2 py-1 bg-black rounded-full text-white tracking-tighter">
+						<div className="flex items-center gap-0.5 px-4 py-2 bg-[#001726] rounded-full text-white font-medium">
 							<button
 								type="button"
 								onClick={handlePrevCard}
 								disabled={currentCardIndex <= 0}
-								className="disabled:opacity-50"
+								className="p-1 disabled:opacity-50 hover:bg-white/10 rounded-full transition-colors"
 							>
-								<svg
-									className="w-6 h-6 fill-none -scale-x-100"
-									viewBox="0 0 25 26"
-								>
-									<title>left arrow</title>
+								<svg width="16" height="17" viewBox="0 0 16 17" fill="none">
 									<path
-										d="M14.1128 6.30966L20.5311 13.5381M20.5311 13.5381L13.6242 20.3011M20.5311 13.5381L4.54086 12.9797"
+										d="M9.33 11.83L6 8.5L9.33 5.17"
 										stroke="white"
-										strokeWidth="2"
+										strokeWidth="1.33"
 										strokeLinecap="round"
 										strokeLinejoin="round"
 									/>
@@ -268,8 +260,8 @@ function RouteComponent() {
 								}
 								className={
 									currentCardIndex >= totalCards - 1
-										? "px-1 disabled:opacity-50"
-										: "px-1 "
+										? "disabled:opacity-50 rounded-2xl bg-[#009AFF] hover:bg-[#008DE9] transition-colors"
+										: ""
 								}
 							>
 								{currentCardIndex < totalCards - 1
@@ -280,14 +272,13 @@ function RouteComponent() {
 								type="button"
 								onClick={handleNextCard}
 								disabled={currentCardIndex >= totalCards - 1}
-								className="disabled:opacity-50"
+								className="p-1 disabled:opacity-50 hover:bg-white/10 rounded-full transition-colors"
 							>
-								<svg className="w-6 h-6 fill-none" viewBox="0 0 25 26">
-									<title>right arrow</title>
+								<svg width="16" height="17" viewBox="0 0 16 17" fill="none">
 									<path
-										d="M14.1128 6.30966L20.5311 13.5381M20.5311 13.5381L13.6242 20.3011M20.5311 13.5381L4.54086 12.9797"
+										d="M6.66 5.16L10 8.51L6.66 11.83"
 										stroke="white"
-										strokeWidth="2"
+										strokeWidth="1.33"
 										strokeLinecap="round"
 										strokeLinejoin="round"
 									/>

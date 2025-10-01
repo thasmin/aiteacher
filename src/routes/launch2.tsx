@@ -3,10 +3,13 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { createServerFn, useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { z } from "zod";
+import PageFooter from "../components/PageFooter";
+import PageHeader from "../components/PageHeader";
 import { useToast } from "../components/ToastContext";
 import { getSession } from "../lib/auth";
 import { authClient } from "../lib/authClient";
 import db from "../lib/db/db";
+import { useTRPC } from "../trpc/react";
 
 const loadChapters = createServerFn({ method: "GET" }).handler(async () => {
 	const session = await getSession();
@@ -214,8 +217,9 @@ function HomeAlt() {
 	const navigate = useNavigate();
 	const toast = useToast();
 
+	const trpc = useTRPC();
 	const session = useQuery({
-		queryKey: ["session"],
+		queryKey: trpc.session.getSession.queryKey(),
 		queryFn: () => authClient.getSession().then((s) => s.data),
 	});
 
@@ -263,32 +267,7 @@ function HomeAlt() {
 				background: "url('/launch/bg.svg') no-repeat top / auto 800px",
 			}}
 		>
-			<header className="max-w-6xl mx-auto flex flex-col md:flex-row gap-2 justify-between items-center py-4 md:py-8">
-				<div className="font-geist text-2xl tracking-tight">
-					<b>Knowledge Gap</b> Guide
-				</div>
-				<div className="flex gap-5 md:gap-10 items-center">
-					{session.isLoading && <div className="py-2">&nbsp;</div>}
-					{!session.isLoading &&
-						(session.data ? (
-							<Link
-								to="/todo"
-								viewTransition
-								className="rounded-3xl bg-[#222222] text-white px-4 py-2"
-							>
-								Continue Learning
-							</Link>
-						) : (
-							<Link
-								to="/login"
-								viewTransition
-								className="text-sm md:text-base py-2"
-							>
-								Login
-							</Link>
-						))}
-				</div>
-			</header>
+			<PageHeader />
 
 			<section className="mt-12 md:mt-24 max-w-6xl mx-auto px-2">
 				<div className="max-w-[1000px]">
@@ -701,40 +680,7 @@ function HomeAlt() {
 					</ul>
 				</div>
 			</section>
-
-			<footer className="py-8 text-sm text-center text-[#6E7376] flex flex-col md:flex-row justify-between items-center gap-4 md:gap-0 max-w-6xl mx-auto px-2">
-				<div className="flex items-center gap-1">
-					© 2025
-					<div className="font-geist text-xl tracking-tight">
-						<b>Knowledge Gap</b> Guide
-					</div>
-				</div>
-				<div className="flex flex-col items-center md:items-end gap-3">
-					<div className="flex gap-10 mb-2 font-semibold">
-						{session.data ? (
-							<Link
-								to="/todo"
-								viewTransition
-								className="rounded-3xl bg-[#222222] text-white px-4 py-2"
-							>
-								Continue Learning
-							</Link>
-						) : (
-							<Link
-								to="/login"
-								viewTransition
-								className="rounded-3xl bg-[#222222] text-white px-4 py-2"
-							>
-								Login
-							</Link>
-						)}
-					</div>
-					<div className="flex gap-5 text-xs">
-						<Link to="/tos">Terms of Service</Link>
-						<Link to="/privacy">Privacy Policy</Link>
-					</div>
-				</div>
-			</footer>
+			<PageFooter />
 		</div>
 	);
 }
