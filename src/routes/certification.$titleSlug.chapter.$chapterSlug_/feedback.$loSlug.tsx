@@ -6,8 +6,6 @@ import { useState } from "react";
 import z from "zod";
 import Layout from "../../components/Layout";
 import LoadingModal from "../../components/LoadingModal";
-import { stripedBorderStyle } from "../../lib/clientUtils";
-import { ArrowIcon } from "../../lib/icons";
 import type { StreamedAnswer } from "../../trpc/los";
 import { useTRPC } from "../../trpc/react";
 
@@ -98,84 +96,115 @@ function RouteComponent() {
 				) : undefined
 			}
 		>
-			<div className="rounded-4xl p-2.5" style={stripedBorderStyle("#71BBD1")}>
-				<div className="relative rounded-3xl flex-1 bg-white">
-					<h2 className="px-10 md:px-20 text-xl font-semibold py-4 border-b border-[#F1F0EC]">
-						Assess your knowledge
-					</h2>
-					<div className="px-10 md:px-20 py-6 flex flex-col gap-6">
-						<div className="text-3xl">{lo.name}</div>
-						<div>{lo.description}</div>
-					</div>
-				</div>
+			<div className="rounded-3xl p-8 bg-white flex flex-col gap-6 border border-[#EAEAEA] shadow-slight">
+				<div className="text-3xl">{lo.name}</div>
+				<div>{lo.description}</div>
 			</div>
 
-			<ol>
+			<ol className="flex flex-col gap-4 mt-4">
 				{questions.map((q, index) => (
 					<li
 						key={q.id}
-						className="p-2.5 rounded-4xl mt-4"
-						style={stripedBorderStyle(q.isCorrect ? "#91C7AD" : "#FF928C")}
+						className="rounded-3xl p-8 bg-white flex flex-col gap-4 items-start border border-[#EAEAEA] shadow-slight"
 					>
-						<div className="rounded-3xl bg-white p-6 px-10 md:px-20">
-							<div className="text-3xl font-semibold">Question {index + 1}</div>
-							<div className="text-xl mt-2">{q.text}</div>
-							<div className="text-2xl font-semibold mt-6">You answered</div>
-							<div className="mt-2 mb-1 text-xl">{q.answerText}</div>
-							<div>
-								{q.type === "multiple_choice" && q.isCorrect && (
-									<div>
-										<div className="text-2xl font-semibold mt-6">Correct!</div>
-										<div className="text-xl text-[#828282]">
-											{!q.isComplete && (
-												<div className="w-8 h-8 border-2 border-gray-300 border-t-blue-600 rounded-full animate-spin" />
-											)}
-											{q.feedback}
-										</div>
-									</div>
-								)}
-								{q.type === "multiple_choice" && !q.isCorrect && (
-									<div className="flex gap-2 items-center">
-										<div>
-											<div className="text-2xl font-semibold mt-6">
-												The correct answer is
-											</div>
-											{q.options !== null && q.correctOption !== null ? (
-												<div className="text-xl">
-													{q.options[q.correctOption]}
-												</div>
-											) : null}
-											<div>
-												<div className="text-2xl font-semibold mt-6">
-													Because
-												</div>
-												{!q.isComplete && (
-													<div className="w-8 h-8 border-2 border-gray-300 border-t-blue-600 rounded-full animate-spin" />
-												)}
-												<div className="text-xl">{q.feedback}</div>
-											</div>
-										</div>
-									</div>
-								)}
-								{q.type === "short_answer" && (
-									<div className="prose">
-										Your score is {q.score}. {q.feedback}
-									</div>
-								)}
-							</div>
+						<h3 className="bg-black rounded-lg text-white font-semibold px-2.5 py-1.5 text-sm">
+							QUESTION {index + 1}
+						</h3>
+						<div className="text-xl font-semibold">{q.text}</div>
+						<div className="text-sm font-semibold">You answered</div>
+						<div className="text-xl p-4 rounded-3xl bg-[#FAFAFA]">
+							{q.answerText}
 						</div>
+						{q.type === "multiple_choice" && q.isCorrect && (
+							<div className="bg-[#F4FEF5] rounded-lg px-2.5 py-1.5 text-[#2EC442] flex gap-2 items-center">
+								<svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+									<g>
+										<circle
+											cx="10"
+											cy="10"
+											r="9"
+											stroke="#2EC442"
+											strokeWidth="1.66"
+										/>
+										<path
+											d="M13.25 7.6L8.8 12L6.5 9.85"
+											stroke="#2EC442"
+											strokeWidth="1.66"
+											strokeLinecap="round"
+											strokeLinejoin="round"
+										/>
+									</g>
+								</svg>
+								<div className="text-sm font-semibold">Correct!</div>
+							</div>
+						)}
+						{q.type === "multiple_choice" && !q.isCorrect && (
+							<>
+								<div className="bg-[#FEF5F4] rounded-lg px-2.5 py-1.5 text-[#C4422E] flex gap-2 items-center">
+									<svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+										<g>
+											<circle
+												cx="10"
+												cy="10"
+												r="9"
+												stroke="#C4422E"
+												strokeWidth="1.66"
+											/>
+											<path
+												d="M13.25 7.6L8.8 12L6.5 9.85"
+												stroke="#C4422E"
+												strokeWidth="1.66"
+												strokeLinecap="round"
+												strokeLinejoin="round"
+											/>
+										</g>
+									</svg>
+									<div className="text-sm font-semibold">Incorrect!</div>
+								</div>
+								<div className="text-sm font-semibold">
+									The correct answer is
+								</div>
+								{q.options !== null && q.correctOption !== null ? (
+									<div className="text-xl p-4 rounded-3xl bg-[#FAFAFA]">
+										{q.options[q.correctOption]}
+									</div>
+								) : null}
+								<div>
+									<div className="text-sm font-semibold">Because</div>
+									{!q.isComplete && (
+										<div className="w-8 h-8 border-2 border-gray-300 border-t-blue-600 rounded-full animate-spin" />
+									)}
+									<div className="text-xl p-4 rounded-3xl bg-[#FAFAFA]">
+										{q.feedback}
+									</div>
+								</div>
+							</>
+						)}
+						{q.type === "short_answer" && (
+							<div className="prose">
+								Your score is {q.score}. {q.feedback}
+							</div>
+						)}
 					</li>
 				))}
 			</ol>
 
-			<div className="flex justify-center mt-5">
+			<div className="flex justify-end mt-4">
 				<Link
-					className="flex gap-1 px-2 py-1 bg-black rounded-full text-white"
+					className="flex items-center gap-1 px-8 py-3 bg-[#009AFF] rounded-full text-white text-sm"
 					to="/certification/$slug/progress"
 					params={{ slug: titleSlug }}
 				>
 					Next Up
-					<ArrowIcon />
+					<svg width="16" height="17" viewBox="0 0 16 17" fill="none">
+						<path
+							d="M6.67 5.16L10 8.5L6.67 11.83"
+							stroke="white"
+							strokeWidth="1.33"
+							strokeLinecap="round"
+							strokeLinejoin="round"
+						/>
+					</svg>
 				</Link>
 			</div>
 		</Layout>
