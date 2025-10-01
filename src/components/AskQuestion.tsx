@@ -19,16 +19,18 @@ export default function AskQuestion({
 }: Props) {
 	return (
 		<div className="min-w-full h-full overflow-scroll p-8">
-			<div className="flex flex-col pb-6 gap-6 border-b border-[#F1F0EC]">
-				<h3 className="text-3xl font-semibold">Question {index + 1}</h3>
-				<div className="text-2xl">{question.text}</div>
+			<div className="flex flex-col pb-6 gap-6 items-start">
+				<h3 className="bg-black rounded-lg text-white font-semibold px-2.5 py-1.5 text-sm">
+					QUESTION {index + 1}
+				</h3>
+				<div className="text-2xl font-semibold">{question.text}</div>
 			</div>
 			{question.type === "multiple_choice" && question.options ? (
-				<div className="flex flex-col mt-2">
+				<div className="flex flex-col mt-2 gap-2">
 					{question.options.map((option, index) => (
 						<label
 							key={index}
-							className="flex items-center gap-4 py-4 border-b border-[#EAEAEA] last:border-0"
+							className="flex items-center gap-4 bg-[#FAFAFA] border border-[#F7F7F7] px-6 py-2 rounded-full"
 						>
 							<input
 								type="radio"
@@ -36,7 +38,7 @@ export default function AskQuestion({
 								onChange={() => onAnswer(`${index}`)}
 								className="h-6 w-6"
 							/>
-							<span className="font-bold">{option}</span>
+							<span className="font-semibold">{option}</span>
 						</label>
 					))}
 				</div>
