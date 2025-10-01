@@ -161,80 +161,76 @@ function RouteComponent() {
 			<LoadingLessonModal show={loQuery.isLoading} />
 
 			{!loQuery.isLoading && !lo && (
-				<div className="flex items-center justify-center h-full">
-					<div className="p-8 rounded-3xl border border-[#EAEAEA] bg-white shadow-slight">
-						<p className="text-lg text-[#373E43]">Lesson not found</p>
-					</div>
+				<div className="p-8 rounded-3xl border border-[#EAEAEA] bg-white text-center shadow-slight">
+					<p className="text-lg text-[#373E43]">Lesson not found</p>
 				</div>
 			)}
 
 			{lo && questions !== undefined && (
-				<div className="h-full flex flex-col gap-6">
-					<ul className="flex">
-						<AnimatePresence mode="popLayout">
-							{currentCardIndex === 0 && (
-								<motion.li
-									initial={{ opacity: 0, x: 200 }}
-									animate={{ opacity: 1, x: 0 }}
-									exit={{ x: -200, opacity: 0 }}
-									transition={{ duration: 0.3 }}
-									className="flex-1 w-full"
-								>
-									<div className="p-8 rounded-3xl border border-[#EAEAEA] bg-white min-w-full h-full shadow-slight">
-										<div className="min-w-full h-full overflow-scroll">
-											{!isPersonalized && (
-												<div className="mb-6 p-6 rounded-2xl bg-[#F8F8F8] border border-[#EAEAEA] flex flex-col items-start gap-4">
-													<div className="text-[#373E43]">
-														Would you like a personalized lesson based on your
-														knowledge gap?
-													</div>
-													<Link
-														to="/certification/$titleSlug/chapter/$chapterSlug/assessment"
-														params={{ titleSlug, chapterSlug }}
-														className="px-6 py-3 text-white rounded-3xl font-semibold bg-[#009AFF] hover:bg-[#008DE9] transition-colors"
-													>
-														Get a personalized lesson
-													</Link>
+				<div>
+					<div className="h-full flex flex-col gap-6 rounded-3xl border border-[#EAEAEA] bg-white shadow-slight">
+						<ul className="flex">
+							<AnimatePresence mode="popLayout">
+								{currentCardIndex === 0 && (
+									<motion.li
+										initial={{ opacity: 0, x: 200 }}
+										animate={{ opacity: 1, x: 0 }}
+										exit={{ x: -200, opacity: 0 }}
+										transition={{ duration: 0.3 }}
+										className="flex-1 w-full"
+									>
+										{!isPersonalized && (
+											<div className="mb-6 pb-6 p-8 rounded-2xl border-b border-[#EAEAEA] flex flex-col items-start gap-4">
+												<div className="text-[#373E43]">
+													Would you like a personalized lesson based on your
+													knowledge gap?
 												</div>
-											)}
-											{(lo.lesson ?? "") === "" && (
-												<div className="text-[#373E43] text-center mt-8">
-													<div className="animate-spin border-t-2 border-[#EAEAEA] rounded-full w-6 h-6 mx-auto" />
-													<div className="mt-2">Loading lesson...</div>
-												</div>
-											)}
-											<div
-												className="prose max-w-full prose-hr:my-8 prose-headings:text-[#001726] prose-p:text-[#373E43] prose-strong:text-[#001726] prose-ul:text-[#373E43] prose-ol:text-[#373E43]"
-												dangerouslySetInnerHTML={{
-													__html: marked(lo.lesson ?? "") as string,
-												}}
+												<Link
+													to="/certification/$titleSlug/chapter/$chapterSlug/assessment"
+													params={{ titleSlug, chapterSlug }}
+													className="px-6 py-3 text-white rounded-3xl font-semibold bg-[#009AFF] hover:bg-[#008DE9] transition-colors"
+												>
+													Get a personalized lesson
+												</Link>
+											</div>
+										)}
+										{(lo.lesson ?? "") === "" && (
+											<div className="text-[#373E43] text-center mt-8">
+												<div className="animate-spin border-t-2 border-[#EAEAEA] rounded-full w-6 h-6 mx-auto" />
+												<div className="mt-2">Loading lesson...</div>
+											</div>
+										)}
+										<div
+											className="p-8 prose max-w-full prose-hr:my-8 prose-headings:text-[#001726] prose-p:text-[#373E43] prose-strong:text-[#001726] prose-ul:text-[#373E43] prose-ol:text-[#373E43]"
+											dangerouslySetInnerHTML={{
+												__html: marked(lo.lesson ?? "") as string,
+											}}
+										/>
+									</motion.li>
+								)}
+								{currentCardIndex > 0 && (
+									<motion.li
+										key={currentCardIndex}
+										initial={{ opacity: 0, x: 200 }}
+										animate={{ opacity: 1, x: 0 }}
+										exit={{ x: -200, opacity: 0 }}
+										transition={{ duration: 0.3 }}
+										className="flex-1 w-full"
+									>
+										<div className="min-w-full h-full">
+											<AskQuestion
+												index={currentCardIndex - 1}
+												question={questions[currentCardIndex - 1]}
+												answer={answers[currentCardIndex - 1] ?? ""}
+												onAnswer={(a) => handleAnswer(currentCardIndex - 1, a)}
 											/>
 										</div>
-									</div>
-								</motion.li>
-							)}
-							{currentCardIndex > 0 && (
-								<motion.li
-									key={currentCardIndex}
-									initial={{ opacity: 0, x: 200 }}
-									animate={{ opacity: 1, x: 0 }}
-									exit={{ x: -200, opacity: 0 }}
-									transition={{ duration: 0.3 }}
-									className="flex-1 w-full"
-								>
-									<div className="p-8 rounded-3xl border border-[#EAEAEA] bg-white min-w-full h-full">
-										<AskQuestion
-											index={currentCardIndex - 1}
-											question={questions[currentCardIndex - 1]}
-											answer={answers[currentCardIndex - 1] ?? ""}
-											onAnswer={(a) => handleAnswer(currentCardIndex - 1, a)}
-										/>
-									</div>
-								</motion.li>
-							)}
-						</AnimatePresence>
-					</ul>
-					<div className="flex justify-center">
+									</motion.li>
+								)}
+							</AnimatePresence>
+						</ul>
+					</div>
+					<div className="flex justify-center mt-4">
 						<div className="flex items-center gap-0.5 px-4 py-2 bg-[#001726] rounded-full text-white font-medium">
 							<button
 								type="button"
