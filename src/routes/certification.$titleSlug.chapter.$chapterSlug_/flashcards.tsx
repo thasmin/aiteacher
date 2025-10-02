@@ -5,7 +5,6 @@ import { marked } from "marked";
 import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
 import Layout from "../../components/Layout";
-import { stripedBorderStyle } from "../../lib/clientUtils";
 import { useTRPC } from "../../trpc/react";
 
 export const Route = createFileRoute(
@@ -88,35 +87,25 @@ function RouteComponent() {
 											<div
 												className={`absolute w-full h-full transition-transform duration-500 ease-in-out transform-3d ${isFlipped ? "rotate-y-180" : ""}`}
 											>
-												<div
-													className="absolute w-full h-full backface-hidden rounded-4xl p-2.5"
-													style={stripedBorderStyle("#71BBD1")}
-												>
-													<div className="w-full h-full rounded-3xl bg-sky-light shadow-md flex items-center justify-center p-6 text-center">
-														<div
-															className="text-lg font-medium"
-															dangerouslySetInnerHTML={{
-																__html: marked(
-																	flashcards[currentCardIndex]?.front,
-																),
-															}}
-														/>
-													</div>
+												<div className="absolute w-full h-full backface-hidden rounded-4xl p-2.5 bg-sky-light shadow-md flex items-center justify-center text-center">
+													<div
+														className="text-lg font-medium"
+														dangerouslySetInnerHTML={{
+															__html: marked(
+																flashcards[currentCardIndex]?.front,
+															),
+														}}
+													/>
 												</div>
-												<div
-													className="absolute w-full h-full backface-hidden rotate-y-180 rounded-4xl p-2.5"
-													style={stripedBorderStyle("#FFBB21")}
-												>
-													<div className="w-full h-full rounded-3xl bg-golden-light shadow-md flex items-center justify-center p-6 text-center">
-														<div
-															className="text-lg"
-															dangerouslySetInnerHTML={{
-																__html: marked(
-																	flashcards[currentCardIndex]?.back,
-																),
-															}}
-														/>
-													</div>
+												<div className="absolute w-full h-full backface-hidden rotate-y-180 rounded-4xl p-2.5 bg-golden-light shadow-md flex items-center justify-center text-center">
+													<div
+														className="text-lg"
+														dangerouslySetInnerHTML={{
+															__html: marked(
+																flashcards[currentCardIndex]?.back,
+															),
+														}}
+													/>
 												</div>
 											</div>
 										</div>

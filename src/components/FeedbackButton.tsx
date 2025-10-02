@@ -2,7 +2,6 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
 import { useState } from "react";
-import { stripedBorderStyle } from "../lib/clientUtils";
 import { useTRPC } from "../trpc/react";
 
 export default function FeedbackButton() {
@@ -53,27 +52,24 @@ export default function FeedbackButton() {
 		<Dialog.Root open={isOpen} onOpenChange={handleOpenChange}>
 			<Dialog.Trigger
 				className={clsx(
-					"fixed bottom-6 right-6 z-50 bg-white border-2 border-sky rounded-full p-1 shadow-lg transition-all duration-300 hover:scale-105 focus:outline-none focus:ring-4 focus:ring-sky/20",
+					"fixed bottom-6 right-6 z-50 bg-white border-2 text-sky border-sky rounded-full p-4 shadow-lg transition-all duration-300 hover:scale-105 focus:outline-none focus:ring-4 focus:ring-sky/20",
 					(!session || session.isAnonymous) && "hidden",
 				)}
-				style={stripedBorderStyle("sky")}
 				title="Send Feedback"
 			>
-				<div className="bg-white rounded-full p-3 text-sky">
-					<svg
-						className="w-6 h-6"
-						fill="none"
-						stroke="currentColor"
-						viewBox="0 0 24 24"
-					>
-						<path
-							strokeLinecap="round"
-							strokeLinejoin="round"
-							strokeWidth={2}
-							d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"
-						/>
-					</svg>
-				</div>
+				<svg
+					className="w-6 h-6"
+					fill="none"
+					stroke="currentColor"
+					viewBox="0 0 24 24"
+				>
+					<path
+						strokeLinecap="round"
+						strokeLinejoin="round"
+						strokeWidth={2}
+						d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"
+					/>
+				</svg>
 			</Dialog.Trigger>
 
 			<Dialog.Portal>

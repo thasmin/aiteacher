@@ -5,7 +5,6 @@ import type { SqlBool } from "kysely";
 import { AnimatePresence, motion } from "motion/react";
 import type React from "react";
 import { useEffect, useState } from "react";
-import { stripedBorderStyle } from "../lib/clientUtils";
 import { ArrowIcon, CheckIcon } from "../lib/icons";
 
 const useIsMobile = () => {
@@ -106,20 +105,12 @@ const TitlePopupContent: React.FC<Props> = ({
 		: chapter.los.some((lo) => lo.score)
 			? "in-progress"
 			: "not-started";
-	const nextStep =
-		status === "not-started"
-			? "Assess your knowledge"
-			: status === "complete"
-				? "All done!"
-				: chapter.los.some((lo) => lo.score !== null && lo.score < 90)
-					? "Fill in your knowledge gaps"
-					: "Learn some lessons";
 	return (
 		<AnimatePresence>
 			{sourceRect && (
 				<motion.div
 					className="fixed z-30 p-2.5 rounded-4xl"
-					style={stripedBorderStyle(titleColor)}
+					style={{ background: titleColor }}
 					key={chapter.id}
 					initial={card.initial}
 					animate={card.animate}
@@ -136,7 +127,7 @@ const TitlePopupContent: React.FC<Props> = ({
 										"bg-[#EEFFCB]": status === "complete",
 										"bg-[#78D8FF]": status === "in-progress",
 									},
-									"absolute top-3 right-3 w-12 h-12 rounded-full text-4xl flex items-center justify-center",
+									"absolute top-5 right-5 w-12 h-12 rounded-full text-4xl flex items-center justify-center",
 								)}
 							>
 								{status === "complete" && (
@@ -165,14 +156,16 @@ const TitlePopupContent: React.FC<Props> = ({
 						<div className="text">Chapter {chapter.num}</div>
 						<div className="font-semibold text-2xl">{chapter.name}</div>
 						<div>{chapter.description}</div>
-						<div className="text-sm font-light">Next step: {nextStep}</div>
 						<div className="mt-2 flex flex-col gap-2">
 							<strong className="mt-2 text-lg">Learning Objectives</strong>
-							<ol className="flex flex-col gap-2 list-decimal">
-								{chapter.los.map((lo) => (
-									<li key={lo.id} className="list-item">
-										<div className="flex gap-1 justify-between items-center text-sm">
-											<div>{lo.name}</div>
+							<ol className="flex flex-col gap-2">
+								{chapter.los.map((lo, index) => (
+									<li key={lo.id} className="text-sm">
+										<div className="flex gap-1 justify-between items-center">
+											<div className="flex gap-1 items-start">
+												<div>{index + 1}.</div>
+												<div className="grow">{lo.name}</div>
+											</div>
 											<div className="bg-white rounded w-8 h-8 flex items-center justify-center">
 												{(lo.score ?? 0) >= 90 && <CheckIcon />}
 											</div>

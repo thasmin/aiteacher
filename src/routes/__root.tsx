@@ -90,6 +90,7 @@ export const Route = createRootRouteWithContext<{
 				name: session.name,
 				email: session.email,
 			});
+			// biome-ignore lint/complexity/useOptionalChain: optional chaining doesn't work here
 			if (typeof window !== "undefined" && window.heap) {
 				window.heap.identify(session.userId);
 				window.heap.addUserProperties({
@@ -124,12 +125,10 @@ function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
 			<head>
 				<HeadContent />
 			</head>
-			<body className="text-[#1A1D20] bg-gray-300">
+			<body className="text-[#1A1D20]">
 				<TanStackRouterDevtools position="bottom-right" />
 				<ReactQueryDevtools buttonPosition="bottom-right" />
-				<div className="bg-gradient-to-b from-[#D9D9D9] to-gray-300 bg-no-repeat">
-					<ToastProvider>{children}</ToastProvider>
-				</div>
+				<ToastProvider>{children}</ToastProvider>
 				<Scripts />
 			</body>
 		</html>

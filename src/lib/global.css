@@ -1,10 +1,13 @@
 @import url("https://fonts.googleapis.com/css2?family=Geist:wght@100..900&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap");
 
 @import "tailwindcss";
 @plugin "@tailwindcss/typography";
 
 @theme {
-	--font-sans: "Geist", "sans-serif";
+	--font-sans: "Inter", "sans-serif";
+	--font-geist: "Geist", "sans-serif";
+	--font-inter: "Inter", "sans-serif";
 
 	--color-golden: #ffbb21;
 	--color-golden-light: #ffeec7;
@@ -34,6 +37,7 @@ button {
 
 @theme {
 	--shadow-folderpaper: 0px 0px 20px 0px rgba(0, 0, 0, 0.25);
+	--shadow-slight: 0px 2px 2px 0px rgba(88, 88, 88, 0.04);
 }
 
 .toast[data-state="open"] {

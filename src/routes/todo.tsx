@@ -13,7 +13,6 @@ import GoalsDialog from "../components/GoalsDialog";
 import Layout from "../components/Layout";
 import LoadingModal from "../components/LoadingModal";
 import Paywall from "../components/Paywall";
-import { stripedBorderStyle } from "../lib/clientUtils";
 import { useTRPC } from "../trpc/react";
 
 const CalendarLineChart = React.lazy(
@@ -206,10 +205,11 @@ const TodoChapter: React.FC<TodoChapterProps> = ({
 				{status === "not-started" && (
 					<Link
 						className="mx-2 border-gray-dark border-2 text-gray-dark bg-white rounded-full p-2 text-sm font-semibold"
-						to="/certification/$titleSlug/chapter/$chapterSlug"
+						to="/certification/$titleSlug/chapter/$chapterSlug/lesson/$loSlug"
 						params={{
 							titleSlug,
 							chapterSlug: chapter.slug,
+							loSlug: chapter.los[0].slug,
 						}}
 					>
 						Start
@@ -411,26 +411,13 @@ function RouteComponent() {
 										statuses[index] === "next-up" ? "py-2" : "py-0.5",
 										statuses[index] === "completed" && "bg-sage/5",
 									)}
-									style={
-										statuses[index] === "next-up"
-											? { ...stripedBorderStyle("#71BBD1") }
-											: {}
-									}
 								>
-									<div
-										className={
-											statuses[index] === "next-up"
-												? "bg-white p-2 rounded-xl"
-												: ""
-										}
-									>
-										<TodoChapter
-											status={statuses[index]}
-											titleSlug={progress.title.slug}
-											chapter={chapter}
-											nextLoId={nextLoId}
-										/>
-									</div>
+									<TodoChapter
+										status={statuses[index]}
+										titleSlug={progress.title.slug}
+										chapter={chapter}
+										nextLoId={nextLoId}
+									/>
 								</li>
 								<div className="h-0.5 bg-gray-light my-0.5" />
 							</Fragment>
