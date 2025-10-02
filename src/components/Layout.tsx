@@ -79,21 +79,21 @@ const Layout = ({
 								>
 									<DropdownMenu.Item className="group focus:bg-[#F1F1F1] hover:bg-[#F1F1F1] rounded-lg">
 										<Link to="/todo" viewTransition>
-											<div className="text-[#8C9296] group-focus:text-black group-hover:text-black px-2 py-1">
+											<div className="text-[#8C9296] group-focus:text-black group-hover:text-black p-2">
 												TO-DO
 											</div>
 										</Link>
 									</DropdownMenu.Item>
 									<DropdownMenu.Item className="group focus:bg-[#F1F1F1] hover:bg-[#F1F1F1] rounded-lg">
 										<Link to="/certifications" viewTransition>
-											<div className="text-[#8C9296] group-focus:text-black group-hover:text-black px-2 py-1">
+											<div className="text-[#8C9296] group-focus:text-black group-hover:text-black p-2">
 												CERTIFICATIONS
 											</div>
 										</Link>
 									</DropdownMenu.Item>
 									<DropdownMenu.Item className="group focus:bg-[#F1F1F1] hover:bg-[#F1F1F1] rounded-lg">
 										<Link to="/account" viewTransition>
-											<div className="text-[#8C9296] group-focus:text-black group-hover:text-black px-2 py-1">
+											<div className="text-[#8C9296] group-focus:text-black group-hover:text-black p-2">
 												ACCOUNT
 											</div>
 										</Link>

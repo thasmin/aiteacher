@@ -9,8 +9,6 @@ import z from "zod";
 import GradingModal from "../../components/GradingModal";
 import Layout from "../../components/Layout";
 import { useToast } from "../../components/ToastContext";
-import { stripedBorderStyle } from "../../lib/clientUtils";
-import { ArrowIcon } from "../../lib/icons";
 import { useTRPC } from "../../trpc/react";
 
 export const Route = createFileRoute(
@@ -88,50 +86,62 @@ function RouteComponent() {
 
 	return (
 		<Layout
-			title={`Chapter ${chapter.chapterNum}: ${chapter.chapterName} - Assessment`}
+			title={
+				<h2 className="text-center">
+					<div className="font-semibold text-base">
+						Chapter {chapter.chapterNum}
+					</div>
+					<div className="font-semibold text-2xl">
+						{chapter.chapterName} - Personalized Lesson
+					</div>
+				</h2>
+			}
 		>
 			<div className="h-full flex flex-col justify-center items-center p-4">
-				<div className="w-full max-w-4xl">
-					<div
-						className="rounded-4xl p-2.5"
-						style={stripedBorderStyle("#71BBD1")}
-					>
-						<div className="relative rounded-3xl bg-white flex flex-col px-10 md:px-20 pt-5 pb-10 gap-6">
-							<GradingModal show={showGradingModal} />
-							<h2 className="text-xl font-bold tracking-tight">
-								Assess your knowledge
-							</h2>
-							<div>
-								<div className="py-2 prose text-2xl">{chapter.question}</div>
-								<div className="py-2 text-sm text-gray-500">
-									If you don't have an answer,{" "}
-									<button
-										type="button"
-										className="border rounded-full bg-gray-500 text-white p-1"
-										onClick={gradeNonAnswer}
-									>
-										click this button
-									</button>{" "}
-									to learn everything you need to know.
-								</div>
+				<div className="w-full max-w-4xl flex flex-col items-end">
+					<div className="rounded-4xl p-2.5 flex flex-col px-3 md:px-6 pt-5 pb-10 gap-6 bg-white border border-[#EAEAEA] shadow-slight">
+						<GradingModal show={showGradingModal} />
+						<div>
+							<div className="py-2 text-2xl font-semibold">
+								{chapter.question}
 							</div>
-							<textarea
-								className="p-4 bg-[#F9F9F9] min-h-[200px] rounded-2xl"
-								placeholder="Let's find out what you know and what you need to learn. Providing complete answers will help us understand your knowledge and identify areas where you need to focus your study."
-								value={answer}
-								onChange={(e) => setAnswer(e.target.value)}
-							/>
-							<button
-								type="button"
-								className="absolute -bottom-5 right-10 px-5 py-1 mx-15 text-white bg-black rounded-full text-center text-xl flex gap-2 items-center justify-center"
-								disabled={gradeAnswer.isPending}
-								onClick={handleCheckAnswer}
-							>
-								Check Answer
-								<ArrowIcon />
-							</button>
+							<div className="py-2 text-sm text-gray-500">
+								If you don't have an answer,{" "}
+								<button
+									type="button"
+									className="border rounded-full bg-gray-500 text-white p-1"
+									onClick={gradeNonAnswer}
+								>
+									click this button
+								</button>{" "}
+								to learn everything you need to know.
+							</div>
 						</div>
+						<textarea
+							className="p-4 bg-[#F9F9F9] min-h-[200px] rounded-2xl placeholder:text-sm placeholder:font-light"
+							placeholder="Let's find out what you know and what you need to learn. Providing complete answers will help us understand your knowledge and identify areas where you need to focus your study."
+							value={answer}
+							onChange={(e) => setAnswer(e.target.value)}
+						/>
 					</div>
+
+					<button
+						type="button"
+						className="mt-6 flex items-center gap-1 px-8 py-3 bg-[#009AFF] rounded-full text-white text-sm"
+						disabled={gradeAnswer.isPending}
+						onClick={handleCheckAnswer}
+					>
+						Check Answer
+						<svg width="16" height="17" viewBox="0 0 16 17" fill="none">
+							<path
+								d="M6.67 5.16L10 8.5L6.67 11.83"
+								stroke="white"
+								strokeWidth="1.33"
+								strokeLinecap="round"
+								strokeLinejoin="round"
+							/>
+						</svg>
+					</button>
 				</div>
 			</div>
 		</Layout>

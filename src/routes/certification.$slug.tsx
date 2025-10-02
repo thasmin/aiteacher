@@ -11,7 +11,7 @@ import TitlePopupContent from "../components/TitlePopupContent";
 import { useToast } from "../components/ToastContext";
 import { getSession } from "../lib/auth";
 import { authClient } from "../lib/authClient";
-import { scoreBG, stripedBorderStyle } from "../lib/clientUtils";
+import { scoreBG } from "../lib/clientUtils";
 import db from "../lib/db/db";
 import { useTRPC } from "../trpc/react";
 
@@ -134,53 +134,48 @@ function AnonymousStartCard({ slug }: AnonymousStartCardProps) {
 					<Dialog.Portal>
 						<Dialog.Overlay className="fixed inset-0 bg-black/10 backdrop-blur" />
 						<Dialog.Content className="fixed inset-0 flex items-center justify-center">
-							<div
-								className="bg-white rounded-3xl shadow-lg border-2 border-sky p-3 mx-4"
-								style={stripedBorderStyle("sky")}
-							>
-								<div className="bg-white rounded-3xl p-4 md:p-6 lg:min-w-sm relative">
-									<Dialog.Close className="absolute top-3 right-3 text-gray-500 hover:text-gray-700">
-										<svg
-											className="h-6 w-6"
-											viewBox="0 0 24 24"
-											fill="none"
-											stroke="currentColor"
-											strokeWidth={2}
-										>
-											<path
-												strokeLinecap="round"
-												strokeLinejoin="round"
-												d="M6 18L18 6M6 6l12 12"
-											/>
-										</svg>
-									</Dialog.Close>
-									<Dialog.Title>
-										Enter your email address to get started
-									</Dialog.Title>
-									<Dialog.Description className="text-sm text-gray-600">
-										We'll use this email to track your progress.
-									</Dialog.Description>
-									<input
-										type="email"
-										placeholder="Enter your email"
-										className="mt-4 w-full px-3 py-2 border rounded-lg text-sm"
-										value={email}
-										onChange={(e) => setEmail(e.target.value)}
-										required
-										pattern="^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$"
-										onKeyDown={(e) => {
-											if (e.key === "Enter") handleStartLearning();
-										}}
-									/>
-									<button
-										type="button"
-										onClick={handleStartLearning}
-										disabled={isLoading || !email}
-										className="mt-4 bg-sky-dark disabled:opacity-50 text-white px-6 py-3 rounded-lg text-sm font-medium transition-all hover:scale-105 disabled:scale-100 w-full"
+							<div className="bg-white rounded-3xl shadow-lg border-3 border-sky p-3 md:p-6 mx-4 lg:min-w-sm relative">
+								<Dialog.Close className="absolute top-3 right-3 text-gray-500 hover:text-gray-700">
+									<svg
+										className="h-6 w-6"
+										viewBox="0 0 24 24"
+										fill="none"
+										stroke="currentColor"
+										strokeWidth={2}
 									>
-										{isLoading ? "Starting..." : "Start Learning"}
-									</button>
-								</div>
+										<path
+											strokeLinecap="round"
+											strokeLinejoin="round"
+											d="M6 18L18 6M6 6l12 12"
+										/>
+									</svg>
+								</Dialog.Close>
+								<Dialog.Title>
+									Enter your email address to get started
+								</Dialog.Title>
+								<Dialog.Description className="text-sm text-gray-600">
+									We'll use this email to track your progress.
+								</Dialog.Description>
+								<input
+									type="email"
+									placeholder="Enter your email"
+									className="mt-4 w-full px-3 py-2 border rounded-lg text-sm"
+									value={email}
+									onChange={(e) => setEmail(e.target.value)}
+									required
+									pattern="^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$"
+									onKeyDown={(e) => {
+										if (e.key === "Enter") handleStartLearning();
+									}}
+								/>
+								<button
+									type="button"
+									onClick={handleStartLearning}
+									disabled={isLoading || !email}
+									className="mt-4 bg-sky-dark disabled:opacity-50 text-white px-6 py-3 rounded-lg text-sm font-medium transition-all hover:scale-105 disabled:scale-100 w-full"
+								>
+									{isLoading ? "Starting..." : "Start Learning"}
+								</button>
 							</div>
 						</Dialog.Content>
 					</Dialog.Portal>
