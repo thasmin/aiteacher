@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="436" fill="none" preserveAspectRatio="none">
+<path transform="translate(0 -.5)" fill="url(#C)" d="M0 0h1440v436H0z"/>
+<g filter="url(#A)">
+<path d="M438-155h1016c94.99 0 172 77.007 172 172s-77.01 172-172 172H438v-344z" fill="url(#D)"/>
+</g>
+<g filter="url(#B)">
+<rect width="779.401" height="492.392" rx="246.196" transform="matrix(-.97836 .206908 -.746361 -.665541 692.869 27.4827)" fill="url(#E)" fill-opacity=".4"/>
+</g>
+<defs>
+<filter id="A" x="338" y="-255" width="1388" height="544" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0"/>
+<feBlend in="SourceGraphic"/>
+<feGaussianBlur stdDeviation="50"/>
+</filter>
+<filter id="B" x="-415.52" y="-357.066" width="1086.74" height="602.655" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0"/>
+<feBlend in="SourceGraphic"/>
+<feGaussianBlur stdDeviation="50"/>
+</filter>
+<linearGradient id="C" x1="475.5" y1="-104.657" x2="490.276" y2="291.491" gradientUnits="userSpaceOnUse">
+<stop stop-color="#009aff"/>
+<stop offset="1" stop-color="#fff" stop-opacity="0"/>
+</linearGradient>
+<linearGradient id="D" x1="1500.97" y1="-97.291" x2="466.278" y2="-250.963" gradientUnits="userSpaceOnUse">
+<stop stop-color="#ffad6f"/>
+<stop offset="1" stop-color="#fddcc3" stop-opacity="0"/>
+</linearGradient>
+<linearGradient id="E" x1="528.472" y1="-137.853" x2="499.376" y2="425.658" gradientUnits="userSpaceOnUse">
+<stop stop-color="#009aff"/>
+<stop offset="1" stop-color="#009aff" stop-opacity="0"/>
+</linearGradient>
+</defs>
+</svg>
