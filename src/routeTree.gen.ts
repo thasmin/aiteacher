@@ -17,12 +17,7 @@ import { Route as ThankYouRouteImport } from './routes/thank-you'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as LogoutRouteImport } from './routes/logout'
 import { Route as LoginRouteImport } from './routes/login'
-import { Route as Launch2RouteImport } from './routes/launch2'
-import { Route as LaunchRouteImport } from './routes/launch'
-import { Route as IntroRouteImport } from './routes/intro'
-import { Route as GuideRouteImport } from './routes/guide'
 import { Route as CertificationsRouteImport } from './routes/certifications'
-import { Route as CcpRouteImport } from './routes/ccp'
 import { Route as AccountRouteImport } from './routes/account'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
@@ -75,34 +70,9 @@ const LoginRoute = LoginRouteImport.update({
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
-const Launch2Route = Launch2RouteImport.update({
-  id: '/launch2',
-  path: '/launch2',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const LaunchRoute = LaunchRouteImport.update({
-  id: '/launch',
-  path: '/launch',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const IntroRoute = IntroRouteImport.update({
-  id: '/intro',
-  path: '/intro',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const GuideRoute = GuideRouteImport.update({
-  id: '/guide',
-  path: '/guide',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const CertificationsRoute = CertificationsRouteImport.update({
   id: '/certifications',
   path: '/certifications',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CcpRoute = CcpRouteImport.update({
-  id: '/ccp',
-  path: '/ccp',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AccountRoute = AccountRouteImport.update({
@@ -211,12 +181,7 @@ const ApiAuthSplatServerRoute = ApiAuthSplatServerRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/account': typeof AccountRoute
-  '/ccp': typeof CcpRoute
   '/certifications': typeof CertificationsRoute
-  '/guide': typeof GuideRoute
-  '/intro': typeof IntroRoute
-  '/launch': typeof LaunchRoute
-  '/launch2': typeof Launch2Route
   '/login': typeof LoginRoute
   '/logout': typeof LogoutRoute
   '/privacy': typeof PrivacyRoute
@@ -241,12 +206,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/account': typeof AccountRoute
-  '/ccp': typeof CcpRoute
   '/certifications': typeof CertificationsRoute
-  '/guide': typeof GuideRoute
-  '/intro': typeof IntroRoute
-  '/launch': typeof LaunchRoute
-  '/launch2': typeof Launch2Route
   '/login': typeof LoginRoute
   '/logout': typeof LogoutRoute
   '/privacy': typeof PrivacyRoute
@@ -272,12 +232,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/account': typeof AccountRoute
-  '/ccp': typeof CcpRoute
   '/certifications': typeof CertificationsRoute
-  '/guide': typeof GuideRoute
-  '/intro': typeof IntroRoute
-  '/launch': typeof LaunchRoute
-  '/launch2': typeof Launch2Route
   '/login': typeof LoginRoute
   '/logout': typeof LogoutRoute
   '/privacy': typeof PrivacyRoute
@@ -304,12 +259,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/account'
-    | '/ccp'
     | '/certifications'
-    | '/guide'
-    | '/intro'
-    | '/launch'
-    | '/launch2'
     | '/login'
     | '/logout'
     | '/privacy'
@@ -334,12 +284,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/account'
-    | '/ccp'
     | '/certifications'
-    | '/guide'
-    | '/intro'
-    | '/launch'
-    | '/launch2'
     | '/login'
     | '/logout'
     | '/privacy'
@@ -364,12 +309,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/account'
-    | '/ccp'
     | '/certifications'
-    | '/guide'
-    | '/intro'
-    | '/launch'
-    | '/launch2'
     | '/login'
     | '/logout'
     | '/privacy'
@@ -395,12 +335,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AccountRoute: typeof AccountRoute
-  CcpRoute: typeof CcpRoute
   CertificationsRoute: typeof CertificationsRoute
-  GuideRoute: typeof GuideRoute
-  IntroRoute: typeof IntroRoute
-  LaunchRoute: typeof LaunchRoute
-  Launch2Route: typeof Launch2Route
   LoginRoute: typeof LoginRoute
   LogoutRoute: typeof LogoutRoute
   PrivacyRoute: typeof PrivacyRoute
@@ -496,46 +431,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/launch2': {
-      id: '/launch2'
-      path: '/launch2'
-      fullPath: '/launch2'
-      preLoaderRoute: typeof Launch2RouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/launch': {
-      id: '/launch'
-      path: '/launch'
-      fullPath: '/launch'
-      preLoaderRoute: typeof LaunchRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/intro': {
-      id: '/intro'
-      path: '/intro'
-      fullPath: '/intro'
-      preLoaderRoute: typeof IntroRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/guide': {
-      id: '/guide'
-      path: '/guide'
-      fullPath: '/guide'
-      preLoaderRoute: typeof GuideRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/certifications': {
       id: '/certifications'
       path: '/certifications'
       fullPath: '/certifications'
       preLoaderRoute: typeof CertificationsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/ccp': {
-      id: '/ccp'
-      path: '/ccp'
-      fullPath: '/ccp'
-      preLoaderRoute: typeof CcpRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/account': {
@@ -681,12 +581,7 @@ declare module '@tanstack/react-start/server' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AccountRoute: AccountRoute,
-  CcpRoute: CcpRoute,
   CertificationsRoute: CertificationsRoute,
-  GuideRoute: GuideRoute,
-  IntroRoute: IntroRoute,
-  LaunchRoute: LaunchRoute,
-  Launch2Route: Launch2Route,
   LoginRoute: LoginRoute,
   LogoutRoute: LogoutRoute,
   PrivacyRoute: PrivacyRoute,

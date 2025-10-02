@@ -1,585 +1,686 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import Layout from "../components/Layout";
-import Logo from "../components/Logo";
-import PricingBanner from "../components/PricingBanner";
-import { stripedBorderStyle } from "../lib/clientUtils";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createServerFn, useServerFn } from "@tanstack/react-start";
+import { useState } from "react";
+import { z } from "zod";
+import PageFooter from "../components/PageFooter";
+import PageHeader from "../components/PageHeader";
+import { useToast } from "../components/ToastContext";
+import { getSession } from "../lib/auth";
+import { authClient } from "../lib/authClient";
+import db from "../lib/db/db";
+import { useTRPC } from "../trpc/react";
+
+const loadChapters = createServerFn({ method: "GET" }).handler(async () => {
+	const session = await getSession();
+	return db
+		.selectFrom("chapters as c")
+		.leftJoin("hasAccess as ha", (eb) =>
+			eb
+				.onRef("c.id", "=", "ha.chapterId")
+				.on("ha.userId", "=", session?.userId ?? ""),
+		)
+		.where("titleId", "=", 1)
+		.select((eb) => [
+			"c.id",
+			"c.name",
+			"c.slug",
+			"c.description",
+			eb.fn
+				.coalesce(
+					"ha.hasAccess",
+					eb.case().when("c.num", "=", 1).then(true).else(false).end(),
+				)
+				.as("hasAccess"),
+		])
+		.orderBy("c.num", "asc")
+		.execute();
+});
+
+const updateEmailFn = createServerFn({ method: "POST" })
+	.validator(z.string())
+	.handler(async ({ data: email }) => {
+		const parsed = z.email().safeParse(email);
+		if (!parsed.success) throw new Error("Please enter a valid email address.");
+		const session = await getSession();
+		if (!session) return;
+		const dupeEmail = await db
+			.selectFrom("users")
+			.where("email", "=", email)
+			.where("id", "!=", session.userId)
+			.select("id")
+			.executeTakeFirst();
+		if (dupeEmail) throw new Error("That email address is already taken.");
+		const userId = await db
+			.updateTable("users")
+			.set({ name: "", email, isAnonymous: false })
+			.where("id", "=", session.userId)
+			.where("isAnonymous", "=", true)
+			.returning("id")
+			.executeTakeFirst();
+		if (!userId) throw new Error("Failed to update user.");
+	})
 
 export const Route = createFileRoute("/")({
-	component: Home,
-	loader: async ({ context: { session } }) => {
-		return { session };
+	component: HomeAlt,
+	loader: async () => {
+		return { chapters: await loadChapters() };
 	},
 });
 
-function Home() {
-	const { session } = Route.useLoaderData();
+const LockedIcon = () => (
+	<svg width="20" height="21" viewBox="0 0 20 21" fill="none">
+		<path
+			d="M5.83325 8.83329V7.16663C5.83325 4.40829 6.5277 2.16663 9.99992 2.16663C13.4721 2.16663 14.1666 4.40829 14.1666 7.16663V8.83329"
+			stroke="#001726"
+			strokeWidth="1.6"
+			strokeMiterlimit="10"
+		/>
+		<path
+			d="M10.0001 15.9167C11.1507 15.9167 12.0834 14.9839 12.0834 13.8333C12.0834 12.6827 11.1507 11.75 10.0001 11.75C8.84949 11.75 7.91675 12.6827 7.91675 13.8333C7.91675 14.9839 8.84949 15.9167 10.0001 15.9167Z"
+			stroke="#001726"
+			strokeWidth="1.6"
+			strokeMiterlimit="10"
+		/>
+		<path
+			d="M13.75 18.8334H6.25C3.25 18.8334 2.5 18 2.5 14.6667V13C2.5 9.66671 3.25 8.83337 6.25 8.83337H13.75C16.75 8.83337 17.5 9.66671 17.5 13V14.6667C17.5 18 16.75 18.8334 13.75 18.8334Z"
+			stroke="#001726"
+			strokeWidth="1.6"
+			strokeMiterlimit="10"
+		/>
+	</svg>
+);
+
+const UnlockedIcon = () => (
+	<svg width="20" height="21" viewBox="0 0 20 21" fill="none">
+		<path
+			d="M5.83325 8.83329V7.16663C5.83325 4.40829 6.5277 2.16663 9.99992 2.16663C12.7632 2.16663 13.8975 3.46979 14.1231 5.49996C14.1526 5.76571 14.1666 6.04392 14.1666 6.33329"
+			stroke="#001726"
+			strokeWidth="1.6"
+			strokeMiterlimit="10"
+		/>
+		<path
+			d="M10.0001 15.9167C11.1507 15.9167 12.0834 14.9839 12.0834 13.8333C12.0834 12.6827 11.1507 11.75 10.0001 11.75C8.84949 11.75 7.91675 12.6827 7.91675 13.8333C7.91675 14.9839 8.84949 15.9167 10.0001 15.9167Z"
+			stroke="#001726"
+			strokeWidth="1.6"
+			strokeMiterlimit="10"
+		/>
+		<path
+			d="M13.75 18.8334H6.25C3.25 18.8334 2.5 18 2.5 14.6667V13C2.5 9.66671 3.25 8.83337 6.25 8.83337H13.75C16.75 8.83337 17.5 9.66671 17.5 13V14.6667C17.5 18 16.75 18.8334 13.75 18.8334Z"
+			stroke="#001726"
+			strokeWidth="1.6"
+			strokeMiterlimit="10"
+		/>
+	</svg>
+);
+
+interface ChapterTileProps {
+	isLocked: boolean;
+	title: string;
+	description: string;
+	chapterNumber: number;
+}
+const ChapterTile: React.FC<ChapterTileProps> = ({
+	isLocked,
+	title,
+	description,
+	chapterNumber,
+}) => {
+	return (
+		<div className="p-6 rounded-3xl border border-[#EAEAEA] bg-white">
+			<div className="flex items-start">
+				<img
+					src={`/launch/chapter${chapterNumber % 9}.svg`}
+					alt=""
+					className="w-12 h-12"
+				/>
+				<div className="grow" />
+				<div className="flex items-center h-8 mr-2">
+					{isLocked ? <LockedIcon /> : <UnlockedIcon />}
+					<div className="text-xs font-semibold uppercase ml-0.5">
+						{isLocked ? "LOCKED" : "UNLOCKED"}
+					</div>
+				</div>
+				<div className="rounded-lg bg-[#001726] px-2.5 py-1.5 ml-1 text-white text-sm font-medium uppercase">
+					CHAPTER {chapterNumber}
+				</div>
+			</div>
+			<div className="mt-4 font-semibold text-lg">{title}</div>
+			<div className="mt-2 text-sm text-[#373E43]">{description}</div>
+		</div>
+	)
+};
+
+interface EmailStartFormProps {
+	email: string;
+	setEmail: (email: string) => void;
+	isSessionLoading: boolean;
+	hasSession: boolean;
+	isStarting: boolean;
+	onAction: () => void;
+	buttonText: string;
+}
+
+const EmailStartForm: React.FC<EmailStartFormProps> = ({
+	email,
+	setEmail,
+	isSessionLoading,
+	hasSession,
+	isStarting,
+	onAction,
+	buttonText,
+}) => {
+	if (isSessionLoading)
+		return (
+			<div className="text-sm md:text-base px-3 md:px-6 py-2 md:py-4 w-[200px] md:w-[330px] rounded-l-full">
+				Loading...
+			</div>
+		)
+	if (hasSession)
+		return (
+			<Link
+				to="/todo"
+				viewTransition
+				className="block rounded-3xl bg-[#222222] text-white px-8 py-4 w-[200px] md:w-[330px] text-center"
+			>
+				Continue Learning
+			</Link>
+		)
+	return (
+		<div className="bg-white rounded-full w-fit">
+			<input
+				className="text-sm md:text-base px-3 md:px-6 py-2 md:py-4 w-[200px] md:w-[330px] rounded-l-full focus:outline-none focus-visible:outline-[#009AFF]"
+				placeholder="Email address"
+				type="email"
+				value={email}
+				onChange={(e) => setEmail(e.target.value)}
+				onKeyDown={(e) => {
+					if (e.key === "Enter" && !isStarting && email.trim()) onAction();
+				}}
+			/>
+			<button
+				type="button"
+				onClick={onAction}
+				disabled={isStarting || email.trim().length === 0}
+				className="text-sm md:text-base rounded-full bg-[#009AFF] border-[#008DE9] text-white px-4 md:px-8 py-2 md:py-4"
+			>
+				{buttonText}
+			</button>
+		</div>
+	)
+};
+
+function HomeAlt() {
+	const { chapters } = Route.useLoaderData();
+	const [email, setEmail] = useState("");
+	const [isStarting, setIsStarting] = useState(false);
+	const navigate = useNavigate();
+	const toast = useToast();
+
+	const trpc = useTRPC();
+	const session = useQuery({
+		queryKey: trpc.session.getSession.queryKey(),
+		queryFn: () => authClient.getSession().then((s) => s.data),
+	})
+
+	const updateEmailMutation = useMutation({
+		mutationFn: useServerFn(updateEmailFn),
+	})
+
+	const handleStartLearning = async () => {
+		if (isStarting) return;
+
+		if (!email.trim())
+			return toast.show("Please enter your email address", { type: "error" });
+
+		try {
+			setIsStarting(true);
+
+			const firstChapter = chapters.find((chapter) => chapter.hasAccess);
+			if (!firstChapter)
+				return toast.show("No accessible chapter found", { type: "error" });
+
+			const currentSession = await authClient.getSession().then((s) => s.data);
+			if (!currentSession) await authClient.signIn.anonymous();
+			await updateEmailMutation.mutateAsync({ data: email });
+
+			navigate({
+				to: "/certification/$titleSlug/chapter/$chapterSlug",
+				params: {
+					titleSlug: "aws-certified-cloud-practitioner", // hardcoded for title with id=1
+					chapterSlug: firstChapter.slug,
+				},
+			})
+		} catch (error) {
+			authClient.signOut();
+			toast.show(error.message ?? "Failed to start learning", {
+				type: "error",
+			})
+			setIsStarting(false);
+		}
+	}
 
 	return (
-		<Layout hideFeedback>
-			<div className="max-w-6xl mx-auto">
-				<PricingBanner />
-				<section className="text-center pt-4 pb-8 px-4">
-					<Logo className="w-[100px] h-[100px] mx-auto mb-6" />
-					<h1 className="text-4xl md:text-5xl font-bold mb-6">
-						Master AWS Certification with Confidence
+		<div
+			className="relative font-inter"
+			style={{
+				background: "url('/launch/bg.svg') no-repeat top / 100% 800px",
+			}}
+		>
+			<PageHeader />
+
+			<section className="mt-12 md:mt-24 max-w-6xl mx-auto px-2">
+				<div className="max-w-[1000px]">
+					<h1 className="text-3xl md:text-[5rem] font-semibold tracking-wide">
+						Become AWS Cloud Certified the Smart Way
 					</h1>
+					<div className="mt-6 md:text-xl">
+						Let AI pinpoint exactly what you need to know. Start for free, no
+						credit card required.
+					</div>
+					<div className="mt-12 rounded-full bg-white flex w-fit border border-[#EAEAEA]">
+						<EmailStartForm
+							email={email}
+							setEmail={setEmail}
+							isSessionLoading={session.isLoading}
+							hasSession={!!session.data?.user}
+							isStarting={isStarting}
+							onAction={handleStartLearning}
+							buttonText="Start chapter 1"
+						/>
+					</div>
+				</div>
+			</section>
 
-					<p className="text-xl md:text-2xl max-w-4xl mx-auto text-gray-700 leading-relaxed">
-						Learn exactly what you need to pass your AWS certification by
-					</p>
-					<p className="text-xl md:text-2xl mb-6 max-w-4xl mx-auto font-semibold text-sky-dark leading-relaxed">
-						focusing on your knowledge gaps
-					</p>
+			<section className="my-24 max-w-6xl mx-2 md:mx-auto flex flex-col md:flex-row gap-10 items-center">
+				<div>
+					<h2 className="text-4xl">
+						Welcome to the future of AWS certification prep.
+					</h2>
+					<div className="mt-6">
+						This isn’t just another study guide—it’s your personalized,
+						AI-driven path designed to save time, cut out the fluff, and keep
+						you focused on what actually matters.
+					</div>
+					<div className="mt-10 grid grid-cols-[24px_auto] gap-x-2 gap-y-4">
+						<img src="/launch/bluecheck.svg" alt="check" className="w-6 h-6" />
+						<div className="font-semibold">Skip what you already know</div>
+						<img src="/launch/bluecheck.svg" alt="check" className="w-6 h-6" />
+						<div className="font-semibold">
+							Focus only on your knowledge gaps
+						</div>
+						<img src="/launch/bluecheck.svg" alt="check" className="w-6 h-6" />
+						<div className="font-semibold">
+							Get real-time feedback as you learn
+						</div>
+						<img src="/launch/bluecheck.svg" alt="check" className="w-6 h-6" />
+						<div className="font-semibold">
+							Move faster and more efficiently toward certification
+						</div>
+					</div>
+				</div>
+				<div className="max-w-full md:max-w-1/2 w-[450px] md:h-[450px] p-4 md:p-0 rounded-2xl bg-[url('/launch/screenshot-bg.svg')] shrink-0 flex items-center justify-center">
+					<img
+						src="/launch/screenshot.svg"
+						alt="knowledge gap guide screenshot"
+					/>
+				</div>
+			</section>
 
-					<div className="flex justify-center gap-4 md:gap-6 flex-wrap mb-8">
-						<Link
-							to="/certifications"
-							className="group relative px-8 md:px-10 py-3 md:py-4 text-white rounded-full font-semibold text-lg md:text-xl flex items-center gap-3 bg-sky-dark hover:bg-sky transition-all duration-300 hover:scale-105 shadow-lg"
+			<section
+				className="py-24"
+				style={{
+					background:
+						"linear-gradient(270deg, #FFF 11.94%, #F8F8F8 50.1%, #FFF 88.26%)",
+				}}
+			>
+				<div className="max-w-6xl mx-auto px-2">
+					<h2 className="text-4xl">What you'll learn</h2>
+					<div className="mt-4 max-w-2xl">
+						Your AWS Cloud Practitioner path is broken into focused chapters so
+						you can learn step by step, without getting overwhelmed:
+					</div>
+					<div className="grid md:grid-cols-3 gap-7 mt-12">
+						{chapters.map((chapter, index) => (
+							<ChapterTile
+								key={chapter.id}
+								chapterNumber={index + 1}
+								isLocked={!chapter.hasAccess}
+								title={chapter.name}
+								description={chapter.description}
+							/>
+						))}
+					</div>
+				</div>
+			</section>
+
+			<section
+				className="my-24 max-w-6xl mx-2 md:mx-auto px-2 md:p-24 rounded-3xl relative"
+				style={{
+					background: "url(/launch/diploma-bg.svg) no-repeat center / cover",
+				}}
+			>
+				<img
+					src="/launch/diploma.png"
+					alt="diploma"
+					className="absolute right-0 top-1/2 -translate-y-1/2 max-h-3/5 max-w-1/4"
+				/>
+				<div className="max-w-2xl p-12 md:p-0">
+					<div className="text-4xl">Ready to Get Started?</div>
+					<div className="mt-4 mb-8">
+						Take the first step toward your AWS certification. Enter your email
+						below and we’ll send you everything you need to begin — free, no
+						credit card required.
+					</div>
+					<EmailStartForm
+						email={email}
+						setEmail={setEmail}
+						isSessionLoading={session.isLoading}
+						hasSession={!!session.data?.user}
+						isStarting={isStarting}
+						onAction={handleStartLearning}
+						buttonText="Start chapter 1"
+					/>
+					<div className="mt-3 text-xs">
+						Take the first step toward your AWS certification.
+						<br />
+						Enter your email below and we’ll send you everything you need to
+						begin — free, no credit card required.
+					</div>
+				</div>
+			</section>
+
+			<section className="my-24 max-w-6xl mx-auto">
+				<div className="text-center text-4xl font-semibold">
+					See your journey, step by step:
+				</div>
+				<div className="grid grid-cols-1 md:grid-cols-[repeat(2,_440px)] gap-2 md:gap-8 mt-12 mx-2 md:mx-auto w-fit">
+					<div
+						className="p-8 rounded-3xl border border-[#EAEAEA] bg-white flex flex-col items-start h-[400px]"
+						style={{
+							background:
+								"url(/launch/job1.png) no-repeat bottom right / cover",
+						}}
+					>
+						<div className="rounded-lg bg-[#009AFF] px-2.5 py-1.5 text-white font-semibold">
+							1
+						</div>
+						<div className="text-2xl font-semibold my-2">
+							Earn Your Cloud Practitioner
+						</div>
+						<div className="text-sm">
+							Master the fundamentals of AWS Cloud concepts, services, and best
+							practices. Perfect for building your cloud foundation.
+						</div>
+						<div className="grow" />
+						<div className="rounded-3xl bg-white flex flex-col gap-1 p-4">
+							<div className="flex gap-2 items-center">
+								<div className="text-sm font-semibold">Entry Roles:</div>
+								<div className="rounded-lg bg-[#EFEFEF] px-2.5 py-1 text-xs">
+									$70k - $90k
+								</div>
+							</div>
+							<div className="text-xs">
+								Cloud Support Associate, Junior Cloud Engineer, AWS Sales
+								Specialist
+							</div>
+						</div>
+					</div>
+
+					<div
+						className="p-8 rounded-3xl border border-[#EAEAEA] bg-white flex flex-col items-start h-[400px]"
+						style={{
+							background:
+								"url(/launch/job2.png) no-repeat bottom right / cover",
+						}}
+					>
+						<div className="rounded-lg bg-[#737EFE] px-2.5 py-1.5 text-white font-semibold">
+							2
+						</div>
+						<div className="text-2xl font-semibold my-2">
+							Advance to Associate Level
+						</div>
+						<div className="text-sm">
+							Build on your foundation with Solutions Architect or Developer
+							Associate certifications for hands-on technical roles.
+						</div>
+						<div className="grow" />
+						<div className="rounded-3xl bg-white flex flex-col gap-1 p-4">
+							<div className="flex gap-2 items-center">
+								<div className="text-sm font-semibold">Mid-Level Roles:</div>
+								<div className="rounded-lg bg-[#EFEFEF] px-2.5 py-1 text-xs">
+									$90k - $130k
+								</div>
+							</div>
+							<div className="text-xs">
+								Cloud Engineer, Solutions Architect, DevOps Engineer
+							</div>
+						</div>
+					</div>
+
+					<div
+						className="p-8 rounded-3xl border border-[#EAEAEA] bg-white flex flex-col items-start h-[400px]"
+						style={{
+							background:
+								"url(/launch/job3.png) no-repeat bottom right / cover",
+						}}
+					>
+						<div className="rounded-lg bg-[#FD720C] px-2.5 py-1.5 text-white font-semibold">
+							3
+						</div>
+						<div className="text-2xl font-semibold my-2">
+							Reach Professional Level
+						</div>
+						<div className="text-sm">
+							Professional certifications position you for senior leadership and
+							specialized roles in cloud architecture.
+						</div>
+						<div className="grow" />
+						<div className="rounded-3xl bg-white flex flex-col gap-1 p-4">
+							<div className="flex gap-2 items-center">
+								<div className="text-sm font-semibold">Senior Roles:</div>
+								<div className="rounded-lg bg-[#EFEFEF] px-2.5 py-1 text-xs">
+									$130k - $200k
+								</div>
+							</div>
+							<div className="text-xs">
+								Principal Architect, Cloud Consultant, Technical Director
+							</div>
+						</div>
+					</div>
+
+					<div
+						className="p-8 rounded-3xl border border-[#EAEAEA] bg-white flex flex-col items-start h-[400px]"
+						style={{
+							background:
+								"url(/launch/job4.png) no-repeat bottom right / cover",
+						}}
+					>
+						<div className="rounded-lg bg-[#FF8F3A] px-2.5 py-1.5 text-white font-semibold">
+							4
+						</div>
+						<div className="text-2xl font-semibold my-2">
+							Become an AWS Expert
+						</div>
+						<div className="text-sm">
+							Specialty certifications in Security, Machine Learning, or
+							Networking make you an indispensable AWS expert.
+						</div>
+						<div className="grow" />
+						<div className="rounded-3xl bg-white flex flex-col gap-1 p-4">
+							<div className="flex gap-2 items-center">
+								<div className="text-sm font-semibold">Expert Roles:</div>
+								<div className="rounded-lg bg-[#EFEFEF] px-2.5 py-1 text-xs">
+									$200k+
+								</div>
+							</div>
+							<div className="text-xs">
+								Chief Cloud Officer, Independent Consultant, Startup cTO
+							</div>
+						</div>
+					</div>
+				</div>
+			</section>
+
+			<section className="my-24 max-w-6xl mx-auto">
+				<div className="text-center text-4xl font-semibold">
+					Accelerate your CCP Success
+				</div>
+				<div className="text-center max-w-2xl mx-auto mt-6">
+					Traditional study methods waste your time. We leverage AI to create
+					personalized learning paths specifically for the Cloud Practitioner
+					exam.
+				</div>
+				<div className="grid grid-cols-1 md:grid-cols-[repeat(2,_440px)] gap-2 md:gap-8 mt-12 mx-2 md:mx-auto md:w-fit">
+					<div className="p-6 rounded-3xl border border-[#EAEAEA] bg-white flex flex-col gap-8 items-start">
+						<div
+							className="rounded-3xl p-6 flex items-end"
+							style={{
+								background:
+									"url(/launch/accelerate-1.png) no-repeat center / cover, #EFEFEF",
+								width: "100%",
+								height: "200px",
+							}}
 						>
-							<span className="relative z-10">Start Learning</span>
-							<svg
-								viewBox="0 0 20 20"
-								fill="none"
-								className="group-hover:translate-x-1 transition-transform duration-300 w-6 h-6"
-							>
-								<path
-									d="M4 10H16M16 10L10 4M16 10L10 16"
-									stroke="white"
-									strokeWidth="2"
-									strokeLinecap="round"
-									strokeLinejoin="round"
+							<div className="font-semibold text-2xl max-w-1/2">
+								Traditional Learning
+							</div>
+						</div>
+						<ul className="flex flex-col gap-2">
+							<li className="flex gap-2 items-center">
+								<img src="/launch/grayx.svg" alt="Gray X" className="w-6 h-6" />
+								<div className="text-xs text-[#373E43]">
+									Generic study guides that don't fit your background
+								</div>
+							</li>
+							<li className="flex gap-2 items-center">
+								<img src="/launch/grayx.svg" alt="Gray X" className="w-6 h-6" />
+								<div className="text-xs text-[#373E43]">
+									Study 200+ pages of AWS documentation
+								</div>
+							</li>
+							<li className="flex gap-2 items-center">
+								<img src="/launch/grayx.svg" alt="Gray X" className="w-6 h-6" />
+								<div className="text-xs text-[#373E43]">
+									Practice tests that don't explain why answers are wrong
+								</div>
+							</li>
+							<li className="flex gap-2 items-center">
+								<img src="/launch/grayx.svg" alt="Gray X" className="w-6 h-6" />
+								<div className="text-xs text-[#373E43]">
+									High failure rates on first attempt
+								</div>
+							</li>
+						</ul>
+					</div>
+
+					<div className="p-6 rounded-3xl border border-[#EAEAEA] bg-white flex flex-col gap-8 items-start">
+						<div
+							className="rounded-3xl p-6 flex items-end"
+							style={{
+								background:
+									"url(/launch/accelerate-2.png) no-repeat center / cover, #EFEFEF",
+								width: "100%",
+								height: "200px",
+							}}
+						>
+							<div className="font-semibold text-2xl max-w-1/2">
+								Our Smart Approach Learning
+							</div>
+						</div>
+						<ul className="flex flex-col gap-2">
+							<li className="flex gap-2 items-center">
+								<img
+									src="/launch/orangecheck.svg"
+									alt="Gray X"
+									className="w-6 h-6"
 								/>
-							</svg>
-						</Link>
-
-						{!session && (
-							<Link
-								to="/login"
-								className="px-8 md:px-10 py-3 md:py-4 border-2 border-sky-dark text-sky-dark rounded-full font-semibold text-lg md:text-xl hover:bg-sky-dark hover:text-white transition-all duration-300 transform hover:scale-105 shadow-md hover:shadow-lg"
-							>
-								Sign In
-							</Link>
-						)}
-					</div>
-
-					<div className="flex justify-center items-center gap-6 text-sm text-gray-600">
-						<div className="flex items-center gap-2">
-							<div className="w-2 h-2 bg-green-500 rounded-full animate-pulse" />
-							<span>AI-Powered Learning</span>
-						</div>
-						<div className="flex items-center gap-2">
-							<div className="w-2 h-2 bg-golden rounded-full animate-pulse delay-300" />
-							<span>Personalized Content</span>
-						</div>
-						<div className="flex items-center gap-2">
-							<div className="w-2 h-2 bg-sky rounded-full animate-pulse delay-700" />
-							<span>Proven Results</span>
-						</div>
-					</div>
-				</section>
-
-				<section className="py-16 px-4">
-					<h2 className="text-2xl md:text-3xl font-bold text-center mb-12">
-						Why Our Approach Works
-					</h2>
-
-					<div className="grid sm:grid-cols-1 md:grid-cols-3 gap-6 md:gap-8 mb-16">
-						<div
-							className="bg-white p-4 md:p-6 rounded-3xl shadow-lg border-2 border-sky"
-							style={stripedBorderStyle("sky")}
-						>
-							<div className="bg-white p-4 md:p-6 rounded-2xl h-full">
-								<div className="bg-blue-100 w-12 h-12 md:w-16 md:h-16 rounded-full flex items-center justify-center mb-4 mx-auto">
-									<svg className="w-6 h-6" viewBox="0 0 24 24" fill="none">
-										<path
-											d="M9 5H7C5.89543 5 5 5.89543 5 7V19C5 20.1046 5.89543 21 7 21H17C18.1046 21 19 20.1046 19 19V7C19 5.89543 18.1046 5 17 5H15M9 5C9 6.10457 9.89543 7 11 7H13C14.1046 7 15 6.10457 15 5M9 5C9 3.89543 9.89543 3 11 3H13C14.1046 3 15 3.89543 15 5M12 12H15M12 16H15M9 12H9.01M9 16H9.01"
-											stroke="currentColor"
-											strokeWidth="2"
-											strokeLinecap="round"
-										/>
-									</svg>
+								<div className="text-xs text-[#373E43]">
+									Al-generated content tailored to your knowledge level
 								</div>
-								<h3 className="text-lg md:text-xl font-semibold mb-2 text-center">
-									Personalized Assessments
-								</h3>
-								<p className="text-gray-600 text-center text-sm md:text-base">
-									We identify your knowledge gaps through targeted assessments
-									so you can focus on what matters.
-								</p>
-							</div>
-						</div>
-
-						<div
-							className="bg-white p-4 md:p-6 rounded-3xl shadow-lg border-2 border-sage"
-							style={stripedBorderStyle("sage")}
-						>
-							<div className="bg-white p-4 md:p-6 rounded-2xl h-full">
-								<div className="bg-green-100 w-12 h-12 md:w-16 md:h-16 rounded-full flex items-center justify-center mb-4 mx-auto">
-									<svg className="w-6 h-6" viewBox="0 0 24 24" fill="none">
-										<path
-											d="M9 12L11 14L15 10M21 12C21 16.9706 16.9706 21 12 21C7.02944 21 3 16.9706 3 12C3 7.02944 7.02944 3 12 3C16.9706 3 21 7.02944 21 12Z"
-											stroke="currentColor"
-											strokeWidth="2"
-											strokeLinecap="round"
-											strokeLinejoin="round"
-										/>
-									</svg>
-								</div>
-								<h3 className="text-lg md:text-xl font-semibold mb-2 text-center">
-									Targeted Learning
-								</h3>
-								<p className="text-gray-600 text-center text-sm md:text-base">
-									Study efficiently with content that addresses your specific
-									weaknesses rather than reviewing everything.
-								</p>
-							</div>
-						</div>
-
-						<div
-							className="bg-white p-4 md:p-6 rounded-3xl shadow-lg border-2 border-golden"
-							style={stripedBorderStyle("golden")}
-						>
-							<div className="bg-white p-4 md:p-6 rounded-2xl h-full">
-								<div className="bg-yellow-100 w-12 h-12 md:w-16 md:h-16 rounded-full flex items-center justify-center mb-4 mx-auto">
-									<svg className="w-6 h-6" viewBox="0 0 24 24" fill="none">
-										<path
-											d="M12 8V12L15 15M21 12C21 16.9706 16.9706 21 12 21C7.02944 21 3 16.9706 3 12C3 7.02944 7.02944 3 12 3C16.9706 3 21 7.02944 21 12Z"
-											stroke="currentColor"
-											strokeWidth="2"
-											strokeLinecap="round"
-											strokeLinejoin="round"
-										/>
-									</svg>
-								</div>
-								<h3 className="text-lg md:text-xl font-semibold mb-2 text-center">
-									Continuous Progress
-								</h3>
-								<p className="text-gray-600 text-center text-sm md:text-base">
-									Track your improvement over time and get recommendations on
-									what to study next.
-								</p>
-							</div>
-						</div>
-					</div>
-				</section>
-
-				<section className="py-16 px-4">
-					<h2 className="text-2xl md:text-3xl font-bold text-center mb-12">
-						Why Get AWS Certified?
-					</h2>
-
-					<div className="max-w-4xl mx-auto">
-						<p className="text-xl text-center text-gray-700 mb-12 leading-relaxed">
-							AWS certifications are among the most valuable credentials in tech
-							today, opening doors to career advancement and higher salaries.
-						</p>
-
-						<div className="grid sm:grid-cols-1 md:grid-cols-2 gap-8 mb-12">
-							<div
-								className="bg-white p-6 rounded-3xl shadow-lg border-2 border-emerald-400"
-								style={stripedBorderStyle("sage")}
-							>
-								<div className="bg-white p-6 rounded-2xl h-full">
-									<div className="bg-green-100 w-16 h-16 rounded-full flex items-center justify-center mb-6 mx-auto">
-										<svg
-											className="w-8 h-8 text-green-600"
-											viewBox="0 0 24 24"
-											fill="none"
-										>
-											<path
-												d="M12 2L13.09 8.26L20 9L13.09 9.74L12 16L10.91 9.74L4 9L10.91 8.26L12 2Z"
-												stroke="currentColor"
-												strokeWidth="2"
-												strokeLinecap="round"
-												strokeLinejoin="round"
-											/>
-										</svg>
-									</div>
-									<h3 className="text-xl font-bold mb-4 text-center">
-										Salary Boost
-									</h3>
-									<p className="text-gray-700 text-center">
-										AWS certified professionals earn an average of{" "}
-										<strong>$130,000+ annually</strong>, with many seeing{" "}
-										<strong>20-30% salary increases</strong> after
-										certification.
-									</p>
-								</div>
-							</div>
-
-							<div
-								className="bg-white p-6 rounded-3xl shadow-lg border-2 border-blue-400"
-								style={stripedBorderStyle("sky")}
-							>
-								<div className="bg-white p-6 rounded-2xl h-full">
-									<div className="bg-blue-100 w-16 h-16 rounded-full flex items-center justify-center mb-6 mx-auto">
-										<svg
-											className="w-8 h-8 text-blue-600"
-											viewBox="0 0 24 24"
-											fill="none"
-										>
-											<path
-												d="M16 21V19C16 17.9391 15.5786 16.9217 14.8284 16.1716C14.0783 15.4214 13.0609 15 12 15H5C3.93913 15 2.92172 15.4214 2.17157 16.1716C1.42143 16.9217 1 17.9391 1 19V21M12 11C14.2091 11 16 9.20914 16 7C16 4.79086 14.2091 3 12 3C9.79086 3 8 4.79086 8 7C8 9.20914 9.79086 11 12 11ZM23 21V19C22.9993 18.1137 22.7044 17.2528 22.1614 16.5523C21.6184 15.8519 20.8581 15.3516 20 15.13M16 3.13C16.8604 3.35031 17.623 3.85071 18.1676 4.55232C18.7122 5.25392 19.0078 6.11683 19.0078 7.005C19.0078 7.89317 18.7122 8.75608 18.1676 9.45768C17.623 10.1593 16.8604 10.6597 16 10.88"
-												stroke="currentColor"
-												strokeWidth="2"
-												strokeLinecap="round"
-												strokeLinejoin="round"
-											/>
-										</svg>
-									</div>
-									<h3 className="text-xl font-bold mb-4 text-center">
-										Career Advancement
-									</h3>
-									<p className="text-gray-700 text-center">
-										Stand out from the competition and unlock{" "}
-										<strong>senior roles</strong>
-										in cloud architecture, DevOps, and solutions engineering.
-									</p>
-								</div>
-							</div>
-
-							<div
-								className="bg-white p-6 rounded-3xl shadow-lg border-2 border-purple-400"
-								style={stripedBorderStyle("coral")}
-							>
-								<div className="bg-white p-6 rounded-2xl h-full">
-									<div className="bg-purple-100 w-16 h-16 rounded-full flex items-center justify-center mb-6 mx-auto">
-										<svg
-											className="w-8 h-8 text-purple-600"
-											viewBox="0 0 24 24"
-											fill="none"
-										>
-											<path
-												d="M13 2L3 14H12L11 22L21 10H12L13 2Z"
-												stroke="currentColor"
-												strokeWidth="2"
-												strokeLinecap="round"
-												strokeLinejoin="round"
-											/>
-										</svg>
-									</div>
-									<h3 className="text-xl font-bold mb-4 text-center">
-										Industry Recognition
-									</h3>
-									<p className="text-gray-700 text-center">
-										Gain credibility with employers and clients by joining the
-										growing community of AWS certified professionals worldwide.
-									</p>
-								</div>
-							</div>
-
-							<div
-								className="bg-white p-6 rounded-3xl shadow-lg border-2 border-orange-400"
-								style={stripedBorderStyle("golden")}
-							>
-								<div className="bg-white p-6 rounded-2xl h-full">
-									<div className="bg-orange-100 w-16 h-16 rounded-full flex items-center justify-center mb-6 mx-auto">
-										<svg
-											className="w-8 h-8 text-orange-600"
-											viewBox="0 0 24 24"
-											fill="none"
-										>
-											<path
-												d="M9 12L11 14L15 10M21 12C21 16.9706 16.9706 21 12 21C7.02944 21 3 16.9706 3 12C3 7.02944 7.02944 3 12 3C16.9706 3 21 7.02944 21 12Z"
-												stroke="currentColor"
-												strokeWidth="2"
-												strokeLinecap="round"
-												strokeLinejoin="round"
-											/>
-										</svg>
-									</div>
-									<h3 className="text-xl font-bold mb-4 text-center">
-										Future-Proof Skills
-									</h3>
-									<p className="text-gray-700 text-center">
-										Master the <strong>most in-demand cloud platform</strong>{" "}
-										and stay relevant as businesses continue their digital
-										transformation.
-									</p>
-								</div>
-							</div>
-						</div>
-
-						<div className="text-center">
-							<p className="text-lg text-gray-600 mb-6">
-								Ready to invest in your future? Start your certification journey
-								today.
-							</p>
-							<Link
-								to="/certifications"
-								className="group relative px-8 md:px-10 py-3 md:py-4 text-white rounded-full font-semibold text-lg md:text-xl flex items-center gap-3 bg-green-600 hover:bg-green-500 transition-all duration-300 hover:scale-105 shadow-lg mx-auto"
-							>
-								<span className="relative z-10">Begin Your Journey</span>
-								<svg
-									viewBox="0 0 20 20"
-									fill="none"
-									className="group-hover:translate-x-1 transition-transform duration-300 w-6 h-6"
-								>
-									<path
-										d="M4 10H16M16 10L10 4M16 10L10 16"
-										stroke="white"
-										strokeWidth="2"
-										strokeLinecap="round"
-										strokeLinejoin="round"
-									/>
-								</svg>
-							</Link>
-						</div>
-					</div>
-				</section>
-
-				<section className="py-16 px-4 mb-16">
-					<h2 className="text-2xl md:text-3xl font-bold text-center mb-12">
-						How It Works
-					</h2>
-
-					<div className="grid sm:grid-cols-1 md:grid-cols-2 gap-6 md:gap-8 max-w-5xl mx-auto">
-						<div
-							className="bg-white p-4 md:p-6 rounded-3xl shadow-lg border-2 border-teal"
-							style={stripedBorderStyle("teal")}
-						>
-							<div className="bg-white p-4 md:p-6 rounded-2xl h-full">
-								<div className="bg-blue-500 text-white w-12 h-12 md:w-16 md:h-16 rounded-full flex items-center justify-center mx-auto mb-4 md:mb-6 font-bold text-lg md:text-2xl">
-									1
-								</div>
-								<h3 className="text-lg md:text-xl font-semibold mb-3 md:mb-4 text-center">
-									Tell Us What You Know
-								</h3>
-								<p className="text-gray-700 text-center text-sm md:text-base">
-									We've discussed the curriculum into chapters and learning
-									objectives. Tell us everything you know about a chapter.
-								</p>
-							</div>
-						</div>
-
-						<div
-							className="bg-white p-4 md:p-6 rounded-3xl shadow-lg border-2 border-coral"
-							style={stripedBorderStyle("coral")}
-						>
-							<div className="bg-white p-4 md:p-6 rounded-2xl h-full">
-								<div className="bg-green-500 text-white w-12 h-12 md:w-16 md:h-16 rounded-full flex items-center justify-center mx-auto mb-4 md:mb-6 font-bold text-lg md:text-2xl">
-									2
-								</div>
-								<h3 className="text-lg md:text-xl font-semibold mb-3 md:mb-4 text-center">
-									Get Personalized Lessons
-								</h3>
-								<p className="text-gray-700 text-center text-sm md:text-base">
-									Skip the learning objectives you already know. For the rest,
-									get a personalized lesson and follow up questions.
-								</p>
-							</div>
-						</div>
-
-						<div
-							className="bg-white p-4 md:p-6 rounded-3xl shadow-lg border-2 border-apricot"
-							style={stripedBorderStyle("apricot")}
-						>
-							<div className="bg-white p-4 md:p-6 rounded-2xl h-full">
-								<div className="bg-yellow-500 text-white w-12 h-12 md:w-16 md:h-16 rounded-full flex items-center justify-center mx-auto mb-4 md:mb-6 font-bold text-lg md:text-2xl">
-									3
-								</div>
-								<h3 className="text-lg md:text-xl font-semibold mb-3 md:mb-4 text-center">
-									Review with Flashcards
-								</h3>
-								<p className="text-gray-700 text-center text-sm md:text-base">
-									Review each chapter with flashcards. Some are for everyone and
-									some are just for you.
-								</p>
-							</div>
-						</div>
-
-						<div
-							className="bg-white p-4 md:p-6 rounded-3xl shadow-lg border-2 border-caramel"
-							style={stripedBorderStyle("caramel")}
-						>
-							<div className="bg-white p-4 md:p-6 rounded-2xl h-full">
-								<div className="bg-purple-500 text-white w-12 h-12 md:w-16 md:h-16 rounded-full flex items-center justify-center mx-auto mb-4 md:mb-6 font-bold text-lg md:text-2xl">
-									4
-								</div>
-								<h3 className="text-lg md:text-xl font-semibold mb-3 md:mb-4 text-center">
-									Pass the Test
-								</h3>
-								<p className="text-gray-700 text-center text-sm md:text-base">
-									Pass the test and get that raise.
-								</p>
-							</div>
-						</div>
-					</div>
-				</section>
-
-				<section
-					className="text-center p-4 md:p-6 rounded-3xl mb-16 bg-white border-2 border-sky"
-					style={stripedBorderStyle("sky")}
-				>
-					<div className="bg-white p-6 rounded-2xl">
-						<h2 className="text-3xl font-bold mb-6 text-gray-900">
-							Ready to Pass Your AWS Certification?
-						</h2>
-						<p className="text-xl mb-8 max-w-2xl mx-auto text-gray-700">
-							Stop wasting time studying material you already know. Focus on
-							what you need to learn and pass your exam with confidence.
-						</p>
-						<Link
-							to="/certifications"
-							className="group relative px-8 md:px-10 py-3 md:py-4 text-white rounded-full font-semibold text-lg md:text-xl flex items-center gap-3 bg-purple-600 hover:bg-purple-500 transition-all duration-300 hover:scale-105 shadow-lg mx-auto w-fit"
-						>
-							<span className="relative z-10">Start Studying Now</span>
-							<svg
-								viewBox="0 0 20 20"
-								fill="none"
-								className="group-hover:translate-x-1 transition-transform duration-300 w-6 h-6"
-							>
-								<path
-									d="M4 10H16M16 10L10 4M16 10L10 16"
-									stroke="white"
-									strokeWidth="2"
-									strokeLinecap="round"
-									strokeLinejoin="round"
+							</li>
+							<li className="flex gap-2 items-center">
+								<img
+									src="/launch/orangecheck.svg"
+									alt="Gray X"
+									className="w-6 h-6"
 								/>
-							</svg>
-						</Link>
-					</div>
-				</section>
-
-				<section className="py-16 px-4">
-					<h2 className="text-2xl md:text-3xl font-bold text-center mb-12">
-						What Our Students Say
-					</h2>
-
-					<div className="grid sm:grid-cols-1 md:grid-cols-2 gap-6 md:gap-8">
-						<div
-							className="bg-white p-6 md:p-8 rounded-3xl shadow-lg border-2 border-mint"
-							style={stripedBorderStyle("mint")}
-						>
-							<div className="bg-white p-4 md:p-6 rounded-2xl h-full">
-								<div className="flex gap-2 text-yellow-400 mb-4 justify-center md:justify-start">
-									<svg
-										style={{ width: "1.25rem", height: "1.25rem" }}
-										fill="currentColor"
-										viewBox="0 0 20 20"
-									>
-										<path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118l-2.8-2.034c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
-									</svg>
-									<svg
-										style={{ width: "1.25rem", height: "1.25rem" }}
-										fill="currentColor"
-										viewBox="0 0 20 20"
-									>
-										<path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118l-2.8-2.034c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
-									</svg>
-									<svg
-										style={{ width: "1.25rem", height: "1.25rem" }}
-										fill="currentColor"
-										viewBox="0 0 20 20"
-									>
-										<path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118l-2.8-2.034c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
-									</svg>
-									<svg
-										style={{ width: "1.25rem", height: "1.25rem" }}
-										fill="currentColor"
-										viewBox="0 0 20 20"
-									>
-										<path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118l-2.8-2.034c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
-									</svg>
-									<svg
-										style={{ width: "1.25rem", height: "1.25rem" }}
-										fill="currentColor"
-										viewBox="0 0 20 20"
-									>
-										<path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118l-2.8-2.034c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
-									</svg>
+								<div className="text-xs text-[#373E43]">
+									Focus only on CCP exam topics you need to learn
 								</div>
-								<p className="text-gray-600 mb-4 text-center md:text-left text-sm md:text-base">
-									"The way this platform identified my knowledge gaps saved me
-									at least 20 hours of study time. I passed my AWS Certified
-									Cloud Practitioner exam on the first try!"
-								</p>
-								<div className="font-semibold text-center md:text-left">
-									Michael T.
-								</div>
-							</div>
-						</div>
-
-						<div
-							className="bg-white p-6 md:p-8 rounded-3xl shadow-lg border-2 border-blush"
-							style={stripedBorderStyle("blush")}
-						>
-							<div className="bg-white p-4 md:p-6 rounded-2xl h-full">
-								<div className="flex gap-2 text-yellow-400 mb-4 justify-center md:justify-start">
-									<svg
-										style={{ width: "1.25rem", height: "1.25rem" }}
-										fill="currentColor"
-										viewBox="0 0 20 20"
-									>
-										<path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118l-2.8-2.034c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
-									</svg>
-									<svg
-										style={{ width: "1.25rem", height: "1.25rem" }}
-										fill="currentColor"
-										viewBox="0 0 20 20"
-									>
-										<path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118l-2.8-2.034c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
-									</svg>
-									<svg
-										style={{ width: "1.25rem", height: "1.25rem" }}
-										fill="currentColor"
-										viewBox="0 0 20 20"
-									>
-										<path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118l-2.8-2.034c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
-									</svg>
-									<svg
-										style={{ width: "1.25rem", height: "1.25rem" }}
-										fill="currentColor"
-										viewBox="0 0 20 20"
-									>
-										<path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118l-2.8-2.034c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
-									</svg>
-									<svg
-										style={{ width: "1.25rem", height: "1.25rem" }}
-										fill="currentColor"
-										viewBox="0 0 20 20"
-									>
-										<path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118l-2.8-2.034c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
-									</svg>
-								</div>
-								<p className="text-gray-600 mb-4 text-center md:text-left text-sm md:text-base">
-									"I struggled with traditional AWS study materials because they
-									covered so much I already knew. This platform helped me focus
-									only on what I needed to learn. Much more efficient!"
-								</p>
-								<div className="font-semibold text-center md:text-left">
-									Sarah K.
-								</div>
-							</div>
-						</div>
-					</div>
-
-					<div className="mt-12 text-center">
-						<p className="text-lg text-gray-700 mb-6">
-							Start your AWS certification journey today
-						</p>
-						<Link
-							to="/certifications"
-							className="group relative px-8 md:px-10 py-3 md:py-4 text-white rounded-full font-semibold text-lg md:text-xl flex items-center gap-3 bg-orange-600 hover:bg-orange-500 transition-all duration-300 hover:scale-105 shadow-lg mx-auto w-fit"
-						>
-							<span className="relative z-10">Launch My Certification</span>
-							<svg
-								viewBox="0 0 20 20"
-								fill="none"
-								className="group-hover:translate-x-1 transition-transform duration-300 w-6 h-6"
-							>
-								<path
-									d="M4 10H16M16 10L10 4M16 10L10 16"
-									stroke="white"
-									strokeWidth="2"
-									strokeLinecap="round"
-									strokeLinejoin="round"
+							</li>
+							<li className="flex gap-2 items-center">
+								<img
+									src="/launch/orangecheck.svg"
+									alt="Gray X"
+									className="w-6 h-6"
 								/>
-							</svg>
-						</Link>
+								<div className="text-xs text-[#373E43]">
+									Real-time feedback explaining correct and incorrect answers
+								</div>
+							</li>
+							<li className="flex gap-2 items-center">
+								<img
+									src="/launch/orangecheck.svg"
+									alt="Gray X"
+									className="w-6 h-6"
+								/>
+								<div className="text-xs text-[#373E43]">
+									Proven success stories with first-attempt passes
+								</div>
+							</li>
+						</ul>
 					</div>
-				</section>
-			</div>
-		</Layout>
-	);
+				</div>
+			</section>
+
+			<section className="bg-[url('/launch/cta-bg.svg')] bg-cover bg-center py-12 md:py-32">
+				<div className="max-w-2xl mx-auto px-2 text-center">
+					<h2 className="text-5xl font-semibold">Ready to Earn Your CCP?</h2>
+					<div className="mt-4 text-lg">
+						Join thousands who have successfully transitioned to cloud careers
+						with the AWS Certified Cloud Practitioner certification.
+					</div>
+					<div className="my-6 rounded-full bg-white flex w-fit">
+						<EmailStartForm
+							email={email}
+							setEmail={setEmail}
+							isSessionLoading={session.isLoading}
+							hasSession={!!session.data?.user}
+							isStarting={isStarting}
+							onAction={handleStartLearning}
+							buttonText="Start chapter 1"
+						/>
+					</div>
+					<ul className="flex flex-col md:flex-row justify-between text-sm items-center gap-2 md:gap-0">
+						<li>
+							<img
+								src="/launch/check.svg"
+								alt="check"
+								className="w-4 h-4 inline-block mr-1"
+							/>
+							Access to exclusive study materials
+						</li>
+						<li>
+							<img
+								src="/launch/check.svg"
+								alt="check"
+								className="w-4 h-4 inline-block mr-1"
+							/>
+							Personalized learning path
+						</li>
+						<li>
+							<img
+								src="/launch/check.svg"
+								alt="check"
+								className="w-4 h-4 inline-block mr-1"
+							/>
+							Real-time progress tracking
+						</li>
+					</ul>
+				</div>
+			</section>
+			<PageFooter />
+		</div>
+	)
 }
