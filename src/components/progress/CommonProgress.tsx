@@ -1,4 +1,4 @@
-import { stripedBorderStyle } from "../../lib/clientUtils";
+import clsx from "clsx";
 import LOLink from "./LOLink";
 
 interface Props {
@@ -38,67 +38,58 @@ const CommonProgress: React.FC<Props> = ({
 				{data.lastChapterLOs.map((lo) => (
 					<li
 						key={lo.id}
-						className="p-2 bg-[#F9F9F9] rounded-xl hover:bg-[#F3F3F3] transition-colors"
-						style={{
-							...stripedBorderStyle(
-								lo.score === null
-									? "gray-light"
-									: lo.score >= 90
-										? "sage"
-										: "coral",
-							),
-						}}
+						className={clsx("flex flex-col gap-3 items-start p-3 rounded-xl", {
+							"bg-gray-light/35": lo.score === null,
+							"bg-sage/35": lo.score !== null && lo.score >= 90,
+							"bg-coral/35": lo.score !== null && lo.score < 90,
+						})}
 					>
-						<div className="p-2 bg-white rounded-xl flex flex-col gap-1 items-start">
+						<LOLink
+							titleSlug={titleSlug}
+							chapterSlug={data.lastActivity.chapterSlug}
+							loSlug={lo.slug}
+							hasAccess={data.lastActivity.chapterHasAccess}
+							className="font-medium hover:underline text-xl"
+							onShowPaywall={onShowPaywall}
+						>
+							{lo.name}
+						</LOLink>
+						{lo.knowledgeGap && (!lo.score || lo.score < 90) && (
+							<div className="mt-2">
+								<div className="font-medium text-yellow-800 mb-1">
+									Knowledge Gap:
+								</div>
+								<div className="prose-sm text-gray-600">{lo.knowledgeGap}</div>
+							</div>
+						)}
+						{lo.score && lo.score >= 90 && (
+							<div className="font-medium text-green-800">
+								Complete! Great job.
+							</div>
+						)}
+
+						{(lo.score === null || lo.score < 90) && (
 							<LOLink
 								titleSlug={titleSlug}
 								chapterSlug={data.lastActivity.chapterSlug}
 								loSlug={lo.slug}
 								hasAccess={data.lastActivity.chapterHasAccess}
-								className="font-medium hover:underline text-xl"
+								className="rounded-full bg-gray-dark px-4 py-2 text-white flex items-center gap-2"
 								onShowPaywall={onShowPaywall}
 							>
-								{lo.name}
+								Start Learning
+								<svg className="w-5 h-5 fill-none" viewBox="0 0 25 26">
+									<title>Arrow right</title>
+									<path
+										d="M14.1128 6.30966L20.5311 13.5381M20.5311 13.5381L13.6242 20.3011M20.5311 13.5381L4.54086 12.9797"
+										stroke="white"
+										strokeWidth="2"
+										strokeLinecap="round"
+										strokeLinejoin="round"
+									/>
+								</svg>
 							</LOLink>
-							{lo.knowledgeGap && (!lo.score || lo.score < 90) && (
-								<div className="mt-2">
-									<div className="font-medium text-yellow-800 mb-1">
-										Knowledge Gap:
-									</div>
-									<div className="prose-sm text-gray-600">
-										{lo.knowledgeGap}
-									</div>
-								</div>
-							)}
-							{lo.score && lo.score >= 90 && (
-								<div className="font-medium text-green-800 mb-1">
-									Great job!
-								</div>
-							)}
-
-							{(lo.score === null || lo.score < 90) && (
-								<LOLink
-									titleSlug={titleSlug}
-									chapterSlug={data.lastActivity.chapterSlug}
-									loSlug={lo.slug}
-									hasAccess={data.lastActivity.chapterHasAccess}
-									className="rounded-full bg-gray-dark px-4 py-2 text-white flex items-center gap-2"
-									onShowPaywall={onShowPaywall}
-								>
-									Start Learning
-									<svg className="w-5 h-5 fill-none" viewBox="0 0 25 26">
-										<title>Arrow right</title>
-										<path
-											d="M14.1128 6.30966L20.5311 13.5381M20.5311 13.5381L13.6242 20.3011M20.5311 13.5381L4.54086 12.9797"
-											stroke="white"
-											strokeWidth="2"
-											strokeLinecap="round"
-											strokeLinejoin="round"
-										/>
-									</svg>
-								</LOLink>
-							)}
-						</div>
+						)}
 					</li>
 				))}
 			</ul>
