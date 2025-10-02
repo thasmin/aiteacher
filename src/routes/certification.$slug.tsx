@@ -28,7 +28,8 @@ const updateEmailFn = createServerFn({ method: "POST" })
 			.where("id", "!=", session.userId)
 			.select("id")
 			.executeTakeFirst();
-		if (dupeEmail) throw new Error("That email address is already taken.");
+		if (dupeEmail)
+			throw new Error("That email address is already taken. Please login.");
 		const userId = await db
 			.updateTable("users")
 			.set({ name: "", email, isAnonymous: false })

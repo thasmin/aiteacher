@@ -50,7 +50,8 @@ const updateEmailFn = createServerFn({ method: "POST" })
 			.where("id", "!=", session.userId)
 			.select("id")
 			.executeTakeFirst();
-		if (dupeEmail) throw new Error("That email address is already taken.");
+		if (dupeEmail)
+			throw new Error("That email address is already taken. Please login.");
 		const userId = await db
 			.updateTable("users")
 			.set({ name: "", email, isAnonymous: false })
@@ -59,7 +60,7 @@ const updateEmailFn = createServerFn({ method: "POST" })
 			.returning("id")
 			.executeTakeFirst();
 		if (!userId) throw new Error("Failed to update user.");
-	})
+	});
 
 export const Route = createFileRoute("/")({
 	component: HomeAlt,
@@ -148,7 +149,7 @@ const ChapterTile: React.FC<ChapterTileProps> = ({
 			<div className="mt-4 font-semibold text-lg">{title}</div>
 			<div className="mt-2 text-sm text-[#373E43]">{description}</div>
 		</div>
-	)
+	);
 };
 
 interface EmailStartFormProps {
@@ -175,7 +176,7 @@ const EmailStartForm: React.FC<EmailStartFormProps> = ({
 			<div className="text-sm md:text-base px-3 md:px-6 py-2 md:py-4 w-[200px] md:w-[330px] rounded-l-full">
 				Loading...
 			</div>
-		)
+		);
 	if (hasSession)
 		return (
 			<Link
@@ -185,7 +186,7 @@ const EmailStartForm: React.FC<EmailStartFormProps> = ({
 			>
 				Continue Learning
 			</Link>
-		)
+		);
 	return (
 		<div className="bg-white rounded-full w-fit">
 			<input
@@ -207,7 +208,7 @@ const EmailStartForm: React.FC<EmailStartFormProps> = ({
 				{buttonText}
 			</button>
 		</div>
-	)
+	);
 };
 
 function HomeAlt() {
@@ -221,11 +222,11 @@ function HomeAlt() {
 	const session = useQuery({
 		queryKey: trpc.session.getSession.queryKey(),
 		queryFn: () => authClient.getSession().then((s) => s.data),
-	})
+	});
 
 	const updateEmailMutation = useMutation({
 		mutationFn: useServerFn(updateEmailFn),
-	})
+	});
 
 	const handleStartLearning = async () => {
 		if (isStarting) return;
@@ -250,15 +251,15 @@ function HomeAlt() {
 					titleSlug: "aws-certified-cloud-practitioner", // hardcoded for title with id=1
 					chapterSlug: firstChapter.slug,
 				},
-			})
+			});
 		} catch (error) {
 			authClient.signOut();
 			toast.show(error.message ?? "Failed to start learning", {
 				type: "error",
-			})
+			});
 			setIsStarting(false);
 		}
-	}
+	};
 
 	return (
 		<div
@@ -682,5 +683,5 @@ function HomeAlt() {
 			</section>
 			<PageFooter />
 		</div>
-	)
+	);
 }
