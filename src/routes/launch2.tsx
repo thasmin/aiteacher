@@ -264,7 +264,7 @@ function HomeAlt() {
 		<div
 			className="relative font-inter"
 			style={{
-				background: "url('/launch/bg.svg') no-repeat top / auto 800px",
+				background: "url('/launch/bg.svg') no-repeat top / 100% 800px",
 			}}
 		>
 			<PageHeader />
