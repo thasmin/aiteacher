@@ -16,7 +16,7 @@ import { useTRPC } from "../../trpc/react";
 const saveTitle = createServerFn({
 	method: "POST",
 })
-	.validator(
+	.inputValidator(
 		z.object({
 			slug: z.string(),
 			name: z.string().min(1, "Name is required"),
@@ -46,7 +46,7 @@ const saveTitle = createServerFn({
 	});
 
 const generateSqlScript = createServerFn({ method: "GET" })
-	.validator(z.object({ slug: z.string() }))
+	.inputValidator(z.object({ slug: z.string() }))
 	.handler(async ({ data: { slug } }) => {
 		const title = await db
 			.selectFrom("titles")
@@ -105,7 +105,7 @@ const generateSqlScript = createServerFn({ method: "GET" })
 const countChaptersWithoutFlashcards = createServerFn({
 	method: "GET",
 })
-	.validator(z.object({ slug: z.string() }))
+	.inputValidator(z.object({ slug: z.string() }))
 	.handler(async ({ data: { slug } }) =>
 		db
 			.selectFrom("chapters as c")

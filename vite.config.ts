@@ -1,7 +1,7 @@
-import fs from "node:fs";
 import tailwindcss from "@tailwindcss/vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import viteReact from "@vitejs/plugin-react";
+import fs from "node:fs";
 import { defineConfig } from "vite";
 import {
 	BugsnagBuildReporterPlugin,
@@ -32,8 +32,6 @@ export default defineConfig({
 	plugins: [
 		tsConfigPaths({ projects: ["./tsconfig.json"] }),
 		tanstackStart({
-			target: "bun",
-			customViteReactPlugin: true,
 			pages: [
 				{
 					path: "/launch",

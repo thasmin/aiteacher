@@ -12,7 +12,7 @@ const addLOArgs = z.object({
 	description: z.string(),
 });
 const addLO = createServerFn({ method: "POST" })
-	.validator(addLOArgs)
+	.inputValidator(addLOArgs)
 	.handler(async ({ data: { chapterId, name, description } }) => {
 		const user = await getSession();
 		if (user?.role !== "admin") throw new Error("cannot add lo: not admin");
@@ -42,7 +42,7 @@ const editLOArgs = z.object({
 	description: z.string(),
 });
 const editLO = createServerFn({ method: "POST" })
-	.validator(editLOArgs)
+	.inputValidator(editLOArgs)
 	.handler(async ({ data: { id, name, description } }) => {
 		const user = await getSession();
 		if (!user) throw new Error("Not logged in");

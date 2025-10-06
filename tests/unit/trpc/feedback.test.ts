@@ -1,5 +1,5 @@
 // Import the mocked function
-import { getHeaders } from "@tanstack/react-start/server";
+import { getRequestHeaders } from "@tanstack/react-start/server";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { feedbackRouter } from "../../../src/trpc/feedback";
 import { createTestSession, createTestUser } from "../../db/helpers";
@@ -7,7 +7,7 @@ import { setupTestDatabase } from "../../db/setup-test-db";
 import { testDb } from "../../db/test-db";
 import { mockSession } from "./utils";
 
-const mockGetHeaders = vi.mocked(getHeaders);
+const mockGetHeaders = vi.mocked(getRequestHeaders);
 
 describe("Feedback tRPC Router", () => {
 	beforeAll(async () => {
@@ -18,10 +18,7 @@ describe("Feedback tRPC Router", () => {
 		vi.clearAllMocks();
 
 		// Set default mock headers
-		mockGetHeaders.mockReturnValue({
-			"x-forwarded-for": "192.168.1.1",
-			"user-agent": "Mozilla/5.0 (Test Browser)",
-		});
+		mockGetHeaders.mockReturnValue(new Headers({}));
 	});
 
 	describe("sendFeedback mutation", () => {

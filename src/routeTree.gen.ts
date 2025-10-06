@@ -8,8 +8,6 @@
 // You should NOT make any changes in this file as it will be overwritten.
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
-import { createServerRootRoute } from '@tanstack/react-start/server'
-
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as TosRouteImport } from './routes/tos'
 import { Route as TodoRouteImport } from './routes/todo'
@@ -22,10 +20,13 @@ import { Route as AccountRouteImport } from './routes/account'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as CertificationSlugRouteImport } from './routes/certification.$slug'
+import { Route as ApiTrpcRouteImport } from './routes/api/trpc'
+import { Route as ApiStripeWebhookRouteImport } from './routes/api/stripe-webhook'
 import { Route as AdminUsersRouteImport } from './routes/admin/users'
 import { Route as AdminTitlesRouteImport } from './routes/admin/titles'
 import { Route as AdminLosRouteImport } from './routes/admin/los'
 import { Route as CertificationSlugProgressRouteImport } from './routes/certification.$slug_.progress'
+import { Route as ApiAuthSplatRouteImport } from './routes/api/auth.$'
 import { Route as AdminTitleNewRouteImport } from './routes/admin/title.new'
 import { Route as AdminUsersUserIdProgressRouteImport } from './routes/admin/users_.$userId.progress'
 import { Route as AdminTitleSlugEditRouteImport } from './routes/admin/title.$slug.edit'
@@ -34,11 +35,6 @@ import { Route as CertificationTitleSlugChapterChapterSlugFlashcardsRouteImport 
 import { Route as CertificationTitleSlugChapterChapterSlugAssessmentRouteImport } from './routes/certification.$titleSlug.chapter.$chapterSlug_/assessment'
 import { Route as CertificationTitleSlugChapterChapterSlugLessonLoSlugRouteImport } from './routes/certification.$titleSlug.chapter.$chapterSlug_/lesson.$loSlug'
 import { Route as CertificationTitleSlugChapterChapterSlugFeedbackLoSlugRouteImport } from './routes/certification.$titleSlug.chapter.$chapterSlug_/feedback.$loSlug'
-import { ServerRoute as ApiTrpcServerRouteImport } from './routes/api/trpc'
-import { ServerRoute as ApiStripeWebhookServerRouteImport } from './routes/api/stripe-webhook'
-import { ServerRoute as ApiAuthSplatServerRouteImport } from './routes/api/auth.$'
-
-const rootServerRouteImport = createServerRootRoute()
 
 const TosRoute = TosRouteImport.update({
   id: '/tos',
@@ -95,6 +91,16 @@ const CertificationSlugRoute = CertificationSlugRouteImport.update({
   path: '/certification/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiTrpcRoute = ApiTrpcRouteImport.update({
+  id: '/api/trpc',
+  path: '/api/trpc',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiStripeWebhookRoute = ApiStripeWebhookRouteImport.update({
+  id: '/api/stripe-webhook',
+  path: '/api/stripe-webhook',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminUsersRoute = AdminUsersRouteImport.update({
   id: '/admin/users',
   path: '/admin/users',
@@ -116,6 +122,11 @@ const CertificationSlugProgressRoute =
     path: '/certification/$slug/progress',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
+  id: '/api/auth/$',
+  path: '/api/auth/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminTitleNewRoute = AdminTitleNewRouteImport.update({
   id: '/admin/title/new',
   path: '/admin/title/new',
@@ -162,21 +173,6 @@ const CertificationTitleSlugChapterChapterSlugFeedbackLoSlugRoute =
     path: '/certification/$titleSlug/chapter/$chapterSlug/feedback/$loSlug',
     getParentRoute: () => rootRouteImport,
   } as any)
-const ApiTrpcServerRoute = ApiTrpcServerRouteImport.update({
-  id: '/api/trpc',
-  path: '/api/trpc',
-  getParentRoute: () => rootServerRouteImport,
-} as any)
-const ApiStripeWebhookServerRoute = ApiStripeWebhookServerRouteImport.update({
-  id: '/api/stripe-webhook',
-  path: '/api/stripe-webhook',
-  getParentRoute: () => rootServerRouteImport,
-} as any)
-const ApiAuthSplatServerRoute = ApiAuthSplatServerRouteImport.update({
-  id: '/api/auth/$',
-  path: '/api/auth/$',
-  getParentRoute: () => rootServerRouteImport,
-} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -191,9 +187,12 @@ export interface FileRoutesByFullPath {
   '/admin/los': typeof AdminLosRoute
   '/admin/titles': typeof AdminTitlesRoute
   '/admin/users': typeof AdminUsersRoute
+  '/api/stripe-webhook': typeof ApiStripeWebhookRoute
+  '/api/trpc': typeof ApiTrpcRoute
   '/certification/$slug': typeof CertificationSlugRoute
   '/admin': typeof AdminIndexRoute
   '/admin/title/new': typeof AdminTitleNewRoute
+  '/api/auth/$': typeof ApiAuthSplatRoute
   '/certification/$slug/progress': typeof CertificationSlugProgressRoute
   '/admin/title/$slug/edit': typeof AdminTitleSlugEditRoute
   '/admin/users/$userId/progress': typeof AdminUsersUserIdProgressRoute
@@ -216,9 +215,12 @@ export interface FileRoutesByTo {
   '/admin/los': typeof AdminLosRoute
   '/admin/titles': typeof AdminTitlesRoute
   '/admin/users': typeof AdminUsersRoute
+  '/api/stripe-webhook': typeof ApiStripeWebhookRoute
+  '/api/trpc': typeof ApiTrpcRoute
   '/certification/$slug': typeof CertificationSlugRoute
   '/admin': typeof AdminIndexRoute
   '/admin/title/new': typeof AdminTitleNewRoute
+  '/api/auth/$': typeof ApiAuthSplatRoute
   '/certification/$slug/progress': typeof CertificationSlugProgressRoute
   '/admin/title/$slug/edit': typeof AdminTitleSlugEditRoute
   '/admin/users/$userId/progress': typeof AdminUsersUserIdProgressRoute
@@ -242,9 +244,12 @@ export interface FileRoutesById {
   '/admin/los': typeof AdminLosRoute
   '/admin/titles': typeof AdminTitlesRoute
   '/admin/users': typeof AdminUsersRoute
+  '/api/stripe-webhook': typeof ApiStripeWebhookRoute
+  '/api/trpc': typeof ApiTrpcRoute
   '/certification/$slug': typeof CertificationSlugRoute
   '/admin/': typeof AdminIndexRoute
   '/admin/title/new': typeof AdminTitleNewRoute
+  '/api/auth/$': typeof ApiAuthSplatRoute
   '/certification/$slug_/progress': typeof CertificationSlugProgressRoute
   '/admin/title/$slug/edit': typeof AdminTitleSlugEditRoute
   '/admin/users_/$userId/progress': typeof AdminUsersUserIdProgressRoute
@@ -269,9 +274,12 @@ export interface FileRouteTypes {
     | '/admin/los'
     | '/admin/titles'
     | '/admin/users'
+    | '/api/stripe-webhook'
+    | '/api/trpc'
     | '/certification/$slug'
     | '/admin'
     | '/admin/title/new'
+    | '/api/auth/$'
     | '/certification/$slug/progress'
     | '/admin/title/$slug/edit'
     | '/admin/users/$userId/progress'
@@ -294,9 +302,12 @@ export interface FileRouteTypes {
     | '/admin/los'
     | '/admin/titles'
     | '/admin/users'
+    | '/api/stripe-webhook'
+    | '/api/trpc'
     | '/certification/$slug'
     | '/admin'
     | '/admin/title/new'
+    | '/api/auth/$'
     | '/certification/$slug/progress'
     | '/admin/title/$slug/edit'
     | '/admin/users/$userId/progress'
@@ -319,9 +330,12 @@ export interface FileRouteTypes {
     | '/admin/los'
     | '/admin/titles'
     | '/admin/users'
+    | '/api/stripe-webhook'
+    | '/api/trpc'
     | '/certification/$slug'
     | '/admin/'
     | '/admin/title/new'
+    | '/api/auth/$'
     | '/certification/$slug_/progress'
     | '/admin/title/$slug/edit'
     | '/admin/users_/$userId/progress'
@@ -345,9 +359,12 @@ export interface RootRouteChildren {
   AdminLosRoute: typeof AdminLosRoute
   AdminTitlesRoute: typeof AdminTitlesRoute
   AdminUsersRoute: typeof AdminUsersRoute
+  ApiStripeWebhookRoute: typeof ApiStripeWebhookRoute
+  ApiTrpcRoute: typeof ApiTrpcRoute
   CertificationSlugRoute: typeof CertificationSlugRoute
   AdminIndexRoute: typeof AdminIndexRoute
   AdminTitleNewRoute: typeof AdminTitleNewRoute
+  ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   CertificationSlugProgressRoute: typeof CertificationSlugProgressRoute
   AdminTitleSlugEditRoute: typeof AdminTitleSlugEditRoute
   AdminUsersUserIdProgressRoute: typeof AdminUsersUserIdProgressRoute
@@ -356,35 +373,6 @@ export interface RootRouteChildren {
   CertificationTitleSlugChapterChapterSlugIndexRoute: typeof CertificationTitleSlugChapterChapterSlugIndexRoute
   CertificationTitleSlugChapterChapterSlugFeedbackLoSlugRoute: typeof CertificationTitleSlugChapterChapterSlugFeedbackLoSlugRoute
   CertificationTitleSlugChapterChapterSlugLessonLoSlugRoute: typeof CertificationTitleSlugChapterChapterSlugLessonLoSlugRoute
-}
-export interface FileServerRoutesByFullPath {
-  '/api/stripe-webhook': typeof ApiStripeWebhookServerRoute
-  '/api/trpc': typeof ApiTrpcServerRoute
-  '/api/auth/$': typeof ApiAuthSplatServerRoute
-}
-export interface FileServerRoutesByTo {
-  '/api/stripe-webhook': typeof ApiStripeWebhookServerRoute
-  '/api/trpc': typeof ApiTrpcServerRoute
-  '/api/auth/$': typeof ApiAuthSplatServerRoute
-}
-export interface FileServerRoutesById {
-  __root__: typeof rootServerRouteImport
-  '/api/stripe-webhook': typeof ApiStripeWebhookServerRoute
-  '/api/trpc': typeof ApiTrpcServerRoute
-  '/api/auth/$': typeof ApiAuthSplatServerRoute
-}
-export interface FileServerRouteTypes {
-  fileServerRoutesByFullPath: FileServerRoutesByFullPath
-  fullPaths: '/api/stripe-webhook' | '/api/trpc' | '/api/auth/$'
-  fileServerRoutesByTo: FileServerRoutesByTo
-  to: '/api/stripe-webhook' | '/api/trpc' | '/api/auth/$'
-  id: '__root__' | '/api/stripe-webhook' | '/api/trpc' | '/api/auth/$'
-  fileServerRoutesById: FileServerRoutesById
-}
-export interface RootServerRouteChildren {
-  ApiStripeWebhookServerRoute: typeof ApiStripeWebhookServerRoute
-  ApiTrpcServerRoute: typeof ApiTrpcServerRoute
-  ApiAuthSplatServerRoute: typeof ApiAuthSplatServerRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -466,6 +454,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CertificationSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/trpc': {
+      id: '/api/trpc'
+      path: '/api/trpc'
+      fullPath: '/api/trpc'
+      preLoaderRoute: typeof ApiTrpcRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/stripe-webhook': {
+      id: '/api/stripe-webhook'
+      path: '/api/stripe-webhook'
+      fullPath: '/api/stripe-webhook'
+      preLoaderRoute: typeof ApiStripeWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/users': {
       id: '/admin/users'
       path: '/admin/users'
@@ -492,6 +494,13 @@ declare module '@tanstack/react-router' {
       path: '/certification/$slug/progress'
       fullPath: '/certification/$slug/progress'
       preLoaderRoute: typeof CertificationSlugProgressRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/auth/$': {
+      id: '/api/auth/$'
+      path: '/api/auth/$'
+      fullPath: '/api/auth/$'
+      preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/title/new': {
@@ -552,31 +561,6 @@ declare module '@tanstack/react-router' {
     }
   }
 }
-declare module '@tanstack/react-start/server' {
-  interface ServerFileRoutesByPath {
-    '/api/trpc': {
-      id: '/api/trpc'
-      path: '/api/trpc'
-      fullPath: '/api/trpc'
-      preLoaderRoute: typeof ApiTrpcServerRouteImport
-      parentRoute: typeof rootServerRouteImport
-    }
-    '/api/stripe-webhook': {
-      id: '/api/stripe-webhook'
-      path: '/api/stripe-webhook'
-      fullPath: '/api/stripe-webhook'
-      preLoaderRoute: typeof ApiStripeWebhookServerRouteImport
-      parentRoute: typeof rootServerRouteImport
-    }
-    '/api/auth/$': {
-      id: '/api/auth/$'
-      path: '/api/auth/$'
-      fullPath: '/api/auth/$'
-      preLoaderRoute: typeof ApiAuthSplatServerRouteImport
-      parentRoute: typeof rootServerRouteImport
-    }
-  }
-}
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
@@ -591,9 +575,12 @@ const rootRouteChildren: RootRouteChildren = {
   AdminLosRoute: AdminLosRoute,
   AdminTitlesRoute: AdminTitlesRoute,
   AdminUsersRoute: AdminUsersRoute,
+  ApiStripeWebhookRoute: ApiStripeWebhookRoute,
+  ApiTrpcRoute: ApiTrpcRoute,
   CertificationSlugRoute: CertificationSlugRoute,
   AdminIndexRoute: AdminIndexRoute,
   AdminTitleNewRoute: AdminTitleNewRoute,
+  ApiAuthSplatRoute: ApiAuthSplatRoute,
   CertificationSlugProgressRoute: CertificationSlugProgressRoute,
   AdminTitleSlugEditRoute: AdminTitleSlugEditRoute,
   AdminUsersUserIdProgressRoute: AdminUsersUserIdProgressRoute,
@@ -611,11 +598,12 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-const rootServerRouteChildren: RootServerRouteChildren = {
-  ApiStripeWebhookServerRoute: ApiStripeWebhookServerRoute,
-  ApiTrpcServerRoute: ApiTrpcServerRoute,
-  ApiAuthSplatServerRoute: ApiAuthSplatServerRoute,
+
+import type { getRouter } from './router.tsx'
+import type { createStart } from '@tanstack/react-start'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+  }
 }
-export const serverRouteTree = rootServerRouteImport
-  ._addFileChildren(rootServerRouteChildren)
-  ._addFileTypes<FileServerRouteTypes>()

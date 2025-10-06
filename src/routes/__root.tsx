@@ -8,7 +8,7 @@ import {
 } from "@tanstack/react-router";
 import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
 import { createIsomorphicFn } from "@tanstack/react-start";
-import { getHeader } from "@tanstack/react-start/server";
+import { getCookie } from "@tanstack/react-start/server";
 import type { TRPCOptionsProxy } from "@trpc/tanstack-react-query";
 import LogRocket from "logrocket";
 import type { ReactNode } from "react";
@@ -47,10 +47,7 @@ export const toUser = (
 
 const getSession = createIsomorphicFn()
 	.server(() => {
-		const cookie =
-			getHeader("cookie")
-				?.split(";")
-				.find((c) => c.trim().startsWith("better-auth")) ?? "";
+		const cookie = getCookie("better-auth");
 		if (!cookie) return null;
 		const headers = new Headers({ cookie });
 		return auth.api.getSession({ headers }).then((s) => toUser(s));
@@ -90,7 +87,6 @@ export const Route = createRootRouteWithContext<{
 				name: session.name,
 				email: session.email,
 			});
-			// biome-ignore lint/complexity/useOptionalChain: optional chaining doesn't work here
 			if (typeof window !== "undefined" && window.heap) {
 				window.heap.identify(session.userId);
 				window.heap.addUserProperties({

@@ -1,4 +1,4 @@
-import { getHeaders } from "@tanstack/react-start/server";
+import { getRequestHeaders } from "@tanstack/react-start/server";
 import { sql } from "kysely";
 import z from "zod";
 import { auth } from "../lib/auth";
@@ -8,7 +8,7 @@ import { createTRPCRouter, publicProcedure } from "./init";
 export const sessionRouter = createTRPCRouter({
 	getSession: publicProcedure.query(async () => {
 		const session = await auth.api.getSession({
-			headers: getHeaders() as unknown as Headers,
+			headers: getRequestHeaders() as unknown as Headers,
 		});
 		if (!session) return null;
 		return {
@@ -24,7 +24,7 @@ export const sessionRouter = createTRPCRouter({
 
 	getLatestTitleSlug: publicProcedure.query(async () => {
 		const session = await auth.api.getSession({
-			headers: getHeaders() as unknown as Headers,
+			headers: getRequestHeaders() as unknown as Headers,
 		});
 		if (!session) return null;
 		const row = await db
@@ -38,7 +38,7 @@ export const sessionRouter = createTRPCRouter({
 
 	getProgress: publicProcedure.query(async () => {
 		const session = await auth.api.getSession({
-			headers: getHeaders() as unknown as Headers,
+			headers: getRequestHeaders() as unknown as Headers,
 		});
 		if (!session) return { status: "no-session" } as const;
 		const row = await db
@@ -127,7 +127,7 @@ export const sessionRouter = createTRPCRouter({
 		.input(z.object({ titleId: z.number() }))
 		.query(async (ctx) => {
 			const session = await auth.api.getSession({
-				headers: getHeaders() as unknown as Headers,
+				headers: getRequestHeaders() as unknown as Headers,
 			});
 			if (!session) return [];
 			const titleId = ctx.input.titleId;

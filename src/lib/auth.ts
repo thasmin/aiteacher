@@ -1,5 +1,5 @@
 import { expo } from "@better-auth/expo";
-import { getHeaders, getRequestIP } from "@tanstack/react-start/server";
+import { getRequestHeaders, getRequestIP } from "@tanstack/react-start/server";
 import { betterAuth } from "better-auth";
 import { anonymous, emailOTP, magicLink } from "better-auth/plugins";
 import { reactStartCookies } from "better-auth/react-start";
@@ -338,6 +338,6 @@ export const toUser = (
 };
 
 export const getSession = async () => {
-	const headers = getHeaders() as unknown as Headers;
+	const headers = getRequestHeaders() as unknown as Headers;
 	return toUser(await auth.api.getSession({ headers }));
 };

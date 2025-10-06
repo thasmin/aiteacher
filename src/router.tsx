@@ -5,7 +5,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { createRouter as createTanStackRouter } from "@tanstack/react-router";
 import { routerWithQueryClient } from "@tanstack/react-router-with-query";
 import { createIsomorphicFn } from "@tanstack/react-start";
-import { getHeaders } from "@tanstack/react-start/server";
+import { getRequestHeaders } from "@tanstack/react-start/server";
 import {
 	createTRPCClient,
 	httpBatchStreamLink,
@@ -41,12 +41,12 @@ const ErrorBoundary = import.meta.env.PROD
 
 const getIncomingHeaders = createIsomorphicFn()
 	.client(() => ({}))
-	.server(() => getHeaders());
+	.server(() => getRequestHeaders());
 const getUrl = createIsomorphicFn()
 	.client(() => "/api/trpc")
 	.server(() => `http://localhost:${process.env.PORT}/api/trpc`);
 
-export function createRouter() {
+export function getRouter() {
 	const trpcRouter = createTRPCClient<TRPCRouter>({
 		links: [
 			splitLink({
@@ -98,6 +98,6 @@ export function createRouter() {
 
 declare module "@tanstack/react-router" {
 	interface Register {
-		router: ReturnType<typeof createRouter>;
+		router: ReturnType<typeof getRouter>;
 	}
 }

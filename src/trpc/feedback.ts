@@ -1,4 +1,4 @@
-import { getHeaders } from "@tanstack/react-start/server";
+import { getRequestHeaders } from "@tanstack/react-start/server";
 import { TRPCError } from "@trpc/server";
 import dayjs from "dayjs";
 import { Resend } from "resend";
@@ -29,7 +29,7 @@ export const feedbackRouter = createTRPCRouter({
 				});
 			}
 
-			const headers = getHeaders();
+			const headers = getRequestHeaders();
 			const ipAddress =
 				headers["x-forwarded-for"] || headers["x-real-ip"] || "unknown";
 			const userAgent = headers["user-agent"] || "unknown";

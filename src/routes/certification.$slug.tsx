@@ -16,7 +16,7 @@ import db from "../lib/db/db";
 import { useTRPC } from "../trpc/react";
 
 const updateEmailFn = createServerFn({ method: "POST" })
-	.validator(z.string())
+	.inputValidator(z.string())
 	.handler(async ({ data: email }) => {
 		const parsed = z.email().safeParse(email);
 		if (!parsed.success) throw new Error("Please enter a valid email address.");

@@ -9,7 +9,7 @@ process.env.WEBSITE_URL = "http://localhost:7332";
 
 vi.mock("@bugsnag/js", () => ({ default: { notify: vi.fn() } }));
 
-vi.mock("@tanstack/react-start/server", () => ({ getHeaders: vi.fn() }));
+vi.mock("@tanstack/react-start/server", () => ({ getRequestHeaders: vi.fn() }));
 
 vi.mock("../postgres/utils", async () => {
 	const actual = await vi.importActual("../postgres/utils");
