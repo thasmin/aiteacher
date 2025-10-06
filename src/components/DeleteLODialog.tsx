@@ -5,7 +5,7 @@ import { loadSession } from "../lib/authClient";
 import db from "../lib/db/db";
 
 const deleteLO = createServerFn({ method: "POST" })
-	.validator(z.object({ id: z.number() }))
+	.inputValidator(z.object({ id: z.number() }))
 	.handler(async ({ data: { id } }) => {
 		const user = await loadSession();
 		if (user?.role !== "admin") throw new Error("cannot delete lo: not admin");

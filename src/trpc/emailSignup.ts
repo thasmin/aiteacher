@@ -1,4 +1,4 @@
-import { getHeaders } from "@tanstack/react-start/server";
+import { getRequestHeaders } from "@tanstack/react-start/server";
 import z from "zod";
 import { notifyBugsnag } from "../../postgres/utils";
 import db from "../lib/db/db";
@@ -13,7 +13,7 @@ export const emailSignupRouter = createTRPCRouter({
 			}),
 		)
 		.mutation(async ({ input }) => {
-			const headers = getHeaders();
+			const headers = getRequestHeaders();
 			const ipAddress =
 				headers["x-forwarded-for"] || headers["x-real-ip"] || "unknown";
 			const userAgent = headers["user-agent"] || "unknown";

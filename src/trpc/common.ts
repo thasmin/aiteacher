@@ -1,4 +1,4 @@
-import { getHeaders } from "@tanstack/react-start/server";
+import { getRequestHeaders } from "@tanstack/react-start/server";
 import { TRPCError } from "@trpc/server";
 import { auth } from "../lib/auth";
 import { publicProcedure } from "./init";
@@ -19,7 +19,7 @@ const toUser = (
 
 export const authedProcedure = publicProcedure.use(async ({ ctx, next }) => {
 	const session = await auth.api.getSession({
-		headers: getHeaders() as unknown as Headers,
+		headers: getRequestHeaders() as unknown as Headers,
 	});
 	if (!session) throw new TRPCError({ code: "UNAUTHORIZED" });
 	return next({ ctx: { ...ctx, session: toUser(session) } });

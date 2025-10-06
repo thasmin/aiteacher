@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@tanstack/react-start", () => ({
 	createServerFn: vi.fn((_config) => ({
 		handler: (fn: unknown) => fn,
-		validator: vi.fn((_schema) => ({
+		inputValidator: vi.fn((_schema) => ({
 			handler: (fn: unknown) => fn,
 		})),
 	})),

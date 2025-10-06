@@ -10,7 +10,7 @@ import db from "../../lib/db/db";
 import completeEvaluation from "../../lib/openai/createEvaluation";
 
 const loadUserProgress = createServerFn({ method: "GET" })
-	.validator(z.object({ userId: z.string() }))
+	.inputValidator(z.object({ userId: z.string() }))
 	.handler(async ({ data: { userId } }) => {
 		const userSql = loadSession();
 		const evaluationsSql = db
@@ -62,7 +62,7 @@ const loadUserProgress = createServerFn({ method: "GET" })
 	});
 
 const recalcEvaluation = createServerFn({ method: "POST" })
-	.validator(z.object({ userId: z.string(), evalId: z.number() }))
+	.inputValidator(z.object({ userId: z.string(), evalId: z.number() }))
 	.handler(async ({ data: { userId, evalId } }) => {
 		await completeEvaluation({ userId }, evalId);
 	});

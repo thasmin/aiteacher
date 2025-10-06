@@ -3,15 +3,15 @@ import { emailSignupRouter } from "../../../src/trpc/emailSignup";
 import { setupTestDatabase } from "../../db/setup-test-db";
 import { testDb } from "../../db/test-db";
 
-// Mock the getHeaders function
+// Mock the getRequestHeaders function
 vi.mock("@tanstack/react-start/server", () => ({
-	getHeaders: vi.fn(),
+	getRequestHeaders: vi.fn(),
 }));
 
 // Import the mocked function
-import { getHeaders } from "@tanstack/react-start/server";
+import { getRequestHeaders } from "@tanstack/react-start/server";
 
-const mockGetHeaders = vi.mocked(getHeaders);
+const mockGetHeaders = vi.mocked(getRequestHeaders);
 
 describe("Email Signup tRPC Router", () => {
 	beforeAll(async () => {
@@ -27,7 +27,7 @@ describe("Email Signup tRPC Router", () => {
 		mockGetHeaders.mockReturnValue({
 			"x-forwarded-for": "192.168.1.1",
 			"user-agent": "Mozilla/5.0 (Test Browser)",
-		});
+		} as any);
 	});
 
 	describe("signup mutation", () => {
@@ -79,7 +79,7 @@ describe("Email Signup tRPC Router", () => {
 			mockGetHeaders.mockReturnValue({
 				"x-real-ip": "10.0.0.1",
 				"user-agent": "Test Agent",
-			});
+			} as any);
 
 			const caller = emailSignupRouter.createCaller({});
 			const testEmail = "test-real-ip@example.com";
@@ -96,7 +96,7 @@ describe("Email Signup tRPC Router", () => {
 		});
 
 		it("should handle missing headers gracefully", async () => {
-			mockGetHeaders.mockReturnValue({});
+			mockGetHeaders.mockReturnValue({} as any);
 
 			const caller = emailSignupRouter.createCaller({});
 			const testEmail = "test-no-headers@example.com";
@@ -117,7 +117,7 @@ describe("Email Signup tRPC Router", () => {
 			mockGetHeaders.mockReturnValue({
 				"x-forwarded-for": ["192.168.1.1", "10.0.0.1"] as any,
 				"user-agent": "Test Agent",
-			});
+			} as any);
 
 			const caller = emailSignupRouter.createCaller({});
 			const testEmail = "test-array-ip@example.com";

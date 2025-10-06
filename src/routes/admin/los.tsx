@@ -17,7 +17,7 @@ import generateLOs from "../../lib/openai/generateLOs";
 import { useTRPC } from "../../trpc/react";
 
 const generateLOsFn = createServerFn({ method: "POST" })
-	.validator(z.object({ chapterId: z.number() }))
+	.inputValidator(z.object({ chapterId: z.number() }))
 	.handler(async ({ data: { chapterId } }) => {
 		const user = await getSession();
 		if (user?.role !== "admin")

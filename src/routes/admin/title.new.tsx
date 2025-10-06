@@ -8,11 +8,11 @@ import db from "../../lib/db/db";
 import generateTitle from "../../lib/openai/generateTitle";
 
 const createTitle = createServerFn({ method: "POST" })
-	.validator(z.object({ titleName: z.string() }))
+	.inputValidator(z.object({ titleName: z.string() }))
 	.handler(async ({ data: { titleName } }) => generateTitle(titleName));
 
 const saveTitle = createServerFn({ method: "POST" })
-	.validator(
+	.inputValidator(
 		z.object({
 			title: z.string(),
 			chapters: z.array(

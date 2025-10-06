@@ -44,7 +44,7 @@ export const syncSubscription = createServerFn({ method: "POST" }).handler(
 );
 
 export const checkTitlePurchase = createServerFn({ method: "GET" })
-	.validator(z.object({ titleId: z.number() }))
+	.inputValidator(z.object({ titleId: z.number() }))
 	.handler(async ({ data: { titleId } }) => {
 		const user = await getSession();
 		if (!user) return { purchased: false, error: "User not authenticated" };
@@ -66,7 +66,7 @@ export const checkTitlePurchase = createServerFn({ method: "GET" })
 	});
 
 export const getTitlePurchaseDetails = createServerFn({ method: "GET" })
-	.validator(z.object({ titleId: z.number() }))
+	.inputValidator(z.object({ titleId: z.number() }))
 	.handler(async ({ data: { titleId } }) => {
 		const user = await getSession();
 		if (!user) return { error: "User not authenticated" };
@@ -100,7 +100,7 @@ export const getTitlePurchaseDetails = createServerFn({ method: "GET" })
 	});
 
 export const createTitleCheckoutUrl = createServerFn({ method: "POST" })
-	.validator(z.object({ titleId: z.number() }))
+	.inputValidator(z.object({ titleId: z.number() }))
 	.handler(async ({ data: { titleId } }) => {
 		const user = await getSession();
 		if (!user) return { success: false, error: "User not authenticated" };
