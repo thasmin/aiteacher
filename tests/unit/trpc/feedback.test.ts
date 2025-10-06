@@ -18,10 +18,7 @@ describe("Feedback tRPC Router", () => {
 		vi.clearAllMocks();
 
 		// Set default mock headers
-		mockGetHeaders.mockReturnValue({
-			"x-forwarded-for": "192.168.1.1",
-			"user-agent": "Mozilla/5.0 (Test Browser)",
-		} as any);
+		mockGetHeaders.mockReturnValue(new Headers({}));
 	});
 
 	describe("sendFeedback mutation", () => {

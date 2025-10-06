@@ -1,7 +1,6 @@
 import { adminRouter } from "./admin";
 import { billingRouter } from "./billing";
 import { chaptersRouter } from "./chapters";
-import { emailSignupRouter } from "./emailSignup";
 import { feedbackRouter } from "./feedback";
 import { goalsRouter } from "./goals";
 import { createTRPCRouter } from "./init";
@@ -13,7 +12,6 @@ export const trpcRouter = createTRPCRouter({
 	admin: adminRouter,
 	billing: billingRouter,
 	chapters: chaptersRouter,
-	emailSignup: emailSignupRouter,
 	feedback: feedbackRouter,
 	goals: goalsRouter,
 	los: losRouter,
