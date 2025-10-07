@@ -34,7 +34,7 @@ export default defineConfig({
 		tanstackStart({
 			pages: [
 				{
-					path: "/launch",
+					path: "/",
 					prerender: { enabled: true },
 				},
 			],

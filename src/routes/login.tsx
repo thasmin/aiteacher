@@ -15,7 +15,7 @@ export const Route = createFileRoute("/login")({
 	component: RouteComponent,
 	validateSearch: z.object({ back: z.string().optional() }),
 	loader: async ({ context: { session } }) => {
-		if (session && !session.isAnonymous) throw redirect({ href: "/" });
+		if (session && !session.isAnonymous) throw redirect({ href: "/todo" });
 		return { session };
 	},
 });

@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { createServerFn, useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { z } from "zod";
 import PageFooter from "../components/PageFooter";
 import PageHeader from "../components/PageHeader";
@@ -223,6 +223,11 @@ function HomeAlt() {
 		queryKey: trpc.session.getSession.queryKey(),
 		queryFn: () => authClient.getSession().then((s) => s.data),
 	});
+	const refetched = useRef(false);
+	if (!refetched.current) {
+		refetched.current = true;
+		session.refetch();
+	}
 
 	const updateEmailMutation = useMutation({
 		mutationFn: useServerFn(updateEmailFn),
