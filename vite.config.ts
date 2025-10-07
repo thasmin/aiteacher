@@ -30,10 +30,11 @@ const getBugsnagPlugins = () => {
 };
 
 export default defineConfig({
+	build: { sourcemap: true },
 	plugins: [
 		tsConfigPaths({ projects: ["./tsconfig.json"] }),
 		tanstackStart(),
-		nitroV2Plugin({ preset: "bun" }),
+		nitroV2Plugin({ preset: "bun", compatibilityDate: "2025-10-07" }),
 		viteReact(),
 		tailwindcss(),
 		...getBugsnagPlugins(),
