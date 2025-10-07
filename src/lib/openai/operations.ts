@@ -2,7 +2,7 @@ import * as z from "zod/v4";
 import { DEFAULT_LLM_CONFIG, llmParse, llmStream } from "./llm";
 
 // Configuration objects for LLM operations
-export const evaluationConfig = {
+const evaluationConfig = {
 	name: "create-evaluation",
 	config: DEFAULT_LLM_CONFIG,
 	template: `
@@ -35,7 +35,7 @@ The lesson should be direct and concise.`,
 	}),
 };
 
-export const lessonConfig = {
+const lessonConfig = {
 	name: "generate-lesson",
 	config: DEFAULT_LLM_CONFIG,
 	template: `
@@ -59,7 +59,7 @@ Format the lesson in markdown. Please use proper headings and subheadings.
 	}),
 };
 
-export const questionsConfig = {
+const questionsConfig = {
 	name: "generate-questions",
 	config: DEFAULT_LLM_CONFIG,
 	template: `
@@ -97,7 +97,7 @@ Here are some similar questions that you can use as a model for the questions yo
 	}),
 };
 
-export const shortAnswerFeedbackConfig = {
+const shortAnswerFeedbackConfig = {
 	name: "short-answer-feedback",
 	config: DEFAULT_LLM_CONFIG,
 	template: `
@@ -126,7 +126,7 @@ Assume the student has read the chapter and knows the content.
 	}),
 };
 
-export const multipleChoiceFeedbackConfig = {
+const multipleChoiceFeedbackConfig = {
 	name: "multiple-choice-feedback",
 	config: DEFAULT_LLM_CONFIG,
 	template: `
@@ -151,7 +151,7 @@ In twenty words or less, explain why their answer is correct or incorrect. Do no
 	responseSchema: z.string(),
 };
 
-export const chapterAssessmentConfig = {
+const chapterAssessmentConfig = {
 	name: "chapter-assessment",
 	config: DEFAULT_LLM_CONFIG,
 	template: `
@@ -189,7 +189,7 @@ For each learning objective:
 	}),
 };
 
-export const losConfig = {
+const losConfig = {
 	name: "generate-los",
 	config: DEFAULT_LLM_CONFIG,
 	template: `
@@ -218,7 +218,7 @@ There are many other chapters in this title, so these learning objectives should
 	}),
 };
 
-export const titleConfig = {
+const titleConfig = {
 	name: "generate-title",
 	config: DEFAULT_LLM_CONFIG,
 	template: `
@@ -248,7 +248,7 @@ Additionally, describe what potential gaps would remain in the student's knowled
 	}),
 };
 
-export const personalizedFlashcardsConfig = {
+const personalizedFlashcardsConfig = {
 	name: "personalized-flashcards",
 	config: DEFAULT_LLM_CONFIG,
 	template: `
@@ -278,7 +278,7 @@ Here are the questions they had trouble with:
 	}),
 };
 
-export const generalFlashcardsConfig = {
+const generalFlashcardsConfig = {
 	name: "general-flashcards",
 	config: DEFAULT_LLM_CONFIG,
 	template: `
@@ -305,7 +305,7 @@ Each side of the flashcard can only have markdown formatted text. Do not make al
 	}),
 };
 
-export const defaultContentConfig = {
+const defaultContentConfig = {
 	name: "generate-default-content",
 	config: DEFAULT_LLM_CONFIG,
 	template: `

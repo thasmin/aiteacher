@@ -11,7 +11,7 @@ type DeepPartial<T> = T extends object
 	: T;
 
 // Base types for LLM operations
-export interface LLMConfig {
+interface LLMConfig {
 	model: string;
 	temperature?: number;
 	maxTokens?: number;
@@ -133,17 +133,6 @@ export function llmStream<
 		}
 	};
 }
-
-export type LLMOperation<
-	TParams extends z.ZodRawShape,
-	TResponse extends z.ZodRawShape,
-> = {
-	name: string;
-	config: LLMConfig;
-	template: string;
-	parameters: z.ZodType<TParams>;
-	responseSchema: z.ZodType<TResponse>;
-};
 
 // Default configuration
 export const DEFAULT_LLM_CONFIG: LLMConfig = {

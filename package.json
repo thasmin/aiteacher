@@ -56,6 +56,7 @@
 		"vite": "^7.1.9",
 		"vite-plugin-bugsnag": "^2.0.2",
 		"vite-react": "^5.0.0",
+		"vite-tsconfig-paths": "^5.1.4",
 		"zod": "^4.1.11"
 	},
 	"devDependencies": {
