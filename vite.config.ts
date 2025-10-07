@@ -31,14 +31,7 @@ const getBugsnagPlugins = () => {
 export default defineConfig({
 	plugins: [
 		tsConfigPaths({ projects: ["./tsconfig.json"] }),
-		tanstackStart({
-			pages: [
-				{
-					path: "/",
-					prerender: { enabled: true },
-				},
-			],
-		}),
+		tanstackStart(),
 		viteReact(),
 		tailwindcss(),
 		...getBugsnagPlugins(),

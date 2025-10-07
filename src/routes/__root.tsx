@@ -8,7 +8,7 @@ import {
 } from "@tanstack/react-router";
 import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
 import { createIsomorphicFn } from "@tanstack/react-start";
-import { getCookie } from "@tanstack/react-start/server";
+import { getRequestHeaders } from "@tanstack/react-start/server";
 import type { TRPCOptionsProxy } from "@trpc/tanstack-react-query";
 import LogRocket from "logrocket";
 import type { ReactNode } from "react";
@@ -46,12 +46,11 @@ export const toUser = (
 };
 
 const getSession = createIsomorphicFn()
-	.server(() => {
-		const cookie = getCookie("better-auth");
-		if (!cookie) return null;
-		const headers = new Headers({ cookie });
-		return auth.api.getSession({ headers }).then((s) => toUser(s));
-	})
+	.server(() =>
+		auth.api
+			.getSession({ headers: getRequestHeaders() })
+			.then((s) => toUser(s)),
+	)
 	// biome-ignore lint/suspicious/noExplicitAny: data has necessary fields
 	.client(() => authClient.getSession().then((s) => toUser(s.data as any)));
 

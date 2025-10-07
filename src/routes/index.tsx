@@ -1,7 +1,7 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { createServerFn, useServerFn } from "@tanstack/react-start";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { z } from "zod";
 import PageFooter from "../components/PageFooter";
 import PageHeader from "../components/PageHeader";
@@ -9,7 +9,6 @@ import { useToast } from "../components/ToastContext";
 import { getSession } from "../lib/auth";
 import { authClient } from "../lib/authClient";
 import db from "../lib/db/db";
-import { useTRPC } from "../trpc/react";
 
 const loadChapters = createServerFn({ method: "GET" }).handler(async () => {
 	const session = await getSession();
@@ -64,8 +63,8 @@ const updateEmailFn = createServerFn({ method: "POST" })
 
 export const Route = createFileRoute("/")({
 	component: HomeAlt,
-	loader: async () => {
-		return { chapters: await loadChapters() };
+	loader: async ({ context: { session } }) => {
+		return { chapters: await loadChapters(), session };
 	},
 });
 
@@ -155,7 +154,6 @@ const ChapterTile: React.FC<ChapterTileProps> = ({
 interface EmailStartFormProps {
 	email: string;
 	setEmail: (email: string) => void;
-	isSessionLoading: boolean;
 	hasSession: boolean;
 	isStarting: boolean;
 	onAction: () => void;
@@ -165,18 +163,11 @@ interface EmailStartFormProps {
 const EmailStartForm: React.FC<EmailStartFormProps> = ({
 	email,
 	setEmail,
-	isSessionLoading,
 	hasSession,
 	isStarting,
 	onAction,
 	buttonText,
 }) => {
-	if (isSessionLoading)
-		return (
-			<div className="text-sm md:text-base px-3 md:px-6 py-2 md:py-4 w-[200px] md:w-[330px] rounded-l-full">
-				Loading...
-			</div>
-		);
 	if (hasSession)
 		return (
 			<Link
@@ -212,22 +203,11 @@ const EmailStartForm: React.FC<EmailStartFormProps> = ({
 };
 
 function HomeAlt() {
-	const { chapters } = Route.useLoaderData();
+	const { chapters, session } = Route.useLoaderData();
 	const [email, setEmail] = useState("");
 	const [isStarting, setIsStarting] = useState(false);
 	const navigate = useNavigate();
 	const toast = useToast();
-
-	const trpc = useTRPC();
-	const session = useQuery({
-		queryKey: trpc.session.getSession.queryKey(),
-		queryFn: () => authClient.getSession().then((s) => s.data),
-	});
-	const refetched = useRef(false);
-	if (!refetched.current) {
-		refetched.current = true;
-		session.refetch();
-	}
 
 	const updateEmailMutation = useMutation({
 		mutationFn: useServerFn(updateEmailFn),
@@ -288,8 +268,7 @@ function HomeAlt() {
 						<EmailStartForm
 							email={email}
 							setEmail={setEmail}
-							isSessionLoading={session.isLoading}
-							hasSession={!!session.data?.user}
+							hasSession={!!session}
 							isStarting={isStarting}
 							onAction={handleStartLearning}
 							buttonText="Start chapter 1"
@@ -381,8 +360,7 @@ function HomeAlt() {
 					<EmailStartForm
 						email={email}
 						setEmail={setEmail}
-						isSessionLoading={session.isLoading}
-						hasSession={!!session.data?.user}
+						hasSession={!!session}
 						isStarting={isStarting}
 						onAction={handleStartLearning}
 						buttonText="Start chapter 1"
@@ -651,8 +629,7 @@ function HomeAlt() {
 						<EmailStartForm
 							email={email}
 							setEmail={setEmail}
-							isSessionLoading={session.isLoading}
-							hasSession={!!session.data?.user}
+							hasSession={!!session}
 							isStarting={isStarting}
 							onAction={handleStartLearning}
 							buttonText="Start chapter 1"
