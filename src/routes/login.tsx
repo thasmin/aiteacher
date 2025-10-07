@@ -5,7 +5,7 @@ import {
 	useRouter,
 } from "@tanstack/react-router";
 import { useState } from "react";
-import z from "zod";
+import * as z from "zod/v4";
 import Layout from "../components/Layout";
 import { useToast } from "../components/ToastContext";
 import { authClient } from "../lib/authClient";

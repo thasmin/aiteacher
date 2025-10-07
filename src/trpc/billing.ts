@@ -1,5 +1,5 @@
 import { TRPCError } from "@trpc/server";
-import z from "zod";
+import * as z from "zod/v4";
 import { notifyBugsnag } from "../../postgres/utils";
 import db from "../lib/db/db";
 import {

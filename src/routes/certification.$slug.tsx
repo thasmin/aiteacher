@@ -4,7 +4,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { createServerFn, useServerFn } from "@tanstack/react-start";
 import clsx from "clsx";
 import { useCallback, useEffect, useState } from "react";
-import { z } from "zod";
+import * as z from "zod/v4";
 import Layout from "../components/Layout";
 import Paywall from "../components/Paywall";
 import TitlePopupContent from "../components/TitlePopupContent";

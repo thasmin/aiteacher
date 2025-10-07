@@ -4,7 +4,7 @@ import {
 	makeParseableTextFormat,
 } from "openai/lib/parser.mjs";
 import type { ResponseFormatTextJSONSchemaConfig } from "openai/resources/responses/responses.mjs";
-import { z } from "zod";
+import * as z from "zod/v4";
 
 const env = z.object({ OPENAI_API_KEY: z.string() }).parse(process.env);
 

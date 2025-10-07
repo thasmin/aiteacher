@@ -8,7 +8,7 @@ import {
 import { marked } from "marked";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState } from "react";
-import z from "zod";
+import * as z from "zod/v4";
 import { notifyBugsnag } from "../../../postgres/utils";
 import AskQuestion from "../../components/AskQuestion";
 import GradingModal from "../../components/GradingModal";

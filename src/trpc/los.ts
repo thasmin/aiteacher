@@ -1,6 +1,6 @@
 import { TRPCError } from "@trpc/server";
 import { sql } from "kysely";
-import z from "zod";
+import * as z from "zod/v4";
 import { log } from "../../postgres/utils";
 import db from "../lib/db/db";
 import { type FeedbackUpdate, subscribeFeedbackUpdates } from "../lib/redis";

@@ -7,7 +7,7 @@ import {
 import { createFileRoute } from "@tanstack/react-router";
 import { createServerFn, useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
-import { z } from "zod";
+import * as z from "zod/v4";
 import DeleteLODialog from "../../components/DeleteLODialog";
 import EditLODialog from "../../components/EditLODialog";
 import Layout from "../../components/Layout";

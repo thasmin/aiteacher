@@ -1,6 +1,6 @@
 import { TRPCError } from "@trpc/server";
 import type Redis from "ioredis";
-import z from "zod";
+import * as z from "zod/v4";
 import db from "../lib/db/db";
 import generateChapterAssessment from "../lib/openai/generateChapterAssessment";
 import generateFlashcardsForTitle from "../lib/openai/generateFlashcardsForTitle";

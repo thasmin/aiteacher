@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod/v4";
 
 // Individual job data schemas
 export const LessonsJobDataSchema = z.object({

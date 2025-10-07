@@ -2,7 +2,7 @@ import { useMutation } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { createServerFn, useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
-import { z } from "zod";
+import * as z from "zod/v4";
 import PageFooter from "../components/PageFooter";
 import PageHeader from "../components/PageHeader";
 import { useToast } from "../components/ToastContext";

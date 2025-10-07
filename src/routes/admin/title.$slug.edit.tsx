@@ -7,7 +7,7 @@ import {
 } from "@tanstack/react-router";
 import { createServerFn, useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
-import z from "zod";
+import * as z from "zod/v4";
 import Layout from "../../components/Layout";
 import { useToast } from "../../components/ToastContext";
 import db from "../../lib/db/db";

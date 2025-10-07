@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod/v4";
 import { DEFAULT_LLM_CONFIG, llmParse, llmStream } from "./llm";
 
 // Configuration objects for LLM operations

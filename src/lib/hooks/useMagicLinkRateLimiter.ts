@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { z } from "zod";
+import * as z from "zod/v4";
 import { notifyBugsnag } from "../../../postgres/utils";
 import { authClient } from "../authClient";
 

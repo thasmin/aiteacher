@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { z } from "zod";
+import * as z from "zod/v4";
 import { notifyBugsnag } from "../../postgres/utils";
 import { getSession } from "./auth";
 import { getUserSubscription } from "./db/subscription";

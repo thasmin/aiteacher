@@ -5,7 +5,7 @@ import {
 } from "@tanstack/react-query";
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import z from "zod";
+import * as z from "zod/v4";
 import GradingModal from "../../components/GradingModal";
 import Layout from "../../components/Layout";
 import { useToast } from "../../components/ToastContext";

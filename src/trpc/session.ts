@@ -1,6 +1,6 @@
 import { getRequestHeaders } from "@tanstack/react-start/server";
 import { sql } from "kysely";
-import z from "zod";
+import * as z from "zod/v4";
 import { auth } from "../lib/auth";
 import db from "../lib/db/db";
 import { createTRPCRouter, publicProcedure } from "./init";

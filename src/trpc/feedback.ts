@@ -2,7 +2,7 @@ import { getRequestHeaders } from "@tanstack/react-start/server";
 import { TRPCError } from "@trpc/server";
 import dayjs from "dayjs";
 import { Resend } from "resend";
-import z from "zod";
+import * as z from "zod/v4";
 import { notifyBugsnag } from "../../postgres/utils";
 import db from "../lib/db/db";
 import { authedProcedure } from "./common";

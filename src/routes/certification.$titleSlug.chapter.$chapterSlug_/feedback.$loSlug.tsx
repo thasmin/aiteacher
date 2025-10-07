@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useSubscription } from "@trpc/tanstack-react-query";
 import { useState } from "react";
-import z from "zod";
+import * as z from "zod/v4";
 import Layout from "../../components/Layout";
 import LoadingModal from "../../components/LoadingModal";
 import type { StreamedAnswer } from "../../trpc/los";

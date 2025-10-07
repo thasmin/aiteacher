@@ -1,6 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
 import { createServerFn, useServerFn } from "@tanstack/react-start";
-import { z } from "zod";
+import * as z from "zod/v4";
 import { loadSession } from "../lib/authClient";
 import db from "../lib/db/db";
 

@@ -3,7 +3,7 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 import { createServerFn, useServerFn } from "@tanstack/react-start";
 import dayjs from "dayjs";
 import { marked } from "marked";
-import { z } from "zod";
+import * as z from "zod/v4";
 import Layout from "../../components/Layout";
 import { loadSession } from "../../lib/authClient";
 import db from "../../lib/db/db";

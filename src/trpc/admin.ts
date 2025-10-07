@@ -1,6 +1,6 @@
 import dayjs from "dayjs";
 import { sql } from "kysely";
-import z from "zod";
+import * as z from "zod/v4";
 import db from "../lib/db/db";
 import operations from "../lib/openai/operations";
 import { adminProcedure } from "./common";

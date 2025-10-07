@@ -1,6 +1,6 @@
 import { IncompleteJsonParser } from "incomplete-json-parser";
 import type { ParsedResponse } from "openai/resources/responses/responses.mjs";
-import { z } from "zod";
+import * as z from "zod/v4";
 import { notifyBugsnag } from "../../../postgres/utils";
 import { openai, zodTextFormat } from "./common";
 
