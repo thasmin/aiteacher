@@ -30,7 +30,7 @@ const getBugsnagPlugins = () => {
 };
 
 export default defineConfig({
-	build: { sourcemap: true },
+	build: { sourcemap: true, manifest: true },
 	plugins: [
 		tsConfigPaths({ projects: ["./tsconfig.json"] }),
 		tanstackStart(),
