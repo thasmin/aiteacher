@@ -1,4 +1,5 @@
 import tailwindcss from "@tailwindcss/vite";
+import { nitroV2Plugin } from "@tanstack/nitro-v2-vite-plugin";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import viteReact from "@vitejs/plugin-react";
 import fs from "node:fs";
@@ -32,6 +33,7 @@ export default defineConfig({
 	plugins: [
 		tsConfigPaths({ projects: ["./tsconfig.json"] }),
 		tanstackStart(),
+		nitroV2Plugin({ preset: "bun" }),
 		viteReact(),
 		tailwindcss(),
 		...getBugsnagPlugins(),
