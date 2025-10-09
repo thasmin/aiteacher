@@ -5,7 +5,7 @@ import { anonymous, emailOTP, magicLink } from "better-auth/plugins";
 import { reactStartCookies } from "better-auth/react-start";
 import dayjs from "dayjs";
 import { Resend } from "resend";
-import { logError, notifyBugsnag } from "../../postgres/utils";
+import { log, logError, notifyBugsnag } from "../../postgres/utils";
 import db, { dialect } from "./db/db";
 import {
 	generateMagicLinkEmail,
@@ -203,6 +203,17 @@ export const auth = betterAuth({
 					);
 					return;
 				}
+
+				// Skip sending emails in test mode
+				if (process.env.SKIP_EMAILS === "true") {
+					log(`[TEST MODE] Skipping email to ${email}. Magic link: ${url}`);
+					await db
+						.insertInto("magicLinkRequests")
+						.values({ email, ipAddress: ipAddress.toString() })
+						.execute();
+					return;
+				}
+
 				const sendResult = await resend.emails.send({
 					from: '"Knowledge Gap Guide" <hello@transactional.knowledgegap.guide>',
 					to: email,

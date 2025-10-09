@@ -105,6 +105,14 @@ const TitlePopupContent: React.FC<Props> = ({
 		: chapter.los.some((lo) => lo.score)
 			? "in-progress"
 			: "not-started";
+
+	const action: "start" | "login" | "upgrade" | "unlock" = !session
+		? "login"
+		: chapter.hasAccess
+			? "start"
+			: session.isAnonymous
+				? "upgrade"
+				: "unlock";
 	return (
 		<AnimatePresence>
 			{sourceRect && (
@@ -177,7 +185,7 @@ const TitlePopupContent: React.FC<Props> = ({
 					</div>
 
 					<div className="absolute -bottom-3.5 left-0 right-0 py-1 mx-15 text-white text-xl flex justify-center">
-						{session && !session.isAnonymous && chapter.hasAccess && (
+						{action === "start" && (
 							<Link
 								className="bg-black rounded-full text-center flex gap-2 items-center justify-center px-6 md:px-10"
 								to={"/certification/$titleSlug/chapter/$chapterSlug"}
@@ -190,7 +198,7 @@ const TitlePopupContent: React.FC<Props> = ({
 								<ArrowIcon />
 							</Link>
 						)}
-						{!session && (
+						{action === "login" && (
 							<Link
 								className="bg-black rounded-full text-center flex gap-2 items-center justify-center px-6 md:px-10"
 								to="/login"
@@ -201,7 +209,7 @@ const TitlePopupContent: React.FC<Props> = ({
 								Login
 							</Link>
 						)}
-						{session?.isAnonymous && !chapter.hasAccess && (
+						{action === "upgrade" && (
 							<Link
 								to="/login"
 								search={{ back: `/certification/${chapter.titleSlug}` }}
@@ -210,7 +218,7 @@ const TitlePopupContent: React.FC<Props> = ({
 								Upgrade
 							</Link>
 						)}
-						{session && !session.isAnonymous && !chapter.hasAccess && (
+						{action === "unlock" && (
 							<Dialog.Close
 								type="button"
 								onClick={onShowPaywall}

@@ -30,3 +30,4 @@ pnpm-debug.log*
 data
 coverage
 tmp
+test-results

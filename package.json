@@ -13,6 +13,7 @@
 		"llm-queue-worker": "bun run --bun src/workers/llmQueueWorker.ts",
 		"publish-test-lesson-jobs": "bun run --bun src/workers/publishLessonQueueJobs.ts",
 		"test": "vitest",
+		"e2e": "playwright test",
 		"knip": "knip",
 		"stripe-listen": "stripe listen -f localhost:7332/api/stripe-webhook"
 	},
@@ -61,6 +62,7 @@
 	},
 	"devDependencies": {
 		"@biomejs/biome": "^2.2.5",
+		"@playwright/test": "^1.56.0",
 		"@tailwindcss/typography": "^0.5.19",
 		"@tailwindcss/vite": "^4.1.14",
 		"@tanstack/react-query-devtools": "^5.90.2",
