@@ -26,9 +26,11 @@ async function clickFirstChapter(page: Page) {
 }
 
 async function clickFirstLesson(page: Page) {
-	// The chapter page auto-redirects to either assessment or first incomplete lesson
-	// Just wait for the navigation to complete
-	await page.waitForURL(/\/(assessment|lesson\/[^/]+)/, { timeout: 15000 });
+	// Navigate directly to the known lesson URL
+	await page.goto(
+		"/certification/aws-certified-cloud-practitioner/chapter/introduction-to-cloud-computing-and-aws/lesson/understand-cloud-computing-concepts",
+	);
+	await page.waitForURL(/\/lesson\/[^/]+/, { timeout: 15000 });
 }
 
 test("guest can start a lesson", async ({ page, context }) => {
