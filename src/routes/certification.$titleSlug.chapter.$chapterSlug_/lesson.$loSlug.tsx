@@ -180,12 +180,16 @@ function RouteComponent() {
 										className="flex-1 w-full"
 									>
 										{!isPersonalized && (
-											<div className="mb-6 pb-6 p-8 rounded-2xl border-b border-[#EAEAEA] flex flex-col items-start gap-4">
+											<div
+												data-testid="personalized-lesson-prompt"
+												className="mb-6 pb-6 p-8 rounded-2xl border-b border-[#EAEAEA] flex flex-col items-start gap-4"
+											>
 												<div className="text-[#373E43]">
 													Would you like a personalized lesson based on your
 													knowledge gap?
 												</div>
 												<Link
+													data-testid="get-personalized-lesson-link"
 													to="/certification/$titleSlug/chapter/$chapterSlug/assessment"
 													params={{ titleSlug, chapterSlug }}
 													className="px-6 py-3 text-white rounded-3xl font-semibold bg-[#009AFF] hover:bg-[#008DE9] transition-colors"

@@ -669,8 +669,10 @@ describe("Stripe Integration", () => {
 					ui_mode: "hosted",
 					payment_method_types: ["card"],
 					line_items: [{ quantity: 1, price: "price_monthly" }],
-					success_url: "https://example.com/thank-you?redirect=/certification/test-course",
-					cancel_url: "https://example.com/certification/test-course?purchase=cancel",
+					success_url:
+						"https://example.com/thank-you?redirect=/certification/test-course",
+					cancel_url:
+						"https://example.com/certification/test-course?purchase=cancel",
 				});
 			});
 
@@ -809,7 +811,8 @@ describe("Stripe Integration", () => {
 					expect.objectContaining({
 						success_url:
 							"https://example.com/thank-you?redirect=/certification/test-course",
-						cancel_url: "https://example.com/certification/test-course?purchase=cancel",
+						cancel_url:
+							"https://example.com/certification/test-course?purchase=cancel",
 					}),
 				);
 			});

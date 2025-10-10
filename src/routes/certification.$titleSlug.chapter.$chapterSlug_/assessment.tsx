@@ -118,6 +118,7 @@ function RouteComponent() {
 							</div>
 						</div>
 						<textarea
+							data-testid="assessment-answer"
 							className="p-4 bg-[#F9F9F9] min-h-[200px] rounded-2xl placeholder:text-sm placeholder:font-light"
 							placeholder="Let's find out what you know and what you need to learn. Providing complete answers will help us understand your knowledge and identify areas where you need to focus your study."
 							value={answer}
@@ -127,6 +128,7 @@ function RouteComponent() {
 
 					<button
 						type="button"
+						data-testid="assessment-check-answer"
 						className="mt-6 flex items-center gap-1 px-8 py-3 bg-[#009AFF] rounded-full text-white text-sm"
 						disabled={gradeAnswer.isPending}
 						onClick={handleCheckAnswer}
