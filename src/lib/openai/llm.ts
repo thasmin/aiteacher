@@ -10,6 +10,34 @@ type DeepPartial<T> = T extends object
 		}
 	: T;
 
+const MOCK_OPENAI = process.env.E2E_TEST === "true";
+
+// Generate mock responses for testing
+function generateMockResponse<T extends z.ZodType>(schema: T): z.infer<T> {
+	if (schema instanceof z.ZodString) {
+		return "This is a mock string response." as z.infer<T>;
+	}
+	if (schema instanceof z.ZodObject) {
+		const shape = schema.shape as Record<string, z.ZodType>;
+		const result: Record<string, unknown> = {};
+		for (const [key, value] of Object.entries(shape)) {
+			if (value instanceof z.ZodString) {
+				result[key] = "Mock response";
+			} else if (value instanceof z.ZodNumber) {
+				result[key] = 0;
+			} else if (value instanceof z.ZodBoolean) {
+				result[key] = false;
+			} else if (value instanceof z.ZodArray) {
+				result[key] = [];
+			} else {
+				result[key] = null;
+			}
+		}
+		return result as z.infer<T>;
+	}
+	return {} as z.infer<T>;
+}
+
 // Base types for LLM operations
 interface LLMConfig {
 	model: string;
@@ -48,6 +76,11 @@ export function llmParse<
 	return async (input) => {
 		const { name, config, template, parameters, responseSchema } = opts;
 		const validatedInput = parameters.parse(input);
+
+		if (MOCK_OPENAI) {
+			return generateMockResponse(responseSchema);
+		}
+
 		const promptText = renderPrompt<TParams>(template, validatedInput);
 		const text =
 			responseSchema instanceof z.ZodObject
@@ -89,6 +122,21 @@ export function llmStream<
 	return async (input, handlers) => {
 		try {
 			const validatedInput = parameters.parse(input);
+
+			if (MOCK_OPENAI) {
+				// Simulate streaming with small delay
+				const mockResponse = generateMockResponse(responseSchema);
+				await new Promise((resolve) => setTimeout(resolve, 100));
+				handlers.onDelta?.(
+					mockResponse as DeepPartial<z.infer<typeof responseSchema>>,
+				);
+				await new Promise((resolve) => setTimeout(resolve, 100));
+				handlers.onComplete?.(mockResponse);
+				return {
+					output_parsed: mockResponse,
+				} as ParsedResponse<z.infer<typeof responseSchema>>;
+			}
+
 			const promptText = renderPrompt<TParams>(template, validatedInput);
 			const text =
 				responseSchema instanceof z.ZodObject

@@ -204,9 +204,9 @@ export const auth = betterAuth({
 					return;
 				}
 
-				// Skip sending emails in test mode
-				if (process.env.SKIP_EMAILS === "true") {
-					log(`[TEST MODE] Skipping email to ${email}. Magic link: ${url}`);
+				// Skip sending emails in E2E test mode
+				if (process.env.E2E_TEST === "true") {
+					log(`[E2E TEST] Skipping email to ${email}. Magic link: ${url}`);
 					await db
 						.insertInto("magicLinkRequests")
 						.values({ email, ipAddress: ipAddress.toString() })

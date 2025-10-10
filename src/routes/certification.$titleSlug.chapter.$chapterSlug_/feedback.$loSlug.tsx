@@ -105,18 +105,33 @@ function RouteComponent() {
 				{questions.map((q, index) => (
 					<li
 						key={q.id}
+						data-testid={`feedback-question-${index}`}
 						className="rounded-3xl p-8 bg-white flex flex-col gap-4 items-start border border-[#EAEAEA] shadow-slight"
 					>
-						<h3 className="bg-black rounded-lg text-white font-semibold px-2.5 py-1.5 text-sm">
+						<h3
+							data-testid={`feedback-question-${index}-label`}
+							className="bg-black rounded-lg text-white font-semibold px-2.5 py-1.5 text-sm"
+						>
 							QUESTION {index + 1}
 						</h3>
 						<div className="text-xl font-semibold">{q.text}</div>
-						<div className="text-sm font-semibold">You answered</div>
-						<div className="text-xl p-4 rounded-3xl bg-[#FAFAFA]">
+						<div
+							className="text-sm font-semibold"
+							data-testid={`feedback-question-${index}-answered-label`}
+						>
+							You answered
+						</div>
+						<div
+							className="text-xl p-4 rounded-3xl bg-[#FAFAFA]"
+							data-testid={`feedback-question-${index}-answer`}
+						>
 							{q.answerText}
 						</div>
 						{q.type === "multiple_choice" && q.isCorrect && (
-							<div className="bg-[#F4FEF5] rounded-lg px-2.5 py-1.5 text-[#2EC442] flex gap-2 items-center">
+							<div
+								data-testid={`feedback-question-${index}-correct`}
+								className="bg-[#F4FEF5] rounded-lg px-2.5 py-1.5 text-[#2EC442] flex gap-2 items-center"
+							>
 								<svg width="20" height="20" viewBox="0 0 20 20" fill="none">
 									<g>
 										<circle
@@ -140,7 +155,10 @@ function RouteComponent() {
 						)}
 						{q.type === "multiple_choice" && !q.isCorrect && (
 							<>
-								<div className="bg-[#FEF5F4] rounded-lg px-2.5 py-1.5 text-[#C4422E] flex gap-2 items-center">
+								<div
+									data-testid={`feedback-question-${index}-incorrect`}
+									className="bg-[#FEF5F4] rounded-lg px-2.5 py-1.5 text-[#C4422E] flex gap-2 items-center"
+								>
 									<svg width="20" height="20" viewBox="0 0 20 20" fill="none">
 										<g>
 											<circle
@@ -172,16 +190,25 @@ function RouteComponent() {
 								<div>
 									<div className="text-sm font-semibold">Because</div>
 									{!q.isComplete && (
-										<div className="w-8 h-8 border-2 border-gray-300 border-t-blue-600 rounded-full animate-spin" />
+										<div
+											data-testid={`feedback-question-${index}-spinner`}
+											className="w-8 h-8 border-2 border-gray-300 border-t-blue-600 rounded-full animate-spin"
+										/>
 									)}
-									<div className="text-xl p-4 rounded-3xl bg-[#FAFAFA]">
+									<div
+										data-testid={`feedback-question-${index}-feedback`}
+										className="text-xl p-4 rounded-3xl bg-[#FAFAFA]"
+									>
 										{q.feedback}
 									</div>
 								</div>
 							</>
 						)}
 						{q.type === "short_answer" && (
-							<div className="prose">
+							<div
+								className="prose"
+								data-testid={`feedback-question-${index}-short-answer`}
+							>
 								Your score is {q.score}. {q.feedback}
 							</div>
 						)}
@@ -191,6 +218,7 @@ function RouteComponent() {
 
 			<div className="flex justify-end mt-4">
 				<Link
+					data-testid="feedback-next-up-button"
 					className="flex items-center gap-1 px-8 py-3 bg-[#009AFF] rounded-full text-white text-sm"
 					to="/certification/$slug/progress"
 					params={{ slug: titleSlug }}

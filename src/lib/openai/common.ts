@@ -6,10 +6,12 @@ import {
 import type { ResponseFormatTextJSONSchemaConfig } from "openai/resources/responses/responses.mjs";
 import * as z from "zod/v4";
 
-const env = z.object({ OPENAI_API_KEY: z.string() }).parse(process.env);
+const env = z
+	.object({ OPENAI_API_KEY: z.string().optional() })
+	.parse(process.env);
 
 export const openai = new OpenAI({
-	apiKey: env.OPENAI_API_KEY,
+	apiKey: env.OPENAI_API_KEY ?? "mock-api-key",
 });
 
 export function zodTextFormat<ZodInput extends z.ZodType>(

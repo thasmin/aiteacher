@@ -31,7 +31,7 @@ export default defineConfig({
 	],
 
 	webServer: {
-		command: "PORT=7342 bun run dev-servers.ts",
+		command: "PORT=7342 E2E_TEST=true bun run dev-servers.ts",
 		url: "http://localhost:7342",
 		reuseExistingServer: !process.env.CI,
 	},

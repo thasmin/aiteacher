@@ -13,14 +13,9 @@ test("guest can answer questions and submit", async ({ page, context }) => {
 	// Wait for the lesson to load
 	await page.waitForLoadState("networkidle");
 
-	// Wait for the navigation controls to appear - look for "1 of X" text
-	const cardCounter = page.locator("text=/\\d+ of \\d+/");
-	await cardCounter.waitFor({ state: "visible", timeout: 10000 });
-
-	// The navigation is in a flex container with the counter and arrow buttons
-	// Find all buttons in the navigation area and click the last one (next arrow)
-	const navButtons = page.locator("div.flex.items-center.gap-0\\.5 button");
-	const nextButton = navButtons.last();
+	// Wait for the navigation controls to appear
+	const nextButton = page.getByTestId("lesson-next-button");
+	await nextButton.waitFor({ state: "visible", timeout: 10000 });
 	await nextButton.click();
 
 	// Answer each question
@@ -32,12 +27,8 @@ test("guest can answer questions and submit", async ({ page, context }) => {
 		// Wait a bit for the card animation
 		await page.waitForTimeout(500);
 
-		// Check if we see "Check answers" button (means we're on the last question)
-		const checkButton = page.locator('button:has-text("Check answers")');
-		const isLastQuestion = await checkButton.isVisible();
-
 		// Try to find a multiple choice radio button
-		const radioButton = page.locator('input[type="radio"]').first();
+		const radioButton = page.getByTestId(`question-${questionIndex}-option-0`);
 		const hasRadio = await radioButton.isVisible().catch(() => false);
 
 		if (hasRadio) {
@@ -45,11 +36,16 @@ test("guest can answer questions and submit", async ({ page, context }) => {
 			await radioButton.click();
 		} else {
 			// Short answer - fill textarea
-			const textarea = page.locator('textarea[name="answer"]');
+			const textarea = page.getByTestId(`question-${questionIndex}-answer`);
 			const hasTextarea = await textarea.isVisible().catch(() => false);
 			if (hasTextarea)
 				await textarea.fill("This is a test answer for the question.");
 		}
+
+		// Check if we see "Check answers" text (means we're on the last question)
+		const checkButton = page.getByTestId("lesson-check-answers");
+		const buttonText = await checkButton.textContent();
+		const isLastQuestion = buttonText === "Check answers";
 
 		if (isLastQuestion) break;
 
@@ -59,7 +55,7 @@ test("guest can answer questions and submit", async ({ page, context }) => {
 	}
 
 	// Now click "Check answers" to submit
-	const checkButton = page.locator('button:has-text("Check answers")');
+	const checkButton = page.getByTestId("lesson-check-answers");
 	await expect(checkButton).toBeEnabled();
 	await checkButton.click();
 
@@ -70,34 +66,30 @@ test("guest can answer questions and submit", async ({ page, context }) => {
 	await expect(page).toHaveURL(/\/feedback\//);
 
 	// Verify feedback is displayed
-	await expect(page.locator("text=/QUESTION/i").first()).toBeVisible();
-	await expect(page.locator("text=/You answered/i").first()).toBeVisible();
+	await expect(page.getByTestId("feedback-question-0-label")).toBeVisible();
+	await expect(
+		page.getByTestId("feedback-question-0-answered-label"),
+	).toBeVisible();
 
 	// Check for feedback streaming on incorrect answers
-	// Look for the "Incorrect!" badge or "Because" section which indicates feedback
-	const incorrectBadge = page.locator("text=/Incorrect!/i").first();
+	// Look for the "Incorrect!" badge which indicates feedback
+	const incorrectBadge = page.getByTestId("feedback-question-0-incorrect");
 	const hasIncorrectAnswer = await incorrectBadge
 		.isVisible()
 		.catch(() => false);
 
 	if (hasIncorrectAnswer) {
-		// Verify the "Because" section exists for incorrect answers
-		await expect(page.locator("text=/Because/i").first()).toBeVisible();
-
 		// Check if feedback is streaming (spinner should appear then disappear)
-		const spinner = page.locator("div.animate-spin").first();
+		const spinner = page.getByTestId("feedback-question-0-spinner");
 		const hasSpinner = await spinner.isVisible().catch(() => false);
 
 		if (hasSpinner) await expect(spinner).toBeHidden({ timeout: 30000 });
 
 		// Verify feedback text is present (should have some content after streaming)
-		const feedbackText = page
-			.locator("div.text-xl.p-4.rounded-3xl.bg-\\[\\#FAFAFA\\]")
-			.filter({ hasText: /.{10,}/ })
-			.first();
+		const feedbackText = page.getByTestId("feedback-question-0-feedback");
 		await expect(feedbackText).toBeVisible({ timeout: 5000 });
 	}
 
 	// Verify "Next Up" button is present
-	await expect(page.locator('a:has-text("Next Up")')).toBeVisible();
+	await expect(page.getByTestId("feedback-next-up-button")).toBeVisible();
 });

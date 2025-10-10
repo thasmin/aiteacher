@@ -234,6 +234,7 @@ function RouteComponent() {
 						<div className="flex items-center gap-0.5 px-4 py-2 bg-[#001726] rounded-full text-white font-medium">
 							<button
 								type="button"
+								data-testid="lesson-prev-button"
 								onClick={handlePrevCard}
 								disabled={currentCardIndex <= 0}
 								className="p-1 disabled:opacity-50 hover:bg-white/10 rounded-full transition-colors"
@@ -250,6 +251,7 @@ function RouteComponent() {
 							</button>
 							<button
 								type="button"
+								data-testid="lesson-check-answers"
 								onClick={handleCheckAnswers}
 								disabled={
 									answers.filter((a) => a !== "").length !== questions.length
@@ -266,6 +268,7 @@ function RouteComponent() {
 							</button>
 							<button
 								type="button"
+								data-testid="lesson-next-button"
 								onClick={handleNextCard}
 								disabled={currentCardIndex >= totalCards - 1}
 								className="p-1 disabled:opacity-50 hover:bg-white/10 rounded-full transition-colors"
