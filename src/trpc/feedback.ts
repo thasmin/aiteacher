@@ -8,7 +8,7 @@ import db from "../lib/db/db";
 import { authedProcedure } from "./common";
 import { createTRPCRouter } from "./init";
 
-const resend = new Resend(process.env.RESEND_API_KEY);
+const resend = new Resend(process.env.RESEND_API_KEY || "re_test_dummy_key");
 
 export const feedbackRouter = createTRPCRouter({
 	sendFeedback: authedProcedure

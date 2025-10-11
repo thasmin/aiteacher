@@ -15,7 +15,7 @@ import {
 } from "./emailTemplates";
 import { getStripeClient, syncUserSubscriptions } from "./stripe";
 
-const resend = new Resend(process.env.RESEND_API_KEY);
+const resend = new Resend(process.env.RESEND_API_KEY || "re_test_dummy_key");
 
 const { GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET } = process.env;
 const google =
