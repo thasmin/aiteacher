@@ -106,13 +106,13 @@ const TitlePopupContent: React.FC<Props> = ({
 			? "in-progress"
 			: "not-started";
 
-	const action: "start" | "login" | "upgrade" | "unlock" = !session
-		? "login"
-		: chapter.hasAccess
-			? "start"
-			: session.isAnonymous
-				? "upgrade"
-				: "unlock";
+	const getAction = (): "start" | "login" | "upgrade" | "unlock" => {
+		if (!session) return "login";
+		if (chapter.hasAccess) return "start";
+		if (session.isAnonymous) return "upgrade";
+		return "unlock";
+	};
+	const action = getAction();
 	return (
 		<AnimatePresence>
 			{sourceRect && (
