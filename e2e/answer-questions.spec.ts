@@ -1,25 +1,23 @@
+import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { loginAsGuest } from "./helpers";
 
-test("guest can answer questions and submit", async ({ page, context }) => {
-	await context.clearCookies();
-	await loginAsGuest(page);
+const LESSON_URL =
+	"/certification/aws-certified-cloud-practitioner/chapter/introduction-to-cloud-computing-and-aws/lesson/understand-cloud-computing-concepts";
 
-	// Navigate directly to the specific lesson
-	await page.goto(
-		"/certification/aws-certified-cloud-practitioner/chapter/introduction-to-cloud-computing-and-aws/lesson/understand-cloud-computing-concepts",
-	);
-
-	// Wait for the lesson to load
+async function navigateToLesson(page: Page) {
+	await page.goto(LESSON_URL);
 	await page.waitForLoadState("networkidle");
+}
 
-	// Wait for the navigation controls to appear
+async function startQuestions(page: Page) {
 	const nextButton = page.getByTestId("lesson-next-button");
 	await nextButton.waitFor({ state: "visible", timeout: 10000 });
 	await nextButton.click();
+}
 
-	// Answer each question
-	// We'll need to navigate through all questions and answer them
+async function answerAllQuestions(page: Page) {
+	const nextButton = page.getByTestId("lesson-next-button");
 	let questionIndex = 0;
 	const maxQuestions = 50; // Safety limit
 
@@ -53,24 +51,25 @@ test("guest can answer questions and submit", async ({ page, context }) => {
 		await nextButton.click();
 		questionIndex++;
 	}
+}
 
-	// Now click "Check answers" to submit
+async function submitAnswers(page: Page) {
 	const checkButton = page.getByTestId("lesson-check-answers");
 	await expect(checkButton).toBeEnabled();
 	await checkButton.click();
 
-	// Wait for navigation to feedback page
 	await page.waitForURL(/\/feedback\//, { timeout: 15000 });
-
-	// Verify we're on the feedback page
 	await expect(page).toHaveURL(/\/feedback\//);
+}
 
-	// Verify feedback is displayed
+async function verifyFeedbackDisplayed(page: Page) {
 	await expect(page.getByTestId("feedback-question-0-label")).toBeVisible();
 	await expect(
 		page.getByTestId("feedback-question-0-answered-label"),
 	).toBeVisible();
+}
 
+async function verifyFeedbackStreaming(page: Page) {
 	// Check for feedback streaming on incorrect answers
 	// Look for the "Incorrect!" badge which indicates feedback
 	const incorrectBadge = page.getByTestId("feedback-question-0-incorrect");
@@ -89,7 +88,21 @@ test("guest can answer questions and submit", async ({ page, context }) => {
 		const feedbackText = page.getByTestId("feedback-question-0-feedback");
 		await expect(feedbackText).toBeVisible({ timeout: 5000 });
 	}
+}
 
-	// Verify "Next Up" button is present
+async function verifyNextUpButton(page: Page) {
 	await expect(page.getByTestId("feedback-next-up-button")).toBeVisible();
+}
+
+test("guest can answer questions and submit", async ({ page, context }) => {
+	await context.clearCookies();
+	await loginAsGuest(page);
+
+	await navigateToLesson(page);
+	await startQuestions(page);
+	await answerAllQuestions(page);
+	await submitAnswers(page);
+	await verifyFeedbackDisplayed(page);
+	await verifyFeedbackStreaming(page);
+	await verifyNextUpButton(page);
 });
