@@ -174,9 +174,6 @@ export const auth = betterAuth({
 		}),
 		magicLink({
 			sendMagicLink: async ({ email, url }) => {
-				// biome-ignore lint/suspicious/noConsole: E2E debugging
-				console.log(`[sendMagicLink] Called for ${email}, E2E_TEST=${process.env.E2E_TEST}, PORT=${process.env.PORT}`);
-
 				const RATE_LIMIT_MINUTES = 5;
 				const ipAddress = getRequestIP() || "unknown";
 				const lastRequests = await db
@@ -191,9 +188,6 @@ export const auth = betterAuth({
 					.orderBy("createdAt", "desc")
 					.limit(5)
 					.execute();
-
-				// biome-ignore lint/suspicious/noConsole: E2E debugging
-				console.log(`[sendMagicLink] Found ${lastRequests.length} recent requests`);
 
 				if (lastRequests.length >= 5) {
 					const elapsedMinutes = dayjs().diff(
@@ -213,22 +207,14 @@ export const auth = betterAuth({
 
 				// Skip sending emails in E2E test mode
 				const isE2ETest = process.env.E2E_TEST === "true" || process.env.PORT === "7342";
-				// biome-ignore lint/suspicious/noConsole: E2E debugging
-				console.log(`[sendMagicLink] isE2ETest=${isE2ETest}`);
-
 				if (isE2ETest) {
 					log(`[E2E TEST] Skipping email to ${email}. Magic link: ${url}`);
 					await db
 						.insertInto("magicLinkRequests")
 						.values({ email, ipAddress: ipAddress.toString() })
 						.execute();
-					// biome-ignore lint/suspicious/noConsole: E2E debugging
-					console.log(`[sendMagicLink] E2E mode - request saved, returning`);
 					return;
 				}
-
-				// biome-ignore lint/suspicious/noConsole: E2E debugging
-				console.log(`[sendMagicLink] Attempting to send email via Resend`);
 
 				const sendResult = await resend.emails.send({
 					from: '"Knowledge Gap Guide" <hello@transactional.knowledgegap.guide>',
@@ -237,10 +223,6 @@ export const auth = betterAuth({
 					text: generateMagicLinkEmailText(url),
 					html: generateMagicLinkEmail(url),
 				});
-
-				// biome-ignore lint/suspicious/noConsole: E2E debugging
-				console.log(`[sendMagicLink] Resend result:`, sendResult);
-
 				if (sendResult.error) {
 					logError(
 						`Error sending magic link to ${email}: ${JSON.stringify(sendResult.error)}`,
@@ -248,14 +230,8 @@ export const auth = betterAuth({
 					notifyBugsnag(
 						`Error sending magic link to ${email}: ${JSON.stringify(sendResult.error)}`,
 					);
-					// biome-ignore lint/suspicious/noConsole: E2E debugging
-					console.log(`[sendMagicLink] Error occurred, returning without saving`);
 					return;
 				}
-
-				// biome-ignore lint/suspicious/noConsole: E2E debugging
-				console.log(`[sendMagicLink] Success - saving request to database`);
-
 				await db
 					.insertInto("magicLinkRequests")
 					.values({ email, ipAddress: ipAddress.toString() })

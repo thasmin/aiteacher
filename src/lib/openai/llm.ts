@@ -13,12 +13,6 @@ type DeepPartial<T> = T extends object
 // Mock OpenAI if E2E_TEST is true OR if running on E2E test port
 const MOCK_OPENAI = process.env.E2E_TEST === "true" || process.env.PORT === "7342";
 
-// Debug logging - use console.log directly to bypass test mode suppression
-// biome-ignore lint/suspicious/noConsole: needed for E2E test debugging
-console.log(
-	`[LLM Init] MOCK_OPENAI=${MOCK_OPENAI}, E2E_TEST=${process.env.E2E_TEST}, PORT=${process.env.PORT}, NODE_ENV=${process.env.NODE_ENV}`,
-);
-
 // Generate mock responses for testing
 function generateMockResponse<T extends z.ZodType>(schema: T): z.infer<T> {
 	if (schema instanceof z.ZodString) {
@@ -84,11 +78,6 @@ export function llmParse<
 		const { name, config, template, parameters, responseSchema } = opts;
 		const validatedInput = parameters.parse(input);
 
-		// biome-ignore lint/suspicious/noConsole: needed for E2E test debugging
-		console.log(
-			`[llmParse] ${name}: MOCK_OPENAI=${MOCK_OPENAI}, E2E_TEST=${process.env.E2E_TEST}`,
-		);
-
 		if (MOCK_OPENAI) {
 			return generateMockResponse(responseSchema);
 		}
@@ -134,11 +123,6 @@ export function llmStream<
 	return async (input, handlers) => {
 		try {
 			const validatedInput = parameters.parse(input);
-
-			// biome-ignore lint/suspicious/noConsole: needed for E2E test debugging
-			console.log(
-				`[llmStream] ${name}: MOCK_OPENAI=${MOCK_OPENAI}, E2E_TEST=${process.env.E2E_TEST}`,
-			);
 
 			if (MOCK_OPENAI) {
 				// Simulate streaming with small delay
