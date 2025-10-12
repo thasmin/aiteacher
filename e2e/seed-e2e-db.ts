@@ -105,12 +105,13 @@ Cloud computing is the on-demand delivery of IT resources over the Internet with
 				evalId: null,
 				text: "What is cloud computing?",
 				type: "multiple_choice",
-				options: [
+				// @ts-expect-error
+				options: JSON.stringify([
 					"On-demand delivery of IT resources over the Internet",
 					"Physical servers in your office",
 					"A type of weather phenomenon",
 					"A local network storage solution",
-				],
+				]),
 				correctOption: 0,
 				num: 1,
 			},
@@ -119,12 +120,13 @@ Cloud computing is the on-demand delivery of IT resources over the Internet with
 				evalId: null,
 				text: "Which of the following is a cloud provider?",
 				type: "multiple_choice",
-				options: [
+				// @ts-expect-error
+				options: JSON.stringify([
 					"Microsoft Word",
 					"Amazon Web Services (AWS)",
 					"Adobe Photoshop",
 					"Google Chrome",
-				],
+				]),
 				correctOption: 1,
 				num: 2,
 			},
