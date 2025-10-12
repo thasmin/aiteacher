@@ -117,7 +117,6 @@ export async function createTestLearningObjective(
 		description: string;
 		num: number;
 		deleted: boolean;
-		initialLesson: string;
 		defaultLesson: string;
 	}> = {},
 ) {
@@ -139,7 +138,6 @@ export async function createTestLearningObjective(
 		description: "Test learning objective description",
 		num: nextNum,
 		deleted: false,
-		initialLesson: "Test initial lesson content",
 		defaultLesson: "Test default lesson content",
 		...overrides,
 	};

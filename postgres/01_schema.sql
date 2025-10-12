@@ -93,7 +93,6 @@ CREATE TABLE learning_objectives(
   name text NOT NULL,
   description text NOT NULL,
   deleted boolean NOT NULL DEFAULT false,
-  initial_lesson text NOT NULL,
   FOREIGN KEY(chapter_id) REFERENCES chapters(id),
   UNIQUE(chapter_id, num)
 );
