@@ -33,19 +33,6 @@ const getPublisher = (): Redis => {
 	if (!publisher) {
 		const redisUrl = getRedisUrl();
 		publisher = new Redis(redisUrl);
-
-		// In test mode, suppress connection termination errors
-		if (process.env.NODE_ENV === "test") {
-			publisher.on("error", (err) => {
-				// Silently ignore connection errors in test mode
-				const isConnectionError =
-					err.message?.includes("ECONNRESET") ||
-					err.message?.includes("ECONNREFUSED");
-				if (!isConnectionError) {
-					logError("Unexpected Redis error:", err);
-				}
-			});
-		}
 	}
 	return publisher;
 };

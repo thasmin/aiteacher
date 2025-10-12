@@ -1,5 +1,6 @@
 import { exec } from "node:child_process";
 import { promisify } from "node:util";
+import { test as setup } from "@playwright/test";
 import { log, logError } from "../postgres/utils";
 
 const execAsync = promisify(exec);
@@ -48,9 +49,52 @@ async function seedDatabase(): Promise<void> {
 	}
 }
 
-export default async function globalSetup() {
+async function startDevServers(): Promise<void> {
+	log("Starting dev servers...");
+	// Start in background and save PID using nohup
+	await execAsync(
+		'sh -c "NODE_ENV=test PORT=7342 REDIS_URL=redis://localhost:7345 POSTGRES_URL=postgresql://e2e_test:e2e_test@localhost:7340/aiteacher_e2e bun run dev-servers.ts > /tmp/e2e-dev-servers.log 2>&1 & echo \\$! > /tmp/e2e-dev-servers.pid"',
+	);
+	const { stdout: pid } = await execAsync("cat /tmp/e2e-dev-servers.pid");
+	log(`Dev servers started with PID ${pid.trim()}`);
+
+	// Wait for server to be ready by checking if port is listening
+	for (let i = 0; i < 30; i++) {
+		try {
+			const { stdout } = await execAsync("lsof -i :7342");
+			if (stdout.includes("7342")) {
+				log("✓ Dev servers ready");
+				return;
+			}
+		} catch {
+			// lsof returns error if no process found
+		}
+		await new Promise((resolve) => setTimeout(resolve, 1000));
+	}
+	throw new Error("Dev servers failed to start");
+}
+
+async function startDockerContainers(): Promise<void> {
+	log("Starting Docker containers...");
+
+	// Start PostgreSQL
+	await execAsync(
+		'sh -c "docker run --rm -d -p 7340:5432 -e POSTGRES_USER=e2e_test -e POSTGRES_PASSWORD=e2e_test -e POSTGRES_DB=aiteacher_e2e pgvector/pgvector:pg17 > /tmp/e2e-postgres.cid"',
+	);
+
+	// Start Redis
+	await execAsync(
+		'sh -c "docker run --rm -d -p 7345:6379 redis:8-alpine > /tmp/e2e-redis.cid"',
+	);
+
+	log("✓ Docker containers started");
+}
+
+setup("setup database", async () => {
 	log("Running global setup...");
+	await startDockerContainers();
 	await waitForPostgres();
 	await seedDatabase();
+	await startDevServers();
 	log("✓ Global setup complete");
-}
+});
