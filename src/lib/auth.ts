@@ -205,10 +205,9 @@ export const auth = betterAuth({
 					return;
 				}
 
-				// Skip sending emails in E2E test mode
-				const isE2ETest = process.env.E2E_TEST === "true" || process.env.PORT === "7342";
-				if (isE2ETest) {
-					log(`[E2E TEST] Skipping email to ${email}. Magic link: ${url}`);
+				// Skip sending emails in test mode
+				if (process.env.NODE_ENV === "test") {
+					log(`[TEST MODE] Skipping magic link email to ${email}. Link: ${url}`);
 					await db
 						.insertInto("magicLinkRequests")
 						.values({ email, ipAddress: ipAddress.toString() })
@@ -271,10 +270,9 @@ export const auth = betterAuth({
 					return;
 				}
 
-				// Skip sending emails in E2E test mode
-				const isE2ETest = process.env.E2E_TEST === "true" || process.env.PORT === "7342";
-				if (isE2ETest) {
-					log(`[E2E TEST] Skipping OTP email to ${email}. OTP: ${otp}`);
+				// Skip sending emails in test mode
+				if (process.env.NODE_ENV === "test") {
+					log(`[TEST MODE] Skipping OTP email to ${email}. OTP: ${otp}`);
 					await db
 						.insertInto("magicLinkRequests")
 						.values({ email, ipAddress: ipAddress.toString() })

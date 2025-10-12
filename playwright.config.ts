@@ -50,7 +50,7 @@ export default defineConfig({
 		},
 		{
 			command:
-				"NODE_ENV=test PORT=7342 E2E_TEST=true REDIS_URL=redis://localhost:7345 POSTGRES_URL=postgresql://e2e_test:e2e_test@localhost:7340/aiteacher_e2e bun run dev-servers.ts",
+				"NODE_ENV=test PORT=7342 REDIS_URL=redis://localhost:7345 POSTGRES_URL=postgresql://e2e_test:e2e_test@localhost:7340/aiteacher_e2e bun run dev-servers.ts",
 			url: "http://localhost:7342",
 			reuseExistingServer: !process.env.CI,
 		},
