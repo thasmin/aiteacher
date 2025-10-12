@@ -1,5 +1,5 @@
 import Redis from "ioredis";
-import { logError, notifyBugsnag } from "../../postgres/utils";
+import { notifyBugsnag } from "../../postgres/utils";
 
 export interface FeedbackUpdate {
 	answerId: number;
