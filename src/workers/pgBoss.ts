@@ -12,6 +12,13 @@ if (!connectionString) {
 export const getBoss = async (): Promise<PgBoss> => {
 	const boss = new PgBoss({ connectionString });
 	boss.on("error", (error) => {
+		// In test mode, suppress connection termination errors
+		if (
+			process.env.NODE_ENV === "test" &&
+			error.message?.includes("terminating connection")
+		) {
+			return;
+		}
 		logError("PgBoss error:", error);
 		Bugsnag.notify(error);
 	});
