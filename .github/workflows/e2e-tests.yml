@@ -28,8 +28,6 @@ jobs:
       - name: Run E2E tests
         env:
           CI: true
-          NODE_ENV: test
-          E2E_TEST: true
         run: bun run e2e
 
       - name: Upload test results
