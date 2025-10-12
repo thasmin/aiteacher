@@ -205,7 +205,8 @@ export const auth = betterAuth({
 				}
 
 				// Skip sending emails in E2E test mode
-				if (process.env.E2E_TEST === "true") {
+				const isE2ETest = process.env.E2E_TEST === "true" || process.env.PORT === "7342";
+				if (isE2ETest) {
 					log(`[E2E TEST] Skipping email to ${email}. Magic link: ${url}`);
 					await db
 						.insertInto("magicLinkRequests")
@@ -268,6 +269,18 @@ export const auth = betterAuth({
 					);
 					return;
 				}
+
+				// Skip sending emails in E2E test mode
+				const isE2ETest = process.env.E2E_TEST === "true" || process.env.PORT === "7342";
+				if (isE2ETest) {
+					log(`[E2E TEST] Skipping OTP email to ${email}. OTP: ${otp}`);
+					await db
+						.insertInto("magicLinkRequests")
+						.values({ email, ipAddress: ipAddress.toString() })
+						.execute();
+					return;
+				}
+
 				const sendResult = await resend.emails.send({
 					from: '"Knowledge Gap Guide" <hello@transactional.knowledgegap.guide>',
 					to: email,
