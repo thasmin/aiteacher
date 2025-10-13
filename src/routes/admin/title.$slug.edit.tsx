@@ -142,6 +142,8 @@ function RouteComponent() {
 		trpc.titles.bySlug.queryOptions({ slug: params.slug }),
 	);
 	const title = titleData.data;
+	const [priceInput, setPriceInput] = useState("");
+	const [currencyInput, setCurrencyInput] = useState("usd");
 
 	const countFlashcardsFn = useServerFn(countChaptersWithoutFlashcards);
 	const flashcardCounts = useQuery({
@@ -214,6 +216,53 @@ function RouteComponent() {
 		navigator.clipboard.writeText(sqlScript).then(() => {
 			toast.show("SQL script copied to clipboard", { type: "success" });
 		});
+	};
+
+	const syncStripePriceMutation = useMutation(
+		trpc.titles.syncStripePrice.mutationOptions(),
+	);
+	const handleSyncStripePrice = async () => {
+		try {
+			const result = await syncStripePriceMutation.mutateAsync({
+				slug: params.slug,
+			});
+			toast.show(
+				`Price synced from Stripe: ${result.oldPrice} → ${result.newPrice} ${result.currency}`,
+				{ type: "success" },
+			);
+			titleData.refetch();
+		} catch (error) {
+			toast.show(
+				error instanceof Error ? error.message : "Failed to sync price",
+				{ type: "error" },
+			);
+		}
+	};
+
+	const updatePriceMutation = useMutation(
+		trpc.titles.updatePrice.mutationOptions(),
+	);
+	const handleUpdatePrice = async () => {
+		const price = Number.parseInt(priceInput);
+		if (Number.isNaN(price) || price <= 0) {
+			toast.show("Please enter a valid price (in cents)", { type: "error" });
+			return;
+		}
+		try {
+			await updatePriceMutation.mutateAsync({
+				slug: params.slug,
+				price,
+				currency: currencyInput,
+			});
+			toast.show("Price updated successfully", { type: "success" });
+			titleData.refetch();
+			setPriceInput("");
+		} catch (error) {
+			toast.show(
+				error instanceof Error ? error.message : "Failed to update price",
+				{ type: "error" },
+			);
+		}
 	};
 
 	return (
@@ -295,6 +344,62 @@ function RouteComponent() {
 					</tfoot>
 				</table>
 			</form>
+
+			<div className="h-0.5 bg-gray-700 my-4" />
+
+			<div className="mb-4">
+				<h2 className="text-xl mb-2">Stripe Price Management</h2>
+				{title?.stripeProductId && (
+					<div className="text-sm text-gray-600 mb-2">
+						Stripe Product ID: {title.stripeProductId}
+					</div>
+				)}
+				<div className="flex flex-col gap-4">
+					<div className="flex items-center gap-4">
+						<div>
+							<strong>Current Price:</strong> {title?.price ?? "N/A"}{" "}
+							{title?.currency ?? ""}
+						</div>
+						{title?.stripeProductId && (
+							<button
+								type="button"
+								className="p-2 bg-purple-500 text-white rounded disabled:bg-gray-400"
+								onClick={handleSyncStripePrice}
+								disabled={syncStripePriceMutation.isPending}
+							>
+								{syncStripePriceMutation.isPending
+									? "Syncing..."
+									: "Sync from Stripe"}
+							</button>
+						)}
+					</div>
+					<div className="flex items-center gap-2">
+						<input
+							type="number"
+							placeholder="Price (in cents)"
+							value={priceInput}
+							onChange={(e) => setPriceInput(e.target.value)}
+							className="w-40 border p-2 rounded bg-white"
+						/>
+						<input
+							type="text"
+							placeholder="Currency"
+							value={currencyInput}
+							onChange={(e) => setCurrencyInput(e.target.value)}
+							className="w-20 border p-2 rounded bg-white"
+							maxLength={3}
+						/>
+						<button
+							type="button"
+							className="p-2 bg-green-500 text-white rounded disabled:bg-gray-400"
+							onClick={handleUpdatePrice}
+							disabled={updatePriceMutation.isPending}
+						>
+							{updatePriceMutation.isPending ? "Saving..." : "Update Price"}
+						</button>
+					</div>
+				</div>
+			</div>
 
 			<div className="h-0.5 bg-gray-700 my-4" />
 			{flashcardCounts.isLoading && (

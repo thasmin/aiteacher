@@ -2,6 +2,7 @@ import { TRPCError } from "@trpc/server";
 import * as z from "zod/v4";
 import { getSession } from "../lib/auth";
 import db from "../lib/db/db";
+import { getStripeClient } from "../lib/stripe";
 import { authedProcedure } from "./common";
 import { createTRPCRouter, publicProcedure } from "./init";
 
@@ -16,7 +17,17 @@ async function getAllTitles() {
 async function getTitle(slug: string) {
 	return db
 		.selectFrom("titles")
-		.select(["id", "slug", "name", "ord", "color", "tags"])
+		.select([
+			"id",
+			"slug",
+			"name",
+			"ord",
+			"color",
+			"tags",
+			"price",
+			"currency",
+			"stripeProductId",
+		])
 		.where("slug", "=", slug)
 		.executeTakeFirst();
 }
@@ -170,10 +181,10 @@ interface LastActivity {
 }
 
 async function getProgress(slug: string, userId: string) {
-	const { titleId, titleName } = await db
+	const { titleId, titleName, titlePrice } = await db
 		.selectFrom("titles")
 		.where("slug", "=", slug)
-		.select(["id as titleId", "name as titleName"])
+		.select(["id as titleId", "name as titleName", "price as titlePrice"])
 		.executeTakeFirstOrThrow();
 
 	// last activity is either chapter assessment or evaluation
@@ -292,7 +303,13 @@ async function getProgress(slug: string, userId: string) {
 			"e.knowledgeGap",
 		])
 		.execute();
-	const common = { lastActivity, titleId, titleName, lastChapterLOs };
+	const common = {
+		lastActivity,
+		titleId,
+		titleName,
+		titlePrice,
+		lastChapterLOs,
+	};
 
 	// find lo inside same chapter that has low score
 	const lowScoreLOs = await db
@@ -410,5 +427,95 @@ export const titlesRouter = createTRPCRouter({
 		.input(z.object({ slug: z.string() }))
 		.query(async ({ ctx: { session }, input: { slug } }) =>
 			getProgress(slug, session.userId),
+		),
+	syncStripePrice: authedProcedure
+		.input(z.object({ slug: z.string() }))
+		.mutation(async ({ ctx: { session }, input: { slug } }) => {
+			if (session.role !== "admin") throw new TRPCError({ code: "FORBIDDEN" });
+
+			const title = await db
+				.selectFrom("titles")
+				.select(["id", "name", "stripeProductId", "price", "currency"])
+				.where("slug", "=", slug)
+				.executeTakeFirst();
+
+			if (!title) throw new TRPCError({ code: "NOT_FOUND" });
+			if (!title.stripeProductId)
+				throw new TRPCError({
+					code: "BAD_REQUEST",
+					message: "No Stripe product ID set for this title",
+				});
+
+			const stripe = getStripeClient();
+			if (!stripe)
+				throw new TRPCError({
+					code: "INTERNAL_SERVER_ERROR",
+					message: "Failed to initialize Stripe client",
+				});
+
+			const prices = await stripe.prices.list({
+				product: title.stripeProductId,
+				active: true,
+				type: "one_time",
+			});
+
+			if (prices.data.length === 0)
+				throw new TRPCError({
+					code: "NOT_FOUND",
+					message: "No active one-time price found for this Stripe product",
+				});
+
+			const price = prices.data[0];
+			if (!price.unit_amount || !price.currency)
+				throw new TRPCError({
+					code: "BAD_REQUEST",
+					message: "Invalid price data from Stripe",
+				});
+
+			await db
+				.updateTable("titles")
+				.set({
+					price: price.unit_amount,
+					currency: price.currency,
+				})
+				.where("id", "=", title.id)
+				.execute();
+
+			return {
+				success: true,
+				oldPrice: title.price,
+				newPrice: price.unit_amount,
+				currency: price.currency,
+			};
+		}),
+	updatePrice: authedProcedure
+		.input(
+			z.object({
+				slug: z.string(),
+				price: z.number().int().positive(),
+				currency: z.string().length(3),
+			}),
+		)
+		.mutation(
+			async ({ ctx: { session }, input: { slug, price, currency } }) => {
+				if (session.role !== "admin")
+					throw new TRPCError({ code: "FORBIDDEN" });
+
+				const title = await db
+					.selectFrom("titles")
+					.select(["id"])
+					.where("slug", "=", slug)
+					.executeTakeFirst();
+
+				if (!title) throw new TRPCError({ code: "NOT_FOUND" });
+
+				await db
+					.updateTable("titles")
+					.set({ price, currency })
+					.where("id", "=", title.id)
+					.execute();
+
+				return { success: true };
+			},
 		),
 });

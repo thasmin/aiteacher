@@ -62,6 +62,7 @@ export const sessionRouter = createTRPCRouter({
 				"c.titleId",
 				"t.slug as titleSlug",
 				"t.name as titleName",
+				"t.price as titlePrice",
 				"c.id as chapterId",
 				"c.slug as chapterSlug",
 				"c.name as chapterName",
@@ -108,6 +109,7 @@ export const sessionRouter = createTRPCRouter({
 			id: chapters[0].titleId,
 			slug: chapters[0].titleSlug,
 			name: chapters[0].titleName,
+			price: chapters[0].titlePrice,
 		};
 		return {
 			status: "ok",

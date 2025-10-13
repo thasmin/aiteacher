@@ -20,7 +20,7 @@ const mockStripe = {
 	checkout: {
 		sessions: { create: vi.fn(), list: vi.fn() },
 	},
-	products: { list: vi.fn() },
+	products: { list: vi.fn(), search: vi.fn() },
 	prices: { list: vi.fn() },
 };
 vi.mock("stripe", () => {
@@ -413,49 +413,41 @@ describe("Stripe Integration", () => {
 		});
 
 		describe("getFullAccessSubscriptionProduct", () => {
-			it("should return product and price info when found", async () => {
-				mockStripe.products.list.mockResolvedValue({
+			it("should return product and price info from default price", async () => {
+				mockStripe.products.search.mockResolvedValue({
 					data: [
 						{
 							id: "prod_full_access",
-							name: "Full Access Subscription",
+							name: "Full Access",
 							active: true,
+							default_price: {
+								id: "price_default",
+								object: "price",
+								active: true,
+								currency: "usd",
+								unit_amount: 2999,
+								type: "recurring",
+							},
 						},
 					],
 				});
 
-				mockStripe.prices.list.mockResolvedValue({
-					data: [
-						{
-							id: "price_monthly",
-							product: "prod_full_access",
-							active: true,
-							type: "recurring",
-						},
-					],
-				});
-
+				clearFullAccessProductCache();
 				const result = await getFullAccessSubscriptionProduct();
 
 				expect(result).toEqual({
 					productId: "prod_full_access",
-					priceId: "price_monthly",
+					priceId: "price_default",
 				});
 
-				expect(mockStripe.products.list).toHaveBeenCalledWith({
-					active: true,
-					limit: 100,
-				});
-				expect(mockStripe.prices.list).toHaveBeenCalledWith({
-					product: "prod_full_access",
-					active: true,
-					type: "recurring",
+				expect(mockStripe.products.search).toHaveBeenCalledWith({
+					query: 'name:"Full Access"',
+					expand: ["data.default_price"],
 				});
 			});
 
 			it("should return null and notify Bugsnag when Stripe client is not available", async () => {
 				delete process.env.STRIPE_SECRET_KEY;
-				// Re-import to get fresh module without cache
 				const {
 					getFullAccessSubscriptionProduct:
 						freshGetFullAccessSubscriptionProduct,
@@ -468,41 +460,7 @@ describe("Stripe Integration", () => {
 			});
 
 			it("should return null and notify Bugsnag when Full Access product is not found", async () => {
-				mockStripe.products.list.mockResolvedValue({
-					data: [
-						{
-							id: "prod_other",
-							name: "Other Product",
-							active: true,
-						},
-					],
-				});
-
-				// Re-import to get fresh module without cache
-				const {
-					getFullAccessSubscriptionProduct:
-						freshGetFullAccessSubscriptionProduct,
-				} = await import("../../../src/lib/stripe");
-				const result = await freshGetFullAccessSubscriptionProduct();
-
-				expect(result).toBeNull();
-				expect(notifyBugsnag).toHaveBeenCalledWith(
-					"Full Access subscription product not found in Stripe",
-				);
-			});
-
-			it("should return null and notify Bugsnag when no active recurring prices found", async () => {
-				mockStripe.products.list.mockResolvedValue({
-					data: [
-						{
-							id: "prod_full_access",
-							name: "Full Access Subscription",
-							active: true,
-						},
-					],
-				});
-
-				mockStripe.prices.list.mockResolvedValue({
+				mockStripe.products.search.mockResolvedValue({
 					data: [],
 				});
 
@@ -511,15 +469,58 @@ describe("Stripe Integration", () => {
 
 				expect(result).toBeNull();
 				expect(notifyBugsnag).toHaveBeenCalledWith(
-					"No active recurring prices found for Full Access product: prod_full_access",
+					"Full Access subscription product not found in Stripe",
+				);
+			});
+
+			it("should return null and notify Bugsnag when default price is missing", async () => {
+				mockStripe.products.search.mockResolvedValue({
+					data: [
+						{
+							id: "prod_full_access",
+							name: "Full Access",
+							active: true,
+							default_price: null,
+						},
+					],
+				});
+
+				clearFullAccessProductCache();
+				const result = await getFullAccessSubscriptionProduct();
+
+				expect(result).toBeNull();
+				expect(notifyBugsnag).toHaveBeenCalledWith(
+					"Full Access subscription product does not have a valid default price",
+				);
+			});
+
+			it("should return null and notify Bugsnag when default price is a string", async () => {
+				mockStripe.products.search.mockResolvedValue({
+					data: [
+						{
+							id: "prod_full_access",
+							name: "Full Access",
+							active: true,
+							default_price: "price_string_id",
+						},
+					],
+				});
+
+				clearFullAccessProductCache();
+				const result = await getFullAccessSubscriptionProduct();
+
+				expect(result).toBeNull();
+				expect(notifyBugsnag).toHaveBeenCalledWith(
+					"Full Access subscription product does not have a valid default price",
 				);
 			});
 
 			it("should handle errors and notify Bugsnag", async () => {
-				mockStripe.products.list.mockRejectedValue(
+				mockStripe.products.search.mockRejectedValue(
 					new Error("Stripe API error"),
 				);
 
+				clearFullAccessProductCache();
 				const result = await getFullAccessSubscriptionProduct();
 
 				expect(result).toBeNull();
@@ -530,24 +531,20 @@ describe("Stripe Integration", () => {
 			});
 
 			it("should use cached result when cache is valid", async () => {
-				// First call
-				mockStripe.products.list.mockResolvedValue({
+				mockStripe.products.search.mockResolvedValue({
 					data: [
 						{
 							id: "prod_full_access",
-							name: "Full Access Subscription",
+							name: "Full Access",
 							active: true,
-						},
-					],
-				});
-
-				mockStripe.prices.list.mockResolvedValue({
-					data: [
-						{
-							id: "price_monthly",
-							product: "prod_full_access",
-							active: true,
-							type: "recurring",
+							default_price: {
+								id: "price_cached",
+								object: "price",
+								active: true,
+								currency: "usd",
+								unit_amount: 2999,
+								type: "recurring",
+							},
 						},
 					],
 				});
@@ -556,19 +553,16 @@ describe("Stripe Integration", () => {
 				const result1 = await getFullAccessSubscriptionProduct();
 				expect(result1).toEqual({
 					productId: "prod_full_access",
-					priceId: "price_monthly",
+					priceId: "price_cached",
 				});
 
-				// Second call should use cache
 				const result2 = await getFullAccessSubscriptionProduct();
 				expect(result2).toEqual({
 					productId: "prod_full_access",
-					priceId: "price_monthly",
+					priceId: "price_cached",
 				});
 
-				// Should only call Stripe API once due to caching
-				expect(mockStripe.products.list).toHaveBeenCalledTimes(1);
-				expect(mockStripe.prices.list).toHaveBeenCalledTimes(1);
+				expect(mockStripe.products.search).toHaveBeenCalledTimes(1);
 			});
 		});
 
@@ -584,23 +578,20 @@ describe("Stripe Integration", () => {
 					stripeCustomerId: "cus_test123",
 				});
 
-				mockStripe.products.list.mockResolvedValue({
+				mockStripe.products.search.mockResolvedValue({
 					data: [
 						{
 							id: "prod_full_access",
-							name: "Full Access Subscription",
+							name: "Full Access",
 							active: true,
-						},
-					],
-				});
-
-				mockStripe.prices.list.mockResolvedValue({
-					data: [
-						{
-							id: "price_monthly",
-							product: "prod_full_access",
-							active: true,
-							type: "recurring",
+							default_price: {
+								id: "price_default",
+								object: "price",
+								active: true,
+								currency: "usd",
+								unit_amount: 2999,
+								type: "recurring",
+							},
 						},
 					],
 				});
@@ -612,6 +603,7 @@ describe("Stripe Integration", () => {
 
 				process.env.WEBSITE_URL = "https://example.com";
 
+				clearFullAccessProductCache();
 				const result = await getSubscriptionCheckoutUrl(user.id);
 
 				expect(result).toBe("https://checkout.stripe.com/pay/cs_test123");
@@ -620,7 +612,7 @@ describe("Stripe Integration", () => {
 					mode: "subscription",
 					ui_mode: "hosted",
 					payment_method_types: ["card"],
-					line_items: [{ quantity: 1, price: "price_monthly" }],
+					line_items: [{ quantity: 1, price: "price_default" }],
 					success_url: "https://example.com/thank-you?redirect=/certifications",
 					cancel_url: "https://example.com/certifications?purchase=cancel",
 				});
@@ -632,23 +624,20 @@ describe("Stripe Integration", () => {
 					stripeCustomerId: "cus_test123",
 				});
 
-				mockStripe.products.list.mockResolvedValue({
+				mockStripe.products.search.mockResolvedValue({
 					data: [
 						{
 							id: "prod_full_access",
-							name: "Full Access Subscription",
+							name: "Full Access",
 							active: true,
-						},
-					],
-				});
-
-				mockStripe.prices.list.mockResolvedValue({
-					data: [
-						{
-							id: "price_monthly",
-							product: "prod_full_access",
-							active: true,
-							type: "recurring",
+							default_price: {
+								id: "price_default",
+								object: "price",
+								active: true,
+								currency: "usd",
+								unit_amount: 2999,
+								type: "recurring",
+							},
 						},
 					],
 				});
@@ -660,6 +649,7 @@ describe("Stripe Integration", () => {
 
 				process.env.WEBSITE_URL = "https://example.com";
 
+				clearFullAccessProductCache();
 				const result = await getSubscriptionCheckoutUrl(user.id, "test-course");
 
 				expect(result).toBe("https://checkout.stripe.com/pay/cs_test123");
@@ -668,7 +658,7 @@ describe("Stripe Integration", () => {
 					mode: "subscription",
 					ui_mode: "hosted",
 					payment_method_types: ["card"],
-					line_items: [{ quantity: 1, price: "price_monthly" }],
+					line_items: [{ quantity: 1, price: "price_default" }],
 					success_url:
 						"https://example.com/thank-you?redirect=/certification/test-course",
 					cancel_url:
@@ -687,23 +677,20 @@ describe("Stripe Integration", () => {
 					id: "cus_new123",
 				});
 
-				mockStripe.products.list.mockResolvedValue({
+				mockStripe.products.search.mockResolvedValue({
 					data: [
 						{
 							id: "prod_full_access",
-							name: "Full Access Subscription",
+							name: "Full Access",
 							active: true,
-						},
-					],
-				});
-
-				mockStripe.prices.list.mockResolvedValue({
-					data: [
-						{
-							id: "price_monthly",
-							product: "prod_full_access",
-							active: true,
-							type: "recurring",
+							default_price: {
+								id: "price_default",
+								object: "price",
+								active: true,
+								currency: "usd",
+								unit_amount: 2999,
+								type: "recurring",
+							},
 						},
 					],
 				});
@@ -732,8 +719,9 @@ describe("Stripe Integration", () => {
 					stripeCustomerId: "cus_test123",
 				});
 
-				mockStripe.products.list.mockResolvedValue({ data: [] });
+				mockStripe.products.search.mockResolvedValue({ data: [] });
 
+				clearFullAccessProductCache();
 				const result = await getSubscriptionCheckoutUrl(user.id);
 
 				expect(result).toBeNull();
@@ -748,23 +736,20 @@ describe("Stripe Integration", () => {
 					stripeCustomerId: "cus_test123",
 				});
 
-				mockStripe.products.list.mockResolvedValue({
+				mockStripe.products.search.mockResolvedValue({
 					data: [
 						{
 							id: "prod_full_access",
-							name: "Full Access Subscription",
+							name: "Full Access",
 							active: true,
-						},
-					],
-				});
-
-				mockStripe.prices.list.mockResolvedValue({
-					data: [
-						{
-							id: "price_monthly",
-							product: "prod_full_access",
+							default_price: {
+								id: "price_default",
+								object: "price",
 							active: true,
-							type: "recurring",
+								currency: "usd",
+								unit_amount: 2999,
+								type: "recurring",
+							},
 						},
 					],
 				});
@@ -773,6 +758,7 @@ describe("Stripe Integration", () => {
 					new Error("Stripe checkout error"),
 				);
 
+				clearFullAccessProductCache();
 				const result = await getSubscriptionCheckoutUrl(user.id);
 
 				expect(result).toBeNull();
