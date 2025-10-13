@@ -23,9 +23,9 @@ export function startBugsnag() {
 }
 
 export function notifyBugsnag(message: string, error?: Error) {
-	if (process.env.NODE_ENV === "test") return null;
 	const fullMessage = error ? `${message} - ${error.message}` : message;
 	console.error(`[${new Date().toISOString()}] Bugsnag Error: ${fullMessage}`);
+	if (process.env.NODE_ENV === "test") return null;
 	Bugsnag.notify(error || new Error(message));
 	return null;
 }
