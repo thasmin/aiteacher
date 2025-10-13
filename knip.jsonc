@@ -1,6 +1,8 @@
 {
 	"entry": [
 		"dev-servers.ts",
+		"e2e/global.{setup,teardown}.ts",
+		"e2e/{seed,setup}-e2e-db.ts",
 		"src/router.{ts,tsx}",
 		"src/routes/**/*.{ts,tsx}",
 		"src/workers/publishLessonQueueJobs.ts",

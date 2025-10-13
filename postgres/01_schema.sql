@@ -25,26 +25,26 @@ create table "sessions" (
 );
 create table "account" (
   "id" text not null primary key,
-  "accountId" text not null,
-  "providerId" text not null,
-  "userId" text not null references "users" ("id"),
-  "accessToken" text,
-  "refreshToken" text,
-  "idToken" text,
-  "accessTokenExpiresAt" timestamp,
-  "refreshTokenExpiresAt" timestamp,
+  "account_id" text not null,
+  "provider_id" text not null,
+  "user_id" text not null references "users" ("id"),
+  "access_token" text,
+  "refresh_token" text,
+  "id_token" text,
+  "access_token_expires_at" timestamp,
+  "refresh_token_expires_at" timestamp,
   "scope" text,
   "password" text,
-  "createdAt" timestamp not null,
-  "updatedAt" timestamp not null
+  "created_at" timestamp not null,
+  "updated_at" timestamp not null
 );
 create table "verification" (
   "id" text not null primary key,
   "identifier" text not null,
   "value" text not null,
-  "expiresAt" timestamp not null,
-  "createdAt" timestamp,
-  "updatedAt" timestamp
+  "expires_at" timestamp not null,
+  "created_at" timestamp,
+  "updated_at" timestamp
 );
 
 CREATE TABLE magic_link_requests (
@@ -93,7 +93,6 @@ CREATE TABLE learning_objectives(
   name text NOT NULL,
   description text NOT NULL,
   deleted boolean NOT NULL DEFAULT false,
-  initial_lesson text NOT NULL,
   FOREIGN KEY(chapter_id) REFERENCES chapters(id),
   UNIQUE(chapter_id, num)
 );

@@ -47,18 +47,22 @@ const getUrl = createIsomorphicFn()
 	.server(() => `http://localhost:${process.env.PORT}/api/trpc`);
 
 export function getRouter() {
+	// Call getUrl and getIncomingHeaders inside the function to avoid initialization errors
+	const url = getUrl();
+	const headers = getIncomingHeaders();
+
 	const trpcRouter = createTRPCClient<TRPCRouter>({
 		links: [
 			splitLink({
 				condition: (op) => op.type === "subscription",
 				true: httpSubscriptionLink({
 					transformer: superjson,
-					url: getUrl(),
+					url,
 				}),
 				false: httpBatchStreamLink({
 					transformer: superjson,
-					url: getUrl(),
-					headers: getIncomingHeaders(),
+					url,
+					headers,
 				}),
 			}),
 		],

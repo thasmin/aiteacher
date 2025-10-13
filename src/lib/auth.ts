@@ -5,7 +5,7 @@ import { anonymous, emailOTP, magicLink } from "better-auth/plugins";
 import { reactStartCookies } from "better-auth/react-start";
 import dayjs from "dayjs";
 import { Resend } from "resend";
-import { logError, notifyBugsnag } from "../../postgres/utils";
+import { log, logError, notifyBugsnag } from "../../postgres/utils";
 import db, { dialect } from "./db/db";
 import {
 	generateMagicLinkEmail,
@@ -15,7 +15,7 @@ import {
 } from "./emailTemplates";
 import { getStripeClient, syncUserSubscriptions } from "./stripe";
 
-const resend = new Resend(process.env.RESEND_API_KEY);
+const resend = new Resend(process.env.RESEND_API_KEY || "re_test_dummy_key");
 
 const { GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET } = process.env;
 const google =
@@ -188,6 +188,7 @@ export const auth = betterAuth({
 					.orderBy("createdAt", "desc")
 					.limit(5)
 					.execute();
+
 				if (lastRequests.length >= 5) {
 					const elapsedMinutes = dayjs().diff(
 						lastRequests[4].createdAt,
@@ -203,6 +204,17 @@ export const auth = betterAuth({
 					);
 					return;
 				}
+
+				// Skip sending emails in test mode
+				if (process.env.NODE_ENV === "test") {
+					log(`[TEST MODE] Skipping magic link email to ${email}. Link: ${url}`);
+					await db
+						.insertInto("magicLinkRequests")
+						.values({ email, ipAddress: ipAddress.toString() })
+						.execute();
+					return;
+				}
+
 				const sendResult = await resend.emails.send({
 					from: '"Knowledge Gap Guide" <hello@transactional.knowledgegap.guide>',
 					to: email,
@@ -257,6 +269,17 @@ export const auth = betterAuth({
 					);
 					return;
 				}
+
+				// Skip sending emails in test mode
+				if (process.env.NODE_ENV === "test") {
+					log(`[TEST MODE] Skipping OTP email to ${email}. OTP: ${otp}`);
+					await db
+						.insertInto("magicLinkRequests")
+						.values({ email, ipAddress: ipAddress.toString() })
+						.execute();
+					return;
+				}
+
 				const sendResult = await resend.emails.send({
 					from: '"Knowledge Gap Guide" <hello@transactional.knowledgegap.guide>',
 					to: email,

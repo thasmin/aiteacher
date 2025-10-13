@@ -21,6 +21,7 @@ function getOpenAIClient(): OpenAI {
 }
 
 async function generateEmbedding(text: string): Promise<number[]> {
+	// In test mode, return mock embeddings
 	if (!process.env.OPENAI_API_KEY && process.env.NODE_ENV === "test") {
 		return Array.from({ length: 1536 }, () => Math.random() - 0.5);
 	}

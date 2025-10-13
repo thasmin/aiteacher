@@ -180,12 +180,16 @@ function RouteComponent() {
 										className="flex-1 w-full"
 									>
 										{!isPersonalized && (
-											<div className="mb-6 pb-6 p-8 rounded-2xl border-b border-[#EAEAEA] flex flex-col items-start gap-4">
+											<div
+												data-testid="personalized-lesson-prompt"
+												className="mb-6 pb-6 p-8 rounded-2xl border-b border-[#EAEAEA] flex flex-col items-start gap-4"
+											>
 												<div className="text-[#373E43]">
 													Would you like a personalized lesson based on your
 													knowledge gap?
 												</div>
 												<Link
+													data-testid="get-personalized-lesson-link"
 													to="/certification/$titleSlug/chapter/$chapterSlug/assessment"
 													params={{ titleSlug, chapterSlug }}
 													className="px-6 py-3 text-white rounded-3xl font-semibold bg-[#009AFF] hover:bg-[#008DE9] transition-colors"
@@ -234,6 +238,7 @@ function RouteComponent() {
 						<div className="flex items-center gap-0.5 px-4 py-2 bg-[#001726] rounded-full text-white font-medium">
 							<button
 								type="button"
+								data-testid="lesson-prev-button"
 								onClick={handlePrevCard}
 								disabled={currentCardIndex <= 0}
 								className="p-1 disabled:opacity-50 hover:bg-white/10 rounded-full transition-colors"
@@ -250,6 +255,7 @@ function RouteComponent() {
 							</button>
 							<button
 								type="button"
+								data-testid="lesson-check-answers"
 								onClick={handleCheckAnswers}
 								disabled={
 									answers.filter((a) => a !== "").length !== questions.length
@@ -266,6 +272,7 @@ function RouteComponent() {
 							</button>
 							<button
 								type="button"
+								data-testid="lesson-next-button"
 								onClick={handleNextCard}
 								disabled={currentCardIndex >= totalCards - 1}
 								className="p-1 disabled:opacity-50 hover:bg-white/10 rounded-full transition-colors"

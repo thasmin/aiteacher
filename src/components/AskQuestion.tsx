@@ -27,15 +27,16 @@ export default function AskQuestion({
 			</div>
 			{question.type === "multiple_choice" && question.options ? (
 				<div className="flex flex-col mt-2 gap-2">
-					{question.options.map((option, index) => (
+					{question.options.map((option, optionIndex) => (
 						<label
-							key={index}
+							key={optionIndex}
 							className="flex items-center gap-4 bg-[#FAFAFA] border border-[#F7F7F7] px-6 py-2 rounded-full"
 						>
 							<input
 								type="radio"
-								checked={answer === `${index}`}
-								onChange={() => onAnswer(`${index}`)}
+								data-testid={`question-${index}-option-${optionIndex}`}
+								checked={answer === `${optionIndex}`}
+								onChange={() => onAnswer(`${optionIndex}`)}
 								className="h-6 w-6"
 							/>
 							<span className="font-semibold">{option}</span>
@@ -51,6 +52,7 @@ export default function AskQuestion({
 						className="rounded border"
 						id="answer"
 						name="answer"
+						data-testid={`question-${index}-answer`}
 						rows={6}
 						cols={60}
 						value={answer}

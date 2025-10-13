@@ -173,6 +173,25 @@ bun run migrate
 bunx knip
 ```
 
+### E2E Testing
+The project uses Playwright for end-to-end browser testing:
+
+```bash
+# Run tests headless (default)
+bun run e2e
+
+# Run tests with UI mode (interactive test runner)
+bun run e2e --ui
+
+# Run tests with browser visible (watch tests execute)
+bun run e2e --headed
+
+# Run tests in debug mode (step through with debugger)
+bun run e2e --debug
+```
+
+Test files are located in the `e2e/` directory. Playwright is configured to automatically start the dev server before running tests.
+
 ## Worker System Refactoring
 
 ### Overview
