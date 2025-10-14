@@ -194,6 +194,8 @@ export const getTitleCheckoutUrl = async (userId: string, titleId: number) => {
 				},
 			},
 		],
+		automatic_tax: { enabled: true },
+		customer_update: { address: "auto" },
 		metadata: {
 			titleId: titleId.toString(),
 			userId: userId.toString(),
@@ -415,6 +417,8 @@ export const getSubscriptionCheckoutUrl = async (
 			ui_mode: "hosted",
 			payment_method_types: ["card"],
 			line_items: [{ quantity: 1, price: subscriptionProduct.priceId }],
+			automatic_tax: { enabled: true },
+			customer_update: { address: "auto" },
 			success_url: successUrl,
 			cancel_url: cancelUrl,
 		});
