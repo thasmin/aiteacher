@@ -503,11 +503,38 @@ export const titlesRouter = createTRPCRouter({
 
 				const title = await db
 					.selectFrom("titles")
-					.select(["id"])
+					.select(["id", "stripeProductId"])
 					.where("slug", "=", slug)
 					.executeTakeFirst();
 
 				if (!title) throw new TRPCError({ code: "NOT_FOUND" });
+
+				if (title.stripeProductId) {
+					const stripe = getStripeClient();
+					if (!stripe)
+						throw new TRPCError({
+							code: "INTERNAL_SERVER_ERROR",
+							message: "Failed to initialize Stripe client",
+						});
+
+					try {
+						const newPrice = await stripe.prices.create({
+							product: title.stripeProductId,
+							unit_amount: price,
+							currency: currency.toLowerCase(),
+							active: true,
+						});
+
+						await stripe.products.update(title.stripeProductId, {
+							default_price: newPrice.id,
+						});
+					} catch (error) {
+						throw new TRPCError({
+							code: "INTERNAL_SERVER_ERROR",
+							message: `Failed to update Stripe price: ${error instanceof Error ? error.message : "Unknown error"}`,
+						});
+					}
+				}
 
 				await db
 					.updateTable("titles")
