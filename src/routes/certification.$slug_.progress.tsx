@@ -88,6 +88,7 @@ function RouteComponent() {
 								id: data.common.titleId,
 								name: data.common.titleName,
 								slug,
+								price: data.common.titlePrice,
 							}
 						: undefined
 				}

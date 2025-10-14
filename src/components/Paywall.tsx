@@ -12,6 +12,7 @@ interface Props {
 		id: number;
 		name: string;
 		slug: string;
+		price: number;
 	};
 }
 
@@ -79,7 +80,10 @@ const Paywall: React.FC<Props> = ({ show, onClose, title }) => {
 							<div className="p-5 rounded-3xl flex-1 bg-[#F7F7F7] border-2 border-[#165DFB]">
 								<div className="flex justify-between items-center mb-2">
 									<h3 className="font-semibold text-xl">Monthly</h3>
-									<span className="text-lg font-semibold">$75 / mo</span>
+									<div>
+										<span className="text-sm line-through mr-2">$75</span>
+										<span className="text-lg font-semibold">$45 / mo</span>
+									</div>
 								</div>
 								<p className="text-sm text-gray-600 mb-3">
 									Full access to all courses and features
@@ -104,7 +108,14 @@ const Paywall: React.FC<Props> = ({ show, onClose, title }) => {
 							<div className="p-5 rounded-3xl flex-1 bg-[#F7F7F7]">
 								<div className="flex justify-between items-center mb-2">
 									<h3 className="font-semibold text-xl">Single Course</h3>
-									<span className="text-lg font-semibold">$100</span>
+									<div>
+										<span className="text-sm line-through text-gray-500 mr-2">
+											$100
+										</span>
+										<span className="text-lg font-semibold">
+											${title.price / 100}
+										</span>
+									</div>
 								</div>
 								<p className="text-sm text-gray-600 mb-3">
 									Full access to one course

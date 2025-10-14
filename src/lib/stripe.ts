@@ -321,31 +321,23 @@ export const getFullAccessSubscriptionProduct = async (): Promise<{
 	}
 
 	try {
-		const products = await stripe.products.list({
-			active: true,
-			limit: 100,
+		const products = await stripe.products.search({
+			query: 'name:"Full Access"',
+			expand: ["data.default_price"],
 		});
-		const fullAccessProduct = products.data.find((product) =>
-			product.name.toLowerCase().includes("full access"),
-		);
+		const fullAccessProduct = products.data[0];
 		if (!fullAccessProduct) {
 			notifyBugsnag("Full Access subscription product not found in Stripe");
 			return null;
 		}
 
-		const prices = await stripe.prices.list({
-			product: fullAccessProduct.id,
-			active: true,
-			type: "recurring",
-		});
-		if (prices.data.length === 0) {
+		const price = fullAccessProduct.default_price;
+		if (!price || typeof price === "string") {
 			notifyBugsnag(
-				`No active recurring prices found for Full Access product: ${fullAccessProduct.id}`,
+				"Full Access subscription product does not have a valid default price",
 			);
 			return null;
 		}
-
-		const price = prices.data[0];
 		fullAccessProductCache = {
 			productId: fullAccessProduct.id,
 			priceId: price.id,
