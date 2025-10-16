@@ -1,5 +1,6 @@
 import { logError } from "../../../postgres/utils";
 import { queueLessonsJob } from "../../workers/pgBoss";
+import { trackAnalytics } from "../analytics";
 import db from "../db/db";
 import { publishChapterCompletionUpdate } from "../redis";
 import operations from "./operations";
@@ -66,6 +67,38 @@ export default async function createChapterAssessment(
 				.then((r) => r.id);
 			return newId;
 		});
+
+		// Check if this is the first time user has started this title
+		const previousTitleActivity = await db
+			.selectFrom("chapterAssessments as ca")
+			.innerJoin("chapters as c", "ca.chapterId", "c.id")
+			.select("ca.id")
+			.where("c.titleId", "=", chapter.titleId)
+			.where("ca.userId", "=", session.userId)
+			.where("ca.id", "!=", assessmentId)
+			.limit(1)
+			.execute();
+
+		if (previousTitleActivity.length === 0) {
+			// Also check if they have any evaluations in this title
+			const previousEvaluations = await db
+				.selectFrom("evaluations as e")
+				.innerJoin("learningObjectives as lo", "e.loId", "lo.id")
+				.innerJoin("chapters as c", "lo.chapterId", "c.id")
+				.select("e.id")
+				.where("c.titleId", "=", chapter.titleId)
+				.where("e.userId", "=", session.userId)
+				.limit(1)
+				.execute();
+
+			if (previousEvaluations.length === 0) {
+				await trackAnalytics("title_started", session.userId, {
+					titleId: chapter.titleId,
+					chapterId,
+				});
+			}
+		}
+
 		let streamedKnowledgeGap = false;
 
 		operations.stream.chapterAssessment(params, {

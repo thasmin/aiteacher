@@ -242,6 +242,15 @@ export interface PracticeExamQuestions {
 	updatedAt: Timestamp;
 }
 
+export interface AnalyticsEvents {
+	id: GeneratedAlways<number>;
+	eventType: string;
+	userId: string;
+	createdAt: GeneratedAlways<Timestamp>;
+	metadata: JsonObject;
+	processed: Generated<boolean>;
+}
+
 export interface DB {
 	account: Account;
 	answers: Answers;
@@ -266,4 +275,5 @@ export interface DB {
 	verification: Verification;
 	"pgboss.job": PGBossJob;
 	practiceExamQuestions: PracticeExamQuestions;
+	analyticsEvents: AnalyticsEvents;
 }

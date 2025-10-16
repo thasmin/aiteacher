@@ -1,6 +1,7 @@
 import { TRPCError } from "@trpc/server";
 import type Redis from "ioredis";
 import * as z from "zod/v4";
+import { trackAnalytics } from "../lib/analytics";
 import db from "../lib/db/db";
 import generateChapterAssessment from "../lib/openai/generateChapterAssessment";
 import generateFlashcardsForTitle from "../lib/openai/generateFlashcardsForTitle";
@@ -216,6 +217,16 @@ export const chaptersRouter = createTRPCRouter({
 			}
 
 			const result = await getExistingFlashcards(chapter.id, session.userId);
+
+			// Track flashcards viewed event if user has flashcards
+			if (result.flashcards.length > 0) {
+				await trackAnalytics("flashcards_viewed", session.userId, {
+					chapterId: chapter.id,
+					titleId: chapter.titleId,
+					flashcardCount: result.flashcards.length,
+				});
+			}
+
 			return {
 				titleName: chapter.titleName,
 				chapterName: chapter.chapterName,
