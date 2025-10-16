@@ -1,3 +1,4 @@
+import { sql } from "kysely";
 import { trackAnalytics } from "../analytics";
 import db from "../db/db";
 import operations from "./operations";
@@ -169,11 +170,24 @@ export default async function completeEvaluation(
 			Number(loStats.completedLos) === Number(loStats.totalLos);
 
 		if (isChapterCompleted) {
-			await trackAnalytics("chapter_completed", session.userId, {
-				chapterId: chapterInfo.chapterId,
-				titleId: chapterInfo.titleId,
-				score: parsed.score,
-			});
+			// Check if chapter_completed event was already tracked for this chapter
+			const existingChapterEvent = await trx
+				.selectFrom("analyticsEvents")
+				.select("id")
+				.where("userId", "=", session.userId)
+				.where("eventType", "=", "chapter_completed")
+				.where(
+					sql<boolean>`metadata @> ${JSON.stringify({ chapterId: chapterInfo.chapterId })}::jsonb`,
+				)
+				.executeTakeFirst();
+
+			if (!existingChapterEvent) {
+				await trackAnalytics("chapter_completed", session.userId, {
+					chapterId: chapterInfo.chapterId,
+					titleId: chapterInfo.titleId,
+					score: parsed.score,
+				});
+			}
 
 			// Check if title is completed
 			const titleStats = await trx
@@ -198,9 +212,7 @@ export default async function completeEvaluation(
 					eb(
 						fn.count("lo.id"),
 						"=",
-						fn
-							.count("e.id")
-							.filterWhere("e.gradedAt", "is not", null),
+						fn.count("e.id").filterWhere("e.gradedAt", "is not", null),
 					),
 				)
 				.execute();
@@ -216,10 +228,23 @@ export default async function completeEvaluation(
 				titleStats.length === Number(totalChapters.count);
 
 			if (isTitleCompleted) {
-				await trackAnalytics("title_completed", session.userId, {
-					titleId: chapterInfo.titleId,
-					score: parsed.score,
-				});
+				// Check if title_completed event was already tracked for this title
+				const existingTitleEvent = await trx
+					.selectFrom("analyticsEvents")
+					.select("id")
+					.where("userId", "=", session.userId)
+					.where("eventType", "=", "title_completed")
+					.where(
+						sql<boolean>`metadata @> ${JSON.stringify({ titleId: chapterInfo.titleId })}::jsonb`,
+					)
+					.executeTakeFirst();
+
+				if (!existingTitleEvent) {
+					await trackAnalytics("title_completed", session.userId, {
+						titleId: chapterInfo.titleId,
+						score: parsed.score,
+					});
+				}
 			}
 		}
 
