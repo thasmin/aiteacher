@@ -149,6 +149,13 @@ function AdminUsersPage() {
 										>
 											Progress
 										</Link>
+										<Link
+											to="/admin/users/$userId/analytics"
+											params={{ userId: user.id }}
+											className="border px-3 py-1 rounded text-sm"
+										>
+											Analytics
+										</Link>
 										<button
 											type="button"
 											className="border px-3 py-1 rounded text-sm hover:bg-gray-100"

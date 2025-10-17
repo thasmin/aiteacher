@@ -29,6 +29,7 @@ import { Route as CertificationSlugProgressRouteImport } from './routes/certific
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth.$'
 import { Route as AdminTitleNewRouteImport } from './routes/admin/title.new'
 import { Route as AdminUsersUserIdProgressRouteImport } from './routes/admin/users_.$userId.progress'
+import { Route as AdminUsersUserIdAnalyticsRouteImport } from './routes/admin/users_.$userId.analytics'
 import { Route as AdminTitleSlugEditRouteImport } from './routes/admin/title.$slug.edit'
 import { Route as CertificationTitleSlugChapterChapterSlugIndexRouteImport } from './routes/certification.$titleSlug.chapter.$chapterSlug_/index'
 import { Route as CertificationTitleSlugChapterChapterSlugFlashcardsRouteImport } from './routes/certification.$titleSlug.chapter.$chapterSlug_/flashcards'
@@ -138,6 +139,12 @@ const AdminUsersUserIdProgressRoute =
     path: '/admin/users/$userId/progress',
     getParentRoute: () => rootRouteImport,
   } as any)
+const AdminUsersUserIdAnalyticsRoute =
+  AdminUsersUserIdAnalyticsRouteImport.update({
+    id: '/admin/users_/$userId/analytics',
+    path: '/admin/users/$userId/analytics',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const AdminTitleSlugEditRoute = AdminTitleSlugEditRouteImport.update({
   id: '/admin/title/$slug/edit',
   path: '/admin/title/$slug/edit',
@@ -195,6 +202,7 @@ export interface FileRoutesByFullPath {
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/certification/$slug/progress': typeof CertificationSlugProgressRoute
   '/admin/title/$slug/edit': typeof AdminTitleSlugEditRoute
+  '/admin/users/$userId/analytics': typeof AdminUsersUserIdAnalyticsRoute
   '/admin/users/$userId/progress': typeof AdminUsersUserIdProgressRoute
   '/certification/$titleSlug/chapter/$chapterSlug/assessment': typeof CertificationTitleSlugChapterChapterSlugAssessmentRoute
   '/certification/$titleSlug/chapter/$chapterSlug/flashcards': typeof CertificationTitleSlugChapterChapterSlugFlashcardsRoute
@@ -223,6 +231,7 @@ export interface FileRoutesByTo {
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/certification/$slug/progress': typeof CertificationSlugProgressRoute
   '/admin/title/$slug/edit': typeof AdminTitleSlugEditRoute
+  '/admin/users/$userId/analytics': typeof AdminUsersUserIdAnalyticsRoute
   '/admin/users/$userId/progress': typeof AdminUsersUserIdProgressRoute
   '/certification/$titleSlug/chapter/$chapterSlug/assessment': typeof CertificationTitleSlugChapterChapterSlugAssessmentRoute
   '/certification/$titleSlug/chapter/$chapterSlug/flashcards': typeof CertificationTitleSlugChapterChapterSlugFlashcardsRoute
@@ -252,6 +261,7 @@ export interface FileRoutesById {
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/certification/$slug_/progress': typeof CertificationSlugProgressRoute
   '/admin/title/$slug/edit': typeof AdminTitleSlugEditRoute
+  '/admin/users_/$userId/analytics': typeof AdminUsersUserIdAnalyticsRoute
   '/admin/users_/$userId/progress': typeof AdminUsersUserIdProgressRoute
   '/certification/$titleSlug/chapter/$chapterSlug_/assessment': typeof CertificationTitleSlugChapterChapterSlugAssessmentRoute
   '/certification/$titleSlug/chapter/$chapterSlug_/flashcards': typeof CertificationTitleSlugChapterChapterSlugFlashcardsRoute
@@ -282,6 +292,7 @@ export interface FileRouteTypes {
     | '/api/auth/$'
     | '/certification/$slug/progress'
     | '/admin/title/$slug/edit'
+    | '/admin/users/$userId/analytics'
     | '/admin/users/$userId/progress'
     | '/certification/$titleSlug/chapter/$chapterSlug/assessment'
     | '/certification/$titleSlug/chapter/$chapterSlug/flashcards'
@@ -310,6 +321,7 @@ export interface FileRouteTypes {
     | '/api/auth/$'
     | '/certification/$slug/progress'
     | '/admin/title/$slug/edit'
+    | '/admin/users/$userId/analytics'
     | '/admin/users/$userId/progress'
     | '/certification/$titleSlug/chapter/$chapterSlug/assessment'
     | '/certification/$titleSlug/chapter/$chapterSlug/flashcards'
@@ -338,6 +350,7 @@ export interface FileRouteTypes {
     | '/api/auth/$'
     | '/certification/$slug_/progress'
     | '/admin/title/$slug/edit'
+    | '/admin/users_/$userId/analytics'
     | '/admin/users_/$userId/progress'
     | '/certification/$titleSlug/chapter/$chapterSlug_/assessment'
     | '/certification/$titleSlug/chapter/$chapterSlug_/flashcards'
@@ -367,6 +380,7 @@ export interface RootRouteChildren {
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   CertificationSlugProgressRoute: typeof CertificationSlugProgressRoute
   AdminTitleSlugEditRoute: typeof AdminTitleSlugEditRoute
+  AdminUsersUserIdAnalyticsRoute: typeof AdminUsersUserIdAnalyticsRoute
   AdminUsersUserIdProgressRoute: typeof AdminUsersUserIdProgressRoute
   CertificationTitleSlugChapterChapterSlugAssessmentRoute: typeof CertificationTitleSlugChapterChapterSlugAssessmentRoute
   CertificationTitleSlugChapterChapterSlugFlashcardsRoute: typeof CertificationTitleSlugChapterChapterSlugFlashcardsRoute
@@ -517,6 +531,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminUsersUserIdProgressRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/users_/$userId/analytics': {
+      id: '/admin/users_/$userId/analytics'
+      path: '/admin/users/$userId/analytics'
+      fullPath: '/admin/users/$userId/analytics'
+      preLoaderRoute: typeof AdminUsersUserIdAnalyticsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/title/$slug/edit': {
       id: '/admin/title/$slug/edit'
       path: '/admin/title/$slug/edit'
@@ -583,6 +604,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   CertificationSlugProgressRoute: CertificationSlugProgressRoute,
   AdminTitleSlugEditRoute: AdminTitleSlugEditRoute,
+  AdminUsersUserIdAnalyticsRoute: AdminUsersUserIdAnalyticsRoute,
   AdminUsersUserIdProgressRoute: AdminUsersUserIdProgressRoute,
   CertificationTitleSlugChapterChapterSlugAssessmentRoute:
     CertificationTitleSlugChapterChapterSlugAssessmentRoute,

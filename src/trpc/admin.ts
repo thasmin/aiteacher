@@ -215,4 +215,23 @@ export const adminRouter = createTRPCRouter({
 
 			return { success: true };
 		}),
+
+	loadUserAnalytics: adminProcedure
+		.input(z.object({ userId: z.string() }))
+		.query(async ({ input: { userId } }) => {
+			const events = await db
+				.selectFrom("analyticsEvents")
+				.select([
+					"id",
+					"eventType",
+					"metadata",
+					"processed",
+					"createdAt",
+				])
+				.where("userId", "=", userId)
+				.orderBy("createdAt", "desc")
+				.execute();
+
+			return events;
+		}),
 });
