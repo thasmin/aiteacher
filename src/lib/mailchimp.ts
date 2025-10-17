@@ -28,8 +28,8 @@ interface MailchimpSubscribeOptions {
 /**
  * Hash email for Mailchimp using MD5 with Bun's crypto
  */
-async function hashEmail(email: string): Promise<string> {
-	return new Bun.CryptoHasher("md5").update(email.toLowerCase()).digest("utf8");
+function hashEmail(email: string) {
+	return new Bun.CryptoHasher("md5").update(email.toLowerCase()).digest("hex");
 }
 
 /**
@@ -42,10 +42,7 @@ export async function subscribeToMailchimp(
 ): Promise<void> {
 	// Only subscribe users in production
 	if (process.env.NODE_ENV !== "production") {
-		log(
-			`[Mailchimp] Skipping subscription for ${options.email} (NODE_ENV is not production)`,
-		);
-		return;
+		return log(`Skipping Mailchimp sync for ${options.email}`);
 	}
 
 	try {
@@ -58,7 +55,7 @@ export async function subscribeToMailchimp(
 
 		// Add or update subscriber
 		const [firstName, ...lastNameParts] = (name || "").split(" ");
-		await mailchimp.lists.setListMember(audienceId, await hashEmail(email), {
+		await mailchimp.lists.setListMember(audienceId, hashEmail(email), {
 			email_address: email.toLowerCase(),
 			status: "subscribed",
 			status_if_new: "subscribed",
@@ -92,11 +89,9 @@ async function addTagsToSubscriber(
 		const audienceId = process.env.MAILCHIMP_AUDIENCE_ID;
 
 		// Add tags
-		await mailchimp.lists.updateListMemberTags(
-			audienceId,
-			await hashEmail(email),
-			{ tags: tags.map((tag) => ({ name: tag, status: "active" })) },
-		);
+		await mailchimp.lists.updateListMemberTags(audienceId, hashEmail(email), {
+			tags: tags.map((tag) => ({ name: tag, status: "active" })),
+		});
 
 		log(`Successfully added tags to ${email} in Mailchimp`);
 	} catch (error) {
