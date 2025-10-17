@@ -260,11 +260,7 @@ function RouteComponent() {
 								disabled={
 									answers.filter((a) => a !== "").length !== questions.length
 								}
-								className={
-									currentCardIndex >= totalCards - 1
-										? "disabled:opacity-50 rounded-2xl bg-[#009AFF] hover:bg-[#008DE9] transition-colors"
-										: ""
-								}
+								className="disabled:opacity-50"
 							>
 								{currentCardIndex < totalCards - 1
 									? `${currentCardIndex + 1} of ${totalCards}`

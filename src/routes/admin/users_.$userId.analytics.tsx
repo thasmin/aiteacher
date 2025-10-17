@@ -36,14 +36,6 @@ export const Route = createFileRoute("/admin/users_/$userId/analytics")({
 	component: RouteComponent,
 });
 
-interface AnalyticsEvent {
-	id: number;
-	eventType: string;
-	metadata: unknown;
-	processed: boolean;
-	createdAt: Date;
-}
-
 function RouteComponent() {
 	const params = Route.useParams();
 	const loadUserAnalyticsFn = useServerFn(loadUserAnalyticsEvents);
@@ -75,13 +67,11 @@ function RouteComponent() {
 								</tr>
 							</thead>
 							<tbody>
-								{(events as unknown as AnalyticsEvent[]).map((event) => (
+								{events.map((event) => (
 									<tr key={event.id} className="border-b hover:bg-gray-50">
 										<td className="p-3 font-mono text-sm">{event.eventType}</td>
 										<td className="p-3 text-sm">
-											{dayjs(event.createdAt as unknown as Date).format(
-												"MMM D, YYYY HH:mm:ss",
-											)}
+											{dayjs(event.createdAt).format("MMM D, YYYY HH:mm:ss")}
 										</td>
 										<td className="p-3">
 											<span

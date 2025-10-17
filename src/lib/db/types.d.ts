@@ -246,7 +246,7 @@ export interface AnalyticsEvents {
 	id: GeneratedAlways<number>;
 	eventType: string;
 	userId: string;
-	createdAt: GeneratedAlways<Timestamp>;
+	createdAt: GeneratedAlways<Date>;
 	metadata: JsonObject;
 	processed: Generated<boolean>;
 }

@@ -179,9 +179,5 @@ async function subscribeUserToMailchimp(
 	const tags = config.tags || [];
 
 	// Subscribe user to Mailchimp with tags
-	await subscribeToMailchimp({
-		email: user.email,
-		name: user.name,
-		tags: tags,
-	});
+	await subscribeToMailchimp({ email: user.email, name: user.name, tags });
 }
