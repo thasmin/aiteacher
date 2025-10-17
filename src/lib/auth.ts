@@ -6,6 +6,7 @@ import { reactStartCookies } from "better-auth/react-start";
 import dayjs from "dayjs";
 import { Resend } from "resend";
 import { log, logError, notifyBugsnag } from "../../postgres/utils";
+import { trackAnalytics } from "./analytics";
 import db, { dialect } from "./db/db";
 import {
 	generateMagicLinkEmail,
@@ -326,6 +327,12 @@ export const auth = betterAuth({
 						.set({ stripeCustomerId: stripeCustomer.id })
 						.where("id", "=", user.id)
 						.execute();
+
+					// Track user registration
+					await trackAnalytics("user_registered", user.id, {
+						email: user.email,
+						name: user.name,
+					});
 				},
 			},
 		},

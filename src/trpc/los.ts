@@ -2,6 +2,7 @@ import { TRPCError } from "@trpc/server";
 import { sql } from "kysely";
 import * as z from "zod/v4";
 import { log } from "../../postgres/utils";
+import { trackAnalytics } from "../lib/analytics";
 import db from "../lib/db/db";
 import { type FeedbackUpdate, subscribeFeedbackUpdates } from "../lib/redis";
 import {
@@ -35,8 +36,10 @@ export const losRouter = createTRPCRouter({
 						"lo.id",
 						"lo.name",
 						"lo.description",
+						"c.id as chapterId",
 						"c.name as chapterName",
 						"c.num as chapterNum",
+						"c.titleId",
 						"t.name as titleName",
 					])
 					.where("lo.slug", "=", loSlug)
@@ -130,6 +133,37 @@ export const losRouter = createTRPCRouter({
 						.where("q.evalId", "=", newEvaluation.id)
 						.execute();
 
+					// Track lesson started
+					await trackAnalytics("lesson_started", session.userId, {
+						loId: lo.id,
+						chapterId: lo.chapterId,
+						titleId: lo.titleId,
+						evalId: newEvaluation.id,
+						isPersonalized: false,
+					});
+
+					// Check if this is the first time user has started this title
+					const previousTitleActivity = await db
+						.selectFrom("evaluations as e")
+						.innerJoin(
+							"learningObjectives as lo2",
+							"e.loId",
+							"lo2.id",
+						)
+						.innerJoin("chapters as c2", "lo2.chapterId", "c2.id")
+						.select("e.id")
+						.where("c2.titleId", "=", lo.titleId)
+						.where("e.userId", "=", session.userId)
+						.where("e.id", "!=", newEvaluation.id)
+						.limit(1)
+						.execute();
+
+					if (previousTitleActivity.length === 0) {
+						await trackAnalytics("title_started", session.userId, {
+							titleId: lo.titleId,
+						});
+					}
+
 					return {
 						isPersonalized: false,
 						lo: { ...lo, lesson: newEvaluation.lesson },
@@ -172,7 +206,38 @@ export const losRouter = createTRPCRouter({
 				const isPersonalized = !data.some(
 					(d) => d.questionText === defaultQuestionText,
 				);
-				if (evaluation.lesson !== null && data.length > 0)
+				if (evaluation.lesson !== null && data.length > 0) {
+					// Track lesson started
+					await trackAnalytics("lesson_started", session.userId, {
+						loId: lo.id,
+						chapterId: lo.chapterId,
+						titleId: lo.titleId,
+						evalId: evaluation.id,
+						isPersonalized,
+					});
+
+					// Check if this is the first time user has started this title
+					const previousTitleActivity = await db
+						.selectFrom("evaluations as e")
+						.innerJoin(
+							"learningObjectives as lo2",
+							"e.loId",
+							"lo2.id",
+						)
+						.innerJoin("chapters as c2", "lo2.chapterId", "c2.id")
+						.select("e.id")
+						.where("c2.titleId", "=", lo.titleId)
+						.where("e.userId", "=", session.userId)
+						.where("e.id", "!=", evaluation.id)
+						.limit(1)
+						.execute();
+
+					if (previousTitleActivity.length === 0) {
+						await trackAnalytics("title_started", session.userId, {
+							titleId: lo.titleId,
+						});
+					}
+
 					return {
 						isPersonalized,
 						lo: { ...lo, lesson: evaluation.lesson },
@@ -184,6 +249,7 @@ export const losRouter = createTRPCRouter({
 							correctOption: d.correctOption,
 						})),
 					};
+				}
 
 				// make sure there is a job
 				let activeJobId = await findActiveLessonsJob(

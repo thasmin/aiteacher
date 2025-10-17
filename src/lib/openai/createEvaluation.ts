@@ -1,3 +1,5 @@
+import { sql } from "kysely";
+import { trackAnalytics } from "../analytics";
 import db from "../db/db";
 import operations from "./operations";
 
@@ -136,6 +138,124 @@ export default async function completeEvaluation(
 				.execute()
 				.then((r) => r[0].id);
 		}
+
+		// Check if chapter is fully completed
+		const chapterInfo = await trx
+			.selectFrom("evaluations as e")
+			.innerJoin("learningObjectives as lo", "e.loId", "lo.id")
+			.innerJoin("chapters as c", "lo.chapterId", "c.id")
+			.select(["c.id as chapterId", "c.titleId"])
+			.where("e.id", "=", evalId)
+			.executeTakeFirstOrThrow();
+
+		const loStats = await trx
+			.selectFrom("learningObjectives as lo")
+			.leftJoin("latestEvaluations as e", (join) =>
+				join.onRef("e.loId", "=", "lo.id").on("e.userId", "=", session.userId),
+			)
+			.select(({ fn }) => [
+				fn.count("lo.id").as("totalLos"),
+				fn
+					.count("e.id")
+					.filterWhere("e.gradedAt", "is not", null)
+					.as("completedLos"),
+			])
+			.where("lo.chapterId", "=", chapterInfo.chapterId)
+			.where("lo.deleted", "=", false)
+			.executeTakeFirst();
+
+		const isChapterCompleted =
+			loStats &&
+			Number(loStats.totalLos) > 0 &&
+			Number(loStats.completedLos) === Number(loStats.totalLos);
+
+		if (isChapterCompleted) {
+			// Check if chapter_completed event was already tracked for this chapter
+			const existingChapterEvent = await trx
+				.selectFrom("analyticsEvents")
+				.select("id")
+				.where("userId", "=", session.userId)
+				.where("eventType", "=", "chapter_completed")
+				.where(
+					sql<boolean>`metadata @> ${JSON.stringify({ chapterId: chapterInfo.chapterId })}::jsonb`,
+				)
+				.executeTakeFirst();
+
+			if (!existingChapterEvent) {
+				await trackAnalytics("chapter_completed", session.userId, {
+					chapterId: chapterInfo.chapterId,
+					titleId: chapterInfo.titleId,
+					score: parsed.score,
+				});
+			}
+
+			// Check if title is completed
+			const titleStats = await trx
+				.selectFrom("chapters as c")
+				.leftJoin("learningObjectives as lo", "c.id", "lo.chapterId")
+				.leftJoin("latestEvaluations as e", (join) =>
+					join
+						.onRef("e.loId", "=", "lo.id")
+						.on("e.userId", "=", session.userId),
+				)
+				.select(({ fn }) => [
+					fn.countAll().as("totalChapters"),
+					fn
+						.count("e.id")
+						.filterWhere("e.gradedAt", "is not", null)
+						.as("completedChapters"),
+				])
+				.where("c.titleId", "=", chapterInfo.titleId)
+				.where("lo.deleted", "=", false)
+				.groupBy("c.id")
+				.having(({ fn, eb }) =>
+					eb(
+						fn.count("lo.id"),
+						"=",
+						fn.count("e.id").filterWhere("e.gradedAt", "is not", null),
+					),
+				)
+				.execute();
+
+			const totalChapters = await trx
+				.selectFrom("chapters")
+				.select(({ fn }) => fn.countAll().as("count"))
+				.where("titleId", "=", chapterInfo.titleId)
+				.executeTakeFirstOrThrow();
+
+			const isTitleCompleted =
+				Number(totalChapters.count) > 0 &&
+				titleStats.length === Number(totalChapters.count);
+
+			if (isTitleCompleted) {
+				// Check if title_completed event was already tracked for this title
+				const existingTitleEvent = await trx
+					.selectFrom("analyticsEvents")
+					.select("id")
+					.where("userId", "=", session.userId)
+					.where("eventType", "=", "title_completed")
+					.where(
+						sql<boolean>`metadata @> ${JSON.stringify({ titleId: chapterInfo.titleId })}::jsonb`,
+					)
+					.executeTakeFirst();
+
+				if (!existingTitleEvent) {
+					await trackAnalytics("title_completed", session.userId, {
+						titleId: chapterInfo.titleId,
+						score: parsed.score,
+					});
+				}
+			}
+		}
+
+		await trackAnalytics("lesson_completed", session.userId, {
+			evalId,
+			loId: currentEval.loId,
+			chapterId: chapterInfo.chapterId,
+			titleId: chapterInfo.titleId,
+			score: parsed.score,
+		});
+
 		return newEvalId;
 	});
 }

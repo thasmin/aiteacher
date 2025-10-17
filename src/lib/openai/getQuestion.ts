@@ -1,5 +1,6 @@
 import { sql } from "kysely";
 import { notifyBugsnag } from "../../../postgres/utils";
+import { trackAnalytics } from "../analytics";
 import db from "../db/db";
 import { searchSimilarQuestions } from "../db/practiceExamQuestions";
 import operations from "./operations";
@@ -172,6 +173,20 @@ export default async function generateQuestions(
 			loName,
 			loDescription,
 			scoreMessage,
+		});
+
+		// Track personalized lesson generation
+		const chapterInfo = await db
+			.selectFrom("learningObjectives as lo")
+			.innerJoin("chapters as c", "lo.chapterId", "c.id")
+			.select(["c.id as chapterId", "c.titleId"])
+			.where("lo.id", "=", loId)
+			.executeTakeFirstOrThrow();
+
+		await trackAnalytics("personalized_lesson_generated", userId, {
+			loId,
+			chapterId: chapterInfo.chapterId,
+			titleId: chapterInfo.titleId,
 		});
 	}
 
