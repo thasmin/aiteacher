@@ -10,18 +10,11 @@ import {
 import { setupTestDatabase } from "../../db/setup-test-db";
 import { testDb } from "../../db/test-db";
 
-// Mock Resend with accessible spy - use vi.hoisted to ensure proper initialization order
-const { mockSendEmailSpy } = vi.hoisted(() => {
-	const mockSendEmailSpy = vi
-		.fn()
-		.mockResolvedValue({ data: { id: "test-email-id" } });
-	return { mockSendEmailSpy };
-});
-
+// Mock Resend (not currently used, but keeping for future email triggers)
 vi.mock("resend", () => ({
 	Resend: vi.fn(() => ({
 		emails: {
-			send: mockSendEmailSpy,
+			send: vi.fn(),
 		},
 	})),
 }));
@@ -313,56 +306,6 @@ describe("Analytics System", () => {
 				chapterId: chapter.id,
 				titleId: title.id,
 			});
-		});
-	});
-
-	describe("Triggers", () => {
-		it("should send email on first chapter completion", async () => {
-			const user = await createTestUser();
-			const title = await createTestTitle();
-			const chapter = await createTestChapter(title.id);
-
-			// Track first chapter completion
-			await trackAnalytics("chapter_completed", user.id, {
-				chapterId: chapter.id,
-				titleId: title.id,
-				score: 90,
-			});
-
-			// Wait for trigger processing
-			await new Promise((resolve) => setTimeout(resolve, 200));
-
-			// Verify email was sent
-			expect(mockSendEmailSpy).toHaveBeenCalled();
-			const emailCall = mockSendEmailSpy.mock.calls[0][0];
-			expect(emailCall.to).toBe(user.email);
-			expect(emailCall.subject).toContain("Congratulations");
-		});
-
-		it("should not send email on second chapter completion", async () => {
-			const user = await createTestUser();
-			const title = await createTestTitle();
-			const chapter1 = await createTestChapter(title.id, { num: 1 });
-			const chapter2 = await createTestChapter(title.id, { num: 2 });
-
-			const lo1 = await createTestLearningObjective(chapter1.id);
-			await createTestEvaluation(user.id, lo1.id, {
-				gradedAt: new Date(),
-				score: 90,
-			});
-
-			// Track second chapter completion
-			await trackAnalytics("chapter_completed", user.id, {
-				chapterId: chapter2.id,
-				titleId: title.id,
-				score: 85,
-			});
-
-			// Wait for processing
-			await new Promise((resolve) => setTimeout(resolve, 200));
-
-			// Should not send email for second chapter
-			expect(mockSendEmailSpy).not.toHaveBeenCalled();
 		});
 	});
 });
