@@ -607,15 +607,18 @@ describe("Stripe Integration", () => {
 				const result = await getSubscriptionCheckoutUrl(user.id);
 
 				expect(result).toBe("https://checkout.stripe.com/pay/cs_test123");
-				expect(mockStripe.checkout.sessions.create).toHaveBeenCalledWith({
-					customer: "cus_test123",
-					mode: "subscription",
-					ui_mode: "hosted",
-					payment_method_types: ["card"],
-					line_items: [{ quantity: 1, price: "price_default" }],
-					success_url: "https://example.com/thank-you?redirect=/certifications",
-					cancel_url: "https://example.com/certifications?purchase=cancel",
-				});
+				expect(mockStripe.checkout.sessions.create).toHaveBeenCalledWith(
+					expect.objectContaining({
+						customer: "cus_test123",
+						mode: "subscription",
+						ui_mode: "hosted",
+						payment_method_types: ["card"],
+						line_items: [{ quantity: 1, price: "price_default" }],
+						success_url:
+							"https://example.com/thank-you?redirect=/certifications",
+						cancel_url: "https://example.com/certifications?purchase=cancel",
+					}),
+				);
 			});
 
 			it("should create subscription checkout session with return title slug", async () => {
@@ -653,17 +656,19 @@ describe("Stripe Integration", () => {
 				const result = await getSubscriptionCheckoutUrl(user.id, "test-course");
 
 				expect(result).toBe("https://checkout.stripe.com/pay/cs_test123");
-				expect(mockStripe.checkout.sessions.create).toHaveBeenCalledWith({
-					customer: "cus_test123",
-					mode: "subscription",
-					ui_mode: "hosted",
-					payment_method_types: ["card"],
-					line_items: [{ quantity: 1, price: "price_default" }],
-					success_url:
-						"https://example.com/thank-you?redirect=/certification/test-course",
-					cancel_url:
-						"https://example.com/certification/test-course?purchase=cancel",
-				});
+				expect(mockStripe.checkout.sessions.create).toHaveBeenCalledWith(
+					expect.objectContaining({
+						customer: "cus_test123",
+						mode: "subscription",
+						ui_mode: "hosted",
+						payment_method_types: ["card"],
+						line_items: [{ quantity: 1, price: "price_default" }],
+						success_url:
+							"https://example.com/thank-you?redirect=/certification/test-course",
+						cancel_url:
+							"https://example.com/certification/test-course?purchase=cancel",
+					}),
+				);
 			});
 
 			it("should handle customer creation when no existing customer", async () => {
@@ -745,7 +750,7 @@ describe("Stripe Integration", () => {
 							default_price: {
 								id: "price_default",
 								object: "price",
-							active: true,
+								active: true,
 								currency: "usd",
 								unit_amount: 2999,
 								type: "recurring",

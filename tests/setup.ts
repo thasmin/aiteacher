@@ -24,7 +24,10 @@ vi.mock("../src/lib/openai/common", () => {
 				stream: vi.fn(),
 			},
 		},
-		zodTextFormat: vi.fn(),
+		zodTextFormat: vi.fn().mockReturnValue({
+			type: "json_schema",
+			json_schema: {},
+		}),
 	};
 });
 

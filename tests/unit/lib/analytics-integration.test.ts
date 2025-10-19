@@ -19,6 +19,10 @@ vi.mock("../../../src/lib/openai/common", () => ({
 			parse: vi.fn(),
 		},
 	},
+	zodTextFormat: vi.fn().mockReturnValue({
+		type: "json_schema",
+		json_schema: {},
+	}),
 }));
 
 // Mock Resend

@@ -10,8 +10,8 @@ type DeepPartial<T> = T extends object
 		}
 	: T;
 
-// Mock OpenAI in test environments
-const MOCK_OPENAI = process.env.NODE_ENV === "test";
+// Mock OpenAI responses only when explicitly enabled (e2e tests); unit tests use vitest mocks, dev/prod use real OpenAI
+const MOCK_OPENAI = process.env.MOCK_OPENAI === "true";
 
 // Generate mock responses for testing
 function generateMockResponse<T extends z.ZodType>(schema: T): z.infer<T> {
