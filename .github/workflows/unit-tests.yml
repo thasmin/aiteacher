@@ -37,10 +37,16 @@ jobs:
       - name: Install dependencies
         run: bun install
 
+      - name: Run database migrations
+        env:
+          POSTGRES_URL: postgresql://test:test@localhost:5432/aiteacher_test
+        run: bun run postgres/run-migrations.ts
+
       - name: Run unit tests
         env:
           CI: true
           POSTGRES_URL: postgresql://test:test@localhost:5432/aiteacher_test
+          NODE_ENV: test
         run: bun run test --run
 
       - name: Upload test results
