@@ -11,7 +11,7 @@ import { mockSession } from "./utils";
 // Mock Redis subscription functions
 const mockSubscribeChapterCompletionUpdates = vi.fn();
 const mockRedisInstance = {
-	quit: vi.fn(),
+	close: vi.fn(),
 };
 
 vi.mock("../../../src/lib/redis", () => ({
@@ -23,6 +23,7 @@ const mockNotifyBugsnag = vi.fn();
 vi.mock("../../../postgres/utils", () => ({
 	startBugsnag: vi.fn(),
 	notifyBugsnag: mockNotifyBugsnag,
+	logError: vi.fn(),
 }));
 
 describe("Chapter Completion Subscription Logic", () => {
@@ -273,12 +274,12 @@ describe("Chapter Completion Subscription Logic", () => {
 			);
 
 			// Verify subscriber has quit method for cleanup
-			expect(subscriber).toHaveProperty("quit");
-			expect(typeof subscriber.quit).toBe("function");
+			expect(subscriber).toHaveProperty("close");
+			expect(typeof subscriber.close).toBe("function");
 
-			// Verify quit can be called for cleanup
-			await subscriber.quit();
-			expect(mockRedisInstance.quit).toHaveBeenCalled();
+			// Verify close can be called for cleanup
+			subscriber.close();
+			expect(mockRedisInstance.close).toHaveBeenCalled();
 		});
 	});
 

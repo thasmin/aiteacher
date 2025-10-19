@@ -1,16 +1,18 @@
 import mailchimp from "@mailchimp/mailchimp_marketing";
 import { log, logError, notifyBugsnag } from "../../postgres/utils";
 
-// Validate Mailchimp environment variables
-if (!process.env.MAILCHIMP_API_KEY || !process.env.MAILCHIMP_AUDIENCE_ID) {
-	logError(
-		"Missing environment variables MAILCHIMP_API_KEY and/or MAILCHIMP_AUDIENCE_ID. " +
-			"User subscriptions to Mailchimp will not work.",
-	);
-}
+// Validate Mailchimp environment variables (skip warnings in test mode)
+if (process.env.NODE_ENV !== "test") {
+	if (!process.env.MAILCHIMP_API_KEY || !process.env.MAILCHIMP_AUDIENCE_ID) {
+		logError(
+			"Missing environment variables MAILCHIMP_API_KEY and/or MAILCHIMP_AUDIENCE_ID. " +
+				"User subscriptions to Mailchimp will not work.",
+		);
+	}
 
-if (!process.env.MAILCHIMP_SERVER_PREFIX) {
-	logError("MAILCHIMP_SERVER_PREFIX not set. Defaulting to 'us1'.");
+	if (!process.env.MAILCHIMP_SERVER_PREFIX) {
+		logError("MAILCHIMP_SERVER_PREFIX not set. Defaulting to 'us1'.");
+	}
 }
 
 // Initialize Mailchimp client

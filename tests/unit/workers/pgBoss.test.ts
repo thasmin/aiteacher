@@ -59,14 +59,16 @@ describe("PgBoss Functions - Improved Tests", () => {
 	describe("getBoss function - Real Implementation", () => {
 		it("should create PgBoss instance with connection string", async () => {
 			const originalEnv = process.env.POSTGRES_URL;
-			process.env.POSTGRES_URL =
-				"postgresql://test:test@localhost:7330/aiteacher_test";
 
 			await getBoss();
 
+			// Should be called with the current POSTGRES_URL environment variable
+			const expectedUrl =
+				process.env.POSTGRES_URL ||
+				"postgresql://test:test@localhost:7330/aiteacher_test";
+
 			expect(PgBossMock).toHaveBeenCalledWith({
-				connectionString:
-					"postgresql://test:test@localhost:7330/aiteacher_test",
+				connectionString: expectedUrl,
 			});
 			expect(mockBossInstance.on).toHaveBeenCalledWith(
 				"error",

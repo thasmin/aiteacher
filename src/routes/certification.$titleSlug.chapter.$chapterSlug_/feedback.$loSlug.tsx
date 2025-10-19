@@ -189,16 +189,16 @@ function RouteComponent() {
 								) : null}
 								<div>
 									<div className="text-sm font-semibold">Because</div>
-									{!q.isComplete && (
-										<div
-											data-testid={`feedback-question-${index}-spinner`}
-											className="w-8 h-8 border-2 border-gray-300 border-t-blue-600 rounded-full animate-spin"
-										/>
-									)}
 									<div
 										data-testid={`feedback-question-${index}-feedback`}
 										className="text-xl p-4 rounded-3xl bg-[#FAFAFA]"
 									>
+										{!q.isComplete && (
+											<div
+												data-testid={`feedback-question-${index}-spinner`}
+												className="w-8 h-8 border-2 border-gray-300 border-t-blue-600 rounded-full animate-spin"
+											/>
+										)}
 										{q.feedback}
 									</div>
 								</div>

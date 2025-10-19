@@ -11,6 +11,6 @@ env = env.trim();
 if (env.length > 0) env += " ";
 
 await Promise.all([
-	$`${env} vite dev --port ${port}`,
+	$`${env} bun run --bun vite dev --port ${port}`,
 	$`${env} bun run --bun --watch src/workers/llmQueueWorker.ts`,
 ]);

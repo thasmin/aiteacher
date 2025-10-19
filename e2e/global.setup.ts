@@ -1,6 +1,6 @@
+import { test as setup } from "@playwright/test";
 import { exec } from "node:child_process";
 import { promisify } from "node:util";
-import { test as setup } from "@playwright/test";
 import { log, logError } from "../postgres/utils";
 
 const execAsync = promisify(exec);
@@ -53,7 +53,7 @@ async function startDevServers(): Promise<void> {
 	log("Starting dev servers...");
 	// Start in background and save PID using nohup
 	await execAsync(
-		'sh -c "NODE_ENV=test PORT=7342 REDIS_URL=redis://localhost:7345 POSTGRES_URL=postgresql://e2e_test:e2e_test@localhost:7340/aiteacher_e2e bun run dev-servers.ts > /tmp/e2e-dev-servers.log 2>&1 & echo \\$! > /tmp/e2e-dev-servers.pid"',
+		'sh -c "NODE_ENV=test PORT=7342 MOCK_OPENAI=true REDIS_URL=redis://localhost:7345 POSTGRES_URL=postgresql://e2e_test:e2e_test@localhost:7340/aiteacher_e2e bun run dev-servers.ts > /tmp/e2e-dev-servers.log 2>&1 & echo \\$! > /tmp/e2e-dev-servers.pid"',
 	);
 	const { stdout: pid } = await execAsync("cat /tmp/e2e-dev-servers.pid");
 	log(`Dev servers started with PID ${pid.trim()}`);

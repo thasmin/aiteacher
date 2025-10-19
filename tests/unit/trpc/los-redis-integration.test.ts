@@ -26,6 +26,7 @@ const mockNotifyBugsnag = vi.fn();
 vi.mock("../../../postgres/utils", () => ({
 	startBugsnag: vi.fn(),
 	notifyBugsnag: mockNotifyBugsnag,
+	logError: vi.fn(),
 }));
 
 describe("Redis Integration with tRPC", () => {

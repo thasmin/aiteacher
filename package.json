@@ -42,7 +42,6 @@
 		"clsx": "^2.1.1",
 		"dayjs": "^1.11.18",
 		"incomplete-json-parser": "^1.1.4",
-		"ioredis": "^5.8.0",
 		"kysely": "^0.28.7",
 		"logrocket": "^10.1.0",
 		"marked": "^16.3.0",

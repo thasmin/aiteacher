@@ -1,5 +1,5 @@
-import Redis from "ioredis";
-import { notifyBugsnag } from "../../postgres/utils";
+import { RedisClient } from "bun";
+import { logError, notifyBugsnag } from "../../postgres/utils";
 
 export interface FeedbackUpdate {
 	answerId: number;
@@ -19,20 +19,24 @@ export interface ChapterCompletionUpdate {
 	isComplete: boolean;
 }
 
-let publisher: Redis | null = null;
+let publisher: RedisClient | null = null;
 
 const getRedisUrl = (): string => {
-	const redisUrl = process.env.REDIS_URL;
+	let redisUrl = process.env.REDIS_URL;
 	if (!redisUrl) {
 		throw new Error("REDIS_URL environment variable is required");
+	}
+	if (redisUrl.includes(" ")) {
+		logError("REDIS_URL contains spaces, which is likely a misconfiguration.");
+		redisUrl = redisUrl.slice(0, redisUrl.indexOf(" "));
 	}
 	return redisUrl;
 };
 
-const getPublisher = (): Redis => {
+const getPublisher = (): RedisClient => {
 	if (!publisher) {
 		const redisUrl = getRedisUrl();
-		publisher = new Redis(redisUrl);
+		publisher = new RedisClient(redisUrl);
 	}
 	return publisher;
 };
@@ -56,9 +60,8 @@ export const subscribeFeedbackUpdates = async (
 ) => {
 	try {
 		const redisUrl = getRedisUrl();
-		const subscriber = new Redis(redisUrl);
-		await subscriber.subscribe(channel);
-		subscriber.on("message", (_channel, message) => {
+		const subscriber = new RedisClient(redisUrl);
+		await subscriber.subscribe(channel, (message) => {
 			if (!message) return;
 			try {
 				callback(JSON.parse(message));
@@ -98,19 +101,21 @@ export const subscribeChapterCompletionUpdates = async (
 ) => {
 	try {
 		const redisUrl = getRedisUrl();
-		const subscriber = new Redis(redisUrl);
-		await subscriber.subscribe(chapterCompletionChannel(userId, chapterId));
-		subscriber.on("message", (_channel, message) => {
-			if (!message) return;
-			try {
-				callback(JSON.parse(message));
-			} catch (error) {
-				notifyBugsnag(
-					"Failed to parse chapter completion update message",
-					error,
-				);
-			}
-		});
+		const subscriber = new RedisClient(redisUrl);
+		await subscriber.subscribe(
+			chapterCompletionChannel(userId, chapterId),
+			(message) => {
+				if (!message) return;
+				try {
+					callback(JSON.parse(message));
+				} catch (error) {
+					notifyBugsnag(
+						"Failed to parse chapter completion update message",
+						error,
+					);
+				}
+			},
+		);
 		return subscriber;
 	} catch (error) {
 		notifyBugsnag("Failed to subscribe to chapter completion updates:", error);

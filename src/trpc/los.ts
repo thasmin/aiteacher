@@ -145,11 +145,7 @@ export const losRouter = createTRPCRouter({
 					// Check if this is the first time user has started this title
 					const previousTitleActivity = await db
 						.selectFrom("evaluations as e")
-						.innerJoin(
-							"learningObjectives as lo2",
-							"e.loId",
-							"lo2.id",
-						)
+						.innerJoin("learningObjectives as lo2", "e.loId", "lo2.id")
 						.innerJoin("chapters as c2", "lo2.chapterId", "c2.id")
 						.select("e.id")
 						.where("c2.titleId", "=", lo.titleId)
@@ -219,11 +215,7 @@ export const losRouter = createTRPCRouter({
 					// Check if this is the first time user has started this title
 					const previousTitleActivity = await db
 						.selectFrom("evaluations as e")
-						.innerJoin(
-							"learningObjectives as lo2",
-							"e.loId",
-							"lo2.id",
-						)
+						.innerJoin("learningObjectives as lo2", "e.loId", "lo2.id")
 						.innerJoin("chapters as c2", "lo2.chapterId", "c2.id")
 						.select("e.id")
 						.where("c2.titleId", "=", lo.titleId)
@@ -657,7 +649,7 @@ export const losRouter = createTRPCRouter({
 					await new Promise((resolve) => setTimeout(resolve, 50));
 				}
 			} finally {
-				await subscriber?.quit();
+				subscriber?.close();
 			}
 		}),
 });
