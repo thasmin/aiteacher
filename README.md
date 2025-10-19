@@ -44,7 +44,7 @@ This project is a comprehensive learning platform powered by LLMs that generates
 
 ### Caching & Pub/Sub
 - **Redis**: In-memory data structure store used for real-time pub/sub messaging
-- **ioredis**: Redis client for Node.js providing pub/sub functionality for streaming feedback
+- **Bun Redis Client**: Native Redis client built into Bun providing pub/sub functionality for streaming feedback
 
 ### Database Schema
 The database schema includes tables for:

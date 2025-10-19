@@ -30,7 +30,12 @@ const getBugsnagPlugins = () => {
 };
 
 export default defineConfig({
-	build: { sourcemap: true, manifest: true },
+	build: {
+		sourcemap: true,
+		manifest: true,
+		rollupOptions: { external: ["bun"] },
+	},
+	ssr: { external: ["bun"] },
 	plugins: [
 		tsConfigPaths({ projects: ["./tsconfig.json"] }),
 		tanstackStart(),

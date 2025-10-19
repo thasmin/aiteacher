@@ -59,6 +59,10 @@ vi.mock("resend", () => ({
 	}),
 }));
 
+vi.mock("bun", () => ({
+	RedisClient: vi.fn(),
+}));
+
 afterEach(() => {
 	vi.clearAllMocks();
 });

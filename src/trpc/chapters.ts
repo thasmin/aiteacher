@@ -1,5 +1,5 @@
 import { TRPCError } from "@trpc/server";
-import type Redis from "ioredis";
+import type { RedisClient } from "bun";
 import * as z from "zod/v4";
 import { trackAnalytics } from "../lib/analytics";
 import db from "../lib/db/db";
@@ -250,7 +250,7 @@ export const chaptersRouter = createTRPCRouter({
 		}) {
 			if (chapterId === 0) return;
 			let toSend: { knowledgeGap: string; isComplete: boolean } | null = null;
-			let subscriber: Redis | null = null;
+			let subscriber: RedisClient | null = null;
 
 			try {
 				subscriber = await subscribeChapterCompletionUpdates(
@@ -266,7 +266,7 @@ export const chaptersRouter = createTRPCRouter({
 					await new Promise((resolve) => setTimeout(resolve, 25));
 				}
 			} finally {
-				await subscriber?.quit();
+				subscriber?.close();
 			}
 		}),
 });

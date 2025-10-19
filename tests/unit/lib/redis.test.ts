@@ -1,29 +1,28 @@
+/** biome-ignore-all lint/style/noNonNullAssertion: typescript thinks subscribeHandler is never because it is set in a callback */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { FeedbackUpdate } from "../../../src/lib/redis";
 
-// Mock ioredis
+// Mock bun redis client
 const mockPublish = vi.fn();
 const mockSubscribe = vi.fn();
-const mockOn = vi.fn();
-const mockQuit = vi.fn();
 
 const mockRedisInstance = {
 	publish: mockPublish,
 	subscribe: mockSubscribe,
-	on: mockOn,
-	quit: mockQuit,
 };
 
-vi.mock("ioredis", () => {
+vi.mock("bun", () => {
 	return {
-		default: vi.fn(() => mockRedisInstance),
+		RedisClient: vi.fn(() => mockRedisInstance),
 	};
 });
 
 // Mock Bugsnag notification
 const mockNotifyBugsnag = vi.fn();
+const mockLogError = vi.fn();
 vi.mock("../../../postgres/utils", () => ({
 	notifyBugsnag: mockNotifyBugsnag,
+	logError: mockLogError,
 }));
 
 describe("Redis Pub/Sub", () => {
@@ -162,23 +161,27 @@ describe("Redis Pub/Sub", () => {
 				isComplete: true,
 			};
 
-			mockSubscribe.mockResolvedValue(1);
-			mockOn.mockImplementation((event, handler) => {
-				if (event === "message") {
-					// Simulate receiving a message
-					setTimeout(() => {
-						handler(channel, JSON.stringify(testMessage));
-					}, 10);
-				}
-			});
+			let subscribeHandler: ((message: string) => void) | null = null;
+			mockSubscribe.mockImplementation(
+				(_channel: string, handler: (message: string) => void) => {
+					subscribeHandler = handler;
+					return Promise.resolve();
+				},
+			);
 
-			const subscriber = await subscribeFeedbackUpdates(channel, callback);
+			const subscriberPromise = subscribeFeedbackUpdates(channel, callback);
 
-			expect(mockSubscribe).toHaveBeenCalledWith(channel);
-			expect(mockOn).toHaveBeenCalledWith("message", expect.any(Function));
+			// Wait for the handler to be set
+			await new Promise((resolve) => setTimeout(resolve, 5));
 
-			// Wait for the message to be processed
-			await new Promise((resolve) => setTimeout(resolve, 20));
+			subscribeHandler!(JSON.stringify(testMessage));
+
+			const subscriber = await subscriberPromise;
+
+			expect(mockSubscribe).toHaveBeenCalledWith(channel, expect.any(Function));
+
+			// Wait for the callback to be processed
+			await new Promise((resolve) => setTimeout(resolve, 10));
 
 			expect(callback).toHaveBeenCalledWith(testMessage);
 			expect(subscriber).toBe(mockRedisInstance);
@@ -195,20 +198,25 @@ describe("Redis Pub/Sub", () => {
 			const channel = "feedback:123";
 			const callback = vi.fn();
 
-			mockSubscribe.mockResolvedValue(1);
-			mockOn.mockImplementation((event, handler) => {
-				if (event === "message") {
-					// Simulate receiving invalid JSON
-					setTimeout(() => {
-						handler(channel, "invalid json");
-					}, 10);
-				}
-			});
+			let subscribeHandler: ((message: string) => void) | null = null;
+			mockSubscribe.mockImplementation(
+				(_channel: string, handler: (message: string) => void) => {
+					subscribeHandler = handler;
+					return Promise.resolve();
+				},
+			);
 
-			await subscribeFeedbackUpdates(channel, callback);
+			const subscriberPromise = subscribeFeedbackUpdates(channel, callback);
 
-			// Wait for the message to be processed
-			await new Promise((resolve) => setTimeout(resolve, 20));
+			// Wait for the handler to be set
+			await new Promise((resolve) => setTimeout(resolve, 5));
+
+			subscribeHandler!("invalid json");
+
+			await subscriberPromise;
+
+			// Wait for the callback to be processed
+			await new Promise((resolve) => setTimeout(resolve, 10));
 
 			expect(callback).not.toHaveBeenCalled();
 			expect(mockNotifyBugsnag).toHaveBeenCalledWith(
@@ -228,20 +236,25 @@ describe("Redis Pub/Sub", () => {
 			const channel = "feedback:123";
 			const callback = vi.fn();
 
-			mockSubscribe.mockResolvedValue(1);
-			mockOn.mockImplementation((event, handler) => {
-				if (event === "message") {
-					// Simulate receiving empty message
-					setTimeout(() => {
-						handler(channel, "");
-					}, 10);
-				}
-			});
+			let subscribeHandler: ((message: string) => void) | null = null;
+			mockSubscribe.mockImplementation(
+				(_channel: string, handler: (message: string) => void) => {
+					subscribeHandler = handler;
+					return Promise.resolve();
+				},
+			);
 
-			await subscribeFeedbackUpdates(channel, callback);
+			const subscriberPromise = subscribeFeedbackUpdates(channel, callback);
 
-			// Wait for the message to be processed
-			await new Promise((resolve) => setTimeout(resolve, 20));
+			// Wait for the handler to be set
+			await new Promise((resolve) => setTimeout(resolve, 5));
+
+			subscribeHandler!("");
+
+			await subscriberPromise;
+
+			// Wait for the callback to be processed
+			await new Promise((resolve) => setTimeout(resolve, 10));
 
 			expect(callback).not.toHaveBeenCalled();
 			expect(mockNotifyBugsnag).not.toHaveBeenCalled();
@@ -262,7 +275,7 @@ describe("Redis Pub/Sub", () => {
 			mockSubscribe.mockRejectedValue(subscribeError);
 
 			await expect(subscribeFeedbackUpdates(channel, callback)).rejects.toThrow(
-				"Failed to subscribe",
+				subscribeError,
 			);
 
 			expect(mockNotifyBugsnag).toHaveBeenCalledWith(
@@ -304,22 +317,29 @@ describe("Redis Pub/Sub", () => {
 				},
 			];
 
-			mockSubscribe.mockResolvedValue(1);
-			mockOn.mockImplementation((event, handler) => {
-				if (event === "message") {
-					// Simulate receiving multiple messages
-					messages.forEach((msg, index) => {
-						setTimeout(
-							() => {
-								handler(channel, JSON.stringify(msg));
-							},
-							(index + 1) * 10,
-						);
-					});
-				}
+			let subscribeHandler: ((message: string) => void) | null = null;
+			mockSubscribe.mockImplementation(
+				(_channel: string, handler: (message: string) => void) => {
+					subscribeHandler = handler;
+					return Promise.resolve();
+				},
+			);
+
+			const subscriberPromise = subscribeFeedbackUpdates(channel, callback);
+
+			// Wait for the handler to be set
+			await new Promise((resolve) => setTimeout(resolve, 5));
+
+			messages.forEach((msg, index) => {
+				setTimeout(
+					() => {
+						subscribeHandler!(JSON.stringify(msg));
+					},
+					(index + 1) * 10,
+				);
 			});
 
-			await subscribeFeedbackUpdates(channel, callback);
+			await subscriberPromise;
 
 			// Wait for all messages to be processed
 			await new Promise((resolve) => setTimeout(resolve, 50));
@@ -521,44 +541,44 @@ describe("Redis Pub/Sub", () => {
 				const chapterId = 456;
 				const callback = vi.fn();
 
-				mockSubscribe.mockResolvedValue(1);
-				mockOn.mockImplementation((event, handler) => {
-					if (event === "message") {
-						// Simulate receiving a message
-						setTimeout(() => {
-							const testMessage = {
-								userId,
-								chapterId,
-								knowledgeGap: "Great progress on understanding the concepts!",
-								isComplete: true,
-							};
-							handler(
-								`user${userId}:chapter:${chapterId}:knowledgeGap`,
-								JSON.stringify(testMessage),
-							);
-						}, 10);
-					}
-				});
+				let subscribeHandler: ((message: string) => void) | null = null;
+				mockSubscribe.mockImplementation(
+					(_channel: string, handler: (message: string) => void) => {
+						subscribeHandler = handler;
+						return Promise.resolve();
+					},
+				);
 
-				const subscriber = await subscribeChapterCompletionUpdates(
+				const subscriberPromise = subscribeChapterCompletionUpdates(
 					userId,
 					chapterId,
 					callback,
 				);
 
+				// Wait for the handler to be set
+				await new Promise((resolve) => setTimeout(resolve, 5));
+
 				const expectedChannel = `user${userId}:chapter:${chapterId}:knowledgeGap`;
-				expect(mockSubscribe).toHaveBeenCalledWith(expectedChannel);
-				expect(mockOn).toHaveBeenCalledWith("message", expect.any(Function));
-
-				// Wait for the message to be processed
-				await new Promise((resolve) => setTimeout(resolve, 20));
-
-				expect(callback).toHaveBeenCalledWith({
+				const testMessage = {
 					userId,
 					chapterId,
 					knowledgeGap: "Great progress on understanding the concepts!",
 					isComplete: true,
-				});
+				};
+
+				subscribeHandler!(JSON.stringify(testMessage));
+
+				const subscriber = await subscriberPromise;
+
+				expect(mockSubscribe).toHaveBeenCalledWith(
+					expectedChannel,
+					expect.any(Function),
+				);
+
+				// Wait for the callback to be processed
+				await new Promise((resolve) => setTimeout(resolve, 10));
+
+				expect(callback).toHaveBeenCalledWith(testMessage);
 				expect(subscriber).toBe(mockRedisInstance);
 			});
 
@@ -574,23 +594,29 @@ describe("Redis Pub/Sub", () => {
 				const chapterId = 456;
 				const callback = vi.fn();
 
-				mockSubscribe.mockResolvedValue(1);
-				mockOn.mockImplementation((event, handler) => {
-					if (event === "message") {
-						// Simulate receiving invalid JSON
-						setTimeout(() => {
-							handler(
-								`user${userId}:chapter:${chapterId}:knowledgeGap`,
-								"invalid json",
-							);
-						}, 10);
-					}
-				});
+				let subscribeHandler: ((message: string) => void) | null = null;
+				mockSubscribe.mockImplementation(
+					(_channel: string, handler: (message: string) => void) => {
+						subscribeHandler = handler;
+						return Promise.resolve();
+					},
+				);
 
-				await subscribeChapterCompletionUpdates(userId, chapterId, callback);
+				const subscriberPromise = subscribeChapterCompletionUpdates(
+					userId,
+					chapterId,
+					callback,
+				);
 
-				// Wait for the message to be processed
-				await new Promise((resolve) => setTimeout(resolve, 20));
+				// Wait for the handler to be set
+				await new Promise((resolve) => setTimeout(resolve, 5));
+
+				subscribeHandler!("invalid json");
+
+				await subscriberPromise;
+
+				// Wait for the callback to be processed
+				await new Promise((resolve) => setTimeout(resolve, 10));
 
 				expect(callback).not.toHaveBeenCalled();
 				expect(mockNotifyBugsnag).toHaveBeenCalledWith(
@@ -611,20 +637,27 @@ describe("Redis Pub/Sub", () => {
 				const chapterId = 456;
 				const callback = vi.fn();
 
-				mockSubscribe.mockResolvedValue(1);
-				mockOn.mockImplementation((event, handler) => {
-					if (event === "message") {
-						// Simulate receiving empty message
-						setTimeout(() => {
-							handler(`user${userId}:chapter:${chapterId}:knowledgeGap`, "");
-						}, 10);
-					}
-				});
+				let subscribeHandler: ((message: string) => void) | null = null;
+				mockSubscribe.mockImplementation(
+					(_channel: string, handler: (message: string) => void) => {
+						subscribeHandler = handler;
+						return Promise.resolve();
+					},
+				);
 
-				await subscribeChapterCompletionUpdates(userId, chapterId, callback);
+				const subscriberPromise = subscribeChapterCompletionUpdates(
+					userId,
+					chapterId,
+					callback,
+				);
 
-				// Wait for the message to be processed
-				await new Promise((resolve) => setTimeout(resolve, 20));
+				// Wait for the handler to be set
+				await new Promise((resolve) => setTimeout(resolve, 5));
+				subscribeHandler!("");
+				await subscriberPromise;
+
+				// Wait for the callback to be processed
+				await new Promise((resolve) => setTimeout(resolve, 10));
 
 				expect(callback).not.toHaveBeenCalled();
 				expect(mockNotifyBugsnag).not.toHaveBeenCalled();
@@ -641,13 +674,13 @@ describe("Redis Pub/Sub", () => {
 				const userId = "user-123";
 				const chapterId = 456;
 				const callback = vi.fn();
-				const subscribeError = new Error("Failed to subscribe");
+				const subscribeError = new Error("subscribeError");
 
 				mockSubscribe.mockRejectedValue(subscribeError);
 
 				await expect(
 					subscribeChapterCompletionUpdates(userId, chapterId, callback),
-				).rejects.toThrow("Failed to subscribe");
+				).rejects.toThrow(subscribeError);
 
 				expect(mockNotifyBugsnag).toHaveBeenCalledWith(
 					"Failed to subscribe to chapter completion updates:",
@@ -682,25 +715,35 @@ describe("Redis Pub/Sub", () => {
 					},
 				];
 
-				mockSubscribe.mockResolvedValue(1);
-				mockOn.mockImplementation((event, handler) => {
-					if (event === "message") {
-						// Simulate receiving multiple messages
-						messages.forEach((msg, index) => {
-							setTimeout(
-								() => {
-									handler(
-										`user${userId}:chapter:${chapterId}:knowledgeGap`,
-										JSON.stringify(msg),
-									);
-								},
-								(index + 1) * 10,
-							);
-						});
-					}
+				let subscribeHandler: ((message: string) => void) | null = null;
+				mockSubscribe.mockImplementation(
+					(_channel: string, handler: (message: string) => void) => {
+						subscribeHandler = handler;
+						return Promise.resolve();
+					},
+				);
+
+				const subscriberPromise = subscribeChapterCompletionUpdates(
+					userId,
+					chapterId,
+					callback,
+				);
+
+				// Wait for the handler to be set
+				await new Promise((resolve) => setTimeout(resolve, 5));
+
+				messages.forEach((msg, index) => {
+					setTimeout(
+						() => {
+							if (!subscribeHandler)
+								throw new Error("Subscribe handler not set");
+							subscribeHandler(JSON.stringify(msg));
+						},
+						(index + 1) * 10,
+					);
 				});
 
-				await subscribeChapterCompletionUpdates(userId, chapterId, callback);
+				await subscriberPromise;
 
 				// Wait for all messages to be processed
 				await new Promise((resolve) => setTimeout(resolve, 50));
@@ -818,7 +861,10 @@ describe("Redis Pub/Sub", () => {
 					expectedChannel,
 					expect.any(String),
 				);
-				expect(mockSubscribe).toHaveBeenCalledWith(expectedChannel);
+				expect(mockSubscribe).toHaveBeenCalledWith(
+					expectedChannel,
+					expect.any(Function),
+				);
 			});
 		});
 	});
