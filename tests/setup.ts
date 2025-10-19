@@ -1,11 +1,21 @@
 import { afterEach, vi } from "vitest";
 
 process.env.NODE_ENV = "test";
-process.env.POSTGRES_URL =
-	"postgresql://test:test@localhost:7330/aiteacher_test";
-process.env.LATITUDE_API_KEY = "test-api-key";
-process.env.LATITUDE_PROJECT_ID = "123";
-process.env.WEBSITE_URL = "http://localhost:7332";
+
+// Only set defaults if not already set (allows CI environments to override)
+if (!process.env.POSTGRES_URL) {
+	process.env.POSTGRES_URL =
+		"postgresql://test:test@localhost:7330/aiteacher_test";
+}
+if (!process.env.LATITUDE_API_KEY) {
+	process.env.LATITUDE_API_KEY = "test-api-key";
+}
+if (!process.env.LATITUDE_PROJECT_ID) {
+	process.env.LATITUDE_PROJECT_ID = "123";
+}
+if (!process.env.WEBSITE_URL) {
+	process.env.WEBSITE_URL = "http://localhost:7332";
+}
 
 vi.mock("@bugsnag/js", () => ({ default: { notify: vi.fn() } }));
 
