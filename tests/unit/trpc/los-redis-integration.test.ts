@@ -23,11 +23,15 @@ vi.mock("../../../src/lib/redis", () => ({
 
 // Mock Bugsnag
 const mockNotifyBugsnag = vi.fn();
-vi.mock("../../../postgres/utils", () => ({
-	startBugsnag: vi.fn(),
-	notifyBugsnag: mockNotifyBugsnag,
-	logError: vi.fn(),
-}));
+vi.mock("../../../postgres/utils", async () => {
+	const actual = await vi.importActual("../../../postgres/utils");
+	return {
+		...actual,
+		startBugsnag: vi.fn(),
+		notifyBugsnag: mockNotifyBugsnag,
+		logError: vi.fn(),
+	};
+});
 
 describe("Redis Integration with tRPC", () => {
 	beforeAll(async () => {

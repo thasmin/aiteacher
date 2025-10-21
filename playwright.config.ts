@@ -46,5 +46,4 @@ export default defineConfig({
 			dependencies: ["setup db"],
 		},
 	],
-
 });

@@ -57,16 +57,22 @@ The database schema includes tables for:
 - Chapter assessments (chapter_assessments with real-time knowledge gap streaming support)
 
 ### Migration System
-The project uses a custom migration system:
+The project uses **Kysely's migration system** for type-safe, TypeScript-based database migrations:
 
 1. **Creating Migrations**:
    - Run `bun run create-migration <name>` to create a new migration file
-   - Migration files are timestamped SQL files stored in the `postgres` directory
+   - Migration files are TypeScript files with `up()` and `down()` functions stored in the `postgres/migrations` directory
+   - Each migration exports async functions for upgrading and downgrading the schema
 
 2. **Running Migrations**:
-   - Run `bun run migrate` to apply pending migrations
-   - The system tracks executed migrations in a `migrations` table
-   - Migrations are run in transaction blocks for atomicity
+   - **Automatic (Recommended)**: Migrations run automatically when the server starts via TRPC initialization
+   - **Manual**: Run `bun run migrate` to apply pending migrations from the command line
+   - The system tracks executed migrations in the `kysely_migrations` table
+   - Migrations are executed serially with database-level locking to ensure data consistency
+
+3. **Migration Strategy**:
+   - New databases run the `001_rollup_schema.ts` migration which sets up the complete current schema
+   - Existing databases use the built-in Kysely migration tracking to skip already-executed migrations
 
 ## Stripe Integration
 
@@ -249,7 +255,10 @@ bun run dev
 
 ### Database Operations
 ```bash
+# Create a new migration
 bun run create-migration <migration-name>
+
+# Run migrations manually (usually not needed as they run automatically on server start)
 bun run migrate
 ```
 

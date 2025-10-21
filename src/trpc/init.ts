@@ -1,6 +1,16 @@
 import { initTRPC } from "@trpc/server";
 import superjson from "superjson";
-import { startBugsnag } from "../../postgres/utils";
+import { logError, startBugsnag } from "../../postgres/utils";
+import { initializeMigrations } from "../lib/db/migrations";
+
+// Initialize migrations on server startup
+if (typeof window === "undefined") {
+	// Run only on server, not on client
+	initializeMigrations().catch((error) => {
+		logError("[Init] Failed to initialize migrations:", error);
+		process.exit(1);
+	});
+}
 
 const t = initTRPC.create({
 	transformer: superjson,

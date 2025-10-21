@@ -13,7 +13,7 @@ async function waitForPostgres(maxAttempts = 30): Promise<void> {
 		try {
 			log(`Attempting to setup database... (attempt ${i + 1}/${maxAttempts})`);
 			const { stdout, stderr } = await execAsync(
-				`POSTGRES_URL=${postgresUrl} bun run e2e/setup-e2e-db.ts`,
+				`POSTGRES_URL=${postgresUrl} bun run --bun e2e/setup-e2e-db.ts`,
 			);
 			if (stdout) log(stdout);
 			if (stderr) logError(stderr);
