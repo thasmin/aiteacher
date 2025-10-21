@@ -1,3 +1,4 @@
+import { runMigrations } from "../../postgres/migrations";
 import {
 	log,
 	logError,
@@ -194,6 +195,15 @@ async function startWorker() {
 		log("Worker shutting down gracefully...");
 		process.exit(0);
 	});
+
+	// Run migrations before starting worker
+	try {
+		await runMigrations();
+	} catch (error) {
+		notifyBugsnag("Migrations failed, worker cannot start:", error);
+		process.exit(1);
+	}
+
 	const boss = await getBoss();
 	await boss.createQueue("llm-queue");
 	const workers = Array.from({ length: 25 }, (_, i) =>
