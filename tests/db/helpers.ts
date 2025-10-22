@@ -397,3 +397,42 @@ export async function createTestSubscription(
 
 	return result;
 }
+
+export async function createTestTitlePurchase(
+	userId: string,
+	titleId: number,
+	overrides: Partial<{
+		stripeCheckoutSessionId: string | null;
+		stripePaymentIntentId: string | null;
+		amountPaid: number;
+		currency: string;
+		status: "pending" | "complete" | "failed" | "refunded";
+	}> = {},
+) {
+	const uniqueId = getUniqueId();
+	const now = new Date();
+	const defaultPurchase = {
+		userId,
+		titleId,
+		stripeCheckoutSessionId:
+			overrides.stripeCheckoutSessionId !== undefined
+				? overrides.stripeCheckoutSessionId
+				: `cs_test_${uniqueId}`,
+		stripePaymentIntentId:
+			overrides.stripePaymentIntentId !== undefined
+				? overrides.stripePaymentIntentId
+				: `pi_test_${uniqueId}`,
+		amountPaid: overrides.amountPaid ?? 999,
+		currency: overrides.currency ?? "USD",
+		status: overrides.status ?? "complete",
+		purchasedAt: now,
+	};
+
+	const result = await testDb
+		.insertInto("titlePurchases")
+		.values(defaultPurchase)
+		.returningAll()
+		.executeTakeFirstOrThrow();
+
+	return result;
+}

@@ -1,7 +1,7 @@
 import { notifyBugsnag } from "../../../postgres/utils";
 import db from "./db";
 
-interface TitlePurchaseData {
+export interface TitlePurchaseData {
 	userId: string;
 	titleId: number;
 	stripeCheckoutSessionId?: string;
@@ -11,7 +11,7 @@ interface TitlePurchaseData {
 	status: "pending" | "complete" | "failed" | "refunded";
 }
 
-interface TitlePurchase {
+export interface TitlePurchase {
 	id: number;
 	userId: string;
 	titleId: number;
