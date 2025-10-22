@@ -278,6 +278,228 @@ bun run e2e --debug
 
 Test files are located in the `e2e/` directory. Playwright is configured to automatically start the dev server before running tests.
 
+### Unit Testing Best Practices
+This project follows a specific approach to unit testing that ensures tests catch regressions and don't duplicate application code:
+
+#### Running Unit Tests
+```bash
+# Run all unit tests
+bun run test
+
+# Run tests in watch mode (re-run on file changes)
+bun run test --watch
+
+# Run tests with UI (interactive test runner)
+bun run test --ui
+
+# Run a specific test file
+bun run test -- src/lib/hooks/useMagicLinkRateLimiter.test.ts
+```
+
+#### Core Testing Principles
+
+**1. Test Actual Application Code, Not Duplicates**
+- Tests should **call the real functions** from your application, not rewrite the logic
+- Duplicating logic in tests defeats the purpose - tests won't catch breaking changes
+- ❌ BAD: Recreate the logic in tests using simple math/strings
+- ✅ GOOD: Call the exported functions and verify results
+
+**2. Export Core Functions for Testability**
+Pure business logic should be extracted and exported separately from hooks/components:
+
+```typescript
+// ✅ DO THIS: Export pure functions that can be tested independently
+export const calculateCooldownRemaining = (): number => {
+  const lastSentTime = getLastSentTime();
+  if (!lastSentTime) return 0;
+  const elapsed = Date.now() - lastSentTime;
+  return Math.max(0, COOLDOWN_PERIOD_MS - elapsed);
+};
+
+export const validateEmail = (email: string): boolean => {
+  return z.string().email().safeParse(email).success;
+};
+
+export const checkRateLimitStatus = (cooldownRemaining: number): RateLimitResult => {
+  if (cooldownRemaining > 0) {
+    const secondsRemaining = Math.ceil(cooldownRemaining / 1000);
+    return {
+      status: RateLimitStatus.COOLDOWN,
+      message: `Please wait ${secondsRemaining} seconds...`,
+    };
+  }
+  return { status: RateLimitStatus.SUCCESS, message: "Rate limit check passed" };
+};
+
+// Use exported functions in your hook
+const useMagicLinkRateLimiter = () => {
+  const checkRateLimit = (): RateLimitResult => {
+    return checkRateLimitStatus(cooldownRemaining);
+  };
+  // ... rest of hook
+};
+```
+
+**3. Write Tests That Validate Real Behavior**
+Tests should verify the actual business logic, not just type correctness:
+
+```typescript
+describe("calculateCooldownRemaining", () => {
+  it("should return remaining milliseconds during cooldown", () => {
+    const now = Date.now();
+    const lastSentTime = now - 10000; // 10 seconds ago
+    localStorage.setItem(LAST_SENT_TIME_KEY, lastSentTime.toString());
+
+    vi.setSystemTime(now);
+
+    const result = calculateCooldownRemaining();
+
+    // CALLS ACTUAL FUNCTION and verifies real behavior
+    expect(result).toBe(COOLDOWN_PERIOD_MS - 10000);
+  });
+
+  it("should never return negative values", () => {
+    const now = Date.now();
+    localStorage.setItem(
+      LAST_SENT_TIME_KEY,
+      (now - COOLDOWN_PERIOD_MS - 10000).toString(),
+    );
+
+    vi.setSystemTime(now);
+
+    const result = calculateCooldownRemaining();
+
+    // VERIFIES actual function behavior
+    expect(result).toBeGreaterThanOrEqual(0);
+  });
+});
+```
+
+**4. Mock External Dependencies, Not Your Code**
+Mock third-party APIs and browser APIs, but call your real functions:
+
+```typescript
+// ✅ DO: Mock external dependencies
+vi.mock("../authClient", () => ({
+  authClient: {
+    signIn: {
+      magicLink: vi.fn(),
+    },
+  },
+}));
+
+vi.mock("../../../postgres/utils", () => ({
+  notifyBugsnag: vi.fn(),
+}));
+
+// ✅ DO: Call the REAL functions from your module
+it("should validate email before checking rate limit", () => {
+  const email = "invalid-email";
+
+  // Calls actual validateEmail function
+  const isValid = validateEmail(email);
+
+  expect(isValid).toBe(false);
+});
+```
+
+**5. Tests Are Regression Tests**
+When code changes, tests should catch breaking changes:
+
+```typescript
+// Example: This test caught a real bug!
+it("should return 0 when localStorage value is corrupted", () => {
+  localStorage.setItem(LAST_SENT_TIME_KEY, "not-a-number");
+
+  // This test caught that getLastSentTime was returning NaN instead of 0
+  const result = getLastSentTime();
+
+  expect(result).toBe(0); // FAILED before the fix
+});
+
+// The fix in the actual code:
+export const getLastSentTime = (): number => {
+  try {
+    const lastSentTime = localStorage.getItem(LAST_SENT_TIME_KEY);
+    if (!lastSentTime) return 0;
+    const parsed = Number.parseInt(lastSentTime, 10);
+    return Number.isNaN(parsed) ? 0 : parsed; // ← Added NaN check
+  } catch {
+    return 0;
+  }
+};
+```
+
+#### Test Structure Guidelines
+
+Use the **Arrange-Act-Assert** pattern with blank lines separating stages:
+
+```typescript
+describe("sendMagicLink", () => {
+  it("should reject when in cooldown period", async () => {
+    // ARRANGE
+    const now = Date.now();
+    const lastSentTime = now - 5000; // 5 seconds ago
+    localStorage.setItem(LAST_SENT_TIME_KEY, lastSentTime.toString());
+    vi.setSystemTime(now);
+
+    const email = "test@example.com";
+    const isValidEmail = validateEmail(email);
+
+    // ACT
+    const cooldown = calculateCooldownRemaining();
+
+    // ASSERT
+    expect(isValidEmail).toBe(true);
+    expect(cooldown).toBeGreaterThan(0);
+  });
+});
+```
+
+#### Common Testing Patterns
+
+**Testing Error Handling:**
+```typescript
+it("should handle localStorage access errors gracefully", () => {
+  const getSpy = vi
+    .spyOn(Storage.prototype, "getItem")
+    .mockImplementation(() => {
+      throw new Error("Storage error");
+    });
+
+  const result = getLastSentTime();
+
+  expect(result).toBe(0); // Should handle error gracefully
+
+  getSpy.mockRestore();
+});
+```
+
+**Testing Time-Based Logic:**
+```typescript
+it("should update cooldown as time advances", () => {
+  const startTime = Date.now();
+  localStorage.setItem(LAST_SENT_TIME_KEY, startTime.toString());
+
+  vi.setSystemTime(startTime);
+  const cooldown1 = calculateCooldownRemaining();
+
+  vi.setSystemTime(startTime + 5000); // Advance 5 seconds
+  const cooldown2 = calculateCooldownRemaining();
+
+  expect(cooldown2).toBeLessThan(cooldown1);
+});
+```
+
+#### Summary
+- **Export pure functions** that contain business logic
+- **Call real functions** from your code in tests
+- **Mock external dependencies** (APIs, browser storage, etc.)
+- **Structure tests** with Arrange-Act-Assert pattern
+- **Use fake timers** for time-dependent logic
+- **Test edge cases** and error conditions
+- **Remember**: Tests catch breaking changes; they validate actual behavior
+
 ## Worker System Refactoring
 
 ### Overview

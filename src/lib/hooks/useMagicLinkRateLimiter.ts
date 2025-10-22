@@ -3,30 +3,32 @@ import * as z from "zod/v4";
 import { notifyBugsnag } from "../../../postgres/utils";
 import { authClient } from "../authClient";
 
-const COOLDOWN_PERIOD_MS = 30 * 1000; // 1 minute cooldown between requests
-const LAST_SENT_TIME_KEY = "magic_link_last_sent_time";
+export const COOLDOWN_PERIOD_MS = 30 * 1000; // 1 minute cooldown between requests
+export const LAST_SENT_TIME_KEY = "magic_link_last_sent_time";
 
-enum RateLimitStatus {
+export enum RateLimitStatus {
 	SUCCESS = "success",
 	COOLDOWN = "cooldown",
 	EMPTY_EMAIL = "empty_email",
 }
 
-interface RateLimitResult {
+export interface RateLimitResult {
 	status: RateLimitStatus;
 	message: string;
 }
 
-const getLastSentTime = (): number => {
+export const getLastSentTime = (): number => {
 	try {
 		const lastSentTime = localStorage.getItem(LAST_SENT_TIME_KEY);
-		return lastSentTime ? Number.parseInt(lastSentTime, 10) : 0;
+		if (!lastSentTime) return 0;
+		const parsed = Number.parseInt(lastSentTime, 10);
+		return Number.isNaN(parsed) ? 0 : parsed;
 	} catch {
 		return 0;
 	}
 };
 
-const recordSentTime = (): void => {
+export const recordSentTime = (): void => {
 	try {
 		localStorage.setItem(LAST_SENT_TIME_KEY, Date.now().toString());
 	} catch (e) {
@@ -34,11 +36,32 @@ const recordSentTime = (): void => {
 	}
 };
 
-const calculateCooldownRemaining = (): number => {
+export const calculateCooldownRemaining = (): number => {
 	const lastSentTime = getLastSentTime();
 	if (!lastSentTime) return 0;
 	const elapsed = Date.now() - lastSentTime;
 	return Math.max(0, COOLDOWN_PERIOD_MS - elapsed);
+};
+
+export const validateEmail = (email: string): boolean => {
+	return z.string().email().safeParse(email).success;
+};
+
+export const checkRateLimitStatus = (
+	cooldownRemaining: number,
+): RateLimitResult => {
+	if (cooldownRemaining > 0) {
+		const secondsRemaining = Math.ceil(cooldownRemaining / 1000);
+		return {
+			status: RateLimitStatus.COOLDOWN,
+			message: `Please wait ${secondsRemaining} seconds before requesting another magic link.`,
+		};
+	}
+
+	return {
+		status: RateLimitStatus.SUCCESS,
+		message: "Rate limit check passed",
+	};
 };
 
 const useMagicLinkRateLimiter = () => {
@@ -58,25 +81,14 @@ const useMagicLinkRateLimiter = () => {
 	}, [cooldownRemaining]);
 
 	const checkRateLimit = (): RateLimitResult => {
-		if (cooldownRemaining > 0) {
-			const secondsRemaining = Math.ceil(cooldownRemaining / 1000);
-			return {
-				status: RateLimitStatus.COOLDOWN,
-				message: `Please wait ${secondsRemaining} seconds before requesting another magic link.`,
-			};
-		}
-
-		return {
-			status: RateLimitStatus.SUCCESS,
-			message: "Rate limit check passed",
-		};
+		return checkRateLimitStatus(cooldownRemaining);
 	};
 
 	const sendMagicLink = async (
 		email: string,
 		callbackURL: string,
 	): Promise<{ success: boolean; message: string }> => {
-		if (!z.string().email().safeParse(email).success) {
+		if (!validateEmail(email)) {
 			return {
 				success: false,
 				message: "Please enter a valid email address.",
