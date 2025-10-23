@@ -12,6 +12,8 @@ export async function createTestUser(
 		role: string;
 		stripeCustomerId: string;
 		isAnonymous: boolean;
+		createdAt: Date;
+		updatedAt: Date;
 	}> = {},
 ) {
 	const now = new Date();
