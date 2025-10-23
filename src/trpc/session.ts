@@ -185,7 +185,7 @@ export const sessionRouter = createTRPCRouter({
 						.whereRef("evals.gradedAt", "<", "dates.d")
 						.select((seb) => [
 							"dates.d",
-							seb.fn.count<number>("evals.loId").distinct().as("count"),
+							seb.fn.count<string>("evals.loId").distinct().as("count"),
 						])
 						.groupBy("dates.d"),
 				)
@@ -197,7 +197,7 @@ export const sessionRouter = createTRPCRouter({
 						.select((seb) => [
 							"dates.d",
 							seb.fn
-								.count<number>("assessments.chapterId")
+								.count<string>("assessments.chapterId")
 								.distinct()
 								.as("count"),
 						])
