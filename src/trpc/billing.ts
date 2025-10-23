@@ -11,59 +11,240 @@ import {
 import { authedProcedure } from "./common";
 import { createTRPCRouter } from "./init";
 
+/**
+ * Sanitizes error messages before returning to client
+ * Removes sensitive internal error details
+ */
+function sanitizeErrorMessage(error: unknown): string {
+	if (error instanceof Error) {
+		const message = error.message.toLowerCase();
+		// Don't expose Stripe API details, internal service issues, or secrets
+		if (
+			message.includes("stripe") ||
+			message.includes("secret") ||
+			message.includes("api") ||
+			message.includes("database")
+		) {
+			return "An error occurred processing your request. Please try again later.";
+		}
+		return error.message;
+	}
+	return "An unknown error occurred";
+}
+
+/**
+ * Gets or creates a Stripe customer for a user
+ * Creates a new customer in Stripe if one doesn't exist
+ */
+async function getOrCreateStripeCustomer(
+	userId: string,
+	email: string,
+	name?: string,
+) {
+	const stripe = getStripeClient();
+	if (!stripe) {
+		throw new TRPCError({
+			code: "INTERNAL_SERVER_ERROR",
+			message: "Billing service is temporarily unavailable",
+		});
+	}
+
+	try {
+		// Search for existing customer by email
+		const existingCustomers = await stripe.customers.search({
+			query: `email:"${email}"`,
+		});
+
+		if (existingCustomers.data.length > 0) {
+			const customerId = existingCustomers.data[0].id;
+			// Update user's Stripe customer ID in database
+			await db
+				.updateTable("users")
+				.set({ stripeCustomerId: customerId })
+				.where("id", "=", userId)
+				.execute();
+			return customerId;
+		}
+
+		// Create new customer in Stripe
+		const newCustomer = await stripe.customers.create({
+			email,
+			name,
+		});
+
+		// Save customer ID to database
+		await db
+			.updateTable("users")
+			.set({ stripeCustomerId: newCustomer.id })
+			.where("id", "=", userId)
+			.execute();
+
+		return newCustomer.id;
+	} catch (error) {
+		notifyBugsnag("Error creating/fetching Stripe customer:", error);
+		throw new TRPCError({
+			code: "INTERNAL_SERVER_ERROR",
+			message:
+				error instanceof Error
+					? sanitizeErrorMessage(error)
+					: "Failed to set up billing",
+		});
+	}
+}
+
 export const billingRouter = createTRPCRouter({
 	isSubscribed: authedProcedure.query(async ({ ctx: { session } }) => {
-		return isUserSubscribed(session.userId);
+		try {
+			return await isUserSubscribed(session.userId);
+		} catch (error) {
+			notifyBugsnag("Error checking subscription status:", error);
+			// Return unsubscribed state on error rather than throwing
+			// This prevents billing features from being unavailable due to temporary issues
+			return { isSubscribed: false };
+		}
 	}),
 
 	subscriptionUrl: authedProcedure
 		.input(z.object({ returnToTitleSlug: z.string().optional() }))
 		.mutation(async ({ input: { returnToTitleSlug }, ctx: { session } }) => {
-			const url = await getSubscriptionCheckoutUrl(
-				session.userId,
-				returnToTitleSlug,
-			);
-			if (!url)
+			try {
+				// Get user info
+				const user = await db
+					.selectFrom("users")
+					.select(["id", "email", "name", "stripeCustomerId"])
+					.where("id", "=", session.userId)
+					.executeTakeFirst();
+
+				if (!user) {
+					notifyBugsnag(`User not found for subscription URL: ${session.userId}`);
+					throw new TRPCError({
+						code: "INTERNAL_SERVER_ERROR",
+						message: "User account not found",
+					});
+				}
+
+				// Get or create Stripe customer if needed
+				let stripeCustomerId = user.stripeCustomerId;
+				if (!stripeCustomerId) {
+					notifyBugsnag(
+						`Creating Stripe customer for subscription, user: ${session.userId}`,
+					);
+					stripeCustomerId = await getOrCreateStripeCustomer(
+						user.id,
+						user.email,
+						user.name ?? undefined,
+					);
+				}
+
+				const url = await getSubscriptionCheckoutUrl(
+					session.userId,
+					returnToTitleSlug,
+				);
+
+				if (!url) {
+					notifyBugsnag(
+						`Failed to generate subscription checkout URL for user: ${session.userId}`,
+					);
+					throw new TRPCError({
+						code: "INTERNAL_SERVER_ERROR",
+						message:
+							"Unable to create checkout session. Please try again or contact support.",
+					});
+				}
+
+				return url;
+			} catch (error) {
+				// If it's already a TRPCError, re-throw it
+				if (error instanceof TRPCError) {
+					throw error;
+				}
+
+				notifyBugsnag("Error creating subscription checkout URL:", error);
 				throw new TRPCError({
 					code: "INTERNAL_SERVER_ERROR",
-					message: "Failed to create subscription checkout URL",
+					message: sanitizeErrorMessage(error),
 				});
-			return url;
+			}
 		}),
 
 	billingPortalUrl: authedProcedure.query(async ({ ctx: { session } }) => {
-		const stripeCustomerId = await db
-			.selectFrom("users")
-			.select(["stripeCustomerId"])
-			.where("id", "=", session.userId)
-			.executeTakeFirstOrThrow()
-			.then((user) => user.stripeCustomerId);
-		if (!stripeCustomerId) {
-			notifyBugsnag(`Stripe customer ID not found for user: ${session.userId}`);
-			throw new TRPCError({
-				code: "BAD_REQUEST",
-				message: "Cannot find the user's Stripe customer ID",
-			});
-		}
 		try {
-			const stripe = getStripeClient();
-			if (!stripe)
+			const user = await db
+				.selectFrom("users")
+				.select(["id", "email", "name", "stripeCustomerId"])
+				.where("id", "=", session.userId)
+				.executeTakeFirst();
+
+			if (!user) {
+				notifyBugsnag(`User not found for billing portal: ${session.userId}`);
 				throw new TRPCError({
 					code: "INTERNAL_SERVER_ERROR",
-					message: "Stripe client initialization failed",
+					message: "User account not found",
 				});
-			return stripe.billingPortal.sessions
-				.create({
-					customer: stripeCustomerId,
-					return_url: process.env.WEBSITE_URL,
-				})
-				.then((s) => s.url);
+			}
+
+			// Get or create Stripe customer if needed
+			let stripeCustomerId = user.stripeCustomerId;
+			if (!stripeCustomerId) {
+				notifyBugsnag(
+					`Creating Stripe customer for billing portal, user: ${session.userId}`,
+				);
+				stripeCustomerId = await getOrCreateStripeCustomer(
+					user.id,
+					user.email,
+					user.name ?? undefined,
+				);
+			}
+
+			const stripe = getStripeClient();
+			if (!stripe) {
+				notifyBugsnag("Stripe client not available when creating billing portal");
+				throw new TRPCError({
+					code: "INTERNAL_SERVER_ERROR",
+					message: "Billing service is temporarily unavailable",
+				});
+			}
+
+			const session_obj = await stripe.billingPortal.sessions.create({
+				customer: stripeCustomerId,
+				return_url: process.env.WEBSITE_URL,
+			});
+
+			if (!session_obj?.url) {
+				notifyBugsnag(
+					`Stripe billing portal session created but no URL returned for user: ${session.userId}`,
+				);
+				throw new TRPCError({
+					code: "INTERNAL_SERVER_ERROR",
+					message: "Failed to generate billing portal link",
+				});
+			}
+
+			return session_obj.url;
 		} catch (error) {
+			// If it's already a TRPCError, re-throw it
+			if (error instanceof TRPCError) {
+				throw error;
+			}
+
 			notifyBugsnag("Error creating billing portal URL:", error);
+
+			// Differentiate between network/timeout errors and other errors
+			const errorMessage = error instanceof Error ? error.message : "";
+			if (
+				errorMessage.includes("timeout") ||
+				errorMessage.includes("ECONNREFUSED")
+			) {
+				throw new TRPCError({
+					code: "INTERNAL_SERVER_ERROR",
+					message:
+						"Unable to reach billing service. Please try again in a moment.",
+				});
+			}
+
 			throw new TRPCError({
 				code: "INTERNAL_SERVER_ERROR",
-				message:
-					error instanceof Error ? error.message : "Unknown error occurred",
+				message: sanitizeErrorMessage(error),
 			});
 		}
 	}),
@@ -71,12 +252,76 @@ export const billingRouter = createTRPCRouter({
 	titleCheckoutUrl: authedProcedure
 		.input(z.object({ titleId: z.number() }))
 		.mutation(async ({ input: { titleId }, ctx: { session } }) => {
-			const result = await getTitleCheckoutUrl(session.userId, titleId);
-			if (!result)
+			try {
+				// Validate title exists
+				const title = await db
+					.selectFrom("titles")
+					.select(["id", "name"])
+					.where("id", "=", titleId)
+					.executeTakeFirst();
+
+				if (!title) {
+					throw new TRPCError({
+						code: "NOT_FOUND",
+						message: `Course with ID ${titleId} not found`,
+					});
+				}
+
+				// Get user info
+				const user = await db
+					.selectFrom("users")
+					.select(["id", "email", "name", "stripeCustomerId"])
+					.where("id", "=", session.userId)
+					.executeTakeFirst();
+
+				if (!user) {
+					notifyBugsnag(`User not found for title checkout: ${session.userId}`);
+					throw new TRPCError({
+						code: "INTERNAL_SERVER_ERROR",
+						message: "User account not found",
+					});
+				}
+
+				// Get or create Stripe customer if needed
+				let stripeCustomerId = user.stripeCustomerId;
+				if (!stripeCustomerId) {
+					notifyBugsnag(
+						`Creating Stripe customer for title checkout, user: ${session.userId}`,
+					);
+					stripeCustomerId = await getOrCreateStripeCustomer(
+						user.id,
+						user.email,
+						user.name ?? undefined,
+					);
+				}
+
+				const result = await getTitleCheckoutUrl(session.userId, titleId);
+
+				if (!result) {
+					notifyBugsnag(
+						`Failed to generate title checkout URL for user: ${session.userId}, title: ${titleId}`,
+					);
+					throw new TRPCError({
+						code: "INTERNAL_SERVER_ERROR",
+						message: `Unable to create checkout for "${title.name}". Please try again or contact support.`,
+					});
+				}
+
+				return result;
+			} catch (error) {
+				// If it's already a TRPCError, re-throw it
+				if (error instanceof TRPCError) {
+					throw error;
+				}
+
+				notifyBugsnag(
+					`Error creating title checkout URL for title ${titleId}:`,
+					error,
+				);
 				throw new TRPCError({
 					code: "INTERNAL_SERVER_ERROR",
-					message: "Failed to create title checkout URL",
+					message: sanitizeErrorMessage(error),
 				});
-			return result;
+			}
 		}),
 });
