@@ -438,3 +438,29 @@ export async function createTestTitlePurchase(
 
 	return result;
 }
+
+export async function createTestAnalyticsEvent(
+	userId: string,
+	overrides: Partial<{
+		eventType: string;
+		metadata: Record<string, unknown>;
+		processed: boolean;
+		createdAt: Date;
+	}> = {},
+) {
+	const defaultEvent = {
+		userId,
+		eventType: overrides.eventType ?? "test_event",
+		metadata: overrides.metadata ?? {},
+		processed: overrides.processed ?? false,
+		createdAt: overrides.createdAt ?? new Date(),
+	};
+
+	const result = await testDb
+		.insertInto("analyticsEvents")
+		.values(defaultEvent)
+		.returningAll()
+		.executeTakeFirstOrThrow();
+
+	return result;
+}
