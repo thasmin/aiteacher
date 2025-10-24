@@ -64,7 +64,22 @@ export const Route = createRootRouteWithContext<{
 			{ name: "viewport", content: "width=device-width, initial-scale=1" },
 			{ title: "Knowledge Gap Guide" },
 		],
-		links: [{ rel: "stylesheet", href: appCss }],
+		links: [
+			// Preconnect to Google Fonts for faster font loading
+			{ rel: "preconnect", href: "https://fonts.googleapis.com" },
+			{ rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
+			// Load fonts
+			{
+				rel: "stylesheet",
+				href: "https://fonts.googleapis.com/css2?family=Geist:wght@100..900&display=swap"
+			},
+			{
+				rel: "stylesheet",
+				href: "https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap"
+			},
+			// Main app styles
+			{ rel: "stylesheet", href: appCss },
+		],
 		scripts: [
 			{ children: facebookPixel },
 			gtmTag,
