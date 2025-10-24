@@ -312,6 +312,50 @@ function HomeAlt() {
 				</div>
 			</section>
 
+			<section className="py-20 my-12 max-w-6xl mx-auto px-6">
+				<div className="relative min-h-[400px] flex items-center justify-center overflow-hidden">
+					{/* Background certification names */}
+					<div className="absolute inset-0 flex flex-wrap items-center justify-center gap-4 md:gap-8 opacity-15 select-none">
+						{[
+							{ name: "Cloud Practitioner", rotation: "-rotate-12" },
+							{ name: "AI Practitioner", rotation: "rotate-6" },
+							{ name: "Machine Learning Engineer", rotation: "-rotate-3" },
+							{ name: "Data Engineer", rotation: "rotate-12" },
+							{ name: "Developer", rotation: "-rotate-6" },
+							{ name: "Solutions Architect", rotation: "rotate-3" },
+							{ name: "SysOps Administrator", rotation: "-rotate-12" },
+							{ name: "DevOps Engineer", rotation: "rotate-6" },
+							{ name: "Advanced Networking", rotation: "-rotate-3" },
+							{ name: "Machine Learning", rotation: "rotate-12" },
+							{ name: "Security", rotation: "-rotate-6" },
+						].map((cert, index) => (
+							<Link
+								key={index}
+								to="/certifications"
+								className={`text-2xl md:text-4xl font-bold text-[#001726] ${cert.rotation} hover:opacity-100 transition-opacity cursor-pointer whitespace-nowrap`}
+							>
+								{cert.name}
+							</Link>
+						))}
+					</div>
+
+					{/* Main content */}
+					<div className="relative z-10 text-center max-w-4xl bg-white/95 backdrop-blur-sm px-8 py-12 rounded-3xl shadow-sm">
+						<div className="text-2xl md:text-3xl leading-relaxed">
+							Cloud Practitioner is just the beginning. We offer personalized,
+							AI-driven prep for every AWS certification.{" "}
+							<Link
+								to="/certifications"
+								className="text-[#009AFF] font-semibold hover:underline"
+							>
+								Find your next step
+							</Link>{" "}
+							and keep building your cloud expertise.
+						</div>
+					</div>
+				</div>
+			</section>
+
 			<section
 				className="py-24"
 				style={{
