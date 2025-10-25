@@ -6,20 +6,15 @@ import {
 	createTestUser,
 } from "../../db/helpers";
 import { setupTestDatabase } from "../../db/setup-test-db";
-import { testDb } from "../../db/test-db";
 import { mockSession } from "./utils";
 
 describe("Analytics tRPC Router", () => {
 	beforeAll(async () => {
 		await setupTestDatabase();
-		// Clear analytics events before test suite to ensure clean state
-		await testDb.deleteFrom("analyticsEvents").execute();
 	});
 
 	beforeEach(async () => {
 		vi.clearAllMocks();
-		// Clear analytics events before each test to ensure isolation
-		await testDb.deleteFrom("analyticsEvents").execute();
 	});
 
 	describe("getEvents query", () => {
@@ -94,19 +89,24 @@ describe("Analytics tRPC Router", () => {
 			const user = await createTestUser({ role: "student" });
 			const session = await createTestSession(admin);
 
-			await createTestAnalyticsEvent(user.id, { eventType: "lesson_viewed" });
-			await createTestAnalyticsEvent(user.id, { eventType: "lesson_viewed" });
-			await createTestAnalyticsEvent(user.id, { eventType: "quiz_completed" });
+			const uniqueTypeViewed = `lesson_viewed_${Date.now()}_${Math.random()}`;
+			const uniqueTypeCompleted = `quiz_completed_${Date.now()}_${Math.random()}`;
+
+			await createTestAnalyticsEvent(user.id, { eventType: uniqueTypeViewed });
+			await createTestAnalyticsEvent(user.id, { eventType: uniqueTypeViewed });
+			await createTestAnalyticsEvent(user.id, {
+				eventType: uniqueTypeCompleted,
+			});
 
 			const { auth } = await import("../../../src/lib/auth");
 			const mockGetSession = vi.mocked(auth.api.getSession);
 			mockGetSession.mockResolvedValue(mockSession(session, admin));
 
 			const caller = analyticsRouter.createCaller({});
-			const result = await caller.getEvents({ eventType: "lesson_viewed" });
+			const result = await caller.getEvents({ eventType: uniqueTypeViewed });
 
 			expect(result).toHaveLength(2);
-			expect(result.every((e) => e.eventType === "lesson_viewed")).toBe(true);
+			expect(result.every((e) => e.eventType === uniqueTypeViewed)).toBe(true);
 		});
 
 		it("should apply limit to results", async () => {
@@ -333,14 +333,18 @@ describe("Analytics tRPC Router", () => {
 			const user = await createTestUser({ role: "student" });
 			const session = await createTestSession(admin);
 
+			const uniqueA = `event_a_${Date.now()}_${Math.random()}`;
+			const uniqueB = `event_b_${Date.now()}_${Math.random()}`;
+			const uniqueC = `event_c_${Date.now()}_${Math.random()}`;
+
 			for (let i = 0; i < 5; i++) {
-				await createTestAnalyticsEvent(user.id, { eventType: "event_a" });
+				await createTestAnalyticsEvent(user.id, { eventType: uniqueA });
 			}
 			for (let i = 0; i < 3; i++) {
-				await createTestAnalyticsEvent(user.id, { eventType: "event_b" });
+				await createTestAnalyticsEvent(user.id, { eventType: uniqueB });
 			}
 			for (let i = 0; i < 8; i++) {
-				await createTestAnalyticsEvent(user.id, { eventType: "event_c" });
+				await createTestAnalyticsEvent(user.id, { eventType: uniqueC });
 			}
 
 			const { auth } = await import("../../../src/lib/auth");
@@ -350,12 +354,18 @@ describe("Analytics tRPC Router", () => {
 			const caller = analyticsRouter.createCaller({});
 			const result = await caller.getEventStats();
 
-			expect(result[0].eventType).toBe("event_c");
-			expect(Number(result[0].count)).toBe(8);
-			expect(result[1].eventType).toBe("event_a");
-			expect(Number(result[1].count)).toBe(5);
-			expect(result[2].eventType).toBe("event_b");
-			expect(Number(result[2].count)).toBe(3);
+			const filteredResults = result.filter(
+				(r) =>
+					r.eventType === uniqueA ||
+					r.eventType === uniqueB ||
+					r.eventType === uniqueC,
+			);
+			expect(filteredResults[0].eventType).toBe(uniqueC);
+			expect(Number(filteredResults[0].count)).toBe(8);
+			expect(filteredResults[1].eventType).toBe(uniqueA);
+			expect(Number(filteredResults[1].count)).toBe(5);
+			expect(filteredResults[2].eventType).toBe(uniqueB);
+			expect(Number(filteredResults[2].count)).toBe(3);
 		});
 
 		it("should include lastOccurrence timestamp", async () => {
