@@ -67,10 +67,19 @@ export async function trackAnalytics(
 			.returning("id")
 			.executeTakeFirstOrThrow();
 
-		processEvent(event.id).catch((error) => {
-			notifyBugsnag("Error processing analytics event", error);
-		});
+		// In test environment, await processing and propagate errors for debugging
+		if (process.env.NODE_ENV === "test" || process.env.VITEST) {
+			await processEvent(event.id);
+		} else {
+			processEvent(event.id).catch((error) => {
+				notifyBugsnag("Error processing analytics event", error);
+			});
+		}
 	} catch (error) {
+		// In test mode, throw errors so tests fail fast and we can debug
+		if (process.env.NODE_ENV === "test" || process.env.VITEST) {
+			throw error;
+		}
 		notifyBugsnag("Error tracking analytics event", error);
 	}
 }

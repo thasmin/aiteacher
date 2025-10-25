@@ -19,7 +19,7 @@ vi.mock("resend", () => ({
 	})),
 }));
 
-describe("Analytics System", () => {
+describe("Analytics System", { concurrent: false }, () => {
 	beforeAll(async () => {
 		await setupTestDatabase();
 	});
@@ -37,8 +37,6 @@ describe("Analytics System", () => {
 				titleId: title.id,
 			});
 
-			// Wait a bit for async processing
-			await new Promise((resolve) => setTimeout(resolve, 100));
 
 			const events = await testDb
 				.selectFrom("analyticsEvents")
@@ -61,8 +59,6 @@ describe("Analytics System", () => {
 				name: user.name,
 			});
 
-			// Wait for processing
-			await new Promise((resolve) => setTimeout(resolve, 100));
 
 			const event = await testDb
 				.selectFrom("analyticsEvents")
@@ -95,7 +91,6 @@ describe("Analytics System", () => {
 				name: user.name,
 			});
 
-			await new Promise((resolve) => setTimeout(resolve, 100));
 
 			const event = await testDb
 				.selectFrom("analyticsEvents")
@@ -119,7 +114,6 @@ describe("Analytics System", () => {
 				titleId: title.id,
 			});
 
-			await new Promise((resolve) => setTimeout(resolve, 100));
 
 			const event = await testDb
 				.selectFrom("analyticsEvents")
@@ -149,7 +143,6 @@ describe("Analytics System", () => {
 				isPersonalized: false,
 			});
 
-			await new Promise((resolve) => setTimeout(resolve, 100));
 
 			const event = await testDb
 				.selectFrom("analyticsEvents")
@@ -183,7 +176,6 @@ describe("Analytics System", () => {
 				score: 85,
 			});
 
-			await new Promise((resolve) => setTimeout(resolve, 100));
 
 			const event = await testDb
 				.selectFrom("analyticsEvents")
@@ -209,7 +201,6 @@ describe("Analytics System", () => {
 				score: 90,
 			});
 
-			await new Promise((resolve) => setTimeout(resolve, 100));
 
 			const event = await testDb
 				.selectFrom("analyticsEvents")
@@ -235,7 +226,6 @@ describe("Analytics System", () => {
 				score: 88,
 			});
 
-			await new Promise((resolve) => setTimeout(resolve, 100));
 
 			const event = await testDb
 				.selectFrom("analyticsEvents")
@@ -262,7 +252,6 @@ describe("Analytics System", () => {
 				flashcardCount: 10,
 			});
 
-			await new Promise((resolve) => setTimeout(resolve, 100));
 
 			const event = await testDb
 				.selectFrom("analyticsEvents")
@@ -291,7 +280,6 @@ describe("Analytics System", () => {
 				titleId: title.id,
 			});
 
-			await new Promise((resolve) => setTimeout(resolve, 100));
 
 			const event = await testDb
 				.selectFrom("analyticsEvents")

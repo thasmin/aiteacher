@@ -557,6 +557,7 @@ describe("Admin tRPC Router", () => {
 				.selectFrom("questions")
 				.selectAll()
 				.where("loId", "=", lo.id)
+				.orderBy("id", "asc")
 				.execute();
 
 			expect(questions).toHaveLength(2);
