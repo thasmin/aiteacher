@@ -20,5 +20,5 @@ test("login with magic link", async ({ page }) => {
 
 	await expect(
 		page.getByText("Magic link sent! Check your email.").first(),
-	).toBeVisible({ timeout: 10000 });
+	).toBeVisible();
 });
