@@ -13,7 +13,9 @@ const mockRedisInstance = {
 
 vi.mock("bun", () => {
 	return {
-		RedisClient: vi.fn(() => mockRedisInstance),
+		RedisClient: vi.fn(function (this: any, _config?: string) {
+			return mockRedisInstance;
+		}),
 	};
 });
 

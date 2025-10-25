@@ -58,7 +58,7 @@ async function submitAnswers(page: Page) {
 	await expect(checkButton).toBeEnabled();
 	await checkButton.click();
 
-	await page.waitForURL(/\/feedback\//, { timeout: 15000 });
+	await page.waitForURL(/\/feedback\//);
 	await expect(page).toHaveURL(/\/feedback\//);
 }
 
@@ -82,11 +82,11 @@ async function verifyFeedbackStreaming(page: Page) {
 		const spinner = page.getByTestId("feedback-question-0-spinner");
 		const hasSpinner = await spinner.isVisible().catch(() => false);
 
-		if (hasSpinner) await expect(spinner).toBeHidden({ timeout: 30000 });
+		if (hasSpinner) await expect(spinner).toBeHidden();
 
 		// Verify feedback text is present (should have some content after streaming)
 		const feedbackText = page.getByTestId("feedback-question-0-feedback");
-		await expect(feedbackText).toBeVisible({ timeout: 5000 });
+		await expect(feedbackText).toBeVisible();
 	}
 }
 

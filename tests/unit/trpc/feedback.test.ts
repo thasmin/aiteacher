@@ -131,10 +131,9 @@ describe("Feedback tRPC Router", () => {
 
 			const caller2 = feedbackRouter.createCaller({});
 
-			// User2 should be allowed (will fail on email send, but that's expected)
-			await expect(
-				caller2.sendFeedback({ message: "Feedback from user2" }),
-			).rejects.toThrow("Failed to send feedback. Please try again.");
+			// User2 should be allowed
+			const result = await caller2.sendFeedback({ message: "Feedback from user2" });
+			expect(result).toEqual({ success: true, message: "Feedback sent successfully!" });
 		});
 
 		it("should allow feedback after rate limit window expires", async () => {
@@ -157,10 +156,9 @@ describe("Feedback tRPC Router", () => {
 				})
 				.execute();
 
-			// Should be allowed now (will fail on email send, but not rate limit)
-			await expect(
-				caller.sendFeedback({ message: "Second feedback after timeout" }),
-			).rejects.toThrow("Failed to send feedback. Please try again.");
+			// Should be allowed now
+			const result = await caller.sendFeedback({ message: "Second feedback after timeout" });
+			expect(result).toEqual({ success: true, message: "Feedback sent successfully!" });
 		});
 
 		it("should calculate remaining seconds correctly", async () => {

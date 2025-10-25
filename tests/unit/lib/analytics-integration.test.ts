@@ -34,7 +34,7 @@ vi.mock("resend", () => ({
 	})),
 }));
 
-describe("Analytics Integration Tests", () => {
+describe("Analytics Integration Tests", { concurrent: false }, () => {
 	beforeAll(async () => {
 		await setupTestDatabase();
 	});
@@ -76,9 +76,6 @@ describe("Analytics Integration Tests", () => {
 
 			// Complete the evaluation
 			await completeEvaluation({ userId: user.id }, evaluation.id);
-
-			// Wait for analytics processing
-			await new Promise((resolve) => setTimeout(resolve, 200));
 
 			// Check that lesson_completed event was tracked
 			const events = await testDb
@@ -135,9 +132,6 @@ describe("Analytics Integration Tests", () => {
 			});
 			await completeEvaluation({ userId: user.id }, eval2.id);
 
-			// Wait for analytics processing
-			await new Promise((resolve) => setTimeout(resolve, 200));
-
 			// Check that chapter_completed event was tracked
 			const events = await testDb
 				.selectFrom("analyticsEvents")
@@ -177,7 +171,6 @@ describe("Analytics Integration Tests", () => {
 			await completeEvaluation({ userId: user.id }, eval1.id);
 
 			// Wait for analytics processing
-			await new Promise((resolve) => setTimeout(resolve, 200));
 
 			// Should not have chapter_completed event
 			const events = await testDb
@@ -232,7 +225,6 @@ describe("Analytics Integration Tests", () => {
 			await completeEvaluation({ userId: user.id }, eval2.id);
 
 			// Wait for analytics processing
-			await new Promise((resolve) => setTimeout(resolve, 200));
 
 			// Check that title_completed event was tracked
 			const events = await testDb
@@ -272,7 +264,6 @@ describe("Analytics Integration Tests", () => {
 			await completeEvaluation({ userId: user.id }, evaluation.id);
 
 			// Wait for analytics processing
-			await new Promise((resolve) => setTimeout(resolve, 200));
 
 			// Get all events for this user
 			const events = await testDb
@@ -315,7 +306,6 @@ describe("Analytics Integration Tests", () => {
 			}
 
 			// Wait for analytics processing
-			await new Promise((resolve) => setTimeout(resolve, 200));
 
 			// Should have 2 lesson_completed events
 			const lessonEvents = await testDb

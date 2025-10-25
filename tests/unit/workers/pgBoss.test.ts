@@ -15,8 +15,10 @@ const mockBossInstance = {
 	start: vi.fn().mockResolvedValue(undefined),
 };
 
-const PgBossMock = vi.fn().mockImplementation(() => mockBossInstance);
-vi.doMock("pg-boss", () => ({
+const PgBossMock = vi.fn(function (this: any, _config?: any) {
+	return mockBossInstance;
+});
+vi.mock("pg-boss", () => ({
 	default: PgBossMock,
 }));
 

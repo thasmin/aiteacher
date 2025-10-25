@@ -30,7 +30,7 @@ async function submitAssessment(page: Page, answer: string) {
 	const checkAnswerButton = page.getByTestId("assessment-check-answer");
 	await checkAnswerButton.click();
 
-	await page.waitForURL(/\/progress/, { timeout: 15000 });
+	await page.waitForURL(/\/progress/);
 	await page.waitForLoadState("networkidle");
 }
 
@@ -46,13 +46,13 @@ async function clickFirstLessonInChapter(page: Page) {
 	await lessonLink.waitFor({ state: "visible", timeout: 10000 });
 	await lessonLink.click();
 
-	await page.waitForURL(/\/lesson\//, { timeout: 10000 });
+	await page.waitForURL(/\/lesson\//);
 	await page.waitForLoadState("networkidle");
 }
 
 async function verifyLessonHasContent(page: Page) {
 	const lessonContent = page.locator(".prose");
-	await expect(lessonContent).toBeVisible({ timeout: 10000 });
+	await expect(lessonContent).toBeVisible();
 
 	const lessonText = await lessonContent.textContent();
 	expect(lessonText).toBeTruthy();

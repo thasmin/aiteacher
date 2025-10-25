@@ -24,7 +24,11 @@ const mockStripe = {
 	prices: { list: vi.fn() },
 };
 vi.mock("stripe", () => {
-	return { default: vi.fn(() => mockStripe) };
+	return {
+		default: vi.fn(function (this: any, _apiKey?: string) {
+			return mockStripe;
+		}),
+	};
 });
 
 vi.mock("../../../src/lib/db/subscription", () => ({

@@ -6,5 +6,5 @@ export async function loginAsGuest(page: Page) {
 	const guestButton = page.locator('button:has-text("Continue as Guest")');
 	await guestButton.waitFor({ state: "visible", timeout: 10000 });
 	await guestButton.click();
-	await page.waitForURL(/\/certifications/, { timeout: 15000 });
+	await page.waitForURL(/\/certifications/);
 }

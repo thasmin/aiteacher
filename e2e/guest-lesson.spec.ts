@@ -30,7 +30,7 @@ async function clickFirstLesson(page: Page) {
 	await page.goto(
 		"/certification/aws-certified-cloud-practitioner/chapter/introduction-to-cloud-computing-and-aws/lesson/understand-cloud-computing-concepts",
 	);
-	await page.waitForURL(/\/lesson\/[^/]+/, { timeout: 15000 });
+	await page.waitForURL(/\/lesson\/[^/]+/);
 }
 
 test("guest can start a lesson", async ({ page, context }) => {
