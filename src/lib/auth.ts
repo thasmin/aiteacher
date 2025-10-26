@@ -18,6 +18,111 @@ import { getStripeClient, syncUserSubscriptions } from "./stripe";
 
 const resend = new Resend(process.env.RESEND_API_KEY || "re_test_dummy_key");
 
+/**
+ * Check if an email has exceeded the rate limit for magic link/OTP requests
+ * @returns true if rate limited (>= 5 requests in last 5 minutes), false otherwise
+ */
+export async function isRateLimited(email: string): Promise<boolean> {
+	const RATE_LIMIT_MINUTES = 5;
+	const lastRequests = await db
+		.selectFrom("magicLinkRequests")
+		.select(["id", "createdAt"])
+		.where("email", "=", email)
+		.where(
+			"createdAt",
+			">",
+			dayjs().subtract(RATE_LIMIT_MINUTES, "minute").toDate(),
+		)
+		.orderBy("createdAt", "desc")
+		.limit(5)
+		.execute();
+
+	return lastRequests.length >= 5;
+}
+
+/**
+ * Transfer all user data from anonymous user to real user during account linking
+ */
+export async function transferAnonymousUserData(
+	anonymousUserId: string,
+	newUserId: string,
+): Promise<void> {
+	await db.transaction().execute(async (trx) => {
+		await trx
+			.updateTable("answers")
+			.set({ userId: newUserId })
+			.where("userId", "=", anonymousUserId)
+			.execute();
+		await trx
+			.updateTable("evaluations")
+			.set({ userId: newUserId })
+			.where("userId", "=", anonymousUserId)
+			.execute();
+		await trx
+			.updateTable("chapterAssessments")
+			.set({ userId: newUserId })
+			.where("userId", "=", anonymousUserId)
+			.execute();
+		await trx
+			.updateTable("flashcards")
+			.set({ userId: newUserId })
+			.where("userId", "=", anonymousUserId)
+			.execute();
+		await trx
+			.updateTable("subscriptions")
+			.set({ userId: newUserId })
+			.where("userId", "=", anonymousUserId)
+			.execute();
+		await trx
+			.updateTable("titlePurchases")
+			.set({ userId: newUserId })
+			.where("userId", "=", anonymousUserId)
+			.execute();
+	});
+}
+
+/**
+ * Delete all user data in the correct order (respecting foreign key constraints)
+ */
+export async function deleteUserData(userId: string): Promise<void> {
+	await db.transaction().execute(async (trx) => {
+		await trx.deleteFrom("answers").where("userId", "=", userId).execute();
+		await trx
+			.deleteFrom("questions")
+			.where((eb) =>
+				eb(
+					"evalId",
+					"in",
+					eb
+						.selectFrom("evaluations")
+						.select("id")
+						.where("userId", "=", userId),
+				),
+			)
+			.execute();
+		await trx
+			.deleteFrom("evaluations")
+			.where("userId", "=", userId)
+			.execute();
+		await trx
+			.deleteFrom("chapterAssessments")
+			.where("userId", "=", userId)
+			.execute();
+		await trx
+			.deleteFrom("flashcards")
+			.where("userId", "=", userId)
+			.execute();
+		await trx
+			.deleteFrom("subscriptions")
+			.where("userId", "=", userId)
+			.execute();
+		await trx
+			.deleteFrom("titlePurchases")
+			.where("userId", "=", userId)
+			.execute();
+	});
+}
+
 const { GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET } = process.env;
 const google =
 	GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET
@@ -61,46 +166,7 @@ export const auth = betterAuth({
 		deleteUser: {
 			enabled: true,
 			afterDelete: async (user) => {
-				const userId = user.id;
-				await db.transaction().execute(async (trx) => {
-					await trx
-						.deleteFrom("answers")
-						.where("userId", "=", userId)
-						.execute();
-					await trx
-						.deleteFrom("questions")
-						.where((eb) =>
-							eb(
-								"evalId",
-								"in",
-								eb
-									.selectFrom("evaluations")
-									.select("id")
-									.where("userId", "=", userId),
-							),
-						)
-						.execute();
-					await trx
-						.deleteFrom("evaluations")
-						.where("userId", "=", userId)
-						.execute();
-					await trx
-						.deleteFrom("chapterAssessments")
-						.where("userId", "=", userId)
-						.execute();
-					await trx
-						.deleteFrom("flashcards")
-						.where("userId", "=", userId)
-						.execute();
-					await trx
-						.deleteFrom("subscriptions")
-						.where("userId", "=", userId)
-						.execute();
-					await trx
-						.deleteFrom("titlePurchases")
-						.where("userId", "=", userId)
-						.execute();
-				});
+				await deleteUserData(user.id);
 			},
 		},
 	},
@@ -137,72 +203,19 @@ export const auth = betterAuth({
 				},
 			},
 			onLinkAccount: async ({ anonymousUser, newUser }) => {
-				const anonymousUserId = anonymousUser.user.id;
-				const newUserId = newUser.user.id;
-				await db.transaction().execute(async (trx) => {
-					await trx
-						.updateTable("answers")
-						.set({ userId: newUserId })
-						.where("userId", "=", anonymousUserId)
-						.execute();
-					await trx
-						.updateTable("evaluations")
-						.set({ userId: newUserId })
-						.where("userId", "=", anonymousUserId)
-						.execute();
-					await trx
-						.updateTable("chapterAssessments")
-						.set({ userId: newUserId })
-						.where("userId", "=", anonymousUserId)
-						.execute();
-					await trx
-						.updateTable("flashcards")
-						.set({ userId: newUserId })
-						.where("userId", "=", anonymousUserId)
-						.execute();
-					await trx
-						.updateTable("subscriptions")
-						.set({ userId: newUserId })
-						.where("userId", "=", anonymousUserId)
-						.execute();
-					await trx
-						.updateTable("titlePurchases")
-						.set({ userId: newUserId })
-						.where("userId", "=", anonymousUserId)
-						.execute();
-				});
+				await transferAnonymousUserData(
+					anonymousUser.user.id,
+					newUser.user.id,
+				);
 			},
 		}),
 		magicLink({
 			sendMagicLink: async ({ email, url }) => {
-				const RATE_LIMIT_MINUTES = 5;
 				const ipAddress = getRequestIP() || "unknown";
-				const lastRequests = await db
-					.selectFrom("magicLinkRequests")
-					.select(["id", "createdAt"])
-					.where("email", "=", email)
-					.where(
-						"createdAt",
-						">",
-						dayjs().subtract(RATE_LIMIT_MINUTES, "minute").toDate(),
-					)
-					.orderBy("createdAt", "desc")
-					.limit(5)
-					.execute();
 
-				if (lastRequests.length >= 5) {
-					const elapsedMinutes = dayjs().diff(
-						lastRequests[4].createdAt,
-						"minute",
-					);
-					const remainingMinutes = Math.max(
-						1,
-						RATE_LIMIT_MINUTES - elapsedMinutes,
-					);
+				if (await isRateLimited(email)) {
 					// biome-ignore lint/suspicious/noConsole: not sure a better place for this
-					console.warn(
-						`Rate limited magic link to ${email}. Try again in ${remainingMinutes} minutes.`,
-					);
+					console.warn(`Rate limited magic link to ${email}.`);
 					return;
 				}
 
@@ -241,33 +254,11 @@ export const auth = betterAuth({
 		emailOTP({
 			async sendVerificationOTP({ email, otp, type }) {
 				if (type !== "sign-in") return;
-				const RATE_LIMIT_MINUTES = 5;
 				const ipAddress = getRequestIP() || "unknown";
-				const lastRequests = await db
-					.selectFrom("magicLinkRequests")
-					.select(["id", "createdAt"])
-					.where("email", "=", email)
-					.where(
-						"createdAt",
-						">",
-						dayjs().subtract(RATE_LIMIT_MINUTES, "minute").toDate(),
-					)
-					.orderBy("createdAt", "desc")
-					.limit(5)
-					.execute();
-				if (lastRequests.length >= 5) {
-					const elapsedMinutes = dayjs().diff(
-						lastRequests[4].createdAt,
-						"minute",
-					);
-					const remainingMinutes = Math.max(
-						1,
-						RATE_LIMIT_MINUTES - elapsedMinutes,
-					);
+
+				if (await isRateLimited(email)) {
 					// biome-ignore lint/suspicious/noConsole: not sure a better place for this
-					console.warn(
-						`Rate limited OTP to ${email}. Try again in ${remainingMinutes} minutes.`,
-					);
+					console.warn(`Rate limited OTP to ${email}.`);
 					return;
 				}
 
