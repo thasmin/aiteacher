@@ -55,4 +55,6 @@ export default async function generateFlashcardsForTitle(titleSlug: string) {
 			}),
 		);
 	});
+
+	return { status: "success" as const };
 }
