@@ -109,7 +109,9 @@ export const losRouter = createTRPCRouter({
 									loId: null, // Clear loId since it's now linked to evaluation
 									text: q.text,
 									type: q.type,
-									options: sql`(${JSON.stringify(q.options)})::jsonb`,
+									options: q.options
+										? sql`(${JSON.stringify(q.options)})::jsonb`
+										: null,
 									correctOption: q.correctOption,
 								})
 								.execute(),
