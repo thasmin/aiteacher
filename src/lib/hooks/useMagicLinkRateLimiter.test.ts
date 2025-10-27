@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 
+import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
+import useMagicLinkRateLimiter, {
 	calculateCooldownRemaining,
 	checkRateLimitStatus,
 	COOLDOWN_PERIOD_MS,
@@ -15,6 +16,15 @@ import {
 // Mock notifyBugsnag to prevent errors during record time tests
 vi.mock("../../../postgres/utils", () => ({
 	notifyBugsnag: vi.fn(),
+}));
+
+// Mock authClient
+vi.mock("../authClient", () => ({
+	authClient: {
+		signIn: {
+			magicLink: vi.fn(),
+		},
+	},
 }));
 
 describe("useMagicLinkRateLimiter - exported functions", () => {
@@ -318,6 +328,452 @@ describe("useMagicLinkRateLimiter - exported functions", () => {
 
 		it("should have correct localStorage key", () => {
 			expect(LAST_SENT_TIME_KEY).toBe("magic_link_last_sent_time");
+		});
+	});
+});
+
+describe("useMagicLinkRateLimiter - hook behavior", () => {
+	beforeEach(() => {
+		localStorage.clear();
+		vi.clearAllMocks();
+		vi.useFakeTimers();
+	});
+
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	describe("Initial state", () => {
+		it("should initialize with no cooldown when no previous send exists", () => {
+			const { result } = renderHook(() => useMagicLinkRateLimiter());
+
+			expect(result.current.cooldownRemaining).toBe(0);
+			expect(result.current.isCoolingDown).toBe(false);
+		});
+
+		it("should initialize with cooldown when previous send is recent", () => {
+			const now = Date.now();
+			localStorage.setItem(LAST_SENT_TIME_KEY, (now - 10000).toString());
+			vi.setSystemTime(now);
+
+			const { result } = renderHook(() => useMagicLinkRateLimiter());
+
+			expect(result.current.cooldownRemaining).toBeGreaterThan(0);
+			expect(result.current.isCoolingDown).toBe(true);
+		});
+
+		it("should initialize with no cooldown when previous send has expired", () => {
+			const now = Date.now();
+			localStorage.setItem(
+				LAST_SENT_TIME_KEY,
+				(now - COOLDOWN_PERIOD_MS - 5000).toString(),
+			);
+			vi.setSystemTime(now);
+
+			const { result } = renderHook(() => useMagicLinkRateLimiter());
+
+			expect(result.current.cooldownRemaining).toBe(0);
+			expect(result.current.isCoolingDown).toBe(false);
+		});
+	});
+
+	describe("Timer behavior", () => {
+		it("should update cooldownRemaining over time", async () => {
+			const now = Date.now();
+			localStorage.setItem(LAST_SENT_TIME_KEY, now.toString());
+			vi.setSystemTime(now);
+
+			const { result } = renderHook(() => useMagicLinkRateLimiter());
+
+			const initialCooldown = result.current.cooldownRemaining;
+			expect(initialCooldown).toBeGreaterThan(0);
+
+			// Advance system time and advance timers
+			vi.setSystemTime(now + 1000);
+			await act(async () => {
+				await vi.advanceTimersByTimeAsync(1000);
+			});
+
+			expect(result.current.cooldownRemaining).toBeLessThan(initialCooldown);
+		});
+
+		it("should countdown to 0 and set isCoolingDown to false", async () => {
+			const now = Date.now();
+			// Set last sent time to be 1 second before cooldown expires
+			localStorage.setItem(
+				LAST_SENT_TIME_KEY,
+				(now - COOLDOWN_PERIOD_MS + 1000).toString(),
+			);
+			vi.setSystemTime(now);
+
+			const { result } = renderHook(() => useMagicLinkRateLimiter());
+
+			expect(result.current.isCoolingDown).toBe(true);
+
+			// Advance past the remaining cooldown
+			vi.setSystemTime(now + 2000);
+			await act(async () => {
+				await vi.advanceTimersByTimeAsync(2000);
+			});
+
+			expect(result.current.cooldownRemaining).toBe(0);
+			expect(result.current.isCoolingDown).toBe(false);
+		});
+
+		it("should update every 250ms when cooling down", async () => {
+			const now = Date.now();
+			localStorage.setItem(LAST_SENT_TIME_KEY, now.toString());
+			vi.setSystemTime(now);
+
+			const { result } = renderHook(() => useMagicLinkRateLimiter());
+
+			const updates: number[] = [result.current.cooldownRemaining];
+
+			// Advance time in 250ms increments
+			for (let i = 0; i < 4; i++) {
+				vi.setSystemTime(now + (i + 1) * 250);
+				await act(async () => {
+					await vi.advanceTimersByTimeAsync(250);
+				});
+				updates.push(result.current.cooldownRemaining);
+			}
+
+			// Should have captured multiple different values showing countdown
+			const uniqueValues = new Set(updates);
+			expect(uniqueValues.size).toBeGreaterThan(1);
+		});
+
+		it("should not run timer when cooldown is 0", () => {
+			localStorage.clear();
+
+			const { result } = renderHook(() => useMagicLinkRateLimiter());
+
+			expect(result.current.cooldownRemaining).toBe(0);
+
+			// Advance time
+			act(() => {
+				vi.advanceTimersByTime(5000);
+			});
+
+			// Should still be 0
+			expect(result.current.cooldownRemaining).toBe(0);
+		});
+
+		it("should clean up timer on unmount", () => {
+			const now = Date.now();
+			localStorage.setItem(LAST_SENT_TIME_KEY, now.toString());
+			vi.setSystemTime(now);
+
+			const { unmount } = renderHook(() => useMagicLinkRateLimiter());
+
+			const timerCount = vi.getTimerCount();
+			expect(timerCount).toBeGreaterThan(0);
+
+			unmount();
+
+			// After unmount, timers should be cleared
+			expect(vi.getTimerCount()).toBe(0);
+		});
+	});
+
+	describe("sendMagicLink", () => {
+		it("should reject invalid email", async () => {
+			const { result } = renderHook(() => useMagicLinkRateLimiter());
+
+			const response = await result.current.sendMagicLink(
+				"invalid-email",
+				"http://localhost",
+			);
+
+			expect(response.success).toBe(false);
+			expect(response.message).toContain("valid email address");
+		});
+
+		it("should reject when cooldown is active", async () => {
+			const now = Date.now();
+			localStorage.setItem(LAST_SENT_TIME_KEY, (now - 5000).toString());
+			vi.setSystemTime(now);
+
+			const { result } = renderHook(() => useMagicLinkRateLimiter());
+
+			const response = await result.current.sendMagicLink(
+				"test@example.com",
+				"http://localhost",
+			);
+
+			expect(response.success).toBe(false);
+			expect(response.message).toContain("Please wait");
+		});
+
+		it("should call authClient.signIn.magicLink with correct parameters", async () => {
+			const { authClient } = await import("../authClient");
+			const mockMagicLink = vi.mocked(authClient.signIn.magicLink);
+			mockMagicLink.mockResolvedValue({ error: null });
+
+			const { result } = renderHook(() => useMagicLinkRateLimiter());
+
+			await act(async () => {
+				await result.current.sendMagicLink(
+					"user@example.com",
+					"http://localhost/callback",
+				);
+			});
+
+			expect(mockMagicLink).toHaveBeenCalledWith({
+				email: "user@example.com",
+				callbackURL: "http://localhost/callback",
+			});
+		});
+
+		it("should return success when authClient succeeds", async () => {
+			const { authClient } = await import("../authClient");
+			const mockMagicLink = vi.mocked(authClient.signIn.magicLink);
+			mockMagicLink.mockResolvedValue({ error: null });
+
+			const { result } = renderHook(() => useMagicLinkRateLimiter());
+
+			const response = await act(async () => {
+				return await result.current.sendMagicLink(
+					"user@example.com",
+					"http://localhost",
+				);
+			});
+
+			expect(response.success).toBe(true);
+			expect(response.message).toContain("Magic link sent");
+		});
+
+		it("should record sent time on success", async () => {
+			const { authClient } = await import("../authClient");
+			const mockMagicLink = vi.mocked(authClient.signIn.magicLink);
+			mockMagicLink.mockResolvedValue({ error: null });
+
+			const now = Date.now();
+			vi.setSystemTime(now);
+
+			const { result } = renderHook(() => useMagicLinkRateLimiter());
+
+			await act(async () => {
+				await result.current.sendMagicLink(
+					"user@example.com",
+					"http://localhost",
+				);
+			});
+
+			const stored = localStorage.getItem(LAST_SENT_TIME_KEY);
+			expect(stored).toBe(now.toString());
+		});
+
+		it("should set cooldown on success", async () => {
+			const { authClient } = await import("../authClient");
+			const mockMagicLink = vi.mocked(authClient.signIn.magicLink);
+			mockMagicLink.mockResolvedValue({ error: null });
+
+			const { result } = renderHook(() => useMagicLinkRateLimiter());
+
+			expect(result.current.cooldownRemaining).toBe(0);
+
+			await act(async () => {
+				await result.current.sendMagicLink(
+					"user@example.com",
+					"http://localhost",
+				);
+			});
+
+			expect(result.current.cooldownRemaining).toBe(COOLDOWN_PERIOD_MS);
+			expect(result.current.isCoolingDown).toBe(true);
+		});
+
+		it("should handle authClient error response", async () => {
+			const { authClient } = await import("../authClient");
+			const mockMagicLink = vi.mocked(authClient.signIn.magicLink);
+			mockMagicLink.mockResolvedValue({
+				error: { message: "Server error" },
+			});
+
+			const { result } = renderHook(() => useMagicLinkRateLimiter());
+
+			const response = await act(async () => {
+				return await result.current.sendMagicLink(
+					"user@example.com",
+					"http://localhost",
+				);
+			});
+
+			expect(response.success).toBe(false);
+			expect(response.message).toContain("error sending the magic link");
+		});
+
+		it("should handle authClient exception", async () => {
+			const { authClient } = await import("../authClient");
+			const mockMagicLink = vi.mocked(authClient.signIn.magicLink);
+			mockMagicLink.mockRejectedValue(new Error("Network error"));
+
+			const { result } = renderHook(() => useMagicLinkRateLimiter());
+
+			const response = await act(async () => {
+				return await result.current.sendMagicLink(
+					"user@example.com",
+					"http://localhost",
+				);
+			});
+
+			expect(response.success).toBe(false);
+			expect(response.message).toContain("error sending the magic link");
+		});
+
+		it("should notify Bugsnag on exception", async () => {
+			const { notifyBugsnag } = await import("../../../postgres/utils");
+			const { authClient } = await import("../authClient");
+			const mockMagicLink = vi.mocked(authClient.signIn.magicLink);
+			const error = new Error("Network error");
+			mockMagicLink.mockRejectedValue(error);
+
+			const { result } = renderHook(() => useMagicLinkRateLimiter());
+
+			await act(async () => {
+				await result.current.sendMagicLink(
+					"user@example.com",
+					"http://localhost",
+				);
+			});
+
+			expect(notifyBugsnag).toHaveBeenCalledWith(
+				"Error sending magic link",
+				error,
+			);
+		});
+
+		it("should not record sent time on failure", async () => {
+			const { authClient } = await import("../authClient");
+			const mockMagicLink = vi.mocked(authClient.signIn.magicLink);
+			mockMagicLink.mockRejectedValue(new Error("Network error"));
+
+			localStorage.clear();
+
+			const { result } = renderHook(() => useMagicLinkRateLimiter());
+
+			await act(async () => {
+				await result.current.sendMagicLink(
+					"user@example.com",
+					"http://localhost",
+				);
+			});
+
+			const stored = localStorage.getItem(LAST_SENT_TIME_KEY);
+			expect(stored).toBeNull();
+		});
+
+		it("should not set cooldown on failure", async () => {
+			const { authClient } = await import("../authClient");
+			const mockMagicLink = vi.mocked(authClient.signIn.magicLink);
+			mockMagicLink.mockRejectedValue(new Error("Network error"));
+
+			const { result } = renderHook(() => useMagicLinkRateLimiter());
+
+			expect(result.current.cooldownRemaining).toBe(0);
+
+			await act(async () => {
+				await result.current.sendMagicLink(
+					"user@example.com",
+					"http://localhost",
+				);
+			});
+
+			expect(result.current.cooldownRemaining).toBe(0);
+			expect(result.current.isCoolingDown).toBe(false);
+		});
+	});
+
+	describe("Error handling - localStorage", () => {
+		it("should handle localStorage.getItem failure during initialization", () => {
+			const getSpy = vi
+				.spyOn(Storage.prototype, "getItem")
+				.mockImplementation(() => {
+					throw new Error("Storage error");
+				});
+
+			const { result } = renderHook(() => useMagicLinkRateLimiter());
+
+			// Should fall back to 0 cooldown
+			expect(result.current.cooldownRemaining).toBe(0);
+			expect(result.current.isCoolingDown).toBe(false);
+
+			getSpy.mockRestore();
+		});
+
+		it("should handle localStorage.setItem failure during send", async () => {
+			const { authClient } = await import("../authClient");
+			const mockMagicLink = vi.mocked(authClient.signIn.magicLink);
+			mockMagicLink.mockResolvedValue({ error: null });
+
+			const setSpy = vi
+				.spyOn(Storage.prototype, "setItem")
+				.mockImplementation(() => {
+					throw new Error("QuotaExceededError");
+				});
+
+			const { result } = renderHook(() => useMagicLinkRateLimiter());
+
+			// Should still succeed despite localStorage failure
+			await act(async () => {
+				const response = await result.current.sendMagicLink(
+					"user@example.com",
+					"http://localhost",
+				);
+				expect(response.success).toBe(true);
+			});
+
+			// The key test: operation succeeded despite storage error
+			expect(result.current.isCoolingDown).toBe(true);
+
+			setSpy.mockRestore();
+		});
+	});
+
+	describe("Integration - full cooldown cycle", () => {
+		it("should complete a full send-cooldown-send cycle", async () => {
+			const { authClient } = await import("../authClient");
+			const mockMagicLink = vi.mocked(authClient.signIn.magicLink);
+			mockMagicLink.mockResolvedValue({ error: null });
+
+			const now = Date.now();
+			vi.setSystemTime(now);
+
+			const { result } = renderHook(() => useMagicLinkRateLimiter());
+
+			// Initial send should succeed
+			let response1: { success: boolean; message: string } | undefined;
+			await act(async () => {
+				response1 = await result.current.sendMagicLink(
+					"user@example.com",
+					"http://localhost",
+				);
+			});
+			expect(response1?.success).toBe(true);
+			expect(result.current.isCoolingDown).toBe(true);
+
+			// Immediate retry should fail
+			const response2 = await result.current.sendMagicLink(
+				"user@example.com",
+				"http://localhost",
+			);
+			expect(response2.success).toBe(false);
+
+			// Advance past cooldown
+			vi.setSystemTime(now + COOLDOWN_PERIOD_MS + 1000);
+			await act(async () => {
+				await vi.advanceTimersByTimeAsync(COOLDOWN_PERIOD_MS + 1000);
+			});
+
+			expect(result.current.isCoolingDown).toBe(false);
+
+			// Should be able to send again
+			const response3 = await result.current.sendMagicLink(
+				"user@example.com",
+				"http://localhost",
+			);
+			expect(response3.success).toBe(true);
 		});
 	});
 });

@@ -451,10 +451,10 @@ export async function createTestAnalyticsEvent(
 	const defaultEvent = {
 		userId,
 		eventType: overrides.eventType ?? "test_event",
-		metadata: overrides.metadata ?? {},
+		metadata: overrides.metadata,
 		processed: overrides.processed ?? false,
 		createdAt: overrides.createdAt ?? new Date(),
-	};
+	} as any;
 
 	const result = await testDb
 		.insertInto("analyticsEvents")
