@@ -374,14 +374,14 @@ function RouteComponent() {
 							onClick={() => handleSelectChapter(chapter.slug)}
 							id={`chapter-${chapter.slug}`}
 							style={{ background: `${titleQuery.data?.color ?? "#fdf6f0"}` }}
-							className="rounded-4xl p-2.5 shadow-lg w-[180px] md:w-[210px] h-[240px] md:h-[300px] flex"
+							className="rounded-4xl p-2.5 shadow-lg w-[180px] md:w-[210px] h-[240px] md:h-[300px] flex transition-all duration-500 hover:rotate-2"
 						>
 							<div className="bg-white rounded-3xl">
 								<div
 									className={clsx(
 										"p-2.5 pt-10 h-full",
 										"text-left flex flex-col gap-2 relative justify-end",
-										"hover:shadow-lg transition-all duration-500 hover:rotate-2",
+										"hover:shadow-lg",
 										{ "opacity-0": selectedChapterSlug === chapter.slug },
 									)}
 									style={{

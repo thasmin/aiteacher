@@ -100,18 +100,12 @@ export async function deleteUserData(userId: string): Promise<void> {
 				),
 			)
 			.execute();
-		await trx
-			.deleteFrom("evaluations")
-			.where("userId", "=", userId)
-			.execute();
+		await trx.deleteFrom("evaluations").where("userId", "=", userId).execute();
 		await trx
 			.deleteFrom("chapterAssessments")
 			.where("userId", "=", userId)
 			.execute();
-		await trx
-			.deleteFrom("flashcards")
-			.where("userId", "=", userId)
-			.execute();
+		await trx.deleteFrom("flashcards").where("userId", "=", userId).execute();
 		await trx
 			.deleteFrom("subscriptions")
 			.where("userId", "=", userId)
@@ -203,10 +197,7 @@ export const auth = betterAuth({
 				},
 			},
 			onLinkAccount: async ({ anonymousUser, newUser }) => {
-				await transferAnonymousUserData(
-					anonymousUser.user.id,
-					newUser.user.id,
-				);
+				await transferAnonymousUserData(anonymousUser.user.id, newUser.user.id);
 			},
 		}),
 		magicLink({
@@ -221,7 +212,9 @@ export const auth = betterAuth({
 
 				// Skip sending emails in test mode
 				if (process.env.NODE_ENV === "test") {
-					log(`[TEST MODE] Skipping magic link email to ${email}. Link: ${url}`);
+					log(
+						`[TEST MODE] Skipping magic link email to ${email}. Link: ${url}`,
+					);
 					await db
 						.insertInto("magicLinkRequests")
 						.values({ email, ipAddress: ipAddress.toString() })
@@ -300,6 +293,7 @@ export const auth = betterAuth({
 		"aiteacher://",
 		"http://localhost:7334",
 		"exp://192.168.4.188:8081",
+		"knowledgegap.guide",
 	],
 	socialProviders: { google, facebook },
 	databaseHooks: {
