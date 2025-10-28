@@ -20,7 +20,6 @@ create table "sessions" (
   "updated_at" timestamp not null,
   "ip_address" text,
   "user_agent" text,
-  title_id INTEGER,
   "user_id" text not null references "users" ("id")
 );
 create table "account" (
