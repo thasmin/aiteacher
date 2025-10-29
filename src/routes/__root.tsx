@@ -18,17 +18,8 @@ import { ToastProvider } from "../components/ToastContext";
 import { auth } from "../lib/auth";
 import { authClient } from "../lib/authClient";
 import appCss from "../lib/global.css?url";
-import { facebookPixel, googleTag, gtmTag, heapTag } from "../lib/tracking";
+import { facebookPixel, googleTag, gtmTag } from "../lib/tracking";
 import type { TRPCRouter } from "../trpc/router";
-
-declare global {
-	interface Window {
-		heap?: {
-			identify: (id: string) => void;
-			addUserProperties: (props: Record<string, string>) => void;
-		};
-	}
-}
 
 export const toUser = (
 	session: Awaited<ReturnType<typeof auth.api.getSession>>,
@@ -67,25 +58,24 @@ export const Route = createRootRouteWithContext<{
 		links: [
 			// Preconnect to Google Fonts for faster font loading
 			{ rel: "preconnect", href: "https://fonts.googleapis.com" },
-			{ rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
+			{
+				rel: "preconnect",
+				href: "https://fonts.gstatic.com",
+				crossOrigin: "anonymous",
+			},
 			// Load fonts
 			{
 				rel: "stylesheet",
-				href: "https://fonts.googleapis.com/css2?family=Geist:wght@100..900&display=swap"
+				href: "https://fonts.googleapis.com/css2?family=Geist:wght@100..900&display=swap",
 			},
 			{
 				rel: "stylesheet",
-				href: "https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap"
+				href: "https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap",
 			},
 			// Main app styles
 			{ rel: "stylesheet", href: appCss },
 		],
-		scripts: [
-			{ children: facebookPixel },
-			gtmTag,
-			{ children: googleTag },
-			{ children: heapTag },
-		],
+		scripts: [{ children: facebookPixel }, gtmTag, { children: googleTag }],
 	}),
 	beforeLoad: async ({ context: { queryClient, trpc } }) => {
 		const session = await getSession();
@@ -101,13 +91,6 @@ export const Route = createRootRouteWithContext<{
 				name: session.name,
 				email: session.email,
 			});
-			if (typeof window !== "undefined" && window.heap) {
-				window.heap.identify(session.userId);
-				window.heap.addUserProperties({
-					name: session.name,
-					email: session.email,
-				});
-			}
 		}
 	},
 	errorComponent: (props) => {
