@@ -1,6 +1,5 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import calculateScore from "../../../src/lib/openai/calculateScore";
-import generatePersonalizedLesson from "../../../src/lib/openai/generatePersonalizedLesson";
 import {
 	createTestAnswer,
 	createTestChapter,
