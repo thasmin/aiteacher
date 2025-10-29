@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { createServerFn, useServerFn } from "@tanstack/react-start";
 import dayjs from "dayjs";
@@ -7,7 +7,6 @@ import * as z from "zod/v4";
 import Layout from "../../components/Layout";
 import { loadSession } from "../../lib/authClient";
 import db from "../../lib/db/db";
-import completeEvaluation from "../../lib/openai/createEvaluation";
 
 const loadUserProgress = createServerFn({ method: "GET" })
 	.inputValidator(z.object({ userId: z.string() }))
@@ -61,12 +60,6 @@ const loadUserProgress = createServerFn({ method: "GET" })
 		};
 	});
 
-const recalcEvaluation = createServerFn({ method: "POST" })
-	.inputValidator(z.object({ userId: z.string(), evalId: z.number() }))
-	.handler(async ({ data: { userId, evalId } }) => {
-		await completeEvaluation({ userId }, evalId);
-	});
-
 export const Route = createFileRoute("/admin/users_/$userId/progress")({
 	params: z.object({ userId: z.string() }),
 	beforeLoad: async () => {
@@ -96,14 +89,6 @@ function RouteComponent() {
 		questions: [],
 	};
 
-	const queryClient = useQueryClient();
-	const recalcEval = useMutation({
-		mutationFn: useServerFn(recalcEvaluation),
-		onSuccess: () => {
-			queryClient.invalidateQueries({ queryKey });
-		},
-	});
-
 	if (!user) return <Layout>Loading...</Layout>;
 
 	return (
@@ -121,20 +106,6 @@ function RouteComponent() {
 						<div>
 							Score: {e.score}{" "}
 							{e.gradedAt ? `on ${dayjs(e.gradedAt).format("MMMM d")}` : ""}
-						</div>
-						<div className="flex gap-2 justify-center">
-							<button
-								type="button"
-								className="p-1 rounded border"
-								onClick={() =>
-									recalcEval.mutate({
-										data: { userId: user.id, evalId: e.id },
-									})
-								}
-							>
-								Recalculate Evaluation and Lesson{" "}
-								{recalcEval.isPending && <div>...</div>}
-							</button>
 						</div>
 					</div>
 					{questions

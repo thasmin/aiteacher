@@ -29,9 +29,14 @@ vi.mock("../../../src/lib/openai/getAnswerFeedback", () => ({
 	default: mockGetAnswerFeedback,
 }));
 
-const mockCompleteEvaluation = vi.fn();
-vi.mock("../../../src/lib/openai/createEvaluation", () => ({
-	default: mockCompleteEvaluation,
+const mockCalculateScore = vi.fn();
+vi.mock("../../../src/lib/openai/calculateScore", () => ({
+	default: mockCalculateScore,
+}));
+
+const mockGeneratePersonalizedLesson = vi.fn();
+vi.mock("../../../src/lib/openai/generatePersonalizedLesson", () => ({
+	default: mockGeneratePersonalizedLesson,
 }));
 
 // Mock PgBoss to capture queued jobs
@@ -91,6 +96,20 @@ vi.mock("../../../src/workers/pgBoss", () => ({
 				});
 			},
 		),
+	queueEvaluationLessonJob: vi
+		.fn()
+		.mockImplementation(async (evalId: number, userId: string) => {
+			const boss = await mockGetBoss();
+			return boss.send({
+				name: "llm-queue",
+				data: {
+					query: "evaluation-lesson",
+					evalId,
+					userId,
+					timestamp: Date.now(),
+				},
+			});
+		}),
 }));
 
 // Import the functions we want to test
@@ -108,6 +127,7 @@ describe("Queue Integration Tests", () => {
 	beforeEach(async () => {
 		vi.clearAllMocks();
 		mockSend.mockResolvedValue("job-id-123");
+		mockCalculateScore.mockResolvedValue(undefined);
 	});
 
 	describe("End-to-End Job Processing", () => {
@@ -215,7 +235,7 @@ describe("Queue Integration Tests", () => {
 			expect(mockGetAnswerFeedback).toHaveBeenCalledWith(1);
 			expect(mockGetAnswerFeedback).toHaveBeenCalledWith(2);
 			expect(mockGetAnswerFeedback).toHaveBeenCalledWith(3);
-			expect(mockCompleteEvaluation).toHaveBeenCalledWith(
+			expect(mockCalculateScore).toHaveBeenCalledWith(
 				{ userId: user.id },
 				evaluation.id,
 			);
@@ -243,13 +263,13 @@ describe("Queue Integration Tests", () => {
 
 			// Verify feedback processing happened
 			expect(mockGetAnswerFeedback).toHaveBeenCalledWith(1);
-			expect(mockCompleteEvaluation).toHaveBeenCalledWith(
+			expect(mockCalculateScore).toHaveBeenCalledWith(
 				{ userId: user.id },
 				evaluation.id,
 			);
 
 			// Verify follow-up jobs were queued
-			expect(mockSend).toHaveBeenCalledTimes(2); // flashcards + lessons
+			expect(mockSend).toHaveBeenCalledTimes(2); // flashcards + evaluation-lesson
 
 			// Check flashcard job was queued
 			const flashcardCall = mockSend.mock.calls.find(
@@ -269,17 +289,17 @@ describe("Queue Integration Tests", () => {
 				});
 			}
 
-			// Check lesson job was queued
+			// Check evaluation lesson job was queued
 			const lessonCall = mockSend.mock.calls.find(
-				(call) => call[0].data.query === "lessons",
+				(call) => call[0].data.query === "evaluation-lesson",
 			);
 			expect(lessonCall).toBeDefined();
 			if (lessonCall) {
 				expect(lessonCall[0]).toEqual({
 					name: "llm-queue",
 					data: expect.objectContaining({
-						query: "lessons",
-						loId: lo.id,
+						query: "evaluation-lesson",
+						evalId: evaluation.id,
 						userId: user.id,
 						timestamp: expect.any(Number),
 					}),
