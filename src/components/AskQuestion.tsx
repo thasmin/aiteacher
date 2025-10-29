@@ -37,7 +37,7 @@ export default function AskQuestion({
 								data-testid={`question-${index}-option-${optionIndex}`}
 								checked={answer === `${optionIndex}`}
 								onChange={() => onAnswer(`${optionIndex}`)}
-								className="h-6 w-6"
+								className="h-6 w-6 shrink-0"
 							/>
 							<span className="font-semibold">{option}</span>
 						</label>
