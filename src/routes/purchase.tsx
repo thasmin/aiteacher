@@ -29,13 +29,7 @@ function RouteComponent() {
 		setLoadingTitleId(titleId);
 		try {
 			const result = await checkoutMutation.mutateAsync({ titleId });
-			if (result.url) window.location.href = result.url;
-			else {
-				toast.show("Failed to get checkout URL. Please try again.", {
-					type: "error",
-				});
-				setLoadingTitleId(null);
-			}
+			window.location.href = result.url;
 		} catch (error) {
 			console.error("Failed to create checkout session:", error);
 			toast.show("Failed to create checkout session. Please try again.", {
