@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as TosRouteImport } from './routes/tos'
 import { Route as TodoRouteImport } from './routes/todo'
 import { Route as ThankYouRouteImport } from './routes/thank-you'
+import { Route as PurchaseRouteImport } from './routes/purchase'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as LogoutRouteImport } from './routes/logout'
 import { Route as LoginRouteImport } from './routes/login'
@@ -50,6 +51,11 @@ const TodoRoute = TodoRouteImport.update({
 const ThankYouRoute = ThankYouRouteImport.update({
   id: '/thank-you',
   path: '/thank-you',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PurchaseRoute = PurchaseRouteImport.update({
+  id: '/purchase',
+  path: '/purchase',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PrivacyRoute = PrivacyRouteImport.update({
@@ -188,6 +194,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/logout': typeof LogoutRoute
   '/privacy': typeof PrivacyRoute
+  '/purchase': typeof PurchaseRoute
   '/thank-you': typeof ThankYouRoute
   '/todo': typeof TodoRoute
   '/tos': typeof TosRoute
@@ -217,6 +224,7 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/logout': typeof LogoutRoute
   '/privacy': typeof PrivacyRoute
+  '/purchase': typeof PurchaseRoute
   '/thank-you': typeof ThankYouRoute
   '/todo': typeof TodoRoute
   '/tos': typeof TosRoute
@@ -247,6 +255,7 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/logout': typeof LogoutRoute
   '/privacy': typeof PrivacyRoute
+  '/purchase': typeof PurchaseRoute
   '/thank-you': typeof ThankYouRoute
   '/todo': typeof TodoRoute
   '/tos': typeof TosRoute
@@ -278,6 +287,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/logout'
     | '/privacy'
+    | '/purchase'
     | '/thank-you'
     | '/todo'
     | '/tos'
@@ -307,6 +317,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/logout'
     | '/privacy'
+    | '/purchase'
     | '/thank-you'
     | '/todo'
     | '/tos'
@@ -336,6 +347,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/logout'
     | '/privacy'
+    | '/purchase'
     | '/thank-you'
     | '/todo'
     | '/tos'
@@ -366,6 +378,7 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   LogoutRoute: typeof LogoutRoute
   PrivacyRoute: typeof PrivacyRoute
+  PurchaseRoute: typeof PurchaseRoute
   ThankYouRoute: typeof ThankYouRoute
   TodoRoute: typeof TodoRoute
   TosRoute: typeof TosRoute
@@ -410,6 +423,13 @@ declare module '@tanstack/react-router' {
       path: '/thank-you'
       fullPath: '/thank-you'
       preLoaderRoute: typeof ThankYouRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/purchase': {
+      id: '/purchase'
+      path: '/purchase'
+      fullPath: '/purchase'
+      preLoaderRoute: typeof PurchaseRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/privacy': {
@@ -590,6 +610,7 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   LogoutRoute: LogoutRoute,
   PrivacyRoute: PrivacyRoute,
+  PurchaseRoute: PurchaseRoute,
   ThankYouRoute: ThankYouRoute,
   TodoRoute: TodoRoute,
   TosRoute: TosRoute,

@@ -30,7 +30,7 @@
 			},
 			"suspicious": {
 				"noArrayIndexKey": "off",
-				"noConsole": { "level": "warn", "options": { "allow": [] } }
+				"noConsole": { "level": "warn", "options": { "allow": ["error"] } }
 			},
 			"style": {
 				"noParameterAssign": "error",
