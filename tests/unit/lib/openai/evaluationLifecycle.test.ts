@@ -1,5 +1,6 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import completeEvaluation from "../../../../src/lib/openai/createEvaluation";
+import calculateScore from "../../../../src/lib/openai/calculateScore";
+import generatePersonalizedLesson from "../../../../src/lib/openai/generatePersonalizedLesson";
 import generateQuestions from "../../../../src/lib/openai/getQuestion";
 import {
 	createTestAnswer,
@@ -219,17 +220,25 @@ describe("Two-Phase Evaluation Lifecycle", () => {
 				isCorrect: false,
 			});
 
-			// Mock completion response
-			mockOpenAI.mockResolvedValue({
+			// Mock completion responses
+			// First call: calculateScore returns just the score
+			mockOpenAI.mockResolvedValueOnce({
 				output_parsed: {
 					score: 75,
+				},
+			} as any);
+
+			// Second call: generatePersonalizedLesson returns lesson and knowledgeGap
+			mockOpenAI.mockResolvedValueOnce({
+				output_parsed: {
 					lesson: "Updated lesson based on wrong answer",
 					knowledgeGap: "Refined gap focusing on arithmetic",
 				},
 			} as any);
 
 			// Phase 2: Complete evaluation
-			await completeEvaluation({ userId: user.id }, originalEvaluation.id);
+			await calculateScore({ userId: user.id }, originalEvaluation.id);
+			await generatePersonalizedLesson({ userId: user.id }, originalEvaluation.id);
 
 			// Verify we now have exactly 2 evaluations
 			const allEvaluations = await testDb
@@ -291,9 +300,16 @@ describe("Two-Phase Evaluation Lifecycle", () => {
 				isCorrect: false,
 			});
 
-			mockOpenAI.mockResolvedValue({
+			// First call: calculateScore returns just the score
+			mockOpenAI.mockResolvedValueOnce({
 				output_parsed: {
 					score: 60,
+				},
+			} as any);
+
+			// Second call: generatePersonalizedLesson returns lesson and knowledgeGap
+			mockOpenAI.mockResolvedValueOnce({
+				output_parsed: {
 					lesson: "Lesson 2 (improved)",
 					knowledgeGap: "Gap 2 (refined)",
 				},
@@ -307,7 +323,8 @@ describe("Two-Phase Evaluation Lifecycle", () => {
 				.where("gradedAt", "is", null)
 				.executeTakeFirstOrThrow();
 
-			await completeEvaluation({ userId: user.id }, eval1.id);
+			await calculateScore({ userId: user.id }, eval1.id);
+			await generatePersonalizedLesson({ userId: user.id }, eval1.id);
 
 			// Cycle 2: Study again with improved content
 			mockOpenAI.mockResolvedValueOnce({
@@ -334,9 +351,16 @@ describe("Two-Phase Evaluation Lifecycle", () => {
 				isCorrect: true,
 			});
 
-			mockOpenAI.mockResolvedValue({
+			// First call: calculateScore returns just the score
+			mockOpenAI.mockResolvedValueOnce({
 				output_parsed: {
 					score: 95,
+				},
+			} as any);
+
+			// Second call: generatePersonalizedLesson returns lesson and knowledgeGap
+			mockOpenAI.mockResolvedValueOnce({
+				output_parsed: {
 					lesson: "Lesson 3 (mastery)",
 					knowledgeGap: "Gap 3 (minimal)",
 				},
@@ -350,7 +374,8 @@ describe("Two-Phase Evaluation Lifecycle", () => {
 				.where("gradedAt", "is", null)
 				.executeTakeFirstOrThrow();
 
-			await completeEvaluation({ userId: user.id }, eval2.id);
+			await calculateScore({ userId: user.id }, eval2.id);
+			await generatePersonalizedLesson({ userId: user.id }, eval2.id);
 
 			// Verify complete history
 			const allEvaluations = await testDb
@@ -412,9 +437,16 @@ describe("Two-Phase Evaluation Lifecycle", () => {
 				isCorrect: false,
 			});
 
-			mockOpenAI.mockResolvedValue({
+			// First call: calculateScore returns just the score
+			mockOpenAI.mockResolvedValueOnce({
 				output_parsed: {
 					score: 88,
+				},
+			} as any);
+
+			// Second call: generatePersonalizedLesson returns lesson and knowledgeGap
+			mockOpenAI.mockResolvedValueOnce({
+				output_parsed: {
 					lesson: "Updated lesson",
 					knowledgeGap: "Updated gap",
 				},
@@ -428,7 +460,8 @@ describe("Two-Phase Evaluation Lifecycle", () => {
 				.where("gradedAt", "is", null)
 				.executeTakeFirstOrThrow();
 
-			await completeEvaluation({ userId: user.id }, evaluation.id);
+			await calculateScore({ userId: user.id }, evaluation.id);
+			await generatePersonalizedLesson({ userId: user.id }, evaluation.id);
 
 			// Check latest_evaluations view shows the graded evaluation, not the new draft
 			const latestEval = await testDb

@@ -112,6 +112,8 @@ The application uses OpenAI's GPT-4o-mini model for all LLM operations, leveragi
 ### Implementation
 - [`src/lib/openai/common.ts`](src/lib/openai/common.ts): Core OpenAI integration
 - [`src/lib/openai/getAnswerFeedback.ts`](src/lib/openai/getAnswerFeedback.ts): Streaming answer feedback with real-time updates
+- [`src/lib/openai/calculateScore.ts`](src/lib/openai/calculateScore.ts): Fast score calculation (~2-3 seconds) with analytics tracking
+- [`src/lib/openai/generatePersonalizedLesson.ts`](src/lib/openai/generatePersonalizedLesson.ts): Background generation of personalized lessons for future study
 - [`src/lib/openai/generateChapterAssessment.ts`](src/lib/openai/generateChapterAssessment.ts): Real-time streaming chapter assessment processing
 - [`src/lib/openai/llm.ts`](src/lib/openai/llm.ts): Enhanced LLM streaming operations with structured JSON parsing using `incomplete-json-parser`
 - [`src/workers/llmQueueWorker.ts`](src/workers/llmQueueWorker.ts): Background processing for LLM tasks
@@ -710,18 +712,25 @@ The test suite includes comprehensive coverage for the new streaming feedback fu
 - **Data Validation**: Tests job data structure validation and error cases
 
 #### Two-Phase Evaluation Testing
-The test suite includes comprehensive coverage for the new two-phase evaluation system:
+The test suite includes comprehensive coverage for the split evaluation system:
 
-**Core Function Tests** ([`completeEvaluation.test.ts`](tests/unit/lib/openai/completeEvaluation.test.ts)):
-- Two-phase completion workflow (update original + create new draft)
+**Score Calculation Tests** ([`calculateScore.test.ts`](tests/unit/lib/openai/calculateScore.test.ts)):
+- Fast score calculation without modifying lesson content
+- Historical preservation (lesson/knowledgeGap remain unchanged)
+- Multiple choice and short answer question handling
+- Analytics event tracking (lesson_completed, chapter_completed, title_completed)
+- Error handling and security validation
+
+**Personalized Lesson Tests** ([`generatePersonalizedLesson.test.ts`](tests/unit/lib/openai/generatePersonalizedLesson.test.ts)):
+- New draft evaluation creation with AI-refined content
+- Original evaluation preservation (no modifications)
 - User permission validation and security
-- Complete answer validation and error handling
-- Mixed question types (multiple choice + short answer)
+- Mixed question types support
 - Transaction rollback and error recovery
 
 **Lifecycle Integration Tests** ([`evaluationLifecycle.test.ts`](tests/unit/lib/openai/evaluationLifecycle.test.ts)):
 - Draft creation and reuse logic
-- End-to-end evaluation completion flow
+- End-to-end two-phase completion flow (score → personalized lesson)
 - Multiple study cycle handling
 - Integration with `latest_evaluations` database view
 
@@ -833,11 +842,15 @@ The system provides a unified evaluation experience regardless of content source
    - Background processing via Redis pub/sub for immediate updates
    - Consistent evaluation completion regardless of content source
 
-4. **Evaluation Completion**: [`completeEvaluation()`](src/lib/openai/createEvaluation.ts:25) finalizes the learning objective
-   - Analyzes all answers to generate overall score and updated lesson content
-   - **Preserves Historical Data**: Updates original evaluation with final score while keeping the exact lesson/knowledge gap the student studied
-   - **Creates Future Content**: Generates new draft evaluation with AI-refined lesson and knowledge gap for subsequent study sessions
-   - **Two-Phase Transaction**: Atomically completes current evaluation and creates improved content for future learning
+6. **Split Evaluation Completion**: Two-phase process for optimal user experience
+   - **Fast Path** ([`calculateScore()`](src/lib/openai/calculateScore.ts:11)): Calculates score quickly (~2-3 seconds)
+     - Updates evaluation with `score` and `gradedAt`
+     - **Preserves Historical Data**: Keeps exact `lesson` and `knowledgeGap` student studied
+     - Tracks analytics events for progress tracking
+   - **Slow Path** ([`generatePersonalizedLesson()`](src/lib/openai/generatePersonalizedLesson.ts:9)): Runs in background
+     - Analyzes performance to generate improved content
+     - Creates new draft evaluation with AI-refined lesson and knowledge gap
+     - Ready for future study sessions
 
 #### 3. Progress Views and Tracking
 The system maintains several views for efficient progress tracking:
@@ -888,11 +901,10 @@ The application uses **pg-boss** (PostgreSQL-based job queue) for asynchronous L
 - **Concurrency**: 5 parallel workers processing jobs
 
 #### Job Types
-The system now supports three types of background jobs:
+The system now supports four types of background jobs:
 
 1. **Lesson Generation Jobs** (`query: "lessons"`):
    - Created when students complete chapter assessments for learning objectives that require study
-   - Created after students answer lesson questions to generate fresh content for potential re-study
    - Include `loId`, `userId`, and `timestamp`
 
 2. **Flashcard Generation Jobs** (`query: "flashcards"`):
@@ -902,17 +914,28 @@ The system now supports three types of background jobs:
    - Replace existing flashcards for the user in that chapter to ensure fresh, relevant content
 
 3. **Feedback Processing Jobs** (`query: "feedback"`):
-   - **NEW**: Process answer feedback with real-time streaming updates
+   - Process answer feedback with real-time streaming updates
    - Handle multiple answer IDs simultaneously for efficient batch processing
    - Include `evalId`, `answerIds`, `userId`, and `timestamp`
-   - Automatically trigger flashcard and lesson generation upon completion
+   - Automatically trigger score calculation and personalized lesson generation upon completion
+
+4. **Evaluation Lesson Jobs** (`query: "evaluation-lesson"`):
+   - **NEW**: Generate personalized lessons for future study sessions based on completed evaluation performance
+   - Run in background after score is calculated to avoid blocking user experience
+   - Include `evalId`, `userId`, and `timestamp`
+   - Create new draft evaluations with AI-refined content for subsequent study
 
 #### Job Processing Flow
 1. **Job Creation**: Jobs are added to the `llm-queue` with appropriate context (learning objective, chapter, or evaluation)
 2. **Worker Processing**: Background workers route jobs based on query type:
    - `lessons`: Call [`generateQuestions()`](src/lib/openai/getQuestion.ts:63) to create lessons and questions
    - `flashcards`: Call [`generateFlashcardsForUser()`](src/trpc/chapters.ts:10) to create personalized flashcards
-   - `feedback`: Call [`getAnswerFeedback()`](src/lib/openai/getAnswerFeedback.ts:11) for streaming feedback processing, followed by [`completeEvaluation()`](src/lib/openai/createEvaluation.ts:25) to finalize results
+   - `feedback`: Sequential processing for fast user experience:
+     1. Call [`getAnswerFeedback()`](src/lib/openai/getAnswerFeedback.ts:11) for streaming feedback (parallel for all answers)
+     2. Call [`calculateScore()`](src/lib/openai/calculateScore.ts:11) to compute score quickly (~2-3 seconds)
+     3. Queue flashcard generation if chapter is complete
+     4. Queue evaluation-lesson job for background personalized lesson generation
+   - `evaluation-lesson`: Call [`generatePersonalizedLesson()`](src/lib/openai/generatePersonalizedLesson.ts:9) to create AI-refined content for future study
 3. **Content Generation**: LLM generates personalized content and stores it in appropriate database tables
 4. **Job Completion**: Workers mark jobs as completed, making content available for immediate access
 
@@ -932,7 +955,7 @@ The system maintains data consistency through:
 
 ### Two-Phase Evaluation System
 
-The application implements a sophisticated two-phase evaluation system that balances performance optimization with historical data preservation:
+The application implements a sophisticated two-phase evaluation system that optimizes for both fast user feedback and accurate historical preservation:
 
 #### **Phase 1: Draft Creation**
 - **Trigger**: When users start studying a learning objective
@@ -941,18 +964,39 @@ The application implements a sophisticated two-phase evaluation system that bala
 - **State**: `gradedAt` remains `NULL` (draft state)
 - **Reuse Logic**: Existing draft evaluations are updated with new questions rather than creating duplicates
 
-#### **Phase 2: Completion & Future Preparation** 
-- **Trigger**: After all questions are answered via background feedback processing
-- **Process**: [`completeEvaluation()`](src/lib/openai/createEvaluation.ts:25) finalizes the learning session
-- **Historical Preservation**: Updates original evaluation with final score while preserving the exact lesson/knowledge gap content the student actually studied
-- **Future Content**: Creates new draft evaluation with AI-refined lesson and knowledge gap based on performance analysis
-- **Transaction Safety**: Both updates occur atomically to ensure data consistency
+#### **Phase 2: Split Evaluation Completion**
+After students submit their answers, the system splits evaluation completion into two operations for optimal user experience:
+
+**Fast Path - Score Calculation (~2-3 seconds):**
+- **Process**: [`calculateScore()`](src/lib/openai/calculateScore.ts:11) runs immediately after answer feedback
+- **Operations**:
+  - Calculates overall score using fast LLM operation
+  - Sets `score` and `gradedAt` on the evaluation
+  - **Preserves Historical Data**: Does NOT modify `lesson` or `knowledgeGap` - keeps exact content student studied
+  - Tracks analytics events (lesson_completed, chapter_completed, title_completed)
+- **Result**: Score available immediately for progress page display
+
+**Slow Path - Personalized Lesson Generation (background):**
+- **Process**: [`generatePersonalizedLesson()`](src/lib/openai/generatePersonalizedLesson.ts:9) runs in background queue
+- **Operations**:
+  - Analyzes student performance to generate improved content
+  - Creates new draft evaluation with AI-refined lesson and knowledge gap
+  - Does NOT modify the completed evaluation (historical preservation)
+- **Result**: Personalized content ready for next study session
 
 #### **Benefits**
-- **Performance**: Content generation happens upfront when students are motivated to study
-- **Historical Accuracy**: Complete record of what students studied and how they performed
-- **Adaptive Learning**: Future study sessions use content refined based on previous performance patterns
-- **Progress Tracking**: `latest_evaluations` view correctly shows completed evaluations for progress calculations
-- **Analytics**: Enables analysis of learning content effectiveness and student progress patterns
+- **Fast User Experience**: Score appears in ~3-5 seconds instead of 10-20 seconds
+- **No Race Conditions**: Progress page immediately shows results instead of "Ready to start learning?"
+- **Historical Accuracy**: Completed evaluations preserve exact content student studied
+- **Adaptive Learning**: Future study sessions use content refined based on performance
+- **Efficient Resource Use**: Heavy LLM operations run in background without blocking users
+- **Analytics Support**: Complete historical record enables content effectiveness analysis
 
-This architecture ensures that as users progress through the learning platform, their data models are continuously updated to reflect their current knowledge state, enabling personalized content delivery and accurate progress tracking.
+#### **Data Flow Example**
+1. Student answers questions → Feedback jobs queued
+2. Feedback generated (parallel) → Score calculation triggered (~2s)
+3. **Score available** → Progress page updates immediately ✅
+4. Personalized lesson job queued → Runs in background
+5. New draft evaluation created → Ready for future study
+
+This architecture solves the race condition bug where users saw "Ready to start learning?" by ensuring scores are available quickly while still generating high-quality personalized content for future sessions.

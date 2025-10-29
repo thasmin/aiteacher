@@ -73,6 +73,26 @@ export const queueFeedbackJob = async (
 	});
 };
 
+export const queueEvaluationLessonJob = async (
+	evalId: number,
+	userId: string,
+) => {
+	log(
+		`queueing evaluation lesson job with data ${JSON.stringify({ evalId, userId })}`,
+	);
+	return getBoss().then((boss) => {
+		return boss.send({
+			name: "llm-queue",
+			data: {
+				query: "evaluation-lesson",
+				evalId,
+				userId,
+				timestamp: Date.now(),
+			},
+		});
+	});
+};
+
 export const findJob = async (id: string) => {
 	return db
 		.selectFrom("pgboss.job as j")
@@ -133,5 +153,15 @@ export const findActiveFeedbackJob = async (
 	return findActiveJob({
 		query: "feedback",
 		...{ evalId, answerIds, userId },
+	});
+};
+
+export const findActiveEvaluationLessonJob = async (
+	evalId: number,
+	userId: string,
+) => {
+	return findActiveJob({
+		query: "evaluation-lesson",
+		...{ evalId, userId },
 	});
 };

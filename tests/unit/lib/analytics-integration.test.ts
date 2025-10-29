@@ -1,5 +1,6 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import completeEvaluation from "../../../src/lib/openai/createEvaluation";
+import calculateScore from "../../../src/lib/openai/calculateScore";
+import generatePersonalizedLesson from "../../../src/lib/openai/generatePersonalizedLesson";
 import {
 	createTestAnswer,
 	createTestChapter,
@@ -42,14 +43,13 @@ describe("Analytics Integration Tests", { concurrent: false }, () => {
 	beforeEach(async () => {
 		vi.clearAllMocks();
 
-		// Setup default AI mock response
+		// Setup default AI mock responses
 		const { openai } = await import("../../../src/lib/openai/common");
 		const mockOpenAI = vi.mocked(openai.responses.parse);
+		// Default: return score for calculateScore, then lesson for generatePersonalizedLesson
 		mockOpenAI.mockResolvedValue({
 			output_parsed: {
 				score: 85,
-				lesson: "Updated lesson content",
-				knowledgeGap: "Updated knowledge gap",
 			},
 		} as any);
 	});
@@ -75,7 +75,7 @@ describe("Analytics Integration Tests", { concurrent: false }, () => {
 			});
 
 			// Complete the evaluation
-			await completeEvaluation({ userId: user.id }, evaluation.id);
+			await calculateScore({ userId: user.id }, evaluation.id);
 
 			// Check that lesson_completed event was tracked
 			const events = await testDb
@@ -116,7 +116,7 @@ describe("Analytics Integration Tests", { concurrent: false }, () => {
 				selectedOption: 0,
 				isCorrect: true,
 			});
-			await completeEvaluation({ userId: user.id }, eval1.id);
+			await calculateScore({ userId: user.id }, eval1.id);
 
 			// Complete second LO
 			const eval2 = await createTestEvaluation(user.id, lo2.id, {
@@ -130,7 +130,7 @@ describe("Analytics Integration Tests", { concurrent: false }, () => {
 				selectedOption: 0,
 				isCorrect: true,
 			});
-			await completeEvaluation({ userId: user.id }, eval2.id);
+			await calculateScore({ userId: user.id }, eval2.id);
 
 			// Check that chapter_completed event was tracked
 			const events = await testDb
@@ -168,7 +168,7 @@ describe("Analytics Integration Tests", { concurrent: false }, () => {
 				selectedOption: 0,
 				isCorrect: true,
 			});
-			await completeEvaluation({ userId: user.id }, eval1.id);
+			await calculateScore({ userId: user.id }, eval1.id);
 
 			// Wait for analytics processing
 
@@ -208,7 +208,7 @@ describe("Analytics Integration Tests", { concurrent: false }, () => {
 				selectedOption: 0,
 				isCorrect: true,
 			});
-			await completeEvaluation({ userId: user.id }, eval1.id);
+			await calculateScore({ userId: user.id }, eval1.id);
 
 			// Complete second chapter
 			const eval2 = await createTestEvaluation(user.id, lo2.id, {
@@ -222,7 +222,7 @@ describe("Analytics Integration Tests", { concurrent: false }, () => {
 				selectedOption: 0,
 				isCorrect: true,
 			});
-			await completeEvaluation({ userId: user.id }, eval2.id);
+			await calculateScore({ userId: user.id }, eval2.id);
 
 			// Wait for analytics processing
 
@@ -261,7 +261,7 @@ describe("Analytics Integration Tests", { concurrent: false }, () => {
 			});
 
 			// Complete the evaluation
-			await completeEvaluation({ userId: user.id }, evaluation.id);
+			await calculateScore({ userId: user.id }, evaluation.id);
 
 			// Wait for analytics processing
 
@@ -302,7 +302,7 @@ describe("Analytics Integration Tests", { concurrent: false }, () => {
 					selectedOption: 0,
 					isCorrect: true,
 				});
-				await completeEvaluation({ userId: user.id }, evaluation.id);
+				await calculateScore({ userId: user.id }, evaluation.id);
 			}
 
 			// Wait for analytics processing

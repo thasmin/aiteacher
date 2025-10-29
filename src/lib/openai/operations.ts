@@ -2,39 +2,6 @@ import * as z from "zod/v4";
 import { DEFAULT_LLM_CONFIG, llmParse, llmStream } from "./llm";
 
 // Configuration objects for LLM operations
-const evaluationConfig = {
-	name: "create-evaluation",
-	config: DEFAULT_LLM_CONFIG,
-	template: `
-A student is preparing for a certification test on {{titleName}}.
-They are studying a chapter titled {{chapterName}}.
-Your student is trying to learn the learning objective "{{loName}}"
-which is defined as "{{loDescription}}".
-They were asked some questions to test their knowledge of the learning objective.
-{{answerDescriptions}}
-Please give an integer score from 60 to 100 that represents their knowledge of the learning objective.
-To create this score, each correct multiple choice question is scored as 100 and each incorrect multiple choice question is scored as 60.
-Then, create a one or two sentence summary of their knowledge gap based on the questions they got wrong.
-This knowledge gap summary should be directed towards the student.
-Please create a lesson with the information necessary to master the learning objective. The lesson should be directed towards the student. Do not include next steps in the lesson.
-The student can only read markdown-formatted text.
-Please start the lesson by identifying what the student got wrong
-and proceed with the information necessary for the student to get the next question right.
-The lesson should be direct and concise.`,
-	parameters: z.object({
-		titleName: z.string(),
-		chapterName: z.string(),
-		loName: z.string(),
-		loDescription: z.string(),
-		answerDescriptions: z.string(),
-	}),
-	responseSchema: z.object({
-		score: z.number().min(0).max(100),
-		knowledgeGap: z.string(),
-		lesson: z.string(),
-	}),
-};
-
 const lessonConfig = {
 	name: "generate-lesson",
 	config: DEFAULT_LLM_CONFIG,
@@ -305,12 +272,66 @@ Each side of the flashcard can only have markdown formatted text. Do not make al
 	}),
 };
 
+const scoreCalculationConfig = {
+	name: "calculate-score",
+	config: DEFAULT_LLM_CONFIG,
+	template: `
+A student is preparing for a certification test on {{titleName}}.
+They are studying a chapter titled {{chapterName}}.
+Your student is trying to learn the learning objective "{{loName}}"
+which is defined as "{{loDescription}}".
+They were asked some questions to test their knowledge of the learning objective.
+{{answerDescriptions}}
+Please give an integer score from 60 to 100 that represents their knowledge of the learning objective.
+To create this score, each correct multiple choice question is scored as 100 and each incorrect multiple choice question is scored as 60.`,
+	parameters: z.object({
+		titleName: z.string(),
+		chapterName: z.string(),
+		loName: z.string(),
+		loDescription: z.string(),
+		answerDescriptions: z.string(),
+	}),
+	responseSchema: z.object({
+		score: z.number().min(0).max(100),
+	}),
+};
+
+const personalizedLessonConfig = {
+	name: "personalized-lesson",
+	config: DEFAULT_LLM_CONFIG,
+	template: `
+A student is preparing for a certification test on {{titleName}}.
+They are studying a chapter titled {{chapterName}}.
+Your student is trying to learn the learning objective "{{loName}}"
+which is defined as "{{loDescription}}".
+They were asked some questions to test their knowledge of the learning objective.
+{{answerDescriptions}}
+Create a one or two sentence summary of their knowledge gap based on the questions they got wrong.
+This knowledge gap summary should be directed towards the student.
+Please create a lesson with the information necessary to master the learning objective. The lesson should be directed towards the student. Do not include next steps in the lesson.
+The student can only read markdown-formatted text.
+Please start the lesson by identifying what the student got wrong
+and proceed with the information necessary for the student to get the next question right.
+The lesson should be direct and concise.`,
+	parameters: z.object({
+		titleName: z.string(),
+		chapterName: z.string(),
+		loName: z.string(),
+		loDescription: z.string(),
+		answerDescriptions: z.string(),
+	}),
+	responseSchema: z.object({
+		knowledgeGap: z.string(),
+		lesson: z.string(),
+	}),
+};
+
 const defaultContentConfig = {
 	name: "generate-default-content",
 	config: DEFAULT_LLM_CONFIG,
 	template: `
 You're preparing a student to take an exam on {{titleName}}. You are an expert in this field.
-They are studying a chapter titled "{{chapterName}}". 
+They are studying a chapter titled "{{chapterName}}".
 Your student aims to master the learning objective "{{loName}}", which is defined as "{{loDescription}}".
 
 First, create a comprehensive lesson that helps students master this learning objective.
@@ -345,7 +366,8 @@ Incorrect options should be similar to the correct option except for a small det
 
 export default {
 	parse: {
-		evaluation: llmParse(evaluationConfig),
+		scoreCalculation: llmParse(scoreCalculationConfig),
+		personalizedLesson: llmParse(personalizedLessonConfig),
 		lesson: llmParse(lessonConfig),
 		questions: llmParse(questionsConfig),
 		shortAnswerFeedback: llmParse(shortAnswerFeedbackConfig),

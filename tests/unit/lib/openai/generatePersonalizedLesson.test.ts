@@ -1,5 +1,5 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import completeEvaluation from "../../../../src/lib/openai/createEvaluation";
+import generatePersonalizedLesson from "../../../../src/lib/openai/generatePersonalizedLesson";
 import {
 	createTestAnswer,
 	createTestChapter,
@@ -12,7 +12,7 @@ import {
 import { setupTestDatabase } from "../../../db/setup-test-db";
 import { testDb } from "../../../db/test-db";
 
-describe("completeEvaluation", () => {
+describe("generatePersonalizedLesson", () => {
 	beforeAll(async () => {
 		await setupTestDatabase();
 	});
@@ -21,13 +21,12 @@ describe("completeEvaluation", () => {
 		vi.clearAllMocks();
 	});
 
-	it("should complete evaluation and create new draft evaluation", async () => {
-		// Mock AI response
+	it("should create new draft evaluation with personalized lesson", async () => {
+		// Mock AI response (only lesson and knowledgeGap, no score)
 		const { openai } = await import("../../../../src/lib/openai/common");
 		const mockOpenAI = vi.mocked(openai.responses.parse);
 		mockOpenAI.mockResolvedValue({
 			output_parsed: {
-				score: 85,
 				lesson: "Updated lesson content based on performance",
 				knowledgeGap: "Updated knowledge gap based on wrong answers",
 			},
@@ -39,10 +38,12 @@ describe("completeEvaluation", () => {
 		const chapter = await createTestChapter(title.id);
 		const lo = await createTestLearningObjective(chapter.id);
 
-		// Create initial evaluation with original lesson/knowledge gap
+		// Create a graded evaluation (simulating after calculateScore)
 		const originalEvaluation = await createTestEvaluation(user.id, lo.id, {
 			lesson: "Original lesson content",
 			knowledgeGap: "Original knowledge gap",
+			score: 75,
+			gradedAt: new Date(),
 		});
 
 		// Add questions and answers
@@ -65,20 +66,19 @@ describe("completeEvaluation", () => {
 			feedback: "Good attempt",
 		});
 
-		// Execute completeEvaluation
-		await completeEvaluation({ userId: user.id }, originalEvaluation.id);
+		// Execute generatePersonalizedLesson
+		await generatePersonalizedLesson({ userId: user.id }, originalEvaluation.id);
 
-		// Verify the original evaluation was completed (preserving original content)
-		const completedEvaluation = await testDb
+		// Verify the original evaluation was NOT modified
+		const unchangedEvaluation = await testDb
 			.selectFrom("evaluations")
 			.selectAll()
 			.where("id", "=", originalEvaluation.id)
 			.executeTakeFirstOrThrow();
 
-		expect(completedEvaluation.gradedAt).not.toBeNull();
-		expect(completedEvaluation.score).toBe(85);
-		expect(completedEvaluation.lesson).toBe("Original lesson content"); // Preserved!
-		expect(completedEvaluation.knowledgeGap).toBe("Original knowledge gap"); // Preserved!
+		expect(unchangedEvaluation.lesson).toBe("Original lesson content");
+		expect(unchangedEvaluation.knowledgeGap).toBe("Original knowledge gap");
+		expect(unchangedEvaluation.score).toBe(75);
 
 		// Verify a new draft evaluation was created
 		const allEvaluations = await testDb
@@ -96,6 +96,7 @@ describe("completeEvaluation", () => {
 		expect(newEvaluation).toBeDefined();
 		if (!newEvaluation) return;
 		expect(newEvaluation.gradedAt).toBeNull(); // Draft state
+		expect(newEvaluation.score).toBeNull(); // No score yet
 		expect(newEvaluation.lesson).toBe(
 			"Updated lesson content based on performance",
 		);
@@ -114,8 +115,8 @@ describe("completeEvaluation", () => {
 		const evaluation = await createTestEvaluation(user1.id, lo.id);
 
 		await expect(
-			completeEvaluation({ userId: user2.id }, evaluation.id),
-		).rejects.toThrow("completeEvaluation: No chapter found");
+			generatePersonalizedLesson({ userId: user2.id }, evaluation.id),
+		).rejects.toThrow("generatePersonalizedLesson: No chapter found");
 	});
 
 	it("should throw error if not all questions are answered", async () => {
@@ -133,8 +134,8 @@ describe("completeEvaluation", () => {
 		});
 
 		await expect(
-			completeEvaluation({ userId: user.id }, evaluation.id),
-		).rejects.toThrow("completeEvaluation: At least one question not answered");
+			generatePersonalizedLesson({ userId: user.id }, evaluation.id),
+		).rejects.toThrow("generatePersonalizedLesson: At least one question not answered");
 	});
 
 	it("should handle both multiple choice and short answer questions correctly", async () => {
@@ -142,7 +143,6 @@ describe("completeEvaluation", () => {
 		const mockOpenAI = vi.mocked(openai.responses.parse);
 		mockOpenAI.mockResolvedValue({
 			output_parsed: {
-				score: 90,
 				lesson: "Mixed question lesson",
 				knowledgeGap: "Mixed question gap",
 			},
@@ -178,7 +178,7 @@ describe("completeEvaluation", () => {
 			feedback: "Excellent explanation",
 		});
 
-		await completeEvaluation({ userId: user.id }, evaluation.id);
+		await generatePersonalizedLesson({ userId: user.id }, evaluation.id);
 
 		// Verify the AI prompt was called with correct answer descriptions
 		expect(mockOpenAI).toHaveBeenCalledWith(
@@ -210,8 +210,8 @@ describe("completeEvaluation", () => {
 		});
 
 		await expect(
-			completeEvaluation({ userId: user.id }, originalEvaluation.id),
-		).rejects.toThrow("create-evaluation: No response from OpenAI");
+			generatePersonalizedLesson({ userId: user.id }, originalEvaluation.id),
+		).rejects.toThrow("personalized-lesson: No response from OpenAI");
 
 		// Verify original evaluation wasn't modified
 		const unchangedEvaluation = await testDb

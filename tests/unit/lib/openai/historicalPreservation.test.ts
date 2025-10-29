@@ -1,5 +1,6 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import completeEvaluation from "../../../../src/lib/openai/createEvaluation";
+import calculateScore from "../../../../src/lib/openai/calculateScore";
+import generatePersonalizedLesson from "../../../../src/lib/openai/generatePersonalizedLesson";
 import {
 	createTestAnswer,
 	createTestChapter,
@@ -22,12 +23,20 @@ describe("Historical Preservation vs New Content Generation", () => {
 	});
 
 	it("should preserve exact content student studied in completed evaluation", async () => {
-		// Mock AI response with different content
+		// Mock AI responses
 		const { openai } = await import("../../../../src/lib/openai/common");
 		const mockOpenAI = vi.mocked(openai.responses.parse);
-		mockOpenAI.mockResolvedValue({
+
+		// First call: calculateScore returns just the score
+		mockOpenAI.mockResolvedValueOnce({
 			output_parsed: {
 				score: 85,
+			},
+		} as any);
+
+		// Second call: generatePersonalizedLesson returns lesson and knowledgeGap
+		mockOpenAI.mockResolvedValueOnce({
+			output_parsed: {
 				lesson:
 					"COMPLETELY DIFFERENT lesson content that should go to new evaluation",
 				knowledgeGap:
@@ -59,8 +68,9 @@ describe("Historical Preservation vs New Content Generation", () => {
 			isCorrect: false,
 		});
 
-		// Execute completion
-		await completeEvaluation({ userId: user.id }, originalEvaluation.id);
+		// Execute completion in two phases (mimicking worker behavior)
+		await calculateScore({ userId: user.id }, originalEvaluation.id);
+		await generatePersonalizedLesson({ userId: user.id }, originalEvaluation.id);
 
 		// Get all evaluations for this learning objective
 		const allEvaluations = await testDb
@@ -159,18 +169,27 @@ describe("Historical Preservation vs New Content Generation", () => {
 				isCorrect: session.correctAnswer,
 			});
 
-			// Mock AI response for this session
+			// Mock AI responses for this session
 			const { openai } = await import("../../../../src/lib/openai/common");
 			const mockOpenAI = vi.mocked(openai.responses.parse);
-			mockOpenAI.mockResolvedValue({
+
+			// First call: calculateScore returns just the score
+			mockOpenAI.mockResolvedValueOnce({
 				output_parsed: {
 					score: session.expectedScore,
+				},
+			} as any);
+
+			// Second call: generatePersonalizedLesson returns lesson and knowledgeGap
+			mockOpenAI.mockResolvedValueOnce({
+				output_parsed: {
 					lesson: session.aiGeneratedLesson,
 					knowledgeGap: session.aiGeneratedGap,
 				},
 			} as any);
 
-			const newEvalId = await completeEvaluation({ userId: user.id }, evalId);
+			await calculateScore({ userId: user.id }, evalId);
+			const newEvalId = await generatePersonalizedLesson({ userId: user.id }, evalId);
 			if (newEvalId) completedEvaluations.push(newEvalId);
 		}
 
@@ -233,19 +252,28 @@ describe("Historical Preservation vs New Content Generation", () => {
 			feedback: "Good start, but missing key details about unit circle",
 		});
 
-		// Mock AI response that would update content for future study
+		// Mock AI responses
 		const { openai } = await import("../../../../src/lib/openai/common");
 		const mockOpenAI = vi.mocked(openai.responses.parse);
-		mockOpenAI.mockResolvedValue({
+
+		// First call: calculateScore returns just the score
+		mockOpenAI.mockResolvedValueOnce({
 			output_parsed: {
 				score: 75,
+			},
+		} as any);
+
+		// Second call: generatePersonalizedLesson returns lesson and knowledgeGap
+		mockOpenAI.mockResolvedValueOnce({
+			output_parsed: {
 				lesson: "UPDATED: Advanced trigonometry with unit circle focus",
 				knowledgeGap:
 					"UPDATED: Student needs practice with radians and special angles",
 			},
 		} as any);
 
-		await completeEvaluation({ userId: user.id }, evaluation.id);
+		await calculateScore({ userId: user.id }, evaluation.id);
+		await generatePersonalizedLesson({ userId: user.id }, evaluation.id);
 
 		// Query what student actually studied and their performance
 		const studyRecord = await testDb
@@ -321,15 +349,24 @@ describe("Historical Preservation vs New Content Generation", () => {
 
 		const { openai } = await import("../../../../src/lib/openai/common");
 		const mockOpenAI = vi.mocked(openai.responses.parse);
-		mockOpenAI.mockResolvedValue({
+
+		// First call: calculateScore returns just the score
+		mockOpenAI.mockResolvedValueOnce({
 			output_parsed: {
 				score: 90,
+			},
+		} as any);
+
+		// Second call: generatePersonalizedLesson returns lesson and knowledgeGap
+		mockOpenAI.mockResolvedValueOnce({
+			output_parsed: {
 				lesson: "Method B: Learning fractions through decimal conversion",
 				knowledgeGap: "Student ready for advanced fraction operations",
 			},
 		} as any);
 
-		await completeEvaluation({ userId: user.id }, evaluation.id);
+		await calculateScore({ userId: user.id }, evaluation.id);
+		await generatePersonalizedLesson({ userId: user.id }, evaluation.id);
 
 		// Analytics query: How effective was "Method A" lesson?
 		const lessonEffectiveness = await testDb

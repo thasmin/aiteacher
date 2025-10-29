@@ -6,23 +6,25 @@ import {
 	startBugsnag,
 } from "../../postgres/utils";
 import db from "../lib/db/db";
-import completeEvaluation from "../lib/openai/createEvaluation";
+import calculateScore from "../lib/openai/calculateScore";
 import generateFlashcardsForUser from "../lib/openai/generateFlashcardsForUser";
+import generatePersonalizedLesson from "../lib/openai/generatePersonalizedLesson";
 import getAnswerFeedback from "../lib/openai/getAnswerFeedback";
 import generateQuestions from "../lib/openai/getQuestion";
 import { checkAllLearningObjectivesCompleted } from "../trpc/chapters";
 import {
 	createFlashcardsJob,
-	createLessonsJob,
+	type EvaluationLessonJob,
 	type FeedbackJob,
 	type FlashcardsJob,
+	isEvaluationLessonJob,
 	isFeedbackJob,
 	isFlashcardsJob,
 	isLessonsJob,
 	type LessonsJob,
 	QueueJobSchema,
 } from "./jobTypes";
-import { getBoss } from "./pgBoss";
+import { getBoss, queueEvaluationLessonJob } from "./pgBoss";
 
 const queryLessons = async (job: LessonsJob) => {
 	const { loId, userId } = job;
@@ -77,22 +79,61 @@ const queryFlashcards = async (job: FlashcardsJob) => {
 	log("Generated flashcards for chapterId", chapterId, "userId", userId);
 };
 
+const queryEvaluationLesson = async (job: EvaluationLessonJob) => {
+	const { evalId, userId } = job;
+	const { timestamp } = job;
+
+	// Check if there's a newer evaluation for the same LO
+	const currentEval = await db
+		.selectFrom("evaluations")
+		.where("id", "=", evalId)
+		.select(["loId"])
+		.executeTakeFirst();
+
+	if (!currentEval) {
+		log("Skipping lesson generation - evaluation not found:", evalId);
+		return;
+	}
+
+	const newerEvals = await db
+		.selectFrom("evaluations")
+		.where("loId", "=", currentEval.loId)
+		.where("userId", "=", userId)
+		.where("createdAt", ">", new Date(timestamp))
+		.select("id")
+		.execute();
+
+	if (newerEvals.length > 0) {
+		log(
+			"Skipping lesson generation for evalId",
+			evalId,
+			"userId",
+			userId,
+			"due to newer evaluations",
+		);
+		return;
+	}
+
+	log("Generating personalized lesson for evalId", evalId, "userId", userId);
+	await generatePersonalizedLesson({ userId }, evalId);
+	log("Generated personalized lesson for evalId", evalId, "userId", userId);
+};
+
 const queryFeedback = async (job: FeedbackJob) => {
 	const { evalId, answerIds, userId } = job;
 
 	log("Processing feedback for evalId", evalId, "userId", userId);
 
 	try {
-		await Promise.all([
-			...answerIds.map((id) => getAnswerFeedback(id)),
-			completeEvaluation({ userId }, evalId),
-		]);
-		log(
-			"Completed feedback processing and evaluation for",
-			answerIds.length,
-			"answers",
-		);
+		// Step 1: Get answer feedback (parallel)
+		await Promise.all(answerIds.map((id) => getAnswerFeedback(id)));
+		log("Completed answer feedback for", answerIds.length, "answers");
 
+		// Step 2: Calculate score quickly (fast path)
+		await calculateScore({ userId }, evalId);
+		log("Calculated score for evalId", evalId);
+
+		// Step 3: Queue flashcards if chapter is complete
 		try {
 			const evaluation = await db
 				.selectFrom("evaluations as e")
@@ -130,27 +171,10 @@ const queryFeedback = async (job: FeedbackJob) => {
 			// Don't throw - this shouldn't block the main feedback flow
 		}
 
-		// Queue lesson generation for re-study
+		// Step 4: Queue personalized lesson generation (slow path, in background)
 		try {
-			const loId = await db
-				.selectFrom("evaluations as e")
-				.select(["e.loId"])
-				.where("e.id", "=", evalId)
-				.executeTakeFirst()
-				.then((r) => r?.loId);
-
-			if (loId) {
-				const boss = await getBoss();
-				const lessonsJob = createLessonsJob({
-					loId,
-					userId: userId,
-				});
-				await boss.send({
-					name: "llm-queue",
-					data: lessonsJob,
-				});
-				log("Queued lesson generation for loId", loId);
-			}
+			await queueEvaluationLessonJob(evalId, userId);
+			log("Queued personalized lesson generation for evalId", evalId);
 		} catch (error) {
 			logError("Error queueing lesson generation:", error);
 			// Don't throw - this shouldn't block the main feedback flow
@@ -178,6 +202,9 @@ export async function handleJob(job: unknown): Promise<void> {
 		}
 		if (isFeedbackJob(parsedJob.data)) {
 			return await queryFeedback(parsedJob.data);
+		}
+		if (isEvaluationLessonJob(parsedJob.data)) {
+			return await queryEvaluationLesson(parsedJob.data);
 		}
 	} catch (error) {
 		logError("Error with job query:", error);
