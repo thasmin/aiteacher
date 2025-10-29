@@ -15,6 +15,7 @@ import { mockSession } from "./utils";
 // Mock Stripe client
 vi.mock("../../../src/lib/stripe", () => ({
 	getStripeClient: vi.fn(),
+	getTitleCheckoutUrl: vi.fn(),
 }));
 
 describe("Titles tRPC Router", () => {
@@ -567,6 +568,63 @@ describe("Titles tRPC Router", () => {
 					currency: "USD",
 				}),
 			).rejects.toThrow();
+		});
+	});
+
+	describe("getCheckoutUrl mutation", () => {
+		it("should require authentication", async () => {
+			const { auth } = await import("../../../src/lib/auth");
+			const mockGetSession = vi.mocked(auth.api.getSession);
+			mockGetSession.mockResolvedValue(null);
+
+			const caller = titlesRouter.createCaller({});
+
+			await expect(
+				caller.getCheckoutUrl({ titleId: 1 }),
+			).rejects.toThrow("UNAUTHORIZED");
+		});
+
+		it("should return checkout URL for authenticated user", async () => {
+			const user = await createTestUser();
+			const session = await createTestSession(user);
+			const title = await createTestTitle({
+				price: 2999,
+				currency: "USD",
+			});
+
+			const { getTitleCheckoutUrl } = await import("../../../src/lib/stripe");
+			const mockGetCheckoutUrl = vi.mocked(getTitleCheckoutUrl);
+			mockGetCheckoutUrl.mockResolvedValue("https://checkout.stripe.com/test");
+
+			const { auth } = await import("../../../src/lib/auth");
+			const mockGetSession = vi.mocked(auth.api.getSession);
+			mockGetSession.mockResolvedValue(mockSession(session, user));
+
+			const caller = titlesRouter.createCaller({});
+			const result = await caller.getCheckoutUrl({ titleId: title.id });
+
+			expect(result).toEqual({ url: "https://checkout.stripe.com/test" });
+			expect(mockGetCheckoutUrl).toHaveBeenCalledWith(user.id, title.id);
+		});
+
+		it("should throw error when checkout URL creation fails", async () => {
+			const user = await createTestUser();
+			const session = await createTestSession(user);
+			const title = await createTestTitle();
+
+			const { getTitleCheckoutUrl } = await import("../../../src/lib/stripe");
+			const mockGetCheckoutUrl = vi.mocked(getTitleCheckoutUrl);
+			mockGetCheckoutUrl.mockResolvedValue(null);
+
+			const { auth } = await import("../../../src/lib/auth");
+			const mockGetSession = vi.mocked(auth.api.getSession);
+			mockGetSession.mockResolvedValue(mockSession(session, user));
+
+			const caller = titlesRouter.createCaller({});
+
+			await expect(
+				caller.getCheckoutUrl({ titleId: title.id }),
+			).rejects.toThrow("Failed to create checkout session");
 		});
 	});
 });

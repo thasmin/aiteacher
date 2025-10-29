@@ -2,7 +2,7 @@ import { TRPCError } from "@trpc/server";
 import * as z from "zod/v4";
 import { getSession } from "../lib/auth";
 import db from "../lib/db/db";
-import { getStripeClient } from "../lib/stripe";
+import { getStripeClient, getTitleCheckoutUrl } from "../lib/stripe";
 import { authedProcedure } from "./common";
 import { createTRPCRouter, publicProcedure } from "./init";
 
@@ -545,4 +545,15 @@ export const titlesRouter = createTRPCRouter({
 				return { success: true };
 			},
 		),
+	getCheckoutUrl: authedProcedure
+		.input(z.object({ titleId: z.number() }))
+		.mutation(async ({ ctx: { session }, input: { titleId } }) => {
+			const url = await getTitleCheckoutUrl(session.userId, titleId);
+			if (!url)
+				throw new TRPCError({
+					code: "INTERNAL_SERVER_ERROR",
+					message: "Failed to create checkout session",
+				});
+			return { url };
+		}),
 });
