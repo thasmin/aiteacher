@@ -94,21 +94,13 @@ async function getAssessmentsForUser(titleSlug: string, userId: string) {
 		.innerJoin("hasAccess as acc", (join) =>
 			join.onRef("c.id", "=", "acc.chapterId").on("acc.userId", "=", userId),
 		)
-		.leftJoin("chapterScores as cs", (join) =>
-			join.onRef("c.id", "=", "cs.chapterId").on("cs.userId", "=", userId),
-		)
-		.leftJoin("chapterAssessments as ca", (join) =>
-			join.onRef("c.id", "=", "ca.chapterId").on("ca.userId", "=", userId),
-		)
-		.select((eb) => [
+		.select([
 			"c.id",
 			"c.slug",
 			"c.name",
 			"c.num",
 			"c.description",
 			"t.slug as titleSlug",
-			"cs.score",
-			eb("ca.id", "is not", null).as("tookAssessment"),
 			"hasAccess",
 		])
 		.where("t.slug", "=", titleSlug)
@@ -118,17 +110,24 @@ async function getAssessmentsForUser(titleSlug: string, userId: string) {
 		.selectFrom("learningObjectives as lo")
 		.innerJoin("chapters as c", "lo.chapterId", "c.id")
 		.innerJoin("titles as t", "c.titleId", "t.id")
-		.leftJoin("latestEvaluations as e", (join) =>
+		.leftJoin("latestLoEvaluations as e", (join) =>
 			join.onRef("e.loId", "=", "lo.id").on("e.userId", "=", userId),
 		)
 		.where("t.slug", "=", titleSlug)
-		.select(["lo.id", "lo.name", "lo.chapterId", "e.score"])
+		.select((eb) => [
+			"lo.id",
+			"lo.name",
+			"lo.chapterId",
+			eb("e.completedAt", "is not", null).as("isCompleted"),
+		])
 		.orderBy("lo.num")
 		.execute();
 	const [chapters, los] = await Promise.all([chaptersQuery, losQuery]);
 	return chapters.map((c) => ({
 		...c,
-		los: los.filter((lo) => lo.chapterId === c.id),
+		los: los
+			.filter((lo) => lo.chapterId === c.id)
+			.map((lo) => ({ ...lo, isCompleted: Boolean(lo.isCompleted) })),
 	}));
 }
 
@@ -160,18 +159,16 @@ async function getAssessmentsForAnonymous(
 	const [chapters, los] = await Promise.all([chaptersQuery, losQuery]);
 	return chapters.map((c) => ({
 		...c,
-		score: null,
-		tookAssessment: false,
 		hasAccess: c.num === 1,
 		los: los
 			.filter((lo) => lo.chapterId === c.id)
-			.map((lo) => ({ ...lo, score: null })),
+			.map((lo) => ({ ...lo, isCompleted: false })),
 	}));
 }
 
 interface LastActivity {
-	activity: "assessment" | "lesson";
-	score: number | null;
+	activity: "lesson";
+	isCompleted: boolean;
 	chapterHasAccess: boolean;
 	chapterName: string;
 	chapterSlug: string;
@@ -187,31 +184,9 @@ async function getProgress(slug: string, userId: string) {
 		.select(["id as titleId", "name as titleName", "price as titlePrice"])
 		.executeTakeFirstOrThrow();
 
-	// last activity is either chapter assessment or evaluation
-	const lastAssessment = await db
-		.selectFrom("chapterAssessments as ca")
-		.innerJoin("chapters as c", "c.id", "ca.chapterId")
-		.innerJoin("hasAccess as ha", (eb) =>
-			eb.onRef("ha.chapterId", "=", "c.id").on("ha.userId", "=", userId),
-		)
-		.where("c.titleId", "=", titleId)
-		.where("ca.userId", "=", userId)
-		.orderBy("createdAt", "desc")
-		.limit(1)
-		.select([
-			"ca.id as assessmentId",
-			"ca.createdAt as lastActivity",
-			"c.id as chapterId",
-			"c.name as chapterName",
-			"c.slug as chapterSlug",
-			"ca.answer",
-			"ca.score",
-			"ca.knowledgeGap",
-			"ha.hasAccess",
-		])
-		.executeTakeFirst();
+	// last activity is the most recent completed evaluation
 	const lastEvaluation = await db
-		.selectFrom("latestEvaluations as e")
+		.selectFrom("latestLoEvaluations as e")
 		.innerJoin("learningObjectives as lo", "lo.id", "e.loId")
 		.innerJoin("chapters as c", "c.id", "lo.chapterId")
 		.innerJoin("hasAccess as ha", (eb) =>
@@ -219,87 +194,84 @@ async function getProgress(slug: string, userId: string) {
 		)
 		.where("c.titleId", "=", titleId)
 		.where("e.userId", "=", userId)
-		.where("e.score", "is not", null)
-		.orderBy((eb) => eb.fn.coalesce("e.gradedAt", "e.createdAt"), "desc")
+		.where("e.completedAt", "is not", null)
+		.orderBy((eb) => eb.fn.coalesce("e.completedAt", "e.createdAt"), "desc")
 		.limit(1)
 		.select((eb) => [
 			"e.id as evaluationId",
 			"lo.id as loId",
 			"lo.slug as loSlug",
-			eb.fn.coalesce("e.gradedAt", "e.createdAt").as("lastActivity"),
+			eb.fn.coalesce("e.completedAt", "e.createdAt").as("lastActivity"),
 			"c.id as chapterId",
 			"c.slug as chapterSlug",
 			"c.name as chapterName",
-			"e.score",
+			"e.knowledgeGap",
 			"ha.hasAccess",
 		])
 		.executeTakeFirst();
 
 	function getLastActivity(
-		assessment: typeof lastAssessment | undefined,
 		evaluation: typeof lastEvaluation | undefined,
 	): LastActivity | undefined {
-		const activity =
-			assessment && !evaluation
-				? "assessment"
-				: evaluation && !assessment
-					? "evaluation"
-					: assessment &&
-							evaluation &&
-							assessment.lastActivity > evaluation.lastActivity
-						? "assessment"
-						: "evaluation";
-		if (activity === "assessment" && assessment) {
-			return {
-				activity: "assessment",
-				score:
-					assessment.answer !== "I don't have any knowledge about this topic."
-						? assessment.score
-						: null,
-				chapterId: assessment.chapterId,
-				chapterName: assessment.chapterName,
-				chapterSlug: assessment.chapterSlug,
-				chapterHasAccess: assessment.hasAccess,
-				knowledgeGap: assessment.knowledgeGap ?? undefined,
-			};
-		}
-		if (activity === "evaluation" && evaluation) {
+		if (evaluation) {
 			return {
 				activity: "lesson",
-				score: evaluation.score,
+				isCompleted: true,
 				chapterId: evaluation.chapterId,
 				chapterName: evaluation.chapterName,
 				chapterSlug: evaluation.chapterSlug,
 				chapterHasAccess: evaluation.hasAccess,
 				loId: evaluation.loId,
+				knowledgeGap: evaluation.knowledgeGap ?? undefined,
 			};
 		}
 		return undefined;
 	}
-	const lastActivity = getLastActivity(lastAssessment, lastEvaluation);
+	const lastActivity = getLastActivity(lastEvaluation);
 	if (!lastActivity) {
-		const chapter = await db
-			.selectFrom("chapters")
-			.where("titleId", "=", titleId)
-			.select(["slug as chapterSlug", "name as chapterName"])
-			.orderBy("num", "asc")
+		// No completed evaluations yet - suggest first LO of first chapter
+		const firstLO = await db
+			.selectFrom("chapters as c")
+			.innerJoin("learningObjectives as lo", "lo.chapterId", "c.id")
+			.innerJoin("hasAccess as ha", (eb) =>
+				eb.onRef("ha.chapterId", "=", "c.id").on("ha.userId", "=", userId),
+			)
+			.where("c.titleId", "=", titleId)
+			.orderBy("c.num", "asc")
+			.orderBy("lo.num", "asc")
+			.select([
+				"lo.id as loId",
+				"lo.name as loName",
+				"lo.slug as loSlug",
+				"c.id as chapterId",
+				"c.name as chapterName",
+				"c.slug as chapterSlug",
+				"ha.hasAccess",
+			])
 			.executeTakeFirst();
-		if (chapter) return { status: "needs-assessment" as const, ...chapter };
+		if (firstLO)
+			return {
+				status: "suggest-lo" as const,
+				common: undefined,
+				redo: false,
+				sameChapter: false,
+				...firstLO,
+			};
 		return { status: "no-chapter" as const };
 	}
 	const loId = lastActivity.loId;
 
 	const lastChapterLOs = await db
 		.selectFrom("learningObjectives as lo")
-		.leftJoin("latestEvaluations as e", (join) =>
+		.leftJoin("latestLoEvaluations as e", (join) =>
 			join.onRef("e.loId", "=", "lo.id").on("e.userId", "=", userId),
 		)
 		.where("lo.chapterId", "=", lastActivity.chapterId)
-		.select([
+		.select((eb) => [
 			"lo.id",
 			"lo.name",
 			"lo.slug",
-			"e.score as score",
+			eb("e.completedAt", "is not", null).as("isCompleted"),
 			"e.knowledgeGap",
 		])
 		.execute();
@@ -311,10 +283,10 @@ async function getProgress(slug: string, userId: string) {
 		lastChapterLOs,
 	};
 
-	// find lo inside same chapter that has low score
-	const lowScoreLOs = await db
+	// find incomplete LOs in same chapter
+	const incompleteLOs = await db
 		.selectFrom("learningObjectives as lo")
-		.leftJoin("latestEvaluations as e", (eb) =>
+		.leftJoin("latestLoEvaluations as e", (eb) =>
 			eb.onRef("e.loId", "=", "lo.id").on("e.userId", "=", userId),
 		)
 		.innerJoin("chapters as c", "c.id", "lo.chapterId")
@@ -322,20 +294,21 @@ async function getProgress(slug: string, userId: string) {
 			eb.onRef("ha.chapterId", "=", "c.id").on("ha.userId", "=", userId),
 		)
 		.where("lo.chapterId", "=", lastActivity.chapterId)
-		.where((eb) => eb.or([eb("e.score", "<", 90), eb("e.score", "is", null)]))
-		.orderBy((eb) => eb.fn.coalesce("e.score", eb.lit(0)), "asc")
+		.where((eb) =>
+			eb.or([eb("e.completedAt", "is", null), eb("e.id", "is", null)]),
+		)
+		.orderBy("lo.num", "asc")
 		.select([
 			"lo.id as loId",
 			"lo.name as loName",
 			"lo.slug as loSlug",
-			"e.score as prevScore",
 			"c.id as chapterId",
 			"c.name as chapterName",
 			"c.slug as chapterSlug",
 			"ha.hasAccess",
 		])
 		.execute();
-	const redoLO = lowScoreLOs.find((lo) => lo.loId === loId);
+	const redoLO = incompleteLOs.find((lo) => lo.loId === loId);
 	if (redoLO)
 		return {
 			status: "suggest-lo" as const,
@@ -345,34 +318,36 @@ async function getProgress(slug: string, userId: string) {
 			...redoLO,
 		};
 
-	if (lowScoreLOs[0])
+	if (incompleteLOs[0])
 		return {
 			status: "suggest-lo" as const,
 			common,
 			redo: false,
 			sameChapter: true,
-			...lowScoreLOs[0],
+			...incompleteLOs[0],
 		};
 
-	// find another chapter with a low lo
+	// find incomplete LO in another chapter
 	const nextLO = await db
 		.selectFrom("learningObjectives as lo")
-		.innerJoin("latestEvaluations as e", "e.loId", "lo.id")
+		.leftJoin("latestLoEvaluations as e", (eb) =>
+			eb.onRef("e.loId", "=", "lo.id").on("e.userId", "=", userId),
+		)
 		.innerJoin("chapters as c", "c.id", "lo.chapterId")
 		.innerJoin("hasAccess as ha", (eb) =>
 			eb.onRef("ha.chapterId", "=", "c.id").on("ha.userId", "=", userId),
 		)
-		.where("lo.chapterId", "=", lastActivity.chapterId)
-		.where("e.userId", "=", userId)
-		.where("e.score", "<", 90)
+		.where("lo.chapterId", "!=", lastActivity.chapterId)
+		.where((eb) =>
+			eb.or([eb("e.completedAt", "is", null), eb("e.id", "is", null)]),
+		)
 		.where("c.titleId", "=", titleId)
 		.orderBy("c.num", "asc")
-		.orderBy("e.score", "asc")
+		.orderBy("lo.num", "asc")
 		.select([
 			"lo.id as loId",
 			"lo.name as loName",
 			"lo.slug as loSlug",
-			"e.score as prevScore",
 			"c.id as chapterId",
 			"c.name as chapterName",
 			"c.slug as chapterSlug",
@@ -388,21 +363,7 @@ async function getProgress(slug: string, userId: string) {
 			...nextLO,
 		};
 
-	// find a chapter without an assessment
-	const noAssessment = await db
-		.selectFrom("chapters as c")
-		.leftJoin("chapterAssessments as ca", (join) =>
-			join.onRef("ca.chapterId", "=", "c.id").on("ca.userId", "=", userId),
-		)
-		.where("c.titleId", "=", titleId)
-		.where("c.id", "!=", lastActivity.chapterId)
-		.where("ca.id", "is", null)
-		.orderBy("c.num", "asc")
-		.select(["c.slug as chapterSlug", "c.name as chapterName"])
-		.executeTakeFirst();
-	if (noAssessment)
-		return { status: "suggest-assessment" as const, common, ...noAssessment };
-
+	// All LOs are completed!
 	return { status: "all-done" as const, common };
 }
 

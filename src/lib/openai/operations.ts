@@ -272,8 +272,10 @@ Each side of the flashcard can only have markdown formatted text. Do not make al
 	}),
 };
 
-const scoreCalculationConfig = {
-	name: "calculate-score",
+// Score calculation removed - replaced with knowledge gap tracking
+
+const knowledgeGapFromAnswersConfig = {
+	name: "knowledge-gap-from-answers",
 	config: DEFAULT_LLM_CONFIG,
 	template: `
 A student is preparing for a certification test on {{titleName}}.
@@ -282,8 +284,9 @@ Your student is trying to learn the learning objective "{{loName}}"
 which is defined as "{{loDescription}}".
 They were asked some questions to test their knowledge of the learning objective.
 {{answerDescriptions}}
-Please give an integer score from 60 to 100 that represents their knowledge of the learning objective.
-To create this score, each correct multiple choice question is scored as 100 and each incorrect multiple choice question is scored as 60.`,
+Create a one or two sentence summary of their knowledge gap based on the questions they got wrong.
+This knowledge gap summary should be directed towards the student and identify specific areas they need to focus on.
+If they got all questions correct, acknowledge their understanding.`,
 	parameters: z.object({
 		titleName: z.string(),
 		chapterName: z.string(),
@@ -292,7 +295,49 @@ To create this score, each correct multiple choice question is scored as 100 and
 		answerDescriptions: z.string(),
 	}),
 	responseSchema: z.object({
-		score: z.number().min(0).max(100),
+		knowledgeGap: z.string(),
+	}),
+};
+
+const chapterReviewContentConfig = {
+	name: "chapter-review-content",
+	config: DEFAULT_LLM_CONFIG,
+	template: `
+A student is preparing for a certification test on {{titleName}}.
+They have completed all learning objectives in the chapter titled "{{chapterName}}".
+However, they made some mistakes and need a custom review lesson.
+
+Here are the learning objectives they studied and their knowledge gaps:
+{{loKnowledgeGaps}}
+
+And here are specific incorrect answers that need addressing:
+{{incorrectAnswers}}
+
+Create a comprehensive review lesson that addresses all of these knowledge gaps.
+The lesson should be directed towards the student and begin with an overall summary of what they need to review.
+Format the lesson in markdown with proper headings and subheadings.
+The lesson should be practical and focused on helping them master the areas where they struggled.
+
+Then, create 8-10 multiple choice questions that specifically test the knowledge gaps identified above.
+The questions should be challenging and cover all the areas where the student struggled.
+Each question should have 4 options where only one is correct.
+Incorrect options should be plausible but clearly wrong to someone who has mastered the material.`,
+	parameters: z.object({
+		titleName: z.string(),
+		chapterName: z.string(),
+		loKnowledgeGaps: z.string(),
+		incorrectAnswers: z.string(),
+	}),
+	responseSchema: z.object({
+		overallGap: z.string(),
+		lesson: z.string(),
+		multipleChoiceQuestions: z.array(
+			z.object({
+				text: z.string(),
+				options: z.array(z.string()).length(4),
+				correctOption: z.number().min(0).max(3),
+			}),
+		),
 	}),
 };
 
@@ -366,7 +411,8 @@ Incorrect options should be similar to the correct option except for a small det
 
 export default {
 	parse: {
-		scoreCalculation: llmParse(scoreCalculationConfig),
+		knowledgeGapFromAnswers: llmParse(knowledgeGapFromAnswersConfig),
+		chapterReviewContent: llmParse(chapterReviewContentConfig),
 		personalizedLesson: llmParse(personalizedLessonConfig),
 		lesson: llmParse(lessonConfig),
 		questions: llmParse(questionsConfig),

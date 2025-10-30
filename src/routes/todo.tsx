@@ -121,10 +121,9 @@ interface TodoChapterProps {
 			id: number;
 			name: string;
 			slug: string;
-			score: number;
+			isCompleted: boolean;
 			knowledgeGap: string | null;
 		}[];
-		hasAssessment: boolean | number;
 	};
 }
 const TodoChapter: React.FC<TodoChapterProps> = ({
@@ -145,7 +144,7 @@ const TodoChapter: React.FC<TodoChapterProps> = ({
 			<div className="flex items-center gap-1">
 				<PctCircle
 					percentage={
-						(chapter.los.filter((lo) => lo.score >= 90).length /
+						(chapter.los.filter((lo) => lo.isCompleted).length /
 							chapter.los.length) *
 						100
 					}
@@ -195,7 +194,7 @@ const TodoChapter: React.FC<TodoChapterProps> = ({
 							titleSlug,
 							chapterSlug: chapter.slug,
 							loSlug:
-								chapter.los.find((lo) => lo.score < 90)?.slug ??
+								chapter.los.find((lo) => !lo.isCompleted)?.slug ??
 								chapter.los[0].slug,
 						}}
 					>
@@ -244,10 +243,10 @@ const TodoChapter: React.FC<TodoChapterProps> = ({
 											loSlug: lo.slug,
 										}}
 									>
-										{lo.score >= 90 ? "Review" : "Study"}
+										{lo.isCompleted ? "Review" : "Study"}
 									</Link>
 								</div>
-								{lo.knowledgeGap && lo.score < 90 && (
+								{lo.knowledgeGap && !lo.isCompleted && (
 									<div className="mt-1 ml-2">
 										<div className="font-medium text-yellow-800 text-xs mb-1">
 											Knowledge Gap:
@@ -281,9 +280,9 @@ function RouteComponent() {
 
 	type Status = "completed" | "in-progress" | "not-started" | "next-up";
 	const statuses: Status[] = progress.chapters.map((chapter) => {
-		return chapter.los.every((lo) => lo.score >= 90)
+		return chapter.los.every((lo) => lo.isCompleted)
 			? "completed"
-			: chapter.los.some((lo) => lo.score > 0)
+			: chapter.los.some((lo) => lo.isCompleted)
 				? "in-progress"
 				: "not-started";
 	});
@@ -294,7 +293,7 @@ function RouteComponent() {
 	if (statuses[firstNotComplete]) {
 		statuses[firstNotComplete] = "next-up";
 		nextLoId = progress.chapters[firstNotComplete].los.find(
-			(lo) => lo.score < 90,
+			(lo) => !lo.isCompleted,
 		)?.id;
 	}
 	const borderClasses = {
@@ -329,7 +328,7 @@ function RouteComponent() {
 	);
 	const remainingLOs = progress.chapters.reduce(
 		(total, chapter) =>
-			total + chapter.los.filter((lo) => lo.score < 90).length,
+			total + chapter.los.filter((lo) => !lo.isCompleted).length,
 		0,
 	);
 

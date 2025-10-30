@@ -4,7 +4,7 @@ import operations from "./operations";
 /**
  * Generates a personalized lesson for future study based on evaluation performance.
  * Creates or updates a new evaluation with an updated lesson and knowledge gap.
- * Note: Score calculation is handled separately by calculateScore.ts
+ * Note: Knowledge gap generation is now handled at completion time (not creation time).
  */
 export default async function generatePersonalizedLesson(
 	session: { userId: string },
@@ -54,7 +54,6 @@ export default async function generatePersonalizedLesson(
 			"a.id as answerId",
 			"a.answerText",
 			"a.isCorrect",
-			"a.score",
 			"a.feedback",
 		])
 		.where("q.evalId", "=", evalId)
@@ -68,10 +67,8 @@ export default async function generatePersonalizedLesson(
 		if (qd.type === "multiple_choice")
 			output.push(qd.isCorrect ? "answered correctly" : "answered incorrectly");
 		else if (qd.type === "short_answer") {
-			let scoreFeedback = "";
-			if (qd.score && qd.feedback)
-				scoreFeedback = `, received a score of ${qd.score}, and got the feedback "${qd.feedback}"`;
-			output.push(`gave the answer "${qd.answerText}"${scoreFeedback}`);
+			const feedbackPart = qd.feedback ? ` and got the feedback "${qd.feedback}"` : "";
+			output.push(`gave the answer "${qd.answerText}"${feedbackPart}`);
 		} else throw new Error("generatePersonalizedLesson: Unknown question type");
 		return output.join(" ");
 	};
@@ -85,10 +82,10 @@ export default async function generatePersonalizedLesson(
 		answerDescriptions,
 	});
 
-	// Get the loId for creating the new evaluation
+	// Get the loId and chapterId for creating the new evaluation
 	const currentEval = await db
 		.selectFrom("evaluations")
-		.select(["loId"])
+		.select(["loId", "chapterId"])
 		.where("id", "=", evalId)
 		.executeTakeFirstOrThrow();
 
@@ -96,7 +93,7 @@ export default async function generatePersonalizedLesson(
 		.selectFrom("evaluations")
 		.where("loId", "=", currentEval.loId)
 		.where("userId", "=", session.userId)
-		.where("gradedAt", "is", null)
+		.where("completedAt", "is", null)
 		.where("id", ">", evalId)
 		.select("id")
 		.executeTakeFirst()
@@ -118,10 +115,11 @@ export default async function generatePersonalizedLesson(
 				.insertInto("evaluations")
 				.values({
 					loId: currentEval.loId,
+					chapterId: currentEval.chapterId,
 					userId: session.userId,
 					lesson: parsed.lesson, // Updated lesson based on performance
 					knowledgeGap: parsed.knowledgeGap, // Refined knowledge gap
-					// gradedAt remains null (draft state for future study)
+					// completedAt remains null (draft state for future study)
 				})
 				.returning("id")
 				.execute()

@@ -159,17 +159,25 @@ export async function createTestEvaluation(
 	overrides: Partial<{
 		lesson: string;
 		knowledgeGap: string;
-		score: number | null;
-		gradedAt: Date;
+		chapterId: number;
+		completedAt: Date | null;
 	}> = {},
 ) {
+	// Get chapterId from the learning objective if not provided
+	const chapterId = overrides.chapterId ?? await testDb
+		.selectFrom("learningObjectives")
+		.select("chapterId")
+		.where("id", "=", loId)
+		.executeTakeFirstOrThrow()
+		.then((r) => r.chapterId);
+
 	const defaultEval = {
 		userId,
 		loId,
+		chapterId,
 		lesson: overrides.lesson ?? "Test lesson content",
 		knowledgeGap: overrides.knowledgeGap ?? "Test knowledge gap content",
-		score: 85,
-		gradedAt: new Date(),
+		completedAt: overrides.completedAt ?? new Date(),
 		...overrides,
 	};
 
@@ -327,7 +335,6 @@ export async function createTestAnswer(
 	questionId: number,
 	userId: string,
 	overrides: Partial<{
-		score: number | null;
 		feedback: string | null;
 		answerText: string;
 		selectedOption: number | null;
@@ -338,7 +345,6 @@ export async function createTestAnswer(
 	const defaultAnswer = {
 		questionId,
 		userId,
-		score: overrides.score ?? null,
 		answerText: overrides.answerText ?? null,
 		feedback: overrides.feedback ?? null,
 		isCorrect: overrides.isCorrect ?? null,

@@ -4,6 +4,7 @@ import * as z from "zod/v4";
 import { log } from "../../postgres/utils";
 import { trackAnalytics } from "../lib/analytics";
 import db from "../lib/db/db";
+import operations from "../lib/openai/operations";
 import { type FeedbackUpdate, subscribeFeedbackUpdates } from "../lib/redis";
 import {
 	findActiveLessonsJob,
@@ -90,11 +91,11 @@ export const losRouter = createTRPCRouter({
 						.insertInto("evaluations")
 						.values({
 							loId: lo.id,
+							chapterId: lo.chapterId,
 							userId: session.userId,
 							lesson: loWithDefaults.defaultLesson,
-							knowledgeGap:
-								"Review the lesson content and test your understanding with the questions below.",
-							gradedAt: null,
+							knowledgeGap: null, // Will be set at completion time
+							completedAt: null,
 						})
 						.returning(["id", "lesson"])
 						.executeTakeFirstOrThrow();
@@ -306,7 +307,7 @@ export const losRouter = createTRPCRouter({
 					.selectFrom("learningObjectives as lo")
 					.innerJoin("chapters as c", "lo.chapterId", "c.id")
 					.innerJoin("titles as t", "c.titleId", "t.id")
-					.innerJoin("latestEvaluations as e", "lo.id", "e.loId")
+					.innerJoin("latestLoEvaluations as e", "lo.id", "e.loId")
 					.select([
 						"lo.id as loId",
 						"lo.name",
@@ -341,7 +342,7 @@ export const losRouter = createTRPCRouter({
 						"a.answerText",
 						"a.selectedOption",
 						"a.isCorrect",
-						"a.score",
+						
 						"a.feedback",
 					])
 					.where("e.id", "=", evl.evalId)
@@ -368,7 +369,6 @@ export const losRouter = createTRPCRouter({
 							: (d.options?.[d.selectedOption ?? 0] ?? ""),
 					selectedOption: d.selectedOption,
 					isCorrect: d.isCorrect,
-					score: d.score,
 					feedback: d.feedback,
 				}));
 
@@ -412,10 +412,10 @@ export const losRouter = createTRPCRouter({
 					message: "Evaluation ID is missing",
 				});
 
-			// mark this evaluation as graded
+			// mark this evaluation as completed
 			await db
 				.updateTable("evaluations")
-				.set({ gradedAt: new Date() })
+				.set({ completedAt: new Date() })
 				.where("id", "=", evalId)
 				.execute();
 
@@ -468,6 +468,61 @@ export const losRouter = createTRPCRouter({
 				}),
 			);
 
+		// Generate knowledge gap from incorrect answers
+		const evalContext = await db
+			.selectFrom("evaluations as e")
+			.innerJoin("learningObjectives as lo", "e.loId", "lo.id")
+			.innerJoin("chapters as c", "lo.chapterId", "c.id")
+			.innerJoin("titles as t", "c.titleId", "t.id")
+			.select([
+				"t.name as titleName",
+				"c.name as chapterName",
+				"lo.name as loName",
+				"lo.description as loDescription",
+			])
+			.where("e.id", "=", evalId)
+			.executeTakeFirstOrThrow();
+
+		const questionsWithAnswers = await db
+			.selectFrom("questions as q")
+			.innerJoin("answers as a", "q.id", "a.questionId")
+			.select([
+				"q.text as questionText",
+				"q.type",
+				"a.answerText",
+				"a.isCorrect",
+			])
+			.where("q.evalId", "=", evalId)
+			.execute();
+
+		const answerDescription = (qd: (typeof questionsWithAnswers)[0]) => {
+			const output: string[] = [
+				`The student was asked a ${qd.type.replace("_", " ")} question "${qd.questionText}" and`,
+			];
+			if (qd.type === "multiple_choice")
+				output.push(qd.isCorrect ? "answered correctly" : "answered incorrectly");
+			else if (qd.type === "short_answer")
+				output.push(`gave the answer "${qd.answerText}"`);
+			return output.join(" ");
+		};
+		const answerDescriptions = questionsWithAnswers
+			.map(answerDescription)
+			.join("\n");
+
+		const knowledgeGapResult = await operations.parse.knowledgeGapFromAnswers({
+			titleName: evalContext.titleName,
+			chapterName: evalContext.chapterName,
+			loName: evalContext.loName,
+			loDescription: evalContext.loDescription,
+			answerDescriptions,
+		});
+
+		await db
+			.updateTable("evaluations")
+			.set({ knowledgeGap: knowledgeGapResult.knowledgeGap })
+			.where("id", "=", evalId)
+			.execute();
+
 			// Start background processing for feedback
 			await queueFeedbackJob(
 				evalId,
@@ -509,7 +564,7 @@ export const losRouter = createTRPCRouter({
 					.selectFrom("learningObjectives as lo")
 					.innerJoin("chapters as c", "lo.chapterId", "c.id")
 					.innerJoin("titles as t", "c.titleId", "t.id")
-					.innerJoin("latestEvaluations as e", "lo.id", "e.loId")
+					.innerJoin("latestLoEvaluations as e", "lo.id", "e.loId")
 					.select([
 						"lo.id as loId",
 						"lo.name",
@@ -597,7 +652,7 @@ export const losRouter = createTRPCRouter({
 					"q.options",
 					"isComplete",
 					"isCorrect",
-					"score",
+					
 					"feedback",
 					"answerText",
 					"selectedOption",
@@ -609,7 +664,7 @@ export const losRouter = createTRPCRouter({
 					questionId: answer.questionId,
 					isComplete: answer.isComplete,
 					isCorrect: answer.isCorrect,
-					score: answer.score,
+					
 					feedback: answer.feedback,
 					answerText:
 						answer.type === "short_answer"
@@ -638,7 +693,7 @@ export const losRouter = createTRPCRouter({
 							id: data.answerId,
 							questionId: data.questionId,
 							isComplete: data.isComplete,
-							score: data.score,
+							
 							feedback: data.feedback,
 						};
 						if (data.isComplete)
@@ -661,7 +716,6 @@ export interface StreamedAnswer {
 	questionId: number;
 	isComplete: boolean;
 	isCorrect: boolean;
-	score: number;
 	feedback: string;
 	answerText: string;
 }

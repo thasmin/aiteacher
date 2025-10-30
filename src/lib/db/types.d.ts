@@ -47,15 +47,7 @@ export interface Answers {
 	isComplete: boolean;
 }
 
-export interface ChapterAssessments {
-	answer: string | null;
-	knowledgeGap: string | null;
-	createdAt: GeneratedAlways<Date>;
-	chapterId: number;
-	id: GeneratedAlways<number>;
-	score: number | null;
-	userId: string;
-}
+// ChapterAssessments removed - replaced by LO-based evaluations
 
 export interface Chapters {
 	id: GeneratedAlways<number>;
@@ -67,20 +59,16 @@ export interface Chapters {
 	titleId: number;
 }
 
-export interface ChapterScores {
-	chapterId: number;
-	userId: string;
-	score: number | null;
-}
+// ChapterScores removed - no longer tracking scores
 
 export interface Evaluations {
+	chapterId: number;
+	completedAt: Timestamp | null;
 	createdAt: GeneratedAlways<Date>;
-	gradedAt: Timestamp | null;
 	id: GeneratedAlways<number>;
 	knowledgeGap: string | null;
 	lesson: string | null;
-	loId: number;
-	score: number | null;
+	loId: number | null;
 	userId: string;
 }
 
@@ -254,14 +242,13 @@ export interface AnalyticsEvents {
 export interface DB {
 	account: Account;
 	answers: Answers;
-	chapterAssessments: ChapterAssessments;
 	chapters: Chapters;
-	chapterScores: ChapterScores;
+	chapterReviewEvaluations: Evaluations;
 	evaluations: Evaluations;
 	flashcards: Flashcards;
 	goals: Goals;
 	hasAccess: HasAccess;
-	latestEvaluations: Evaluations;
+	latestLoEvaluations: Evaluations;
 	latestTitles: LatestTitles;
 	learningObjectives: LearningObjectives;
 	magicLinkRequests: MagicLinkRequests;

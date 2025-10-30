@@ -6,7 +6,6 @@ import {
 	startBugsnag,
 } from "../../postgres/utils";
 import db from "../lib/db/db";
-import calculateScore from "../lib/openai/calculateScore";
 import generateFlashcardsForUser from "../lib/openai/generateFlashcardsForUser";
 import generatePersonalizedLesson from "../lib/openai/generatePersonalizedLesson";
 import getAnswerFeedback from "../lib/openai/getAnswerFeedback";
@@ -60,7 +59,7 @@ const queryFlashcards = async (job: FlashcardsJob) => {
 		.innerJoin("learningObjectives as lo", "e.loId", "lo.id")
 		.where("lo.chapterId", "=", chapterId)
 		.where("e.userId", "=", userId)
-		.where("e.gradedAt", ">", new Date(timestamp))
+		.where("e.completedAt", ">", new Date(timestamp))
 		.select("e.id")
 		.execute();
 	if (newerEvals.length > 0) {
@@ -129,11 +128,9 @@ const queryFeedback = async (job: FeedbackJob) => {
 		await Promise.all(answerIds.map((id) => getAnswerFeedback(id)));
 		log("Completed answer feedback for", answerIds.length, "answers");
 
-		// Step 2: Calculate score quickly (fast path)
-		await calculateScore({ userId }, evalId);
-		log("Calculated score for evalId", evalId);
+		// Note: Knowledge gap generation and completion marking now happens in submitAnswersForStreaming
 
-		// Step 3: Queue flashcards if chapter is complete
+		// Step 2: Queue flashcards if chapter is complete
 		try {
 			const evaluation = await db
 				.selectFrom("evaluations as e")
@@ -171,7 +168,7 @@ const queryFeedback = async (job: FeedbackJob) => {
 			// Don't throw - this shouldn't block the main feedback flow
 		}
 
-		// Step 4: Queue personalized lesson generation (slow path, in background)
+		// Step 3: Queue personalized lesson generation (slow path, in background)
 		try {
 			await queueEvaluationLessonJob(evalId, userId);
 			log("Queued personalized lesson generation for evalId", evalId);

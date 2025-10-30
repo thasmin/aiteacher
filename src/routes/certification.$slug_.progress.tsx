@@ -97,13 +97,8 @@ function RouteComponent() {
 			<div className="max-w-3xl mx-auto rounded-4xl mb-6">
 				<div className="rounded-3xl bg-white p-6 shadow-md">
 					{data.common && (
-						<div className="text-2xl font-bold mb-3 flex gap-2 flex-col md:flex-row">
-							<div>
-								🎉 {properCase(data.common.lastActivity.activity)} finished!
-							</div>
-							{(data.common.lastActivity.score ?? 0) >= 90 && (
-								<div>Great job!</div>
-							)}
+						<div className="text-2xl font-bold mb-3">
+							🎉 {properCase(data.common.lastActivity.activity)} finished!
 						</div>
 					)}
 
