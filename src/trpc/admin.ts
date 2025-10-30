@@ -38,8 +38,8 @@ export const adminRouter = createTRPCRouter({
 				eb.not(
 					eb.exists(
 						eb
-							.selectFrom("chapterAssessments")
-							.whereRef("chapterAssessments.userId", "=", "users.id"),
+							.selectFrom("evaluations")
+							.whereRef("evaluations.userId", "=", "users.id"),
 					),
 				),
 			)

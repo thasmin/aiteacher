@@ -7,8 +7,6 @@ import LoadingModal from "../components/LoadingModal";
 import Paywall from "../components/Paywall";
 import AllDone from "../components/progress/AllDone";
 import CommonProgress from "../components/progress/CommonProgress";
-import NeedsAssessment from "../components/progress/NeedsAssessment";
-import SuggestAssignment from "../components/progress/SuggestAssignment";
 import SuggestLO from "../components/progress/SuggestLO";
 import { properCase } from "../lib/clientUtils";
 import { useTRPC } from "../trpc/react";
@@ -39,10 +37,7 @@ function RouteComponent() {
 	const knowledgeGap =
 		query.data?.common?.lastActivity.knowledgeGap ?? streamingFeedback;
 
-	const chapterFeedbackId =
-		query.data?.common?.lastActivity.activity === "assessment"
-			? query.data?.common?.lastActivity.chapterId
-			: undefined;
+	const chapterFeedbackId = query.data?.common?.lastActivity.chapterId;
 	// Subscribe to chapter completion feedback
 	useSubscription(
 		trpc.chapters.completionFeedbackSubscription.subscriptionOptions(
@@ -132,14 +127,6 @@ function RouteComponent() {
 					)}
 
 					<div className="my-4 h-0.5 rounded-full bg-gray-400" />
-
-					{data.status === "needs-assessment" && (
-						<NeedsAssessment data={data} titleSlug={slug} />
-					)}
-
-					{data.status === "suggest-assessment" && (
-						<SuggestAssignment data={data} titleSlug={slug} />
-					)}
 
 					{data.status === "suggest-lo" && (
 						<SuggestLO

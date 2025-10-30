@@ -142,7 +142,6 @@ export const losRouter = createTRPCRouter({
 						chapterId: lo.chapterId,
 						titleId: lo.titleId,
 						evalId: newEvaluation.id,
-						isPersonalized: false,
 					});
 
 					// Check if this is the first time user has started this title
@@ -164,7 +163,6 @@ export const losRouter = createTRPCRouter({
 					}
 
 					return {
-						isPersonalized: false,
 						lo: { ...lo, lesson: newEvaluation.lesson },
 						questions: data.map((d) => ({
 							id: d.questionId,
@@ -194,17 +192,6 @@ export const losRouter = createTRPCRouter({
 					.where("q.evalId", "=", evaluation.id)
 					.execute();
 				// find out whether these questions are the lo's default
-				const defaultQuestionText = await db
-					.selectFrom("questions")
-					.where("loId", "=", lo.id)
-					.orderBy("type", "asc")
-					.select("text")
-					.limit(1)
-					.executeTakeFirst()
-					.then((q) => q?.text);
-				const isPersonalized = !data.some(
-					(d) => d.questionText === defaultQuestionText,
-				);
 				if (evaluation.lesson !== null && data.length > 0) {
 					// Track lesson started
 					await trackAnalytics("lesson_started", session.userId, {
@@ -212,7 +199,6 @@ export const losRouter = createTRPCRouter({
 						chapterId: lo.chapterId,
 						titleId: lo.titleId,
 						evalId: evaluation.id,
-						isPersonalized,
 					});
 
 					// Check if this is the first time user has started this title
@@ -234,7 +220,6 @@ export const losRouter = createTRPCRouter({
 					}
 
 					return {
-						isPersonalized,
 						lo: { ...lo, lesson: evaluation.lesson },
 						questions: data.map((d) => ({
 							id: d.questionId,
@@ -342,7 +327,7 @@ export const losRouter = createTRPCRouter({
 						"a.answerText",
 						"a.selectedOption",
 						"a.isCorrect",
-						
+
 						"a.feedback",
 					])
 					.where("e.id", "=", evl.evalId)
@@ -468,60 +453,64 @@ export const losRouter = createTRPCRouter({
 				}),
 			);
 
-		// Generate knowledge gap from incorrect answers
-		const evalContext = await db
-			.selectFrom("evaluations as e")
-			.innerJoin("learningObjectives as lo", "e.loId", "lo.id")
-			.innerJoin("chapters as c", "lo.chapterId", "c.id")
-			.innerJoin("titles as t", "c.titleId", "t.id")
-			.select([
-				"t.name as titleName",
-				"c.name as chapterName",
-				"lo.name as loName",
-				"lo.description as loDescription",
-			])
-			.where("e.id", "=", evalId)
-			.executeTakeFirstOrThrow();
+			// Generate knowledge gap from incorrect answers
+			const evalContext = await db
+				.selectFrom("evaluations as e")
+				.innerJoin("learningObjectives as lo", "e.loId", "lo.id")
+				.innerJoin("chapters as c", "lo.chapterId", "c.id")
+				.innerJoin("titles as t", "c.titleId", "t.id")
+				.select([
+					"t.name as titleName",
+					"c.name as chapterName",
+					"lo.name as loName",
+					"lo.description as loDescription",
+				])
+				.where("e.id", "=", evalId)
+				.executeTakeFirstOrThrow();
 
-		const questionsWithAnswers = await db
-			.selectFrom("questions as q")
-			.innerJoin("answers as a", "q.id", "a.questionId")
-			.select([
-				"q.text as questionText",
-				"q.type",
-				"a.answerText",
-				"a.isCorrect",
-			])
-			.where("q.evalId", "=", evalId)
-			.execute();
+			const questionsWithAnswers = await db
+				.selectFrom("questions as q")
+				.innerJoin("answers as a", "q.id", "a.questionId")
+				.select([
+					"q.text as questionText",
+					"q.type",
+					"a.answerText",
+					"a.isCorrect",
+				])
+				.where("q.evalId", "=", evalId)
+				.execute();
 
-		const answerDescription = (qd: (typeof questionsWithAnswers)[0]) => {
-			const output: string[] = [
-				`The student was asked a ${qd.type.replace("_", " ")} question "${qd.questionText}" and`,
-			];
-			if (qd.type === "multiple_choice")
-				output.push(qd.isCorrect ? "answered correctly" : "answered incorrectly");
-			else if (qd.type === "short_answer")
-				output.push(`gave the answer "${qd.answerText}"`);
-			return output.join(" ");
-		};
-		const answerDescriptions = questionsWithAnswers
-			.map(answerDescription)
-			.join("\n");
+			const answerDescription = (qd: (typeof questionsWithAnswers)[0]) => {
+				const output: string[] = [
+					`The student was asked a ${qd.type.replace("_", " ")} question "${qd.questionText}" and`,
+				];
+				if (qd.type === "multiple_choice")
+					output.push(
+						qd.isCorrect ? "answered correctly" : "answered incorrectly",
+					);
+				else if (qd.type === "short_answer")
+					output.push(`gave the answer "${qd.answerText}"`);
+				return output.join(" ");
+			};
+			const answerDescriptions = questionsWithAnswers
+				.map(answerDescription)
+				.join("\n");
 
-		const knowledgeGapResult = await operations.parse.knowledgeGapFromAnswers({
-			titleName: evalContext.titleName,
-			chapterName: evalContext.chapterName,
-			loName: evalContext.loName,
-			loDescription: evalContext.loDescription,
-			answerDescriptions,
-		});
+			const knowledgeGapResult = await operations.parse.knowledgeGapFromAnswers(
+				{
+					titleName: evalContext.titleName,
+					chapterName: evalContext.chapterName,
+					loName: evalContext.loName,
+					loDescription: evalContext.loDescription,
+					answerDescriptions,
+				},
+			);
 
-		await db
-			.updateTable("evaluations")
-			.set({ knowledgeGap: knowledgeGapResult.knowledgeGap })
-			.where("id", "=", evalId)
-			.execute();
+			await db
+				.updateTable("evaluations")
+				.set({ knowledgeGap: knowledgeGapResult.knowledgeGap })
+				.where("id", "=", evalId)
+				.execute();
 
 			// Start background processing for feedback
 			await queueFeedbackJob(
@@ -531,6 +520,7 @@ export const losRouter = createTRPCRouter({
 			);
 
 			// if any multiple choice answers are incorrect, start a lessons job
+			// (only for LO evaluations, not chapter reviews)
 			const questions = await db
 				.selectFrom("questions")
 				.select(["id", "type", "correctOption"])
@@ -540,7 +530,7 @@ export const losRouter = createTRPCRouter({
 				const q = questions.find((q) => q.id === a.questionId);
 				return q?.type === "multiple_choice" && +a.answer !== q.correctOption;
 			});
-			if (hasIncorrectAnswers) {
+			if (hasIncorrectAnswers && loId !== null) {
 				queueLessonsJob(loId, session.userId);
 			}
 
@@ -652,7 +642,7 @@ export const losRouter = createTRPCRouter({
 					"q.options",
 					"isComplete",
 					"isCorrect",
-					
+
 					"feedback",
 					"answerText",
 					"selectedOption",
@@ -664,7 +654,7 @@ export const losRouter = createTRPCRouter({
 					questionId: answer.questionId,
 					isComplete: answer.isComplete,
 					isCorrect: answer.isCorrect,
-					
+
 					feedback: answer.feedback,
 					answerText:
 						answer.type === "short_answer"
@@ -693,7 +683,7 @@ export const losRouter = createTRPCRouter({
 							id: data.answerId,
 							questionId: data.questionId,
 							isComplete: data.isComplete,
-							
+
 							feedback: data.feedback,
 						};
 						if (data.isComplete)

@@ -274,7 +274,13 @@ async function getProgress(slug: string, userId: string) {
 			eb("e.completedAt", "is not", null).as("isCompleted"),
 			"e.knowledgeGap",
 		])
-		.execute();
+		.execute()
+		.then((rows) =>
+			rows.map((row) => ({
+				...row,
+				isCompleted: Boolean(row.isCompleted),
+			})),
+		);
 	const common = {
 		lastActivity,
 		titleId,

@@ -9,7 +9,7 @@ interface Props {
 		loName: string;
 		hasAccess: boolean;
 		chapterName: string;
-		common: {
+		common?: {
 			lastActivity: {
 				chapterName: string;
 			};
@@ -93,10 +93,12 @@ const SuggestLO: React.FC<Props> = ({ data, titleSlug, onShowPaywall }) => {
 
 	return (
 		<div className="mb-6">
-			<div className="mb-4 text-lg">
-				Great job! You've learned everything the{" "}
-				{data.common.lastActivity.chapterName} chapter.
-			</div>
+			{data.common && (
+				<div className="mb-4 text-lg">
+					Great job! You've learned everything the{" "}
+					{data.common.lastActivity.chapterName} chapter.
+				</div>
+			)}
 
 			<div className="p-4 bg-[#F9F9F9] rounded-xl mb-4">
 				<div className="text-lg mb-2">

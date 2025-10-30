@@ -58,7 +58,7 @@ export const sessionRouter = createTRPCRouter({
 					.on("ha.userId", "=", session.user.id),
 			)
 			.where("lt.userId", "=", session.user.id)
-			.select((eb) => [
+			.select([
 				"c.titleId",
 				"t.slug as titleSlug",
 				"t.name as titleName",
@@ -111,7 +111,12 @@ export const sessionRouter = createTRPCRouter({
 				slug: chapter.chapterSlug,
 				name: chapter.chapterName,
 				num: chapter.chapterNum,
-				los: loProgress.filter((lo) => lo.chapterId === chapter.chapterId),
+				los: loProgress
+					.filter((lo) => lo.chapterId === chapter.chapterId)
+					.map((lo) => ({
+						...lo,
+						isCompleted: Boolean(lo.isCompleted),
+					})),
 			})),
 		} as const;
 	}),
@@ -124,55 +129,57 @@ export const sessionRouter = createTRPCRouter({
 			});
 			if (!session) return [];
 			const titleId = ctx.input.titleId;
-		const query = await db
-			.with("evals", (eb) =>
-				eb
-					.selectFrom("latestLoEvaluations as e")
-					.select(["e.loId", "e.completedAt"])
-					.innerJoin("learningObjectives as lo", "lo.id", "e.loId")
-					.innerJoin("chapters as c", "c.id", "lo.chapterId")
-					.where("c.titleId", "=", titleId)
-					.where("e.userId", "=", session.user.id)
-					.where("e.completedAt", "is not", null),
-			)
-			.with("start", (eb) =>
-				eb
-					.selectFrom("evals")
-					.select((seb) => [seb.fn("date", [seb.fn.min("completedAt")]).as("d")]),
-			)
-			.with("dates", (eb) =>
-				eb
-					.selectFrom("start")
-					.select((seb) =>
-						seb
-							.fn<string>("generate_series", [
-								"d",
-								sql.raw("current_timestamp + '1 day'::interval"),
-								sql.raw("'1 day'::interval"),
-							])
-							.as("d"),
-					),
-			)
-			.with("evalDates", (eb) =>
-				eb
-					.selectFrom("dates")
-					.crossJoin("evals")
-					.whereRef("evals.completedAt", "<", "dates.d")
-					.select((seb) => [
-						"dates.d",
-						seb.fn.count<string>("evals.loId").distinct().as("count"),
-					])
-					.groupBy("dates.d"),
-			)
-			.selectFrom("evalDates")
-			.orderBy("evalDates.d", "asc")
-			.select((eb) => [
-				// cast to string so it doesn't get serialized as a Date
-				eb
-					.fn<string>("to_char", ["evalDates.d", sql.lit("YYYY-MM-DD")])
-					.as("date"),
-				"evalDates.count as completedLOs",
-			]);
-		return query.execute();
+			const query = await db
+				.with("evals", (eb) =>
+					eb
+						.selectFrom("latestLoEvaluations as e")
+						.select(["e.loId", "e.completedAt"])
+						.innerJoin("learningObjectives as lo", "lo.id", "e.loId")
+						.innerJoin("chapters as c", "c.id", "lo.chapterId")
+						.where("c.titleId", "=", titleId)
+						.where("e.userId", "=", session.user.id)
+						.where("e.completedAt", "is not", null),
+				)
+				.with("start", (eb) =>
+					eb
+						.selectFrom("evals")
+						.select((seb) => [
+							seb.fn("date", [seb.fn.min("completedAt")]).as("d"),
+						]),
+				)
+				.with("dates", (eb) =>
+					eb
+						.selectFrom("start")
+						.select((seb) =>
+							seb
+								.fn<string>("generate_series", [
+									"d",
+									sql.raw("current_timestamp + '1 day'::interval"),
+									sql.raw("'1 day'::interval"),
+								])
+								.as("d"),
+						),
+				)
+				.with("evalDates", (eb) =>
+					eb
+						.selectFrom("dates")
+						.crossJoin("evals")
+						.whereRef("evals.completedAt", "<", "dates.d")
+						.select((seb) => [
+							"dates.d",
+							seb.fn.count<string>("evals.loId").distinct().as("count"),
+						])
+						.groupBy("dates.d"),
+				)
+				.selectFrom("evalDates")
+				.orderBy("evalDates.d", "asc")
+				.select((eb) => [
+					// cast to string so it doesn't get serialized as a Date
+					eb
+						.fn<string>("to_char", ["evalDates.d", sql.lit("YYYY-MM-DD")])
+						.as("date"),
+					"evalDates.count as completedLOs",
+				]);
+			return query.execute();
 		}),
 });

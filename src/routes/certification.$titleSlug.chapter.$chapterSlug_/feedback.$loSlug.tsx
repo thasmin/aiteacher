@@ -209,7 +209,7 @@ function RouteComponent() {
 								className="prose"
 								data-testid={`feedback-question-${index}-short-answer`}
 							>
-								Your score is {q.score}. {q.feedback}
+								{q.feedback}
 							</div>
 						)}
 					</li>

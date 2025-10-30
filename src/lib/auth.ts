@@ -59,11 +59,6 @@ export async function transferAnonymousUserData(
 			.where("userId", "=", anonymousUserId)
 			.execute();
 		await trx
-			.updateTable("chapterAssessments")
-			.set({ userId: newUserId })
-			.where("userId", "=", anonymousUserId)
-			.execute();
-		await trx
 			.updateTable("flashcards")
 			.set({ userId: newUserId })
 			.where("userId", "=", anonymousUserId)
@@ -101,10 +96,6 @@ export async function deleteUserData(userId: string): Promise<void> {
 			)
 			.execute();
 		await trx.deleteFrom("evaluations").where("userId", "=", userId).execute();
-		await trx
-			.deleteFrom("chapterAssessments")
-			.where("userId", "=", userId)
-			.execute();
 		await trx.deleteFrom("flashcards").where("userId", "=", userId).execute();
 		await trx
 			.deleteFrom("subscriptions")

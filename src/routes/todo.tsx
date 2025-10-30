@@ -309,7 +309,7 @@ function RouteComponent() {
 	const history = historyQueryData || [];
 	const historyData: { x: Date; y: number }[] = history.map((h) => ({
 		x: dayjs(h.date).add(12, "hours").toDate(),
-		y: +h.evals,
+		y: +h.completedLOs,
 	}));
 	if (history.length === 0) {
 		const today = new Date();

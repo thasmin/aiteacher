@@ -21,7 +21,6 @@ interface AnalyticsEventMetadata {
 	score?: number;
 	email?: string;
 	name?: string;
-	isPersonalized?: boolean;
 	flashcardCount?: number;
 	[key: string]: unknown;
 }
@@ -141,7 +140,7 @@ async function evaluateConditions(
 				.innerJoin("chapters", "learningObjectives.chapterId", "chapters.id")
 				.select("evaluations.id")
 				.where("evaluations.userId", "=", event.userId)
-				.where("evaluations.gradedAt", "is not", null)
+				.where("evaluations.completedAt", "is not", null)
 				.where("chapters.id", "!=", metadata.chapterId)
 				.limit(1)
 				.execute();
