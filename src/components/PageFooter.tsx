@@ -21,15 +21,7 @@ const PageFooter = () => {
 				</div>
 				<div className="flex flex-col items-center md:items-end gap-3">
 					<div className="flex gap-10 mb-2 font-semibold">
-						{session.data ? (
-							<Link
-								to="/todo"
-								viewTransition
-								className="rounded-3xl bg-[#222222] text-white px-4 py-2"
-							>
-								Continue Learning
-							</Link>
-						) : (
+						{!session.data && (
 							<Link
 								to="/login"
 								viewTransition

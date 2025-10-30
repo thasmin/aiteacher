@@ -17,24 +17,15 @@ const PageHeader = () => {
 			</div>
 			<div className="flex gap-5 md:gap-10 items-center">
 				{session.isLoading && <div className="py-2">&nbsp;</div>}
-				{!session.isLoading &&
-					(session.data ? (
-						<Link
-							to="/todo"
-							viewTransition
-							className="rounded-3xl bg-[#222222] text-white px-4 py-2"
-						>
-							Continue Learning
-						</Link>
-					) : (
-						<Link
-							to="/login"
-							viewTransition
-							className="text-sm md:text-base py-2"
-						>
-							Login
-						</Link>
-					))}
+				{!session.isLoading && !session.data && (
+					<Link
+						to="/login"
+						viewTransition
+						className="text-sm md:text-base py-2"
+					>
+						Login
+					</Link>
+				)}
 			</div>
 		</header>
 	);
