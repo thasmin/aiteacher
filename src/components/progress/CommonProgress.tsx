@@ -8,8 +8,6 @@ import LOLink from "./LOLink";
 interface Props {
 	data?: {
 		lastActivity: {
-			activity: "lesson";
-			isCompleted: boolean;
 			chapterName: string;
 			chapterSlug: string;
 			chapterHasAccess: boolean;

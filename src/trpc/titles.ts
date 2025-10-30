@@ -167,8 +167,6 @@ async function getAssessmentsForAnonymous(
 }
 
 interface LastActivity {
-	activity: "lesson";
-	isCompleted: boolean;
 	chapterHasAccess: boolean;
 	chapterName: string;
 	chapterSlug: string;
@@ -215,8 +213,6 @@ async function getProgress(slug: string, userId: string) {
 	): LastActivity | undefined {
 		if (evaluation) {
 			return {
-				activity: "lesson",
-				isCompleted: true,
 				chapterId: evaluation.chapterId,
 				chapterName: evaluation.chapterName,
 				chapterSlug: evaluation.chapterSlug,

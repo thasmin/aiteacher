@@ -8,7 +8,6 @@ import Paywall from "../components/Paywall";
 import AllDone from "../components/progress/AllDone";
 import CommonProgress from "../components/progress/CommonProgress";
 import SuggestLO from "../components/progress/SuggestLO";
-import { properCase } from "../lib/clientUtils";
 import { useTRPC } from "../trpc/react";
 
 export const Route = createFileRoute("/certification/$slug_/progress")({
@@ -92,9 +91,7 @@ function RouteComponent() {
 			<div className="max-w-3xl mx-auto rounded-4xl mb-6">
 				<div className="rounded-3xl bg-white p-6 shadow-md">
 					{data.common && (
-						<div className="text-2xl font-bold mb-3">
-							🎉 {properCase(data.common.lastActivity.activity)} finished!
-						</div>
+						<div className="text-2xl font-bold mb-3">🎉 Lesson finished!</div>
 					)}
 
 					{knowledgeGap && (
