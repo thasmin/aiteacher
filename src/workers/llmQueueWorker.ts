@@ -7,16 +7,13 @@ import {
 } from "../../postgres/utils";
 import db from "../lib/db/db";
 import generateFlashcardsForUser from "../lib/openai/generateFlashcardsForUser";
-import generatePersonalizedLesson from "../lib/openai/generatePersonalizedLesson";
 import getAnswerFeedback from "../lib/openai/getAnswerFeedback";
 import generateQuestions from "../lib/openai/getQuestion";
 import { checkAllLearningObjectivesCompleted } from "../trpc/chapters";
 import {
 	createFlashcardsJob,
-	type EvaluationLessonJob,
 	type FeedbackJob,
 	type FlashcardsJob,
-	isEvaluationLessonJob,
 	isFeedbackJob,
 	isFlashcardsJob,
 	isLessonsJob,
@@ -76,46 +73,6 @@ const queryFlashcards = async (job: FlashcardsJob) => {
 	log("Generating flashcards for chapterId", chapterId, "userId", userId);
 	await generateFlashcardsForUser(titleId, chapterId, userId);
 	log("Generated flashcards for chapterId", chapterId, "userId", userId);
-};
-
-const queryEvaluationLesson = async (job: EvaluationLessonJob) => {
-	const { evalId, userId } = job;
-	const { timestamp } = job;
-
-	// Check if there's a newer evaluation for the same LO
-	const currentEval = await db
-		.selectFrom("evaluations")
-		.where("id", "=", evalId)
-		.select(["loId"])
-		.executeTakeFirst();
-
-	if (!currentEval) {
-		log("Skipping lesson generation - evaluation not found:", evalId);
-		return;
-	}
-
-	const newerEvals = await db
-		.selectFrom("evaluations")
-		.where("loId", "=", currentEval.loId)
-		.where("userId", "=", userId)
-		.where("createdAt", ">", new Date(timestamp))
-		.select("id")
-		.execute();
-
-	if (newerEvals.length > 0) {
-		log(
-			"Skipping lesson generation for evalId",
-			evalId,
-			"userId",
-			userId,
-			"due to newer evaluations",
-		);
-		return;
-	}
-
-	log("Generating personalized lesson for evalId", evalId, "userId", userId);
-	await generatePersonalizedLesson({ userId }, evalId);
-	log("Generated personalized lesson for evalId", evalId, "userId", userId);
 };
 
 const queryFeedback = async (job: FeedbackJob) => {
@@ -199,9 +156,6 @@ export async function handleJob(job: unknown): Promise<void> {
 		}
 		if (isFeedbackJob(parsedJob.data)) {
 			return await queryFeedback(parsedJob.data);
-		}
-		if (isEvaluationLessonJob(parsedJob.data)) {
-			return await queryEvaluationLesson(parsedJob.data);
 		}
 	} catch (error) {
 		logError("Error with job query:", error);

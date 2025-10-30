@@ -118,44 +118,6 @@ In twenty words or less, explain why their answer is correct or incorrect. Do no
 	responseSchema: z.string(),
 };
 
-const chapterAssessmentConfig = {
-	name: "chapter-assessment",
-	config: DEFAULT_LLM_CONFIG,
-	template: `
-A student is preparing for a certification test on {{titleName}}.
-They are studying a chapter titled {{chapterName}}.
-To assess their understanding of this chapter, they are presented with the question: "{{question}}".
-Their response is: {{answer}}.
-In this chapter, there are specific learning objectives that the student should work on.
-{{loDescriptions}}
-Please provide an integer score between 60 and 100 that reflects how well the student answered the question.
-Then please provide a one or two sentence summary of the student's strengths and knowledge gap based on their answer.
-This knowledge gap summary should be directed towards the student.
-For each learning objective:
-1. Evaluate the student's knowledge with an integer on a scale from 60 to 100, reflecting the student's understanding based on their answer. Once the student masters all learning objectives, they should be able to answer all final exam questions related to this chapter accurately.
-2. Indicate whether the student already has a firm grasp of this learning objective and further studying will be ineffective compared to studying other learning objectives for this test.
-`,
-	parameters: z.object({
-		titleName: z.string(),
-		chapterName: z.string(),
-		question: z.string(),
-		answer: z.string(),
-		loDescriptions: z.string(),
-	}),
-	responseSchema: z.object({
-		score: z.number().min(0).max(100),
-		knowledgeGap: z.string(),
-		learningObjectives: z.array(
-			z.object({
-				name: z.string(),
-				score: z.number().min(0).max(100),
-				knowledgeGap: z.string(),
-				shouldNotStudy: z.boolean(),
-			}),
-		),
-	}),
-};
-
 const losConfig = {
 	name: "generate-los",
 	config: DEFAULT_LLM_CONFIG,
@@ -341,36 +303,6 @@ Incorrect options should be plausible but clearly wrong to someone who has maste
 	}),
 };
 
-const personalizedLessonConfig = {
-	name: "personalized-lesson",
-	config: DEFAULT_LLM_CONFIG,
-	template: `
-A student is preparing for a certification test on {{titleName}}.
-They are studying a chapter titled {{chapterName}}.
-Your student is trying to learn the learning objective "{{loName}}"
-which is defined as "{{loDescription}}".
-They were asked some questions to test their knowledge of the learning objective.
-{{answerDescriptions}}
-Create a one or two sentence summary of their knowledge gap based on the questions they got wrong.
-This knowledge gap summary should be directed towards the student.
-Please create a lesson with the information necessary to master the learning objective. The lesson should be directed towards the student. Do not include next steps in the lesson.
-The student can only read markdown-formatted text.
-Please start the lesson by identifying what the student got wrong
-and proceed with the information necessary for the student to get the next question right.
-The lesson should be direct and concise.`,
-	parameters: z.object({
-		titleName: z.string(),
-		chapterName: z.string(),
-		loName: z.string(),
-		loDescription: z.string(),
-		answerDescriptions: z.string(),
-	}),
-	responseSchema: z.object({
-		knowledgeGap: z.string(),
-		lesson: z.string(),
-	}),
-};
-
 const defaultContentConfig = {
 	name: "generate-default-content",
 	config: DEFAULT_LLM_CONFIG,
@@ -413,12 +345,10 @@ export default {
 	parse: {
 		knowledgeGapFromAnswers: llmParse(knowledgeGapFromAnswersConfig),
 		chapterReviewContent: llmParse(chapterReviewContentConfig),
-		personalizedLesson: llmParse(personalizedLessonConfig),
 		lesson: llmParse(lessonConfig),
 		questions: llmParse(questionsConfig),
 		shortAnswerFeedback: llmParse(shortAnswerFeedbackConfig),
 		multipleChoiceFeedback: llmParse(multipleChoiceFeedbackConfig),
-		chapterAssessment: llmParse(chapterAssessmentConfig),
 		los: llmParse(losConfig),
 		title: llmParse(titleConfig),
 		personalizedFlashcards: llmParse(personalizedFlashcardsConfig),
@@ -426,7 +356,6 @@ export default {
 		defaultContent: llmParse(defaultContentConfig),
 	},
 	stream: {
-		chapterAssessment: llmStream(chapterAssessmentConfig),
 		multipleChoiceFeedback: llmStream(multipleChoiceFeedbackConfig),
 	},
 };
