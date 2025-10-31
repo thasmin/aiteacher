@@ -41,6 +41,8 @@ Please avoid creating more than 10 multiple choice questions and avoid creating 
 The multiple choice questions should have 3-5 options where only one is correct.
 The multiple choice questions should be challenging to an expert in the subject.
 The options might be randomized and should not have a letter in front of them.
+The correct option should be indicated with a number that is a zero-based index.
+The correct option should not always be in the same position.
 Incorrect options should be similar to the correct option except for a small detail that makes it clearly incorrect.
 Here are some similar questions that you can use as a model for the questions you generate. Do not reuse these questions exactly.
 {{exampleQuestions}}
@@ -70,8 +72,7 @@ const shortAnswerFeedbackConfig = {
 	template: `
 A student is preparing for a certification test on {{titleName}}.
 They are studying a chapter titled {{chapterName}}.
-Your student is trying to learn the learning objective "{{loName}}".
-which is defined as "{{loDescription}}".
+{{loDetails}}
 They were asked the question "{{questionText}}"
 They answered "{{answerText}}"
 Please grade their answer using an integer score between 1 and 100, give them feedback,
@@ -82,8 +83,7 @@ Assume the student has read the chapter and knows the content.
 	parameters: z.object({
 		titleName: z.string(),
 		chapterName: z.string(),
-		loName: z.string(),
-		loDescription: z.string(),
+		loDetails: z.string(),
 		questionText: z.string(),
 		answerText: z.string(),
 	}),
@@ -99,8 +99,7 @@ const multipleChoiceFeedbackConfig = {
 	template: `
 A student is preparing for a certification test on {{titleName}}.
 They are studying a chapter titled {{chapterName}}.
-Your student is trying to learn the learning objective "{{loName}}".
-which is defined as "{{loDescription}}".
+{{loDetails}}
 They were asked the question "{{questionText}}"
 The options were: {{options}}
 They answered "{{answerText}}"
@@ -109,8 +108,7 @@ In twenty words or less, explain why their answer is correct or incorrect. Do no
 	parameters: z.object({
 		titleName: z.string(),
 		chapterName: z.string(),
-		loName: z.string(),
-		loDescription: z.string(),
+		loDetails: z.string(),
 		questionText: z.string(),
 		options: z.string(),
 		answerText: z.string(),
@@ -279,8 +277,11 @@ Format the lesson in markdown with proper headings and subheadings.
 The lesson should be practical and focused on helping them master the areas where they struggled.
 
 Then, create 8-10 multiple choice questions that specifically test the knowledge gaps identified above.
+The questions should be different than the ones they answered incorrectly before.
 The questions should be challenging and cover all the areas where the student struggled.
 Each question should have 4 options where only one is correct.
+The correct option should be indicated with a number that is a zero-based index.
+The correct option should not always be in the same position.
 Incorrect options should be plausible but clearly wrong to someone who has mastered the material.`,
 	parameters: z.object({
 		titleName: z.string(),

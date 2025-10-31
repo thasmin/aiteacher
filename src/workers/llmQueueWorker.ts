@@ -20,7 +20,7 @@ import {
 	type LessonsJob,
 	QueueJobSchema,
 } from "./jobTypes";
-import { getBoss, queueEvaluationLessonJob } from "./pgBoss";
+import { getBoss } from "./pgBoss";
 
 const queryLessons = async (job: LessonsJob) => {
 	const { loId, userId } = job;
@@ -118,19 +118,12 @@ const queryFeedback = async (job: FeedbackJob) => {
 						"Queued flashcard generation for chapterId",
 						evaluation.chapterId,
 					);
+
+					// TODO: create chapter review lesson
 				}
 			}
 		} catch (error) {
 			logError("Error queueing flashcard generation:", error);
-			// Don't throw - this shouldn't block the main feedback flow
-		}
-
-		// Step 3: Queue personalized lesson generation (slow path, in background)
-		try {
-			await queueEvaluationLessonJob(evalId, userId);
-			log("Queued personalized lesson generation for evalId", evalId);
-		} catch (error) {
-			logError("Error queueing lesson generation:", error);
 			// Don't throw - this shouldn't block the main feedback flow
 		}
 

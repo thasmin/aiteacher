@@ -36,6 +36,10 @@ button:disabled {
 	@apply cursor-default;
 }
 
+b {
+	font-weight: 600;
+}
+
 @theme {
 	--shadow-folderpaper: 0px 0px 20px 0px rgba(0, 0, 0, 0.25);
 	--shadow-slight: 0px 2px 2px 0px rgba(88, 88, 88, 0.04);

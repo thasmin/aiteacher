@@ -197,10 +197,19 @@ function RouteComponent() {
 		if (data.status === "suggest-lo") {
 			return (
 				<>
-					<p className="mb-4">
-						Based on your performance, we suggest you work on the{" "}
-						<strong>{data.loName}</strong> learning objective next.
-					</p>
+					{data.chapterSlug !== data.common?.lastActivity.chapterSlug && (
+						<p className="mb-4">
+							<b>Congratulations</b> on completing the chapter! You've covered
+							all the material you need for the exam. Next, learn about{" "}
+							<b>{data.chapterName}</b> and start with the <b>{data.loName}</b>{" "}
+							learning objective.
+						</p>
+					)}
+					{data.chapterSlug === data.common?.lastActivity.chapterSlug && (
+						<p className="mb-4">
+							Next up, learn about <strong>{data.loName}</strong>.
+						</p>
+					)}
 					<LOLink
 						titleSlug={slug}
 						chapterSlug={data.chapterSlug}
@@ -228,7 +237,8 @@ function RouteComponent() {
 			return (
 				<>
 					<p className="mb-4">
-						To solidify your understanding, we recommend reviewing this chapter.
+						We recommend a personalized review of this chapter to go over
+						concepts you didn't get right the last time.
 					</p>
 					<div className="flex flex-col sm:flex-row gap-3">
 						<ChapterReviewButton
