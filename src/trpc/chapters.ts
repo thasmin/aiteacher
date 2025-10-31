@@ -204,111 +204,114 @@ export const chaptersRouter = createTRPCRouter({
 		}),
 
 	generateChapterReview: authedProcedure
-		.input(z.object({ chapterId: z.number() }))
-		.mutation(async ({ ctx: { session }, input: { chapterId } }) => {
-			// Get chapter and title info
-			const chapter = await db
-				.selectFrom("chapters as c")
-				.innerJoin("titles as t", "c.titleId", "t.id")
-				.select(["c.id", "c.name as chapterName", "t.name as titleName"])
-				.where("c.id", "=", chapterId)
-				.executeTakeFirstOrThrow();
+		.input(z.object({ titleSlug: z.string(), chapterSlug: z.string() }))
+		.mutation(
+			async ({ ctx: { session }, input: { titleSlug, chapterSlug } }) => {
+				// Get chapter and title info
+				const chapter = await db
+					.selectFrom("chapters as c")
+					.innerJoin("titles as t", "c.titleId", "t.id")
+					.select(["c.id", "c.name as chapterName", "t.name as titleName"])
+					.where("t.slug", "=", titleSlug)
+					.where("c.slug", "=", chapterSlug)
+					.executeTakeFirstOrThrow();
 
-			// Get all completed LO evaluations with their knowledge gaps and incorrect answers
-			const completedEvaluations = await db
-				.selectFrom("evaluations as e")
-				.innerJoin("learningObjectives as lo", "e.loId", "lo.id")
-				.select(["e.id as evalId", "lo.name as loName", "e.knowledgeGap"])
-				.where("lo.chapterId", "=", chapterId)
-				.where("e.userId", "=", session.userId)
-				.where("e.completedAt", "is not", null)
-				.execute();
+				// Get all completed LO evaluations with their knowledge gaps and incorrect answers
+				const completedEvaluations = await db
+					.selectFrom("evaluations as e")
+					.innerJoin("learningObjectives as lo", "e.loId", "lo.id")
+					.select(["e.id as evalId", "lo.name as loName", "e.knowledgeGap"])
+					.where("lo.chapterId", "=", chapter.id)
+					.where("e.userId", "=", session.userId)
+					.where("e.completedAt", "is not", null)
+					.execute();
 
-			if (completedEvaluations.length === 0) {
-				throw new TRPCError({
-					code: "BAD_REQUEST",
-					message: "No completed learning objectives found for this chapter",
+				if (completedEvaluations.length === 0) {
+					throw new TRPCError({
+						code: "BAD_REQUEST",
+						message: "No completed learning objectives found for this chapter",
+					});
+				}
+
+				// Collect LO knowledge gaps
+				const loKnowledgeGaps = completedEvaluations
+					.map(
+						(e) =>
+							`${e.loName}: ${e.knowledgeGap || "No specific gaps identified"}`,
+					)
+					.join("\n\n");
+
+				// Collect all incorrect answers from all evaluations
+				const incorrectAnswers = await db
+					.selectFrom("questions as q")
+					.innerJoin("answers as a", "q.id", "a.questionId")
+					.select([
+						"q.text as questionText",
+						"q.type",
+						"a.answerText",
+						"a.isCorrect",
+					])
+					.where(
+						"q.evalId",
+						"in",
+						completedEvaluations.map((e) => e.evalId),
+					)
+					.where("a.isCorrect", "=", false)
+					.execute();
+
+				const incorrectAnswersText = incorrectAnswers
+					.map((a) => {
+						if (a.type === "multiple_choice") {
+							return `Question: ${a.questionText}\nStudent answered incorrectly`;
+						}
+						return `Question: ${a.questionText}\nStudent's answer: ${a.answerText}`;
+					})
+					.join("\n\n");
+
+				// Generate chapter review lesson and questions
+				const reviewContent = await operations.parse.chapterReviewContent({
+					titleName: chapter.titleName,
+					chapterName: chapter.chapterName,
+					loKnowledgeGaps,
+					incorrectAnswers:
+						incorrectAnswersText || "No incorrect answers recorded",
 				});
-			}
 
-			// Collect LO knowledge gaps
-			const loKnowledgeGaps = completedEvaluations
-				.map(
-					(e) =>
-						`${e.loName}: ${e.knowledgeGap || "No specific gaps identified"}`,
-				)
-				.join("\n\n");
+				// Create chapter review evaluation (lo_id = NULL, chapter_id set)
+				const reviewEvaluation = await db
+					.insertInto("evaluations")
+					.values({
+						chapterId: chapter.id,
+						loId: null, // NULL for chapter reviews
+						userId: session.userId,
+						lesson: reviewContent.lesson,
+						knowledgeGap: reviewContent.overallGap,
+						completedAt: null, // Not completed yet
+					})
+					.returning("id")
+					.executeTakeFirstOrThrow();
 
-			// Collect all incorrect answers from all evaluations
-			const incorrectAnswers = await db
-				.selectFrom("questions as q")
-				.innerJoin("answers as a", "q.id", "a.questionId")
-				.select([
-					"q.text as questionText",
-					"q.type",
-					"a.answerText",
-					"a.isCorrect",
-				])
-				.where(
-					"q.evalId",
-					"in",
-					completedEvaluations.map((e) => e.evalId),
-				)
-				.where("a.isCorrect", "=", false)
-				.execute();
+				// Create questions for the review
+				await Promise.all(
+					reviewContent.multipleChoiceQuestions.map((q, index) =>
+						db
+							.insertInto("questions")
+							.values({
+								evalId: reviewEvaluation.id,
+								loId: null,
+								text: q.text,
+								type: "multiple_choice",
+								options: sql`(${JSON.stringify(q.options)})::jsonb`,
+								correctOption: q.correctOption,
+								num: index + 1,
+							})
+							.execute(),
+					),
+				);
 
-			const incorrectAnswersText = incorrectAnswers
-				.map((a) => {
-					if (a.type === "multiple_choice") {
-						return `Question: ${a.questionText}\nStudent answered incorrectly`;
-					}
-					return `Question: ${a.questionText}\nStudent's answer: ${a.answerText}`;
-				})
-				.join("\n\n");
-
-			// Generate chapter review lesson and questions
-			const reviewContent = await operations.parse.chapterReviewContent({
-				titleName: chapter.titleName,
-				chapterName: chapter.chapterName,
-				loKnowledgeGaps,
-				incorrectAnswers:
-					incorrectAnswersText || "No incorrect answers recorded",
-			});
-
-			// Create chapter review evaluation (lo_id = NULL, chapter_id set)
-			const reviewEvaluation = await db
-				.insertInto("evaluations")
-				.values({
-					chapterId: chapter.id,
-					loId: null, // NULL for chapter reviews
-					userId: session.userId,
-					lesson: reviewContent.lesson,
-					knowledgeGap: reviewContent.overallGap,
-					completedAt: null, // Not completed yet
-				})
-				.returning("id")
-				.executeTakeFirstOrThrow();
-
-			// Create questions for the review
-			await Promise.all(
-				reviewContent.multipleChoiceQuestions.map((q, index) =>
-					db
-						.insertInto("questions")
-						.values({
-							evalId: reviewEvaluation.id,
-							loId: null,
-							text: q.text,
-							type: "multiple_choice",
-							options: sql`(${JSON.stringify(q.options)})::jsonb`,
-							correctOption: q.correctOption,
-							num: index + 1,
-						})
-						.execute(),
-				),
-			);
-
-			return { reviewEvalId: reviewEvaluation.id };
-		}),
+				return { reviewEvalId: reviewEvaluation.id };
+			},
+		),
 
 	getReviewQuestions: authedProcedure
 		.input(z.object({ titleSlug: z.string(), chapterSlug: z.string() }))
