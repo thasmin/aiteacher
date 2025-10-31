@@ -66,19 +66,13 @@ const ChapterReviewButton: React.FC<{
 }> = ({ titleSlug, chapterSlug }) => {
 	const trpc = useTRPC();
 	const router = useRouter();
-	const [isGeneratingReview, setIsGeneratingReview] = useState(false);
 	const generateReviewMutation = useMutation(
 		trpc.chapters.generateChapterReview.mutationOptions({
-			onMutate: () => setIsGeneratingReview(true),
 			onSuccess: () => {
-				setIsGeneratingReview(false);
 				router.navigate({
 					to: "/certification/$titleSlug/chapter/$chapterSlug/review",
 					params: { titleSlug, chapterSlug },
 				});
-			},
-			onError: () => {
-				setIsGeneratingReview(false);
 			},
 		}),
 	);
@@ -92,10 +86,10 @@ const ChapterReviewButton: React.FC<{
 					chapterSlug,
 				})
 			}
-			disabled={isGeneratingReview}
+			disabled={generateReviewMutation.isPending}
 			className="px-6 py-3 bg-sage-dark hover:bg-sage text-white rounded-lg font-semibold disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
 		>
-			{isGeneratingReview ? (
+			{generateReviewMutation.isPending ? (
 				<>
 					<svg className="animate-spin h-5 w-5" fill="none" viewBox="0 0 24 24">
 						<circle
