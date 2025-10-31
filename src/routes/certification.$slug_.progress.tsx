@@ -306,15 +306,10 @@ function RouteComponent() {
 				}
 			/>
 
-			<div className="max-w-4xl mx-auto mb-6 space-y-6">
-				{/* Celebration Header */}
-				<div
-					className="grid rounded-4xl p-2 shadow-lg"
-					style={{
-						background: "linear-gradient(135deg, #91c7ad 0%, #468968 100%)",
-					}}
-				>
-					<div className="bg-white rounded-3xl p-8 text-center">
+			<div className="h-full flex flex-col gap-6 rounded-3xl border border-[#EAEAEA] bg-white shadow-slight">
+				<div className="mx-auto mb-6 space-y-6 md:space-y-10">
+					{/* Celebration Header */}
+					<div className="mt-6 flex flex-col items-center">
 						<div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-mint/30 mb-4">
 							<svg
 								className="w-10 h-10 text-sage-dark"
@@ -340,177 +335,154 @@ function RouteComponent() {
 								: `You've completed a ${data.common?.lastActivity.chapterName} review`}
 						</p>
 					</div>
-				</div>
 
-				{/* Performance Feedback */}
-				<div
-					className="grid rounded-4xl p-2 shadow-lg"
-					style={{
-						background: hasKnowledgeGap
-							? "linear-gradient(135deg, #ffa552 0%, #ffbb21 100%)"
-							: "linear-gradient(135deg, #71bbd1 0%, #3790aa 100%)",
-					}}
-				>
-					<div className="bg-white rounded-3xl p-6">
-						<div className="flex items-start gap-4">
-							<div
-								className={`flex-shrink-0 w-12 h-12 rounded-full flex items-center justify-center ${
-									hasKnowledgeGap ? "bg-golden-light" : "bg-sky-light"
-								}`}
-							>
-								{hasKnowledgeGap ? (
-									<svg
-										className="w-7 h-7 text-apricot"
-										fill="none"
-										viewBox="0 0 24 24"
-										stroke="currentColor"
-									>
-										<title>Lightbulb</title>
-										<path
-											strokeLinecap="round"
-											strokeLinejoin="round"
-											strokeWidth={2}
-											d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"
-										/>
-									</svg>
-								) : (
-									<svg
-										className="w-7 h-7 text-sky-dark"
-										fill="none"
-										viewBox="0 0 24 24"
-										stroke="currentColor"
-									>
-										<title>Trophy</title>
-										<path
-											strokeLinecap="round"
-											strokeLinejoin="round"
-											strokeWidth={2}
-											d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z"
-										/>
-									</svg>
-								)}
-							</div>
-							<div className="flex-1">
-								{hasKnowledgeGap ? (
-									<>
-										<h2 className="text-xl font-semibold text-gray-900 mb-3">
-											Knowledge Gap Identified
-										</h2>
-										<div className="prose prose-sm max-w-none text-gray-700 leading-relaxed">
-											{knowledgeGap}
-										</div>
-										{!feedbackComplete && (
-											<div className="flex items-center gap-2 mt-3 text-apricot">
-												<svg
-													className="animate-spin h-4 w-4"
-													fill="none"
-													viewBox="0 0 24 24"
-												>
-													<circle
-														className="opacity-25"
-														cx="12"
-														cy="12"
-														r="10"
-														stroke="currentColor"
-														strokeWidth="4"
-													/>
-													<path
-														className="opacity-75"
-														fill="currentColor"
-														d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"
-													/>
-												</svg>
-												<span className="text-sm font-medium">
-													Analyzing your performance...
-												</span>
-											</div>
-										)}
-									</>
-								) : (
-									<>
-										<h2 className="text-xl font-semibold text-gray-900 mb-2">
-											Excellent Work!
-										</h2>
-										<p className="text-gray-700">
-											You demonstrated a solid understanding of the material.
-											Keep up the great work!
-										</p>
-									</>
-								)}
-							</div>
-						</div>
-					</div>
-				</div>
+					<div className="h-px bg-[#EAEAEA]" />
 
-				{/* What We Learned */}
-				<div
-					className="grid rounded-4xl p-2 shadow-lg"
-					style={{
-						background: "linear-gradient(135deg, #a8a9f0 0%, #eb91e2 100%)",
-					}}
-				>
-					<div className="bg-white rounded-3xl p-6">
-						<div className="flex items-start gap-4">
-							<div className="flex-shrink-0 w-12 h-12 rounded-full bg-orchid-lighter flex items-center justify-center">
+					{/* Performance Feedback */}
+					<div className="flex items-start gap-4 mx-2 sm:mx-6">
+						<div
+							className={`flex-shrink-0 w-12 h-12 rounded-full flex items-center justify-center ${
+								hasKnowledgeGap ? "bg-golden-light" : "bg-sky-light"
+							}`}
+						>
+							{hasKnowledgeGap ? (
 								<svg
-									className="w-7 h-7 text-orchid-dark"
+									className="w-7 h-7 text-apricot"
 									fill="none"
 									viewBox="0 0 24 24"
 									stroke="currentColor"
 								>
-									<title>Book open</title>
+									<title>Lightbulb</title>
 									<path
 										strokeLinecap="round"
 										strokeLinejoin="round"
 										strokeWidth={2}
-										d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"
+										d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"
 									/>
 								</svg>
-							</div>
-							<div className="flex-1">
-								<h2 className="text-xl font-semibold text-gray-900 mb-2">
-									What We Learned
-								</h2>
-								<div className="text-gray-700">
-									{getJustCompletedDescription()}
-								</div>
-							</div>
-						</div>
-					</div>
-				</div>
-
-				{/* Next Steps */}
-				<div
-					className="grid rounded-4xl p-2 shadow-lg"
-					style={{
-						background: "linear-gradient(135deg, #71bbd1 0%, #3790aa 100%)",
-					}}
-				>
-					<div className="bg-white rounded-3xl p-6">
-						<div className="flex items-start gap-4">
-							<div className="flex-shrink-0 w-12 h-12 rounded-full bg-sky-light flex items-center justify-center">
+							) : (
 								<svg
 									className="w-7 h-7 text-sky-dark"
 									fill="none"
 									viewBox="0 0 24 24"
 									stroke="currentColor"
 								>
-									<title>Arrow right</title>
+									<title>Trophy</title>
 									<path
 										strokeLinecap="round"
 										strokeLinejoin="round"
 										strokeWidth={2}
-										d="M13 7l5 5m0 0l-5 5m5-5H6"
+										d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z"
 									/>
 								</svg>
+							)}
+						</div>
+						<div className="flex-1">
+							{hasKnowledgeGap ? (
+								<>
+									<h2 className="text-xl font-semibold text-gray-900 mb-3">
+										Knowledge Gap Identified
+									</h2>
+									<div className="prose prose-sm max-w-none text-gray-700 leading-relaxed">
+										{knowledgeGap}
+									</div>
+									{!feedbackComplete && (
+										<div className="flex items-center gap-2 mt-3 text-apricot">
+											<svg
+												className="animate-spin h-4 w-4"
+												fill="none"
+												viewBox="0 0 24 24"
+											>
+												<circle
+													className="opacity-25"
+													cx="12"
+													cy="12"
+													r="10"
+													stroke="currentColor"
+													strokeWidth="4"
+												/>
+												<path
+													className="opacity-75"
+													fill="currentColor"
+													d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"
+												/>
+											</svg>
+											<span className="text-sm font-medium">
+												Analyzing your performance...
+											</span>
+										</div>
+									)}
+								</>
+							) : (
+								<>
+									<h2 className="text-xl font-semibold text-gray-900 mb-2">
+										Excellent Work!
+									</h2>
+									<p className="text-gray-700">
+										You demonstrated a solid understanding of the material. Keep
+										up the great work!
+									</p>
+								</>
+							)}
+						</div>
+					</div>
+
+					<div className="h-px bg-[#EAEAEA]" />
+
+					{/* What We Learned */}
+					<div className="flex items-start gap-4 mx-2 sm:mx-6">
+						<div className="flex-shrink-0 w-12 h-12 rounded-full bg-orchid-lighter flex items-center justify-center">
+							<svg
+								className="w-7 h-7 text-orchid-dark"
+								fill="none"
+								viewBox="0 0 24 24"
+								stroke="currentColor"
+							>
+								<title>Book open</title>
+								<path
+									strokeLinecap="round"
+									strokeLinejoin="round"
+									strokeWidth={2}
+									d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"
+								/>
+							</svg>
+						</div>
+						<div className="flex-1">
+							<h2 className="text-xl font-semibold text-gray-900 mb-2">
+								What We Learned
+							</h2>
+							<div className="text-gray-700">
+								{getJustCompletedDescription()}
 							</div>
-							<div className="flex-1">
-								<h2 className="text-xl font-semibold text-gray-900 mb-3">
-									Next Steps
-								</h2>
-								<div className="text-gray-700 space-y-3">
-									{getNextStepsDescription()}
-								</div>
+						</div>
+					</div>
+
+					<div className="h-px bg-[#EAEAEA]" />
+
+					{/* Next Steps */}
+					<div className="flex items-start gap-4 mx-2 sm:mx-6">
+						<div className="flex-shrink-0 w-12 h-12 rounded-full bg-sky-light flex items-center justify-center">
+							<svg
+								className="w-7 h-7 text-sky-dark"
+								fill="none"
+								viewBox="0 0 24 24"
+								stroke="currentColor"
+							>
+								<title>Arrow right</title>
+								<path
+									strokeLinecap="round"
+									strokeLinejoin="round"
+									strokeWidth={2}
+									d="M13 7l5 5m0 0l-5 5m5-5H6"
+								/>
+							</svg>
+						</div>
+						<div className="flex-1">
+							<h2 className="text-xl font-semibold text-gray-900 mb-3">
+								Next Steps
+							</h2>
+							<div className="text-gray-700 space-y-3">
+								{getNextStepsDescription()}
 							</div>
 						</div>
 					</div>
