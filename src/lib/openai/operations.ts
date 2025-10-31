@@ -242,8 +242,7 @@ const knowledgeGapFromAnswersConfig = {
 	template: `
 A student is preparing for a certification test on {{titleName}}.
 They are studying a chapter titled {{chapterName}}.
-Your student is trying to learn the learning objective "{{loName}}"
-which is defined as "{{loDescription}}".
+{{loDetails}}
 They were asked some questions to test their knowledge of the learning objective.
 {{answerDescriptions}}
 Create a one or two sentence summary of their knowledge gap based on the questions they got wrong.
@@ -252,8 +251,7 @@ If they got all questions correct, acknowledge their understanding.`,
 	parameters: z.object({
 		titleName: z.string(),
 		chapterName: z.string(),
-		loName: z.string(),
-		loDescription: z.string(),
+		loDetails: z.string(),
 		answerDescriptions: z.string(),
 	}),
 	responseSchema: z.object({

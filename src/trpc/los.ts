@@ -456,8 +456,8 @@ export const losRouter = createTRPCRouter({
 			// Generate knowledge gap from incorrect answers
 			const evalContext = await db
 				.selectFrom("evaluations as e")
-				.innerJoin("learningObjectives as lo", "e.loId", "lo.id")
-				.innerJoin("chapters as c", "lo.chapterId", "c.id")
+				.leftJoin("learningObjectives as lo", "e.loId", "lo.id")
+				.innerJoin("chapters as c", "e.chapterId", "c.id")
 				.innerJoin("titles as t", "c.titleId", "t.id")
 				.select([
 					"t.name as titleName",
@@ -496,12 +496,14 @@ export const losRouter = createTRPCRouter({
 				.map(answerDescription)
 				.join("\n");
 
+			const loDetails = evalContext.loName
+				? `Your student is trying to learn the learning objective "${evalContext.loName}" which is defined as "${evalContext.loDescription}".`
+				: "";
 			const knowledgeGapResult = await operations.parse.knowledgeGapFromAnswers(
 				{
 					titleName: evalContext.titleName,
 					chapterName: evalContext.chapterName,
-					loName: evalContext.loName,
-					loDescription: evalContext.loDescription,
+					loDetails,
 					answerDescriptions,
 				},
 			);
