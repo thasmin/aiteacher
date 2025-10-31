@@ -171,8 +171,8 @@ interface LastActivity {
 	chapterName: string;
 	chapterSlug: string;
 	chapterId: number;
-	loId?: number;
-	loName?: string;
+	loId: number | null;
+	loName: string | null;
 	knowledgeGap?: string;
 }
 
@@ -232,9 +232,9 @@ async function getProgress(
 
 	// last activity is the most recent completed evaluation
 	const lastEvaluation = await db
-		.selectFrom("latestLoEvaluations as e")
-		.innerJoin("learningObjectives as lo", "lo.id", "e.loId")
-		.innerJoin("chapters as c", "c.id", "lo.chapterId")
+		.selectFrom("evaluations as e")
+		.leftJoin("learningObjectives as lo", "lo.id", "e.loId")
+		.innerJoin("chapters as c", "c.id", "e.chapterId")
 		.innerJoin("hasAccess as ha", (eb) =>
 			eb.onRef("ha.chapterId", "=", "c.id").on("ha.userId", "=", userId),
 		)
@@ -243,12 +243,12 @@ async function getProgress(
 		.where("e.completedAt", "is not", null)
 		.orderBy((eb) => eb.fn.coalesce("e.completedAt", "e.createdAt"), "desc")
 		.limit(1)
-		.select((eb) => [
+		.select([
 			"e.id as evaluationId",
 			"lo.id as loId",
 			"lo.name as loName",
 			"lo.slug as loSlug",
-			eb.fn.coalesce("e.completedAt", "e.createdAt").as("lastActivity"),
+			"e.createdAt",
 			"c.id as chapterId",
 			"c.slug as chapterSlug",
 			"c.name as chapterName",
