@@ -41,7 +41,6 @@ export interface Answers {
 	id: GeneratedAlways<number>;
 	isCorrect: boolean | null;
 	questionId: number;
-	score: number | null;
 	selectedOption: number | null;
 	userId: string;
 	isComplete: boolean;

@@ -36,94 +36,6 @@ export const sessionRouter = createTRPCRouter({
 		return row.slug;
 	}),
 
-	getProgress: publicProcedure.query(async () => {
-		const session = await auth.api.getSession({
-			headers: getRequestHeaders() as unknown as Headers,
-		});
-		if (!session) return { status: "no-session" } as const;
-		const row = await db
-			.selectFrom("latestTitles")
-			.select("slug")
-			.where("userId", "=", session.user.id)
-			.executeTakeFirst();
-		if (!row) return { status: "no-title" } as const;
-
-		const chaptersQuery = db
-			.selectFrom("chapters as c")
-			.innerJoin("latestTitles as lt", "lt.titleId", "c.titleId")
-			.innerJoin("titles as t", "t.id", "lt.titleId")
-			.innerJoin("hasAccess as ha", (join) =>
-				join
-					.onRef("ha.chapterId", "=", "c.id")
-					.on("ha.userId", "=", session.user.id),
-			)
-			.where("lt.userId", "=", session.user.id)
-			.select([
-				"c.titleId",
-				"t.slug as titleSlug",
-				"t.name as titleName",
-				"t.price as titlePrice",
-				"c.id as chapterId",
-				"c.slug as chapterSlug",
-				"c.name as chapterName",
-				"c.num as chapterNum",
-				"ha.hasAccess",
-			])
-			.orderBy("c.num", "asc")
-			.execute();
-
-		const loProgressQuery = db
-			.selectFrom("latestTitles as t")
-			.innerJoin("chapters as c", "c.titleId", "t.titleId")
-			.innerJoin("learningObjectives as lo", "lo.chapterId", "c.id")
-			.leftJoin("evaluations as e", (join) =>
-				join
-					.onRef("e.loId", "=", "lo.id")
-					.on("e.userId", "=", session.user.id)
-					.on("e.completedAt", "is not", null),
-			)
-			.where("t.userId", "=", session.user.id)
-			.select((eb) => [
-				"lo.id",
-				"lo.chapterId",
-				"lo.slug",
-				"lo.name",
-				eb("e.completedAt", "is not", null).as("isCompleted"),
-				"e.knowledgeGap",
-			])
-			.orderBy("lo.num", "asc")
-			.execute();
-
-		const [chapters, loProgress] = await Promise.all([
-			chaptersQuery,
-			loProgressQuery,
-		]);
-		if (chapters.length === 0) return { status: "no-chapters" } as const;
-
-		const title = {
-			id: chapters[0].titleId,
-			slug: chapters[0].titleSlug,
-			name: chapters[0].titleName,
-			price: chapters[0].titlePrice,
-		};
-		return {
-			status: "ok",
-			title,
-			chapters: chapters.map((chapter) => ({
-				id: chapter.chapterId,
-				slug: chapter.chapterSlug,
-				name: chapter.chapterName,
-				num: chapter.chapterNum,
-				los: loProgress
-					.filter((lo) => lo.chapterId === chapter.chapterId)
-					.map((lo) => ({
-						...lo,
-						isCompleted: Boolean(lo.isCompleted),
-					})),
-			})),
-		} as const;
-	}),
-
 	getHistory: publicProcedure
 		.input(z.object({ titleId: z.number() }))
 		.query(async (ctx) => {
@@ -181,8 +93,12 @@ export const sessionRouter = createTRPCRouter({
 					eb
 						.fn<string>("to_char", ["evalDates.d", sql.lit("YYYY-MM-DD")])
 						.as("date"),
-					"evalDates.count as completedLOs",
+					"evalDates.count as count",
 				]);
-			return query.execute();
+			const result = await query.execute();
+			return result.map((entry) => ({
+				date: entry.date,
+				completedLOs: entry.count,
+			}));
 		}),
 });

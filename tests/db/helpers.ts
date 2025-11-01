@@ -177,7 +177,7 @@ export async function createTestEvaluation(
 		chapterId,
 		lesson: overrides.lesson ?? "Test lesson content",
 		knowledgeGap: overrides.knowledgeGap ?? "Test knowledge gap content",
-		completedAt: overrides.completedAt ?? new Date(),
+		completedAt: overrides.completedAt ?? null,
 		...overrides,
 	};
 
