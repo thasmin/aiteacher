@@ -1,12 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
+	createEvaluationKnowledgeGapJob,
 	createFeedbackJob,
 	createFlashcardsJob,
 	createLessonsJob,
+	type EvaluationKnowledgeGapJob,
+	EvaluationKnowledgeGapJobDataSchema,
 	type FeedbackJob,
 	FeedbackJobDataSchema,
 	type FlashcardsJob,
 	FlashcardsJobDataSchema,
+	isEvaluationKnowledgeGapJob,
 	isFeedbackJob,
 	isFlashcardsJob,
 	isLessonsJob,
@@ -127,6 +131,58 @@ describe("Job Types", () => {
 				expect(() => FeedbackJobDataSchema.parse(incompleteData)).toThrow();
 			});
 		});
+
+		describe("EvaluationKnowledgeGapJobDataSchema", () => {
+			it("should validate valid evaluation knowledge gap job data", () => {
+				const validData = {
+					query: "evaluationKnowledgeGap" as const,
+					evalId: 202,
+					userId: "user-202",
+					timestamp: Date.now(),
+				};
+
+				const result = EvaluationKnowledgeGapJobDataSchema.parse(validData);
+				expect(result).toEqual(validData);
+			});
+
+			it("should reject invalid evaluation knowledge gap job data", () => {
+				const invalidData = {
+					query: "evaluationKnowledgeGap" as const,
+					evalId: "not-a-number",
+					userId: "user-202",
+					timestamp: Date.now(),
+				};
+
+				expect(() =>
+					EvaluationKnowledgeGapJobDataSchema.parse(invalidData),
+				).toThrow();
+			});
+
+			it("should reject missing required fields", () => {
+				const incompleteData = {
+					query: "evaluationKnowledgeGap" as const,
+					evalId: 202,
+					// Missing userId and timestamp
+				};
+
+				expect(() =>
+					EvaluationKnowledgeGapJobDataSchema.parse(incompleteData),
+				).toThrow();
+			});
+
+			it("should reject wrong query literal", () => {
+				const invalidData = {
+					query: "wrongQuery" as const,
+					evalId: 202,
+					userId: "user-202",
+					timestamp: Date.now(),
+				};
+
+				expect(() =>
+					EvaluationKnowledgeGapJobDataSchema.parse(invalidData),
+				).toThrow();
+			});
+		});
 	});
 
 	describe("QueueJobSchema Validation", () => {
@@ -169,6 +225,21 @@ describe("Job Types", () => {
 					evalId: 101,
 					answerIds: [1, 2, 3],
 					userId: "user-101",
+					timestamp: Date.now(),
+				},
+			};
+
+			const result = QueueJobSchema.parse(validJob);
+			expect(result).toEqual(validJob);
+		});
+
+		it("should validate valid evaluation knowledge gap job", () => {
+			const validJob = {
+				name: "llm-queue",
+				data: {
+					query: "evaluationKnowledgeGap" as const,
+					evalId: 202,
+					userId: "user-202",
 					timestamp: Date.now(),
 				},
 			};
@@ -244,6 +315,13 @@ describe("Job Types", () => {
 			timestamp: Date.now(),
 		};
 
+		const evaluationKnowledgeGapJob: EvaluationKnowledgeGapJob = {
+			query: "evaluationKnowledgeGap",
+			evalId: 202,
+			userId: "user-202",
+			timestamp: Date.now(),
+		};
+
 		describe("isLessonsJob", () => {
 			it("should return true for lessons jobs", () => {
 				expect(isLessonsJob(lessonsJob)).toBe(true);
@@ -274,6 +352,20 @@ describe("Job Types", () => {
 			it("should return false for non-feedback jobs", () => {
 				expect(isFeedbackJob(lessonsJob)).toBe(false);
 				expect(isFeedbackJob(flashcardsJob)).toBe(false);
+			});
+		});
+
+		describe("isEvaluationKnowledgeGapJob", () => {
+			it("should return true for evaluation knowledge gap jobs", () => {
+				expect(isEvaluationKnowledgeGapJob(evaluationKnowledgeGapJob)).toBe(
+					true,
+				);
+			});
+
+			it("should return false for non-evaluation knowledge gap jobs", () => {
+				expect(isEvaluationKnowledgeGapJob(lessonsJob)).toBe(false);
+				expect(isEvaluationKnowledgeGapJob(flashcardsJob)).toBe(false);
+				expect(isEvaluationKnowledgeGapJob(feedbackJob)).toBe(false);
 			});
 		});
 	});
@@ -354,6 +446,40 @@ describe("Job Types", () => {
 				expect(job.timestamp).toBeLessThanOrEqual(after);
 			});
 		});
+
+		describe("createEvaluationKnowledgeGapJob", () => {
+			it("should create a valid evaluation knowledge gap job", () => {
+				const data = { evalId: 202, userId: "user-202" };
+				const job = createEvaluationKnowledgeGapJob(data);
+
+				expect(job.query).toBe("evaluationKnowledgeGap");
+				expect(job.evalId).toBe(data.evalId);
+				expect(job.userId).toBe(data.userId);
+				expect(job.timestamp).toBeTypeOf("number");
+				expect(job.timestamp).toBeGreaterThan(0);
+			});
+
+			it("should create jobs with current timestamp", () => {
+				const before = Date.now();
+				const job = createEvaluationKnowledgeGapJob({
+					evalId: 202,
+					userId: "user-202",
+				});
+				const after = Date.now();
+
+				expect(job.timestamp).toBeGreaterThanOrEqual(before);
+				expect(job.timestamp).toBeLessThanOrEqual(after);
+			});
+
+			it("should properly set the query field to evaluationKnowledgeGap", () => {
+				const job = createEvaluationKnowledgeGapJob({
+					evalId: 202,
+					userId: "user-202",
+				});
+
+				expect(job.query).toBe("evaluationKnowledgeGap");
+			});
+		});
 	});
 
 	describe("Type Safety", () => {
@@ -369,6 +495,10 @@ describe("Job Types", () => {
 					evalId: 101,
 					answerIds: [1, 2, 3],
 					userId: "user-101",
+				}),
+				createEvaluationKnowledgeGapJob({
+					evalId: 202,
+					userId: "user-202",
 				}),
 			];
 
@@ -393,6 +523,14 @@ describe("Job Types", () => {
 					expect(job.userId).toBeTypeOf("string");
 					// @ts-expect-error - loId should not exist on feedback job
 					expect(job.loId).toBeUndefined();
+				} else if (isEvaluationKnowledgeGapJob(job)) {
+					// TypeScript should know this is an EvaluationKnowledgeGapJob
+					expect(job.evalId).toBeTypeOf("number");
+					expect(job.userId).toBeTypeOf("string");
+					// @ts-expect-error - loId should not exist on evaluation knowledge gap job
+					expect(job.loId).toBeUndefined();
+					// @ts-expect-error - answerIds should not exist on evaluation knowledge gap job
+					expect(job.answerIds).toBeUndefined();
 				}
 			}
 		});
