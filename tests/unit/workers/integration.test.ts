@@ -29,11 +29,6 @@ vi.mock("../../../src/lib/openai/getAnswerFeedback", () => ({
 	default: mockGetAnswerFeedback,
 }));
 
-const mockCalculateScore = vi.fn();
-vi.mock("../../../src/lib/openai/calculateScore", () => ({
-	default: mockCalculateScore,
-}));
-
 const mockGeneratePersonalizedLesson = vi.fn();
 vi.mock("../../../src/lib/openai/generatePersonalizedLesson", () => ({
 	default: mockGeneratePersonalizedLesson,
@@ -127,7 +122,6 @@ describe("Queue Integration Tests", () => {
 	beforeEach(async () => {
 		vi.clearAllMocks();
 		mockSend.mockResolvedValue("job-id-123");
-		mockCalculateScore.mockResolvedValue(undefined);
 	});
 
 	describe("End-to-End Job Processing", () => {
@@ -235,10 +229,6 @@ describe("Queue Integration Tests", () => {
 			expect(mockGetAnswerFeedback).toHaveBeenCalledWith(1);
 			expect(mockGetAnswerFeedback).toHaveBeenCalledWith(2);
 			expect(mockGetAnswerFeedback).toHaveBeenCalledWith(3);
-			expect(mockCalculateScore).toHaveBeenCalledWith(
-				{ userId: user.id },
-				evaluation.id,
-			);
 		});
 
 		it("should handle feedback job that triggers follow-up jobs", async () => {
@@ -263,10 +253,6 @@ describe("Queue Integration Tests", () => {
 
 			// Verify feedback processing happened
 			expect(mockGetAnswerFeedback).toHaveBeenCalledWith(1);
-			expect(mockCalculateScore).toHaveBeenCalledWith(
-				{ userId: user.id },
-				evaluation.id,
-			);
 
 			// Verify follow-up jobs were queued
 			expect(mockSend).toHaveBeenCalledTimes(2); // flashcards + evaluation-lesson

@@ -356,7 +356,16 @@ async function getProgress(
 	const determineNeedsReview = async () => {
 		if (chapterReviewEvaluations.length === 0) {
 			// No chapter evaluations - check if any LO evaluations have incorrect answers
-			return lastChapterLOs.some((lo) => lo.knowledgeGap !== null);
+			const evalsWithKnowledgeGap = await db
+				.selectFrom("evaluations as e")
+				.select("id")
+				.where("e.chapterId", "=", lastActivity.chapterId)
+				.where("e.userId", "=", userId)
+				.where("e.completedAt", "is not", null)
+				.where("e.knowledgeGap", "is not", null)
+				.limit(1)
+				.execute();
+			return evalsWithKnowledgeGap.length > 0;
 		}
 		// Chapter evaluations exist - check if most recent has more than one incorrect answer
 		const mostRecentReview = chapterReviewEvaluations[0];

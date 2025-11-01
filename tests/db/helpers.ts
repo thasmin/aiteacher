@@ -158,13 +158,13 @@ export async function createTestEvaluation(
 	loId: number,
 	overrides: Partial<{
 		lesson: string;
-		knowledgeGap: string;
+		knowledgeGap: string | null;
 		chapterId: number;
 		completedAt: Date | null;
 	}> = {},
 ) {
 	// Get chapterId from the learning objective if not provided
-	const chapterId = overrides.chapterId ?? await testDb
+	const chapterId = await testDb
 		.selectFrom("learningObjectives")
 		.select("chapterId")
 		.where("id", "=", loId)
@@ -303,32 +303,6 @@ export async function createTestSession(
 		user_id: string;
 		title_id: number | null;
 	};
-}
-
-export async function createTestChapterAssessment(
-	chapterId: number,
-	userId: string,
-	overrides: Partial<{
-		answer: string;
-		score: number;
-	}> = {},
-) {
-	const uniqueId = getUniqueId();
-	const defaultAssessment = {
-		chapterId,
-		userId,
-		answer: overrides.answer ?? `Test chapter assessment answer ${uniqueId}`,
-		score: overrides.score ?? 75,
-		createdAt: new Date(),
-	};
-
-	const result = await testDb
-		.insertInto("chapterAssessments")
-		.values(defaultAssessment)
-		.returningAll()
-		.executeTakeFirstOrThrow();
-
-	return result;
 }
 
 export async function createTestAnswer(

@@ -480,6 +480,11 @@ export const losRouter = createTRPCRouter({
 				.where("q.evalId", "=", evalId)
 				.execute();
 
+			if (
+				questionsWithAnswers.some(
+					(q) => q.isCorrect === false || q.isCorrect === null,
+				)
+			) {
 			const answerDescription = (qd: (typeof questionsWithAnswers)[0]) => {
 				const output: string[] = [
 					`The student was asked a ${qd.type.replace("_", " ")} question "${qd.questionText}" and`,
@@ -499,20 +504,20 @@ export const losRouter = createTRPCRouter({
 			const loDetails = evalContext.loName
 				? `Your student is trying to learn the learning objective "${evalContext.loName}" which is defined as "${evalContext.loDescription}".`
 				: "";
-			const knowledgeGapResult = await operations.parse.knowledgeGapFromAnswers(
-				{
+				const knowledgeGapResult =
+					await operations.parse.knowledgeGapFromAnswers({
 					titleName: evalContext.titleName,
 					chapterName: evalContext.chapterName,
 					loDetails,
 					answerDescriptions,
-				},
-			);
+					});
 
 			await db
 				.updateTable("evaluations")
 				.set({ knowledgeGap: knowledgeGapResult.knowledgeGap })
 				.where("id", "=", evalId)
 				.execute();
+			}
 
 			// Start background processing for feedback
 			await queueFeedbackJob(
