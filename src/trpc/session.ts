@@ -76,8 +76,11 @@ export const sessionRouter = createTRPCRouter({
 			.selectFrom("latestTitles as t")
 			.innerJoin("chapters as c", "c.titleId", "t.titleId")
 			.innerJoin("learningObjectives as lo", "lo.chapterId", "c.id")
-			.leftJoin("latestLoEvaluations as e", (join) =>
-				join.onRef("e.loId", "=", "lo.id").on("e.userId", "=", session.user.id),
+			.leftJoin("evaluations as e", (join) =>
+				join
+					.onRef("e.loId", "=", "lo.id")
+					.on("e.userId", "=", session.user.id)
+					.on("e.completedAt", "is not", null),
 			)
 			.where("t.userId", "=", session.user.id)
 			.select((eb) => [
@@ -132,7 +135,7 @@ export const sessionRouter = createTRPCRouter({
 			const query = await db
 				.with("evals", (eb) =>
 					eb
-						.selectFrom("latestLoEvaluations as e")
+						.selectFrom("evaluations as e")
 						.select(["e.loId", "e.completedAt"])
 						.innerJoin("learningObjectives as lo", "lo.id", "e.loId")
 						.innerJoin("chapters as c", "c.id", "lo.chapterId")

@@ -21,8 +21,11 @@ export async function checkAllLearningObjectivesCompleted(
 ): Promise<boolean> {
 	const learningObjectives = await db
 		.selectFrom("learningObjectives as lo")
-		.leftJoin("latestLoEvaluations as e", (join) =>
-			join.onRef("e.loId", "=", "lo.id").on("e.userId", "=", userId),
+		.leftJoin("evaluations as e", (join) =>
+			join
+				.onRef("e.loId", "=", "lo.id")
+				.on("e.userId", "=", userId)
+				.on("e.completedAt", "is not", null),
 		)
 		.where("lo.chapterId", "=", chapterId)
 		.select(["lo.id", "e.completedAt"])
@@ -93,10 +96,11 @@ export const chaptersRouter = createTRPCRouter({
 						.onRef("ha.chapterId", "=", "c.id")
 						.on("ha.userId", "=", session.userId),
 				)
-				.leftJoin("latestLoEvaluations as e", (join) =>
+				.leftJoin("evaluations as e", (join) =>
 					join
 						.onRef("e.loId", "=", "lo.id")
-						.on("e.userId", "=", session.userId),
+						.on("e.userId", "=", session.userId)
+						.on("e.completedAt", "is not", null),
 				)
 				.select([
 					"c.id as chapterId",
@@ -150,10 +154,11 @@ export const chaptersRouter = createTRPCRouter({
 
 			const learningObjectives = await db
 				.selectFrom("learningObjectives as lo")
-				.leftJoin("latestLoEvaluations as e", (join) =>
+				.leftJoin("evaluations as e", (join) =>
 					join
 						.onRef("e.loId", "=", "lo.id")
-						.on("e.userId", "=", session.userId),
+						.on("e.userId", "=", session.userId)
+						.on("e.completedAt", "is not", null),
 				)
 				.where("lo.chapterId", "=", chapter.id)
 				.select(["lo.id", "e.completedAt"])

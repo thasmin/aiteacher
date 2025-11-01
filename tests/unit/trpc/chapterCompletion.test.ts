@@ -53,7 +53,7 @@ describe("checkAllLearningObjectivesCompleted", () => {
 
 		const lo1 = await createTestLearningObjective(chapter.id, { num: 0 });
 		const lo2 = await createTestLearningObjective(chapter.id, { num: 1 });
-		const lo3 = await createTestLearningObjective(chapter.id, { num: 2 });
+		await createTestLearningObjective(chapter.id, { num: 2 });
 
 		// Complete only 2 out of 3
 		await createTestEvaluation(user.id, lo1.id, {
@@ -124,13 +124,11 @@ describe("checkAllLearningObjectivesCompleted", () => {
 		// Earlier evaluation (not completed)
 		await createTestEvaluation(user.id, lo.id, {
 			completedAt: null,
-			createdAt: new Date("2024-01-01"),
 		});
 
 		// Later evaluation (completed)
 		await createTestEvaluation(user.id, lo.id, {
 			completedAt: new Date("2024-01-02"),
-			createdAt: new Date("2024-01-02"),
 		});
 
 		const { checkAllLearningObjectivesCompleted } = await import(
@@ -188,11 +186,9 @@ describe("checkAllLearningObjectivesCompleted", () => {
 		// LO1: Create completed evaluation followed by incomplete one
 		await createTestEvaluation(user.id, lo1.id, {
 			completedAt: new Date("2024-01-01"),
-			createdAt: new Date("2024-01-01"),
 		});
 		await createTestEvaluation(user.id, lo1.id, {
 			completedAt: null,
-			createdAt: new Date("2024-01-02"),
 		});
 
 		// LO2: Only completed evaluation
@@ -290,13 +286,11 @@ describe("checkAllLearningObjectivesCompleted", () => {
 		// Study cycle 1: incomplete
 		await createTestEvaluation(user.id, lo.id, {
 			completedAt: new Date("2024-01-01"),
-			createdAt: new Date("2024-01-01"),
 		});
 
 		// Study cycle 2: student tries again
 		await createTestEvaluation(user.id, lo.id, {
 			completedAt: new Date("2024-01-02"),
-			createdAt: new Date("2024-01-02"),
 		});
 
 		const { checkAllLearningObjectivesCompleted } = await import(

@@ -292,7 +292,7 @@ export const losRouter = createTRPCRouter({
 					.selectFrom("learningObjectives as lo")
 					.innerJoin("chapters as c", "lo.chapterId", "c.id")
 					.innerJoin("titles as t", "c.titleId", "t.id")
-					.innerJoin("latestLoEvaluations as e", "lo.id", "e.loId")
+					.innerJoin("evaluations as e", "lo.id", "e.loId")
 					.select([
 						"lo.id as loId",
 						"lo.name",
@@ -304,6 +304,7 @@ export const losRouter = createTRPCRouter({
 					.where("c.slug", "=", chapterSlug)
 					.where("t.slug", "=", titleSlug)
 					.where("e.userId", "=", session.userId)
+					.where("e.completedAt", "is not", null)
 					.orderBy("e.id", "desc")
 					.limit(1)
 					.executeTakeFirst();
@@ -477,7 +478,7 @@ export const losRouter = createTRPCRouter({
 				// Check if all LOs in chapter are completed
 				const loStats = await db
 					.selectFrom("learningObjectives as lo")
-					.leftJoin("latestLoEvaluations as e", (join) =>
+					.leftJoin("evaluations as e", (join) =>
 						join
 							.onRef("e.loId", "=", "lo.id")
 							.on("e.userId", "=", session.userId),
@@ -491,6 +492,7 @@ export const losRouter = createTRPCRouter({
 					])
 					.where("lo.chapterId", "=", context.chapterId)
 					.where("lo.deleted", "=", false)
+					.where("e.completedAt", "is not", null)
 					.executeTakeFirst();
 
 				const isChapterCompleted =
@@ -521,7 +523,7 @@ export const losRouter = createTRPCRouter({
 					const titleStats = await db
 						.selectFrom("chapters as c")
 						.leftJoin("learningObjectives as lo", "c.id", "lo.chapterId")
-						.leftJoin("latestLoEvaluations as e", (join) =>
+						.leftJoin("evaluations as e", (join) =>
 							join
 								.onRef("e.loId", "=", "lo.id")
 								.on("e.userId", "=", session.userId),
@@ -535,6 +537,7 @@ export const losRouter = createTRPCRouter({
 						])
 						.where("c.titleId", "=", context.titleId)
 						.where("lo.deleted", "=", false)
+						.where("e.completedAt", "is not", null)
 						.groupBy("c.id")
 						.having(({ fn, eb }) =>
 							eb(
@@ -618,7 +621,7 @@ export const losRouter = createTRPCRouter({
 					.selectFrom("learningObjectives as lo")
 					.innerJoin("chapters as c", "lo.chapterId", "c.id")
 					.innerJoin("titles as t", "c.titleId", "t.id")
-					.innerJoin("latestLoEvaluations as e", "lo.id", "e.loId")
+					.innerJoin("evaluations as e", "lo.id", "e.loId")
 					.select([
 						"lo.id as loId",
 						"lo.name",
@@ -630,6 +633,7 @@ export const losRouter = createTRPCRouter({
 					.where("c.slug", "=", chapterSlug)
 					.where("t.slug", "=", titleSlug)
 					.where("e.userId", "=", session.userId)
+					.where("e.completedAt", "is not", null)
 					.orderBy("e.id", "desc")
 					.limit(1)
 					.executeTakeFirst();

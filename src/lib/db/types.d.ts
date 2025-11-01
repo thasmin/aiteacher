@@ -248,7 +248,6 @@ export interface DB {
 	flashcards: Flashcards;
 	goals: Goals;
 	hasAccess: HasAccess;
-	latestLoEvaluations: Evaluations;
 	latestTitles: LatestTitles;
 	learningObjectives: LearningObjectives;
 	magicLinkRequests: MagicLinkRequests;

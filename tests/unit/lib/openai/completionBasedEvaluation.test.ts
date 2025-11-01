@@ -37,18 +37,22 @@ vi.mock("../../../../src/workers/pgBoss", () => ({
 	findJob: vi.fn(),
 	queueFeedbackJob: vi.fn(),
 	queueLessonsJob: vi.fn(),
-	queueEvaluationKnowledgeGapJob: vi.fn(async (evalId: number, userId: string) => {
-		const { handleJob } = await import("../../../../src/workers/llmQueueWorker");
-		await handleJob({
-			name: "llm-queue",
-			data: {
-				query: "evaluationKnowledgeGap",
-				evalId,
-				userId,
-				timestamp: Date.now(),
-			},
-		});
-	}),
+	queueEvaluationKnowledgeGapJob: vi.fn(
+		async (evalId: number, userId: string) => {
+			const { handleJob } = await import(
+				"../../../../src/workers/llmQueueWorker"
+			);
+			await handleJob({
+				name: "llm-queue",
+				data: {
+					query: "evaluationKnowledgeGap",
+					evalId,
+					userId,
+					timestamp: Date.now(),
+				},
+			});
+		},
+	),
 }));
 
 describe("Completion-Based Evaluation Tests", () => {
@@ -200,7 +204,9 @@ describe("Completion-Based Evaluation Tests", () => {
 			// Verify AI was called with descriptions of both answers
 			expect(mockOpenAI).toHaveBeenCalledWith(
 				expect.objectContaining({
-					input: expect.stringMatching(/answered correctly.*answered incorrectly/s),
+					input: expect.stringMatching(
+						/answered correctly.*answered incorrectly/s,
+					),
 				}),
 			);
 		});
@@ -243,7 +249,10 @@ describe("Completion-Based Evaluation Tests", () => {
 			const caller = losRouter.createCaller(ctx);
 
 			await caller.submitAnswersForStreaming([
-				{ questionId: question.id, answer: "It's about the thing that does the stuff" },
+				{
+					questionId: question.id,
+					answer: "It's about the thing that does the stuff",
+				},
 			]);
 
 			const completed = await testDb
@@ -260,7 +269,9 @@ describe("Completion-Based Evaluation Tests", () => {
 			// Verify the student's actual answer text was included
 			expect(mockOpenAI).toHaveBeenCalledWith(
 				expect.objectContaining({
-					input: expect.stringContaining("It's about the thing that does the stuff"),
+					input: expect.stringContaining(
+						"It's about the thing that does the stuff",
+					),
 				}),
 			);
 		});
@@ -370,10 +381,11 @@ describe("Completion-Based Evaluation Tests", () => {
 
 			// Check latest_lo_evaluations view
 			const latest = await testDb
-				.selectFrom("latestLoEvaluations")
+				.selectFrom("evaluations")
 				.selectAll()
 				.where("loId", "=", lo.id)
 				.where("userId", "=", user.id)
+				.where("completedAt", "is not", null)
 				.executeTakeFirst();
 
 			expect(latest).toBeDefined();
@@ -456,16 +468,19 @@ describe("Completion-Based Evaluation Tests", () => {
 
 			expect(allEvals).toHaveLength(2);
 			expect(allEvals[0].completedAt).not.toBeNull();
-			expect(allEvals[0].knowledgeGap).toBe("First attempt - needs improvement");
+			expect(allEvals[0].knowledgeGap).toBe(
+				"First attempt - needs improvement",
+			);
 			expect(allEvals[1].completedAt).not.toBeNull();
 			expect(allEvals[1].knowledgeGap).toBeNull(); // No wrong answers = no knowledge gap
 
 			// Latest view should show second evaluation
 			const latest = await testDb
-				.selectFrom("latestLoEvaluations")
+				.selectFrom("evaluations")
 				.selectAll()
 				.where("loId", "=", lo.id)
 				.where("userId", "=", user.id)
+				.where("completedAt", "is not", null)
 				.executeTakeFirst();
 
 			expect(latest?.id).toBe(eval2.id);

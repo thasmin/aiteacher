@@ -110,8 +110,11 @@ async function getAssessmentsForUser(titleSlug: string, userId: string) {
 		.selectFrom("learningObjectives as lo")
 		.innerJoin("chapters as c", "lo.chapterId", "c.id")
 		.innerJoin("titles as t", "c.titleId", "t.id")
-		.leftJoin("latestLoEvaluations as e", (join) =>
-			join.onRef("e.loId", "=", "lo.id").on("e.userId", "=", userId),
+		.leftJoin("evaluations as e", (join) =>
+			join
+				.onRef("e.loId", "=", "lo.id")
+				.on("e.userId", "=", userId)
+				.on("e.completedAt", "is not", null),
 		)
 		.where("t.slug", "=", titleSlug)
 		.select((eb) => [
@@ -299,8 +302,11 @@ async function getProgress(
 	};
 	const lastChapterLOs = await db
 		.selectFrom("learningObjectives as lo")
-		.leftJoin("latestLoEvaluations as e", (join) =>
-			join.onRef("e.loId", "=", "lo.id").on("e.userId", "=", userId),
+		.leftJoin("evaluations as e", (join) =>
+			join
+				.onRef("e.loId", "=", "lo.id")
+				.on("e.userId", "=", userId)
+				.on("e.completedAt", "is not", null),
 		)
 		.where("lo.chapterId", "=", lastActivity.chapterId)
 		.select((eb) => [
@@ -389,8 +395,11 @@ async function getProgress(
 	// find lo in another chapter that has no evaluation or has an incomplete evaluation
 	const nextLO = await db
 		.selectFrom("learningObjectives as lo")
-		.leftJoin("latestLoEvaluations as e", (eb) =>
-			eb.onRef("e.loId", "=", "lo.id").on("e.userId", "=", userId),
+		.leftJoin("evaluations as e", (eb) =>
+			eb
+				.onRef("e.loId", "=", "lo.id")
+				.on("e.userId", "=", userId)
+				.on("e.completedAt", "is not", null),
 		)
 		.innerJoin("chapters as c", "c.id", "lo.chapterId")
 		.innerJoin("hasAccess as ha", (eb) =>
