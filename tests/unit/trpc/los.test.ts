@@ -25,6 +25,7 @@ vi.mock("../../../src/workers/pgBoss", () => ({
 	findJob: vi.fn(),
 	queueFeedbackJob: vi.fn(),
 	queueLessonsJob: vi.fn(),
+	queueEvaluationKnowledgeGapJob: vi.fn(),
 }));
 
 // Mock Bugsnag

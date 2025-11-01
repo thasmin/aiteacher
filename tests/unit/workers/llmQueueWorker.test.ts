@@ -86,7 +86,7 @@ describe("LLM Queue Worker - Flashcard Jobs", () => {
 
 			const futureDate = new Date(Date.now() + 10000); // 10 seconds in the future
 			await createTestEvaluation(user.id, lo.id, {
-				gradedAt: futureDate,
+				completedAt: futureDate,
 			});
 
 			const job = createFlashcardsJob({
@@ -121,10 +121,6 @@ describe("LLM Queue Worker - Flashcard Jobs", () => {
 			expect(mockGetAnswerFeedback).toHaveBeenCalledWith(1);
 			expect(mockGetAnswerFeedback).toHaveBeenCalledWith(2);
 			expect(mockGetAnswerFeedback).toHaveBeenCalledWith(3);
-			expect(mockQueueEvaluationLessonJob).toHaveBeenCalledWith(
-				evaluation.id,
-				user.id,
-			);
 		});
 
 		it("should queue flashcard generation when all learning objectives are completed", async () => {
@@ -162,7 +158,7 @@ describe("LLM Queue Worker - Flashcard Jobs", () => {
 			});
 		});
 
-		it("should always queue lesson generation for re-study", async () => {
+		it("should process feedback without queueing lesson generation", async () => {
 			const user = await createTestUser();
 			const title = await createTestTitle();
 			const chapter = await createTestChapter(title.id);
@@ -177,10 +173,9 @@ describe("LLM Queue Worker - Flashcard Jobs", () => {
 
 			await handleJob({ name: "llm-queue", data: job });
 
-			expect(mockQueueEvaluationLessonJob).toHaveBeenCalledWith(
-				evaluation.id,
-				user.id,
-			);
+			// Feedback processing no longer queues evaluation lesson jobs
+			// Knowledge gap generation happens in submitAnswersForStreaming instead
+			expect(mockGetAnswerFeedback).toHaveBeenCalledWith(1);
 		});
 
 		it("should handle errors gracefully and continue processing", async () => {
@@ -210,12 +205,6 @@ describe("LLM Queue Worker - Flashcard Jobs", () => {
 
 			// Should still process feedback
 			expect(mockGetAnswerFeedback).toHaveBeenCalledWith(1);
-
-			// Should still queue lesson generation
-			expect(mockQueueEvaluationLessonJob).toHaveBeenCalledWith(
-				evaluation.id,
-				user.id,
-			);
 		});
 
 		it("should throw error when feedback processing fails", async () => {
@@ -267,17 +256,6 @@ describe("LLM Queue Worker - Flashcard Jobs", () => {
 			const title = await createTestTitle();
 			const chapter = await createTestChapter(title.id);
 			const lo = await createTestLearningObjective(chapter.id);
-
-			// Create a chapter assessment that the generateQuestions function expects
-			await testDb
-				.insertInto("chapterAssessments")
-				.values({
-					chapterId: chapter.id,
-					userId: user.id,
-					answer: "Test chapter assessment answer",
-					score: 75,
-				})
-				.execute();
 
 			const job = createLessonsJob({
 				loId: lo.id,
@@ -355,16 +333,6 @@ describe("LLM Queue Worker - Flashcard Jobs", () => {
 				isComplete: true,
 			});
 			mockCheckAllLearningObjectivesCompleted.mockResolvedValue(false);
-
-			await testDb
-				.insertInto("chapterAssessments")
-				.values({
-					chapterId: chapter.id,
-					userId: user.id,
-					answer: "Test chapter assessment answer",
-					score: 75,
-				})
-				.execute();
 
 			const flashcardJob = createFlashcardsJob({
 				chapterId: chapter.id,
