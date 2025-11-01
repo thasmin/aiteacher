@@ -24,13 +24,27 @@ export const FeedbackJobDataSchema = z.object({
 	timestamp: z.number(),
 });
 
+export const EvaluationKnowledgeGapJobDataSchema = z.object({
+	query: z.literal("evaluationKnowledgeGap"),
+	evalId: z.number(),
+	userId: z.string(),
+	timestamp: z.number(),
+});
+
 // Job type definitions using tagged unions
 export type LessonsJob = z.infer<typeof LessonsJobDataSchema>;
 export type FlashcardsJob = z.infer<typeof FlashcardsJobDataSchema>;
 export type FeedbackJob = z.infer<typeof FeedbackJobDataSchema>;
+export type EvaluationKnowledgeGapJob = z.infer<
+	typeof EvaluationKnowledgeGapJobDataSchema
+>;
 
 // Tagged union of all job types
-export type QueueJob = LessonsJob | FlashcardsJob | FeedbackJob;
+export type QueueJob =
+	| LessonsJob
+	| FlashcardsJob
+	| FeedbackJob
+	| EvaluationKnowledgeGapJob;
 
 // Type guards for runtime type checking
 export const isLessonsJob = (job: QueueJob): job is LessonsJob =>
@@ -39,6 +53,9 @@ export const isFlashcardsJob = (job: QueueJob): job is FlashcardsJob =>
 	job.query === "flashcards";
 export const isFeedbackJob = (job: QueueJob): job is FeedbackJob =>
 	job.query === "feedback";
+export const isEvaluationKnowledgeGapJob = (
+	job: QueueJob,
+): job is EvaluationKnowledgeGapJob => job.query === "evaluationKnowledgeGap";
 
 // Schema for validating incoming jobs from pg-boss
 export const QueueJobSchema = z.object({
@@ -47,6 +64,7 @@ export const QueueJobSchema = z.object({
 		LessonsJobDataSchema,
 		FlashcardsJobDataSchema,
 		FeedbackJobDataSchema,
+		EvaluationKnowledgeGapJobDataSchema,
 	]),
 });
 export type JobSchema = z.infer<typeof QueueJobSchema>["data"];
@@ -73,5 +91,16 @@ export const createFeedbackJob = (
 ): FeedbackJob => ({
 	...data,
 	query: "feedback",
+	timestamp: Date.now(),
+});
+
+export const createEvaluationKnowledgeGapJob = (
+	data: Omit<
+		z.infer<typeof EvaluationKnowledgeGapJobDataSchema>,
+		"query" | "timestamp"
+	>,
+): EvaluationKnowledgeGapJob => ({
+	...data,
+	query: "evaluationKnowledgeGap",
 	timestamp: Date.now(),
 });

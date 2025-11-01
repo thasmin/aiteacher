@@ -1,5 +1,4 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import calculateScore from "../../../src/lib/openai/calculateScore";
 import {
 	createTestAnswer,
 	createTestChapter,
@@ -8,7 +7,9 @@ import {
 	createTestQuestion,
 	createTestTitle,
 	createTestUser,
+	createTestSession,
 } from "../../db/helpers";
+import { mockSession } from "../trpc/utils";
 import { setupTestDatabase } from "../../db/setup-test-db";
 import { testDb } from "../../db/test-db";
 
@@ -34,6 +35,14 @@ vi.mock("resend", () => ({
 	})),
 }));
 
+// Mock pgBoss
+vi.mock("../../../src/workers/pgBoss", () => ({
+	findActiveLessonsJob: vi.fn(),
+	findJob: vi.fn(),
+	queueFeedbackJob: vi.fn(),
+	queueLessonsJob: vi.fn(),
+}));
+
 describe("Analytics Integration Tests", { concurrent: false }, () => {
 	beforeAll(async () => {
 		await setupTestDatabase();
@@ -41,16 +50,6 @@ describe("Analytics Integration Tests", { concurrent: false }, () => {
 
 	beforeEach(async () => {
 		vi.clearAllMocks();
-
-		// Setup default AI mock responses
-		const { openai } = await import("../../../src/lib/openai/common");
-		const mockOpenAI = vi.mocked(openai.responses.parse);
-		// Default: return score for calculateScore, then lesson for generatePersonalizedLesson
-		mockOpenAI.mockResolvedValue({
-			output_parsed: {
-				score: 85,
-			},
-		} as any);
 	});
 
 	describe("lesson_completed event", () => {
@@ -73,8 +72,28 @@ describe("Analytics Integration Tests", { concurrent: false }, () => {
 				isCorrect: true,
 			});
 
-			// Complete the evaluation
-			await calculateScore({ userId: user.id }, evaluation.id);
+			// Mock AI response for knowledge gap generation
+			const { openai } = await import("../../../src/lib/openai/common");
+			const mockOpenAI = vi.mocked(openai.responses.parse);
+			mockOpenAI.mockResolvedValue({
+				output_parsed: {
+					knowledgeGap: "Test knowledge gap",
+				},
+			} as any);
+
+			// Mock auth
+			const { auth } = await import("../../../src/lib/auth");
+			const session = await createTestSession(user);
+			const mockGetSession = vi.mocked(auth.api.getSession);
+			mockGetSession.mockResolvedValue(mockSession(session, user));
+
+			const { losRouter } = await import("../../../src/trpc/los");
+			const ctx = { session: { userId: user.id } };
+			const caller = losRouter.createCaller(ctx);
+
+			await caller.submitAnswersForStreaming([
+				{ questionId: question.id, answer: "0" },
+			]);
 
 			// Check that lesson_completed event was tracked
 			const events = await testDb
@@ -115,7 +134,29 @@ describe("Analytics Integration Tests", { concurrent: false }, () => {
 				selectedOption: 0,
 				isCorrect: true,
 			});
-			await calculateScore({ userId: user.id }, eval1.id);
+
+			// Mock AI response for knowledge gap generation
+			const { openai } = await import("../../../src/lib/openai/common");
+			const mockOpenAI = vi.mocked(openai.responses.parse);
+			mockOpenAI.mockResolvedValue({
+				output_parsed: {
+					knowledgeGap: "Test knowledge gap",
+				},
+			} as any);
+
+			// Mock auth
+			const { auth } = await import("../../../src/lib/auth");
+			const session = await createTestSession(user);
+			const mockGetSession = vi.mocked(auth.api.getSession);
+			mockGetSession.mockResolvedValue(mockSession(session, user));
+
+			const { losRouter } = await import("../../../src/trpc/los");
+			const ctx = { session: { userId: user.id } };
+			const caller = losRouter.createCaller(ctx);
+
+			await caller.submitAnswersForStreaming([
+				{ questionId: q1.id, answer: "0" },
+			]);
 
 			// Complete second LO
 			const eval2 = await createTestEvaluation(user.id, lo2.id, {
@@ -129,7 +170,10 @@ describe("Analytics Integration Tests", { concurrent: false }, () => {
 				selectedOption: 0,
 				isCorrect: true,
 			});
-			await calculateScore({ userId: user.id }, eval2.id);
+
+			await caller.submitAnswersForStreaming([
+				{ questionId: q2.id, answer: "0" },
+			]);
 
 			// Check that chapter_completed event was tracked
 			const events = await testDb
@@ -167,7 +211,29 @@ describe("Analytics Integration Tests", { concurrent: false }, () => {
 				selectedOption: 0,
 				isCorrect: true,
 			});
-			await calculateScore({ userId: user.id }, eval1.id);
+
+			// Mock AI response for knowledge gap generation
+			const { openai } = await import("../../../src/lib/openai/common");
+			const mockOpenAI = vi.mocked(openai.responses.parse);
+			mockOpenAI.mockResolvedValue({
+				output_parsed: {
+					knowledgeGap: "Test knowledge gap",
+				},
+			} as any);
+
+			// Mock auth
+			const { auth } = await import("../../../src/lib/auth");
+			const session = await createTestSession(user);
+			const mockGetSession = vi.mocked(auth.api.getSession);
+			mockGetSession.mockResolvedValue(mockSession(session, user));
+
+			const { losRouter } = await import("../../../src/trpc/los");
+			const ctx = { session: { userId: user.id } };
+			const caller = losRouter.createCaller(ctx);
+
+			await caller.submitAnswersForStreaming([
+				{ questionId: q1.id, answer: "0" },
+			]);
 
 			// Wait for analytics processing
 
@@ -207,7 +273,29 @@ describe("Analytics Integration Tests", { concurrent: false }, () => {
 				selectedOption: 0,
 				isCorrect: true,
 			});
-			await calculateScore({ userId: user.id }, eval1.id);
+
+			// Mock AI response for knowledge gap generation
+			const { openai } = await import("../../../src/lib/openai/common");
+			const mockOpenAI = vi.mocked(openai.responses.parse);
+			mockOpenAI.mockResolvedValue({
+				output_parsed: {
+					knowledgeGap: "Test knowledge gap",
+				},
+			} as any);
+
+			// Mock auth
+			const { auth } = await import("../../../src/lib/auth");
+			const session = await createTestSession(user);
+			const mockGetSession = vi.mocked(auth.api.getSession);
+			mockGetSession.mockResolvedValue(mockSession(session, user));
+
+			const { losRouter } = await import("../../../src/trpc/los");
+			const ctx = { session: { userId: user.id } };
+			const caller = losRouter.createCaller(ctx);
+
+			await caller.submitAnswersForStreaming([
+				{ questionId: q1.id, answer: "0" },
+			]);
 
 			// Complete second chapter
 			const eval2 = await createTestEvaluation(user.id, lo2.id, {
@@ -221,7 +309,10 @@ describe("Analytics Integration Tests", { concurrent: false }, () => {
 				selectedOption: 0,
 				isCorrect: true,
 			});
-			await calculateScore({ userId: user.id }, eval2.id);
+
+			await caller.submitAnswersForStreaming([
+				{ questionId: q2.id, answer: "0" },
+			]);
 
 			// Wait for analytics processing
 
@@ -259,8 +350,28 @@ describe("Analytics Integration Tests", { concurrent: false }, () => {
 				isCorrect: true,
 			});
 
-			// Complete the evaluation
-			await calculateScore({ userId: user.id }, evaluation.id);
+			// Mock AI response for knowledge gap generation
+			const { openai } = await import("../../../src/lib/openai/common");
+			const mockOpenAI = vi.mocked(openai.responses.parse);
+			mockOpenAI.mockResolvedValue({
+				output_parsed: {
+					knowledgeGap: "Test knowledge gap",
+				},
+			} as any);
+
+			// Mock auth
+			const { auth } = await import("../../../src/lib/auth");
+			const session = await createTestSession(user);
+			const mockGetSession = vi.mocked(auth.api.getSession);
+			mockGetSession.mockResolvedValue(mockSession(session, user));
+
+			const { losRouter } = await import("../../../src/trpc/los");
+			const ctx = { session: { userId: user.id } };
+			const caller = losRouter.createCaller(ctx);
+
+			await caller.submitAnswersForStreaming([
+				{ questionId: question.id, answer: "0" },
+			]);
 
 			// Wait for analytics processing
 
@@ -288,6 +399,25 @@ describe("Analytics Integration Tests", { concurrent: false }, () => {
 			const chapter = await createTestChapter(title.id);
 			const lo = await createTestLearningObjective(chapter.id);
 
+			// Mock AI response for knowledge gap generation
+			const { openai } = await import("../../../src/lib/openai/common");
+			const mockOpenAI = vi.mocked(openai.responses.parse);
+			mockOpenAI.mockResolvedValue({
+				output_parsed: {
+					knowledgeGap: "Test knowledge gap",
+				},
+			} as any);
+
+			// Mock auth
+			const { auth } = await import("../../../src/lib/auth");
+			const session = await createTestSession(user);
+			const mockGetSession = vi.mocked(auth.api.getSession);
+			mockGetSession.mockResolvedValue(mockSession(session, user));
+
+			const { losRouter } = await import("../../../src/trpc/los");
+			const ctx = { session: { userId: user.id } };
+			const caller = losRouter.createCaller(ctx);
+
 			// Complete the same LO twice
 			for (let i = 0; i < 2; i++) {
 				const evaluation = await createTestEvaluation(user.id, lo.id, {
@@ -301,7 +431,9 @@ describe("Analytics Integration Tests", { concurrent: false }, () => {
 					selectedOption: 0,
 					isCorrect: true,
 				});
-				await calculateScore({ userId: user.id }, evaluation.id);
+				await caller.submitAnswersForStreaming([
+					{ questionId: question.id, answer: "0" },
+				]);
 			}
 
 			// Wait for analytics processing

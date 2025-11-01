@@ -230,6 +230,46 @@ export async function createTestQuestion(
 	};
 }
 
+export async function createDefaultQuestion(
+	loId: number,
+	overrides: Partial<{
+		text: string;
+		type: "multiple_choice" | "short_answer";
+		options: string[];
+		correctOption: number;
+		num: number;
+	}> = {},
+) {
+	const uniqueId = getUniqueId();
+	const questionType = overrides.type || "multiple_choice";
+	const question = {
+		loId,
+		text: overrides.text || `Test question ${uniqueId}`,
+		type: questionType,
+		options:
+			questionType === "multiple_choice"
+				? overrides.options || ["A", "B", "C", "D"]
+				: null,
+		correctOption:
+			questionType === "multiple_choice" ? overrides.correctOption || 0 : null,
+		num: overrides.num || 1,
+	};
+	const result = await sql`
+		INSERT INTO questions (lo_id, text, type, options, correct_option, num)
+		VALUES (${question.loId}, ${question.text}, ${question.type}, ${question.options ? JSON.stringify(question.options) : null}::jsonb, ${question.correctOption}, ${question.num})
+		RETURNING *
+	`.execute(testDb);
+	return result.rows[0] as {
+		id: number;
+		evalId: number;
+		text: string;
+		num: number;
+		type: "multiple_choice" | "short_answer";
+		options: string[] | null;
+		correctOption: number | null;
+	};
+}
+
 export async function createTestFlashcard(
 	chapterId: number,
 	userId?: string,

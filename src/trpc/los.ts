@@ -4,8 +4,8 @@ import * as z from "zod/v4";
 import { log } from "../../postgres/utils";
 import { trackAnalytics } from "../lib/analytics";
 import db from "../lib/db/db";
-import operations from "../lib/openai/operations";
 import { type FeedbackUpdate, subscribeFeedbackUpdates } from "../lib/redis";
+import { createEvaluationKnowledgeGapJob } from "../workers/jobTypes";
 import {
 	findActiveLessonsJob,
 	findJob,
@@ -271,7 +271,7 @@ export const losRouter = createTRPCRouter({
 					.limit(1)
 					.executeTakeFirstOrThrow()
 					.then((r) => r.lesson);
-				return { isPersonalized: true, lo: { ...lo, lesson }, questions: [] };
+				return { lo: { ...lo, lesson }, questions: [] };
 			},
 		),
 
@@ -454,69 +454,126 @@ export const losRouter = createTRPCRouter({
 			);
 
 			// Generate knowledge gap from incorrect answers
-			const evalContext = await db
-				.selectFrom("evaluations as e")
-				.leftJoin("learningObjectives as lo", "e.loId", "lo.id")
-				.innerJoin("chapters as c", "e.chapterId", "c.id")
-				.innerJoin("titles as t", "c.titleId", "t.id")
-				.select([
-					"t.name as titleName",
-					"c.name as chapterName",
-					"lo.name as loName",
-					"lo.description as loDescription",
-				])
-				.where("e.id", "=", evalId)
-				.executeTakeFirstOrThrow();
+			createEvaluationKnowledgeGapJob({ evalId, userId: session.userId });
 
-			const questionsWithAnswers = await db
-				.selectFrom("questions as q")
-				.innerJoin("answers as a", "q.id", "a.questionId")
-				.select([
-					"q.text as questionText",
-					"q.type",
-					"a.answerText",
-					"a.isCorrect",
-				])
-				.where("q.evalId", "=", evalId)
-				.execute();
+			// Track analytics events (only for LO evaluations, not chapter reviews)
+			if (loId !== null) {
+				// Get chapter and title context
+				const context = await db
+					.selectFrom("learningObjectives as lo")
+					.innerJoin("chapters as c", "lo.chapterId", "c.id")
+					.select(["c.id as chapterId", "c.titleId"])
+					.where("lo.id", "=", loId)
+					.executeTakeFirstOrThrow();
 
-			if (
-				questionsWithAnswers.some(
-					(q) => q.isCorrect === false || q.isCorrect === null,
-				)
-			) {
-			const answerDescription = (qd: (typeof questionsWithAnswers)[0]) => {
-				const output: string[] = [
-					`The student was asked a ${qd.type.replace("_", " ")} question "${qd.questionText}" and`,
-				];
-				if (qd.type === "multiple_choice")
-					output.push(
-						qd.isCorrect ? "answered correctly" : "answered incorrectly",
-					);
-				else if (qd.type === "short_answer")
-					output.push(`gave the answer "${qd.answerText}"`);
-				return output.join(" ");
-			};
-			const answerDescriptions = questionsWithAnswers
-				.map(answerDescription)
-				.join("\n");
+				// Track lesson_completed
+				await trackAnalytics("lesson_completed", session.userId, {
+					evalId,
+					loId,
+					chapterId: context.chapterId,
+					titleId: context.titleId,
+				});
 
-			const loDetails = evalContext.loName
-				? `Your student is trying to learn the learning objective "${evalContext.loName}" which is defined as "${evalContext.loDescription}".`
-				: "";
-				const knowledgeGapResult =
-					await operations.parse.knowledgeGapFromAnswers({
-					titleName: evalContext.titleName,
-					chapterName: evalContext.chapterName,
-					loDetails,
-					answerDescriptions,
-					});
+				// Check if all LOs in chapter are completed
+				const loStats = await db
+					.selectFrom("learningObjectives as lo")
+					.leftJoin("latestLoEvaluations as e", (join) =>
+						join
+							.onRef("e.loId", "=", "lo.id")
+							.on("e.userId", "=", session.userId),
+					)
+					.select(({ fn }) => [
+						fn.countAll().as("totalLos"),
+						fn
+							.count("e.id")
+							.filterWhere("e.completedAt", "is not", null)
+							.as("completedLos"),
+					])
+					.where("lo.chapterId", "=", context.chapterId)
+					.where("lo.deleted", "=", false)
+					.executeTakeFirst();
 
-			await db
-				.updateTable("evaluations")
-				.set({ knowledgeGap: knowledgeGapResult.knowledgeGap })
-				.where("id", "=", evalId)
-				.execute();
+				const isChapterCompleted =
+					loStats &&
+					Number(loStats.totalLos) > 0 &&
+					Number(loStats.completedLos) === Number(loStats.totalLos);
+
+				if (isChapterCompleted) {
+					// Check if chapter_completed event was already tracked
+					const existingChapterEvent = await db
+						.selectFrom("analyticsEvents")
+						.select("id")
+						.where("userId", "=", session.userId)
+						.where("eventType", "=", "chapter_completed")
+						.where(
+							sql<boolean>`metadata @> ${JSON.stringify({ chapterId: context.chapterId })}::jsonb`,
+						)
+						.executeTakeFirst();
+
+					if (!existingChapterEvent) {
+						await trackAnalytics("chapter_completed", session.userId, {
+							chapterId: context.chapterId,
+							titleId: context.titleId,
+						});
+					}
+
+					// Check if title is completed
+					const titleStats = await db
+						.selectFrom("chapters as c")
+						.leftJoin("learningObjectives as lo", "c.id", "lo.chapterId")
+						.leftJoin("latestLoEvaluations as e", (join) =>
+							join
+								.onRef("e.loId", "=", "lo.id")
+								.on("e.userId", "=", session.userId),
+						)
+						.select(({ fn }) => [
+							fn.countAll().as("totalChapters"),
+							fn
+								.count("e.id")
+								.filterWhere("e.completedAt", "is not", null)
+								.as("completedChapters"),
+						])
+						.where("c.titleId", "=", context.titleId)
+						.where("lo.deleted", "=", false)
+						.groupBy("c.id")
+						.having(({ fn, eb }) =>
+							eb(
+								fn.count("lo.id"),
+								"=",
+								fn.count("e.id").filterWhere("e.completedAt", "is not", null),
+							),
+						)
+						.execute();
+
+					const totalChapters = await db
+						.selectFrom("chapters")
+						.select(({ fn }) => fn.countAll().as("count"))
+						.where("titleId", "=", context.titleId)
+						.executeTakeFirstOrThrow();
+
+					const isTitleCompleted =
+						Number(totalChapters.count) > 0 &&
+						titleStats.length === Number(totalChapters.count);
+
+					if (isTitleCompleted) {
+						// Check if title_completed event was already tracked
+						const existingTitleEvent = await db
+							.selectFrom("analyticsEvents")
+							.select("id")
+							.where("userId", "=", session.userId)
+							.where("eventType", "=", "title_completed")
+							.where(
+								sql<boolean>`metadata @> ${JSON.stringify({ titleId: context.titleId })}::jsonb`,
+							)
+							.executeTakeFirst();
+
+						if (!existingTitleEvent) {
+							await trackAnalytics("title_completed", session.userId, {
+								titleId: context.titleId,
+							});
+						}
+					}
+				}
 			}
 
 			// Start background processing for feedback

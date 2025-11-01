@@ -1,5 +1,6 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+	createDefaultQuestion,
 	createTestAnswer,
 	createTestChapter,
 	createTestEvaluation,
@@ -90,17 +91,13 @@ describe("LOs Router", () => {
 			});
 
 			// Create default question using createTestQuestion which adds loId
-			await testDb
-				.insertInto("questions")
-				.values({
-					loId: lo.id,
-					text: "What is the capital of France?",
-					type: "short_answer",
-					options: null,
-					correctOption: null,
-					num: 1,
-				})
-				.execute();
+			await createDefaultQuestion(lo.id, {
+				text: "What is the capital of France?",
+				type: "multiple_choice",
+				options: ["Paris", "London", "Berlin", "Madrid"],
+				correctOption: 0,
+				num: 1,
+			});
 
 			const { auth } = await import("../../../src/lib/auth");
 			const session = await createTestSession(user);
@@ -116,7 +113,6 @@ describe("LOs Router", () => {
 				loSlug: lo.slug,
 			});
 
-			expect(result.isPersonalized).toBe(false);
 			expect(result.lo.lesson).toBe("This is the default lesson content");
 			expect(result.questions).toHaveLength(1);
 			expect(result.questions[0].text).toBe("What is the capital of France?");
@@ -204,7 +200,6 @@ describe("LOs Router", () => {
 					loId: lo.id,
 					chapterId: chapter.id,
 					titleId: title.id,
-					isPersonalized: false,
 				}),
 			);
 
@@ -352,7 +347,6 @@ describe("LOs Router", () => {
 				loSlug: lo.slug,
 			});
 
-			expect(result.isPersonalized).toBe(true);
 			expect(result.lo.lesson).toBe("Generated lesson content");
 			expect(result.questions).toHaveLength(0);
 			expect(mockFindActiveLessonsJob).toHaveBeenCalledWith(lo.id, user.id);
