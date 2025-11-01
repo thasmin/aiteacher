@@ -174,6 +174,7 @@ const handleEvaluationKnowledgeGapJob = async (job: {
 		.where("q.evalId", "=", evalId)
 		.execute();
 
+	// Only generate knowledge gap if there are incorrect answers
 	if (
 		questionsWithAnswers.some(
 			(q) => q.isCorrect === false || q.isCorrect === null,

@@ -5,10 +5,10 @@ import { log } from "../../postgres/utils";
 import { trackAnalytics } from "../lib/analytics";
 import db from "../lib/db/db";
 import { type FeedbackUpdate, subscribeFeedbackUpdates } from "../lib/redis";
-import { createEvaluationKnowledgeGapJob } from "../workers/jobTypes";
 import {
 	findActiveLessonsJob,
 	findJob,
+	queueEvaluationKnowledgeGapJob,
 	queueFeedbackJob,
 	queueLessonsJob,
 } from "../workers/pgBoss";
@@ -454,7 +454,7 @@ export const losRouter = createTRPCRouter({
 			);
 
 			// Generate knowledge gap from incorrect answers
-			createEvaluationKnowledgeGapJob({ evalId, userId: session.userId });
+			await queueEvaluationKnowledgeGapJob(evalId, session.userId);
 
 			// Track analytics events (only for LO evaluations, not chapter reviews)
 			if (loId !== null) {

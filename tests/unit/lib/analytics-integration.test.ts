@@ -35,12 +35,24 @@ vi.mock("resend", () => ({
 	})),
 }));
 
-// Mock pgBoss
+// Mock pgBoss - but make queueEvaluationKnowledgeGapJob actually run the job synchronously
 vi.mock("../../../src/workers/pgBoss", () => ({
 	findActiveLessonsJob: vi.fn(),
 	findJob: vi.fn(),
 	queueFeedbackJob: vi.fn(),
 	queueLessonsJob: vi.fn(),
+	queueEvaluationKnowledgeGapJob: vi.fn(async (evalId: number, userId: string) => {
+		const { handleJob } = await import("../../../src/workers/llmQueueWorker");
+		await handleJob({
+			name: "llm-queue",
+			data: {
+				query: "evaluationKnowledgeGap",
+				evalId,
+				userId,
+				timestamp: Date.now(),
+			},
+		});
+	}),
 }));
 
 describe("Analytics Integration Tests", { concurrent: false }, () => {

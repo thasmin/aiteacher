@@ -31,12 +31,24 @@ vi.mock("../../../../src/lib/analytics", () => ({
 	trackAnalytics: vi.fn(),
 }));
 
-// Mock pgBoss
+// Mock pgBoss - but make queueEvaluationKnowledgeGapJob actually run the job synchronously
 vi.mock("../../../../src/workers/pgBoss", () => ({
 	findActiveLessonsJob: vi.fn(),
 	findJob: vi.fn(),
 	queueFeedbackJob: vi.fn(),
 	queueLessonsJob: vi.fn(),
+	queueEvaluationKnowledgeGapJob: vi.fn(async (evalId: number, userId: string) => {
+		const { handleJob } = await import("../../../../src/workers/llmQueueWorker");
+		await handleJob({
+			name: "llm-queue",
+			data: {
+				query: "evaluationKnowledgeGap",
+				evalId,
+				userId,
+				timestamp: Date.now(),
+			},
+		});
+	}),
 }));
 
 describe("Completion-Based Evaluation Tests", () => {
@@ -414,15 +426,10 @@ describe("Completion-Based Evaluation Tests", () => {
 				{ questionId: q1.id, answer: "1" },
 			]);
 
-			// Second attempt
-			mockOpenAI.mockResolvedValueOnce({
-				output_parsed: {
-					knowledgeGap: "Second attempt - much better",
-				},
-			} as any);
-
+			// Second attempt - all correct answers, so no knowledge gap should be generated
 			const eval2 = await createTestEvaluation(user.id, lo.id, {
 				lesson: "Second lesson",
+				knowledgeGap: null,
 			});
 			const q2 = await createTestQuestion(eval2.id, {
 				type: "multiple_choice",
@@ -451,7 +458,7 @@ describe("Completion-Based Evaluation Tests", () => {
 			expect(allEvals[0].completedAt).not.toBeNull();
 			expect(allEvals[0].knowledgeGap).toBe("First attempt - needs improvement");
 			expect(allEvals[1].completedAt).not.toBeNull();
-			expect(allEvals[1].knowledgeGap).toBe("Second attempt - much better");
+			expect(allEvals[1].knowledgeGap).toBeNull(); // No wrong answers = no knowledge gap
 
 			// Latest view should show second evaluation
 			const latest = await testDb
@@ -462,7 +469,7 @@ describe("Completion-Based Evaluation Tests", () => {
 				.executeTakeFirst();
 
 			expect(latest?.id).toBe(eval2.id);
-			expect(latest?.knowledgeGap).toBe("Second attempt - much better");
+			expect(latest?.knowledgeGap).toBeNull(); // No wrong answers = no knowledge gap
 		});
 	});
 });
