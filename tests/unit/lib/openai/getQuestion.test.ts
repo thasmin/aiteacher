@@ -57,6 +57,7 @@ describe("Enhanced Question Generation", () => {
 		const learningObjective = await createTestLearningObjective(chapter.id, {
 			name: "Test Learning Objective",
 			description: "Learn about testing concepts",
+			defaultLesson: "",
 		});
 		const user = await createTestUser();
 		await createPracticeExamQuestion({
@@ -79,15 +80,6 @@ describe("Enhanced Question Generation", () => {
 			answerE: "Testing networks",
 			correctAnswer: [2],
 		});
-		await testDb
-			.insertInto("chapterAssessments")
-			.values({
-				chapterId: chapter.id,
-				userId: user.id,
-				answer: "I know some basic testing concepts",
-				score: 75,
-			})
-			.execute();
 		const mockOpenAI = vi.mocked(
 			(await import("../../../../src/lib/openai/common")).openai,
 		);
@@ -135,17 +127,9 @@ describe("Enhanced Question Generation", () => {
 		const learningObjective = await createTestLearningObjective(chapter.id, {
 			name: "Empty Learning Objective",
 			description: "Learn about something completely different",
+			defaultLesson: "",
 		});
 		const user = await createTestUser();
-		await testDb
-			.insertInto("chapterAssessments")
-			.values({
-				chapterId: chapter.id,
-				userId: user.id,
-				answer: "I don't know much about this topic",
-				score: 25,
-			})
-			.execute();
 		const questions = await generateQuestions(learningObjective.id, user.id);
 
 		const mockOpenAI = vi.mocked(
@@ -200,17 +184,9 @@ describe("Enhanced Question Generation", () => {
 		const learningObjective = await createTestLearningObjective(chapter.id, {
 			name: "Fail Learning Objective",
 			description: "This should fail",
+			defaultLesson: "",
 		});
 		const user = await createTestUser();
-		await testDb
-			.insertInto("chapterAssessments")
-			.values({
-				chapterId: chapter.id,
-				userId: user.id,
-				answer: "Test answer",
-				score: 50,
-			})
-			.execute();
 
 		await expect(
 			generateQuestions(learningObjective.id, user.id),
@@ -250,17 +226,9 @@ describe("Enhanced Question Generation", () => {
 		const learningObjective = await createTestLearningObjective(chapter.id, {
 			name: "Questions Fail Learning Objective",
 			description: "Questions should fail",
+			defaultLesson: "",
 		});
 		const user = await createTestUser();
-		await testDb
-			.insertInto("chapterAssessments")
-			.values({
-				chapterId: chapter.id,
-				userId: user.id,
-				answer: "Test answer",
-				score: 50,
-			})
-			.execute();
 
 		await expect(
 			generateQuestions(learningObjective.id, user.id),
@@ -279,6 +247,7 @@ describe("Enhanced Question Generation", () => {
 		const learningObjective = await createTestLearningObjective(chapter.id, {
 			name: "Similarity Learning Objective",
 			description: "Basic description",
+			defaultLesson: "",
 		});
 		const user = await createTestUser();
 		await createPracticeExamQuestion({
@@ -291,15 +260,6 @@ describe("Enhanced Question Generation", () => {
 			answerE: "Data visualization",
 			correctAnswer: [2],
 		});
-		await testDb
-			.insertInto("chapterAssessments")
-			.values({
-				chapterId: chapter.id,
-				userId: user.id,
-				answer: "Test answer",
-				score: 75,
-			})
-			.execute();
 
 		const mockOpenAI = vi.mocked(
 			(await import("../../../../src/lib/openai/common")).openai,
@@ -352,17 +312,9 @@ describe("Enhanced Question Generation", () => {
 		const learningObjective = await createTestLearningObjective(chapter.id, {
 			name: "Save Learning Objective",
 			description: "Test saving",
+			defaultLesson: "",
 		});
 		const user = await createTestUser();
-		await testDb
-			.insertInto("chapterAssessments")
-			.values({
-				chapterId: chapter.id,
-				userId: user.id,
-				answer: "Test answer",
-				score: 80,
-			})
-			.execute();
 
 		const mockOpenAI = vi.mocked(
 			(await import("../../../../src/lib/openai/common")).openai,

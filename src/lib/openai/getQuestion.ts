@@ -16,21 +16,27 @@ export default async function generateQuestions(
 	loId: number,
 	userId: string,
 ): Promise<Question[]> {
-	const { titleName, chapterName, loName, loDescription, defaultLesson, chapterId } =
-		await db
-			.selectFrom("learningObjectives as lo")
-			.innerJoin("chapters as c", "lo.chapterId", "c.id")
-			.innerJoin("titles as t", "c.titleId", "t.id")
-			.where("lo.id", "=", loId)
-			.select([
-				"t.name as titleName",
-				"c.id as chapterId",
-				"c.name as chapterName",
-				"lo.name as loName",
-				"lo.description as loDescription",
-				"lo.defaultLesson as defaultLesson",
-			])
-			.executeTakeFirstOrThrow();
+	const {
+		titleName,
+		chapterName,
+		loName,
+		loDescription,
+		defaultLesson,
+		chapterId,
+	} = await db
+		.selectFrom("learningObjectives as lo")
+		.innerJoin("chapters as c", "lo.chapterId", "c.id")
+		.innerJoin("titles as t", "c.titleId", "t.id")
+		.where("lo.id", "=", loId)
+		.select([
+			"t.name as titleName",
+			"c.id as chapterId",
+			"c.name as chapterName",
+			"lo.name as loName",
+			"lo.description as loDescription",
+			"lo.defaultLesson as defaultLesson",
+		])
+		.executeTakeFirstOrThrow();
 
 	const latestEval = await db
 		.selectFrom("evaluations")
@@ -98,6 +104,7 @@ export default async function generateQuestions(
 				.execute();
 		}
 	}
+
 	let scoreMessage = "";
 	if (latestEval) {
 		const questions = await db

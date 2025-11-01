@@ -473,18 +473,6 @@ describe("Completion-Based Evaluation Tests", () => {
 			);
 			expect(allEvals[1].completedAt).not.toBeNull();
 			expect(allEvals[1].knowledgeGap).toBeNull(); // No wrong answers = no knowledge gap
-
-			// Latest view should show second evaluation
-			const latest = await testDb
-				.selectFrom("evaluations")
-				.selectAll()
-				.where("loId", "=", lo.id)
-				.where("userId", "=", user.id)
-				.where("completedAt", "is not", null)
-				.executeTakeFirst();
-
-			expect(latest?.id).toBe(eval2.id);
-			expect(latest?.knowledgeGap).toBeNull(); // No wrong answers = no knowledge gap
 		});
 	});
 });

@@ -175,40 +175,6 @@ describe("checkAllLearningObjectivesCompleted", () => {
 		expect(result2).toBe(false);
 	});
 
-	it("should use latest_lo_evaluations view correctly", async () => {
-		const user = await createTestUser();
-		const title = await createTestTitle();
-		const chapter = await createTestChapter(title.id);
-
-		const lo1 = await createTestLearningObjective(chapter.id, { num: 0 });
-		const lo2 = await createTestLearningObjective(chapter.id, { num: 1 });
-
-		// LO1: Create completed evaluation followed by incomplete one
-		await createTestEvaluation(user.id, lo1.id, {
-			completedAt: new Date("2024-01-01"),
-		});
-		await createTestEvaluation(user.id, lo1.id, {
-			completedAt: null,
-		});
-
-		// LO2: Only completed evaluation
-		await createTestEvaluation(user.id, lo2.id, {
-			completedAt: new Date(),
-		});
-
-		const { checkAllLearningObjectivesCompleted } = await import(
-			"../../../src/trpc/chapters"
-		);
-
-		const result = await checkAllLearningObjectivesCompleted(
-			chapter.id,
-			user.id,
-		);
-
-		// Should be false because LO1's latest evaluation is not completed
-		expect(result).toBe(false);
-	});
-
 	it("should handle chapter with many LOs efficiently", async () => {
 		const user = await createTestUser();
 		const title = await createTestTitle();

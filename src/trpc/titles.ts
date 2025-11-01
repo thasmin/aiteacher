@@ -244,7 +244,7 @@ async function getProgress(
 		.where("c.titleId", "=", titleId)
 		.where("e.userId", "=", userId)
 		.where("e.completedAt", "is not", null)
-		.orderBy((eb) => eb.fn.coalesce("e.completedAt", "e.createdAt"), "desc")
+		.orderBy("e.completedAt", "desc")
 		.limit(1)
 		.select([
 			"e.id as evaluationId",

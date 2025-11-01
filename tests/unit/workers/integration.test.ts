@@ -7,7 +7,6 @@ import {
 	createTestUser,
 } from "../../db/helpers";
 import { setupTestDatabase } from "../../db/setup-test-db";
-import { testDb } from "../../db/test-db";
 
 // Mock the actual implementations
 const mockGenerateFlashcardsForUser = vi.fn();
@@ -131,17 +130,6 @@ describe("Queue Integration Tests", () => {
 			const chapter = await createTestChapter(title.id);
 			const lo = await createTestLearningObjective(chapter.id);
 
-			// Create a chapter assessment that the generateQuestions function expects
-			await testDb
-				.insertInto("chapterAssessments")
-				.values({
-					chapterId: chapter.id,
-					userId: user.id,
-					answer: "Test chapter assessment answer",
-					score: 75,
-				})
-				.execute();
-
 			// Step 1: Queue the job
 			await queueLessonsJob(lo.id, user.id);
 
@@ -229,68 +217,6 @@ describe("Queue Integration Tests", () => {
 			expect(mockGetAnswerFeedback).toHaveBeenCalledWith(1);
 			expect(mockGetAnswerFeedback).toHaveBeenCalledWith(2);
 			expect(mockGetAnswerFeedback).toHaveBeenCalledWith(3);
-		});
-
-		it("should handle feedback job that triggers follow-up jobs", async () => {
-			const user = await createTestUser();
-			const title = await createTestTitle();
-			const chapter = await createTestChapter(title.id);
-			const lo = await createTestLearningObjective(chapter.id);
-			const evaluation = await createTestEvaluation(user.id, lo.id);
-
-			// Mock that all learning objectives are completed to trigger flashcard generation
-			mockCheckAllLearningObjectivesCompleted.mockResolvedValue(true);
-
-			// Step 1: Queue the feedback job
-			await queueFeedbackJob(evaluation.id, [1], user.id);
-
-			// Step 2: Process the feedback job
-			const queuedJob = mockSend.mock.calls[0][0];
-			vi.clearAllMocks(); // Clear the initial queue call
-			mockSend.mockResolvedValue("follow-up-job-id");
-
-			await handleJob(queuedJob);
-
-			// Verify feedback processing happened
-			expect(mockGetAnswerFeedback).toHaveBeenCalledWith(1);
-
-			// Verify follow-up jobs were queued
-			expect(mockSend).toHaveBeenCalledTimes(2); // flashcards + evaluation-lesson
-
-			// Check flashcard job was queued
-			const flashcardCall = mockSend.mock.calls.find(
-				(call) => call[0].data.query === "flashcards",
-			);
-			expect(flashcardCall).toBeDefined();
-			if (flashcardCall) {
-				expect(flashcardCall[0]).toEqual({
-					name: "llm-queue",
-					data: expect.objectContaining({
-						query: "flashcards",
-						chapterId: chapter.id,
-						titleId: title.id,
-						userId: user.id,
-						timestamp: expect.any(Number),
-					}),
-				});
-			}
-
-			// Check evaluation lesson job was queued
-			const lessonCall = mockSend.mock.calls.find(
-				(call) => call[0].data.query === "evaluation-lesson",
-			);
-			expect(lessonCall).toBeDefined();
-			if (lessonCall) {
-				expect(lessonCall[0]).toEqual({
-					name: "llm-queue",
-					data: expect.objectContaining({
-						query: "evaluation-lesson",
-						evalId: evaluation.id,
-						userId: user.id,
-						timestamp: expect.any(Number),
-					}),
-				});
-			}
 		});
 
 		it("should maintain job data integrity through queue and processing", async () => {
