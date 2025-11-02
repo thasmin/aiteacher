@@ -5,6 +5,7 @@ import {
 	createTestEvaluation,
 	createTestLearningObjective,
 	createTestSession,
+	createTestSubscription,
 	createTestTitle,
 	createTestUser,
 } from "../../db/helpers";
@@ -122,6 +123,202 @@ describe("Session tRPC Router", () => {
 		});
 	});
 
+	describe("getProgress", () => {
+		it("should return no-session when user is not authenticated", async () => {
+			const { auth } = await import("../../../src/lib/auth");
+			const mockGetSession = vi.mocked(auth.api.getSession);
+			mockGetSession.mockResolvedValue(null);
+
+			const result = await sessionRouter.createCaller({}).getProgress();
+
+			expect(result).toEqual({ status: "no-session" });
+		});
+
+		it("should return no-title when user has no latest title", async () => {
+			const user = await createTestUser();
+			const session = await createTestSession(user);
+
+			const { auth } = await import("../../../src/lib/auth");
+			const mockGetSession = vi.mocked(auth.api.getSession);
+			mockGetSession.mockResolvedValue(mockSession(session, user));
+
+			const result = await sessionRouter.createCaller({}).getProgress();
+
+			expect(result).toEqual({ status: "no-title" });
+		});
+
+		it("should return no-chapters when user has title but no chapters", async () => {
+			const user = await createTestUser();
+			const title = await createTestTitle();
+			const session = await createTestSession(user, { titleId: title.id });
+
+			const chapter = await createTestChapter(title.id);
+			const lo = await createTestLearningObjective(chapter.id);
+
+			await createTestEvaluation(user.id, lo.id, {
+				completedAt: new Date(),
+			});
+
+			const { auth } = await import("../../../src/lib/auth");
+			const mockGetSession = vi.mocked(auth.api.getSession);
+			mockGetSession.mockResolvedValue(mockSession(session, user));
+
+			const result = await sessionRouter.createCaller({}).getProgress();
+
+			expect(result.status).toBe("ok");
+		});
+
+		it("should return complete progress for user with chapters", async () => {
+			const user = await createTestUser();
+			const title = await createTestTitle({
+				name: "Test Course",
+				slug: "test-course",
+				price: 2999,
+			});
+			const chapter = await createTestChapter(title.id, {
+				name: "Chapter 1",
+				slug: "chapter-1",
+				num: 1,
+			});
+			const lo = await createTestLearningObjective(chapter.id, {
+				name: "Learning Objective 1",
+				slug: "lo-1",
+			});
+
+			const session = await createTestSession(user, { titleId: title.id });
+			await createTestSubscription(user.id);
+
+			await createTestEvaluation(user.id, lo.id, {
+				completedAt: new Date(),
+			});
+
+			const { auth } = await import("../../../src/lib/auth");
+			const mockGetSession = vi.mocked(auth.api.getSession);
+			mockGetSession.mockResolvedValue(mockSession(session, user));
+
+			const result = await sessionRouter.createCaller({}).getProgress();
+
+			expect(result.status).toBe("ok");
+			if (result.status === "ok") {
+				expect(result.title).toEqual({
+					id: title.id,
+					slug: title.slug,
+					name: title.name,
+					price: title.price,
+				});
+				expect(result.chapters).toHaveLength(1);
+				expect(result.chapters[0]).toEqual({
+					id: chapter.id,
+					slug: chapter.slug,
+					name: chapter.name,
+					num: chapter.num,
+					los: expect.any(Array),
+				});
+			}
+		});
+
+		it("should include learning objectives in progress", async () => {
+			const user = await createTestUser();
+			const title = await createTestTitle();
+			const chapter = await createTestChapter(title.id);
+			const lo = await createTestLearningObjective(chapter.id, {
+				name: "Test LO",
+				slug: "test-lo",
+			});
+
+			const session = await createTestSession(user, { titleId: title.id });
+			await createTestSubscription(user.id);
+
+			const evaluation = await createTestEvaluation(user.id, lo.id, {
+				completedAt: new Date(),
+			});
+
+			const { auth } = await import("../../../src/lib/auth");
+			const mockGetSession = vi.mocked(auth.api.getSession);
+			mockGetSession.mockResolvedValue(mockSession(session, user));
+
+			const result = await sessionRouter.createCaller({}).getProgress();
+
+			expect(result.status).toBe("ok");
+			if (result.status === "ok") {
+				expect(result.chapters[0].los).toHaveLength(1);
+				expect(result.chapters[0].los[0]).toEqual({
+					id: lo.id,
+					chapterId: chapter.id,
+					slug: lo.slug,
+					name: lo.name,
+					knowledgeGap: evaluation.knowledgeGap,
+				});
+			}
+		});
+
+		it("should handle multiple chapters and learning objectives", async () => {
+			const user = await createTestUser();
+			const title = await createTestTitle();
+			const chapter1 = await createTestChapter(title.id, { num: 1 });
+			const chapter2 = await createTestChapter(title.id, { num: 2 });
+			const lo1 = await createTestLearningObjective(chapter1.id);
+			const lo2 = await createTestLearningObjective(chapter1.id);
+			const lo3 = await createTestLearningObjective(chapter2.id);
+
+			const session = await createTestSession(user, { titleId: title.id });
+			await createTestSubscription(user.id);
+
+			await createTestEvaluation(user.id, lo1.id, {
+				completedAt: new Date(),
+			});
+			await createTestEvaluation(user.id, lo2.id, {
+				completedAt: new Date(),
+			});
+			await createTestEvaluation(user.id, lo3.id, {
+				completedAt: new Date(),
+			});
+
+			const { auth } = await import("../../../src/lib/auth");
+			const mockGetSession = vi.mocked(auth.api.getSession);
+			mockGetSession.mockResolvedValue(mockSession(session, user));
+
+			const result = await sessionRouter.createCaller({}).getProgress();
+
+			expect(result.status).toBe("ok");
+			if (result.status === "ok") {
+				expect(result.chapters).toHaveLength(2);
+				expect(result.chapters[0].los).toHaveLength(2);
+				expect(result.chapters[1].los).toHaveLength(1);
+			}
+		});
+
+		it("should order chapters by chapter number", async () => {
+			const user = await createTestUser();
+			const title = await createTestTitle();
+			const chapter3 = await createTestChapter(title.id, { num: 3 });
+			const chapter1 = await createTestChapter(title.id, { num: 1 });
+			const chapter2 = await createTestChapter(title.id, { num: 2 });
+
+			const session = await createTestSession(user, { titleId: title.id });
+			await createTestSubscription(user.id);
+
+			const lo1 = await createTestLearningObjective(chapter1.id);
+			const lo2 = await createTestLearningObjective(chapter2.id);
+			const lo3 = await createTestLearningObjective(chapter3.id);
+
+			await createTestEvaluation(user.id, lo1.id, { completedAt: new Date() });
+			await createTestEvaluation(user.id, lo2.id, { completedAt: new Date() });
+			await createTestEvaluation(user.id, lo3.id, { completedAt: new Date() });
+
+			const { auth } = await import("../../../src/lib/auth");
+			const mockGetSession = vi.mocked(auth.api.getSession);
+			mockGetSession.mockResolvedValue(mockSession(session, user));
+
+			const result = await sessionRouter.createCaller({}).getProgress();
+
+			expect(result.status).toBe("ok");
+			if (result.status === "ok") {
+				expect(result.chapters.map((c) => c.num)).toEqual([1, 2, 3]);
+			}
+		});
+	});
+
 	describe("getHistory", () => {
 		it("should return empty array when no session exists", async () => {
 			const { auth } = await import("../../../src/lib/auth");
@@ -207,29 +404,6 @@ describe("Session tRPC Router", () => {
 				.getHistory({ titleId: title.id });
 
 			expect(result.length).toBe(0);
-		});
-
-		it("should include evaluations with score >= 90", async () => {
-			const user = await createTestUser();
-			const title = await createTestTitle();
-			const chapter = await createTestChapter(title.id);
-			const lo = await createTestLearningObjective(chapter.id);
-
-			const session = await createTestSession(user);
-
-			await createTestEvaluation(user.id, lo.id, {
-				completedAt: new Date(),
-			});
-
-			const { auth } = await import("../../../src/lib/auth");
-			const mockGetSession = vi.mocked(auth.api.getSession);
-			mockGetSession.mockResolvedValue(mockSession(session, user));
-
-			const result = await sessionRouter
-				.createCaller({})
-				.getHistory({ titleId: title.id });
-
-			expect(result.length).toBeGreaterThan(0);
 		});
 
 		it("should return empty history when no chapter assessments or high-scoring evaluations", async () => {

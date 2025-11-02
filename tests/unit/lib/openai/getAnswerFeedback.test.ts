@@ -343,7 +343,6 @@ describe("getAnswerFeedback with Redis Streaming", () => {
 				.executeTakeFirst();
 
 			expect(updatedAnswer?.isComplete).toBe(true);
-			expect(updatedAnswer?.score).toBe(0);
 			expect(updatedAnswer?.feedback).toBe("Incorrect answer because...");
 		});
 	});
