@@ -488,7 +488,7 @@ export const losRouter = createTRPCRouter({
 						fn
 							.count("e.id")
 							.filterWhere("e.completedAt", "is not", null)
-							.as("completedLOs"),
+							.as("completedLos"),
 					])
 					.where("lo.chapterId", "=", context.chapterId)
 					.where("lo.deleted", "=", false)
@@ -498,7 +498,7 @@ export const losRouter = createTRPCRouter({
 				const isChapterCompleted =
 					loStats &&
 					Number(loStats.totalLos) > 0 &&
-					Number(loStats.completedLOs) === Number(loStats.totalLos);
+					Number(loStats.completedLos) === Number(loStats.totalLos);
 
 				if (isChapterCompleted) {
 					// Check if chapter_completed event was already tracked

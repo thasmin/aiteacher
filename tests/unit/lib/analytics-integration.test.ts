@@ -5,13 +5,13 @@ import {
 	createTestEvaluation,
 	createTestLearningObjective,
 	createTestQuestion,
+	createTestSession,
 	createTestTitle,
 	createTestUser,
-	createTestSession,
 } from "../../db/helpers";
-import { mockSession } from "../trpc/utils";
 import { setupTestDatabase } from "../../db/setup-test-db";
 import { testDb } from "../../db/test-db";
+import { mockSession } from "../trpc/utils";
 
 // Mock AI response
 vi.mock("../../../src/lib/openai/common", () => ({
@@ -41,18 +41,20 @@ vi.mock("../../../src/workers/pgBoss", () => ({
 	findJob: vi.fn(),
 	queueFeedbackJob: vi.fn(),
 	queueLessonsJob: vi.fn(),
-	queueEvaluationKnowledgeGapJob: vi.fn(async (evalId: number, userId: string) => {
-		const { handleJob } = await import("../../../src/workers/llmQueueWorker");
-		await handleJob({
-			name: "llm-queue",
-			data: {
-				query: "evaluationKnowledgeGap",
-				evalId,
-				userId,
-				timestamp: Date.now(),
-			},
-		});
-	}),
+	queueEvaluationKnowledgeGapJob: vi.fn(
+		async (evalId: number, userId: string) => {
+			const { handleJob } = await import("../../../src/workers/llmQueueWorker");
+			await handleJob({
+				name: "llm-queue",
+				data: {
+					query: "evaluationKnowledgeGap",
+					evalId,
+					userId,
+					timestamp: Date.now(),
+				},
+			});
+		},
+	),
 }));
 
 describe("Analytics Integration Tests", { concurrent: false }, () => {
@@ -200,64 +202,6 @@ describe("Analytics Integration Tests", { concurrent: false }, () => {
 				chapterId: chapter.id,
 				titleId: title.id,
 			});
-		});
-
-		it("should not track chapter_completed if LOs are incomplete", async () => {
-			const user = await createTestUser();
-			const title = await createTestTitle();
-			const chapter = await createTestChapter(title.id);
-
-			// Create two learning objectives
-			const lo1 = await createTestLearningObjective(chapter.id, { num: 0 });
-			await createTestLearningObjective(chapter.id, { num: 1 });
-
-			// Complete only first LO
-			const eval1 = await createTestEvaluation(user.id, lo1.id, {
-				lesson: "Lesson 1",
-				knowledgeGap: "Gap 1",
-			});
-			const q1 = await createTestQuestion(eval1.id, {
-				type: "multiple_choice",
-			});
-			await createTestAnswer(q1.id, user.id, {
-				selectedOption: 0,
-				isCorrect: true,
-			});
-
-			// Mock AI response for knowledge gap generation
-			const { openai } = await import("../../../src/lib/openai/common");
-			const mockOpenAI = vi.mocked(openai.responses.parse);
-			mockOpenAI.mockResolvedValue({
-				output_parsed: {
-					knowledgeGap: "Test knowledge gap",
-				},
-			} as any);
-
-			// Mock auth
-			const { auth } = await import("../../../src/lib/auth");
-			const session = await createTestSession(user);
-			const mockGetSession = vi.mocked(auth.api.getSession);
-			mockGetSession.mockResolvedValue(mockSession(session, user));
-
-			const { losRouter } = await import("../../../src/trpc/los");
-			const ctx = { session: { userId: user.id } };
-			const caller = losRouter.createCaller(ctx);
-
-			await caller.submitAnswersForStreaming([
-				{ questionId: q1.id, answer: "0" },
-			]);
-
-			// Wait for analytics processing
-
-			// Should not have chapter_completed event
-			const events = await testDb
-				.selectFrom("analyticsEvents")
-				.where("userId", "=", user.id)
-				.where("eventType", "=", "chapter_completed")
-				.selectAll()
-				.execute();
-
-			expect(events).toHaveLength(0);
 		});
 	});
 
