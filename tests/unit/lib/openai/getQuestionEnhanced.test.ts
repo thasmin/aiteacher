@@ -60,20 +60,10 @@ describe("Enhanced Question Generation with Two-Step Process", () => {
 		const learningObjective = await createTestLearningObjective(chapter.id, {
 			name: "Two Step Learning Objective",
 			description: "Learn about the two-step process",
+			defaultLesson: "",
 		});
 
 		const user = await createTestUser();
-
-		// Create a chapter assessment (required)
-		await testDb
-			.insertInto("chapterAssessments")
-			.values({
-				chapterId: chapter.id,
-				userId: user.id,
-				answer: "I understand the basics",
-				score: 70,
-			})
-			.execute();
 
 		// Generate questions
 		await generateQuestions(learningObjective.id, user.id);
@@ -116,6 +106,7 @@ describe("Enhanced Question Generation with Two-Step Process", () => {
 		const learningObjective = await createTestLearningObjective(chapter.id, {
 			name: "Example Learning Objective",
 			description: "Learn about examples and testing",
+			defaultLesson: "",
 		});
 		const user = await createTestUser();
 		await createPracticeExamQuestion({
@@ -138,15 +129,6 @@ describe("Enhanced Question Generation with Two-Step Process", () => {
 			answerE: "Abstract ideas",
 			correctAnswer: [2],
 		});
-		await testDb
-			.insertInto("chapterAssessments")
-			.values({
-				chapterId: chapter.id,
-				userId: user.id,
-				answer: "I want to learn more",
-				score: 60,
-			})
-			.execute();
 		await generateQuestions(learningObjective.id, user.id);
 
 		const { openai } = await import("../../../../src/lib/openai/common");
@@ -174,17 +156,9 @@ describe("Enhanced Question Generation with Two-Step Process", () => {
 		const learningObjective = await createTestLearningObjective(chapter.id, {
 			name: "Save Learning Objective",
 			description: "Test saving functionality",
+			defaultLesson: "",
 		});
 		const user = await createTestUser();
-		await testDb
-			.insertInto("chapterAssessments")
-			.values({
-				chapterId: chapter.id,
-				userId: user.id,
-				answer: "Ready to learn",
-				score: 80,
-			})
-			.execute();
 		const questions = await generateQuestions(learningObjective.id, user.id);
 		const evaluation = await testDb
 			.selectFrom("evaluations")
@@ -231,17 +205,9 @@ describe("Enhanced Question Generation with Two-Step Process", () => {
 		const learningObjective = await createTestLearningObjective(chapter.id, {
 			name: "Fail Learning Objective",
 			description: "This should fail",
+			defaultLesson: "",
 		});
 		const user = await createTestUser();
-		await testDb
-			.insertInto("chapterAssessments")
-			.values({
-				chapterId: chapter.id,
-				userId: user.id,
-				answer: "Test answer",
-				score: 50,
-			})
-			.execute();
 
 		await expect(
 			generateQuestions(learningObjective.id, user.id),
@@ -278,17 +244,9 @@ describe("Enhanced Question Generation with Two-Step Process", () => {
 		const learningObjective = await createTestLearningObjective(chapter.id, {
 			name: "Questions Fail Learning Objective",
 			description: "Questions should fail",
+			defaultLesson: "",
 		});
 		const user = await createTestUser();
-		await testDb
-			.insertInto("chapterAssessments")
-			.values({
-				chapterId: chapter.id,
-				userId: user.id,
-				answer: "Test answer",
-				score: 50,
-			})
-			.execute();
 
 		await expect(
 			generateQuestions(learningObjective.id, user.id),

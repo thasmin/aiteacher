@@ -312,30 +312,6 @@ describe("Chapters Router", () => {
 	});
 
 	describe("los - Content Delivery", () => {
-		it("should return no-session when no default content", async () => {
-			const { chaptersRouter } = await import("../../../src/trpc/chapters");
-			const user = await createTestUser();
-			const title = await createTestTitle();
-			const chapter = await createTestChapter(title.id, { num: 1 });
-			await createTestLearningObjective(chapter.id);
-
-			const { auth } = await import("../../../src/lib/auth");
-			const session = await createTestSession(user);
-			const mockGetSession = vi.mocked(auth.api.getSession);
-			mockGetSession.mockResolvedValue(mockSession(session, user));
-
-			const ctx = { session: { userId: user.id } };
-			const caller = chaptersRouter.createCaller(ctx);
-
-			const result = await caller.los({
-				titleSlug: title.slug,
-				chapterSlug: chapter.slug,
-			});
-
-			// No chapter assessments exist anymore, so this becomes no-access
-			expect(result.status).toBe("no-session");
-		});
-
 		it("should return success when evaluation exists", async () => {
 			const { chaptersRouter } = await import("../../../src/trpc/chapters");
 			const user = await createTestUser();

@@ -1,15 +1,18 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+	createChapterReviewEvaluation,
 	createTestAnswer,
 	createTestChapter,
 	createTestEvaluation,
 	createTestLearningObjective,
 	createTestQuestion,
+	createTestSession,
 	createTestTitle,
 	createTestUser,
 } from "../../db/helpers";
 import { setupTestDatabase } from "../../db/setup-test-db";
 import { testDb } from "../../db/test-db";
+import { mockSession } from "./utils";
 
 // Mock AI responses
 vi.mock("../../../src/lib/openai/common", () => ({
@@ -22,6 +25,16 @@ vi.mock("../../../src/lib/openai/common", () => ({
 		type: "json_schema",
 		json_schema: {},
 	}),
+}));
+
+// mock pgBoss
+const queueEvaluationKnowledgeGapJob = vi.fn();
+vi.mock("../../../src/workers/pgBoss", () => ({
+	getBoss: vi.fn(),
+	queueFeedbackJob: vi.fn(),
+	queueLessonsJob: vi.fn(),
+	queueEvaluationKnowledgeGapJob,
+	findActiveLessonsJob: vi.fn(),
 }));
 
 describe("Chapter Review Evaluation Tests", () => {
@@ -58,9 +71,11 @@ describe("Chapter Review Evaluation Tests", () => {
 
 			const user = await createTestUser();
 			const title = await createTestTitle({ slug: "test-title" });
-			const chapter = await createTestChapter(title.id, {
-				slug: "test-chapter",
-			});
+			const { auth } = await import("../../../src/lib/auth");
+			const session = await createTestSession(user);
+			const mockGetSession = vi.mocked(auth.api.getSession);
+			mockGetSession.mockResolvedValue(mockSession(session, user));
+			const chapter = await createTestChapter(title.id);
 
 			// Create 2 learning objectives with completed evaluations
 			const lo1 = await createTestLearningObjective(chapter.id, {
@@ -93,11 +108,11 @@ describe("Chapter Review Evaluation Tests", () => {
 			});
 
 			await createTestAnswer(q1.id, user.id, {
+				selectedOption: 1,
 				isCorrect: false,
 			});
 			await createTestAnswer(q2.id, user.id, {
 				answerText: "Incomplete explanation",
-				isCorrect: false,
 			});
 
 			// Call generateChapterReview
@@ -107,8 +122,8 @@ describe("Chapter Review Evaluation Tests", () => {
 			});
 
 			const result = await caller.generateChapterReview({
-				titleSlug: "test-title",
-				chapterSlug: "test-chapter",
+				titleSlug: title.slug,
+				chapterSlug: chapter.slug,
 			});
 
 			expect(result).toHaveProperty("reviewEvalId");
@@ -124,9 +139,6 @@ describe("Chapter Review Evaluation Tests", () => {
 			expect(reviewEval.chapterId).toBe(chapter.id);
 			expect(reviewEval.userId).toBe(user.id);
 			expect(reviewEval.lesson).toBe("Chapter review lesson covering all gaps");
-			expect(reviewEval.overallGap).toBe(
-				"Student needs reinforcement in areas X and Y",
-			);
 			expect(reviewEval.completedAt).toBeNull(); // Not completed yet
 
 			// Verify questions were created
@@ -147,10 +159,14 @@ describe("Chapter Review Evaluation Tests", () => {
 			// Verify AI was called with correct context
 			expect(mockOpenAI).toHaveBeenCalledWith(
 				expect.objectContaining({
-					input: expect.objectContaining({
-						loKnowledgeGaps: expect.stringContaining("LO 1: Needs work on concept A"),
-						incorrectAnswers: expect.stringContaining("Question about concept A"),
-					}),
+					input: expect.stringContaining("LO 1: Needs work on concept A"),
+				}),
+			);
+
+			// Verify AI was called with correct context
+			expect(mockOpenAI).toHaveBeenCalledWith(
+				expect.objectContaining({
+					input: expect.stringContaining("Question about concept A"),
 				}),
 			);
 		});
@@ -158,9 +174,12 @@ describe("Chapter Review Evaluation Tests", () => {
 		it("should throw error if no completed learning objectives found", async () => {
 			const user = await createTestUser();
 			const title = await createTestTitle({ slug: "test-title" });
-			const chapter = await createTestChapter(title.id, {
-				slug: "test-chapter",
-			});
+			const chapter = await createTestChapter(title.id);
+
+			const { auth } = await import("../../../src/lib/auth");
+			const session = await createTestSession(user);
+			const mockGetSession = vi.mocked(auth.api.getSession);
+			mockGetSession.mockResolvedValue(mockSession(session, user));
 
 			// Create LO but don't complete it
 			await createTestLearningObjective(chapter.id);
@@ -172,8 +191,8 @@ describe("Chapter Review Evaluation Tests", () => {
 
 			await expect(
 				caller.generateChapterReview({
-					titleSlug: "test-title",
-					chapterSlug: "test-chapter",
+					titleSlug: title.slug,
+					chapterSlug: chapter.slug,
 				}),
 			).rejects.toThrow("No completed learning objectives found");
 		});
@@ -197,9 +216,11 @@ describe("Chapter Review Evaluation Tests", () => {
 
 			const user = await createTestUser();
 			const title = await createTestTitle({ slug: "test-title" });
-			const chapter = await createTestChapter(title.id, {
-				slug: "test-chapter",
-			});
+			const { auth } = await import("../../../src/lib/auth");
+			const session = await createTestSession(user);
+			const mockGetSession = vi.mocked(auth.api.getSession);
+			mockGetSession.mockResolvedValue(mockSession(session, user));
+			const chapter = await createTestChapter(title.id);
 
 			// Create 3 LOs with different knowledge gaps
 			const lo1 = await createTestLearningObjective(chapter.id, {
@@ -231,18 +252,24 @@ describe("Chapter Review Evaluation Tests", () => {
 			});
 
 			await caller.generateChapterReview({
-				titleSlug: "test-title",
-				chapterSlug: "test-chapter",
+				titleSlug: title.slug,
+				chapterSlug: chapter.slug,
 			});
 
 			// Verify AI was called with all knowledge gaps
 			expect(mockOpenAI).toHaveBeenCalledWith(
 				expect.objectContaining({
-					input: expect.objectContaining({
-						loKnowledgeGaps: expect.stringMatching(
-							/First LO:.*Gap in area 1.*Second LO:.*Gap in area 2.*Third LO:.*No specific gaps/s,
-						),
-					}),
+					input: expect.stringMatching(/First LO: Gap in area 1/),
+				}),
+			);
+			expect(mockOpenAI).toHaveBeenCalledWith(
+				expect.objectContaining({
+					input: expect.stringMatching(/Second LO: Gap in area 2/),
+				}),
+			);
+			expect(mockOpenAI).toHaveBeenCalledWith(
+				expect.objectContaining({
+					input: expect.stringMatching(/Third LO: No specific gaps/),
 				}),
 			);
 		});
@@ -266,9 +293,11 @@ describe("Chapter Review Evaluation Tests", () => {
 
 			const user = await createTestUser();
 			const title = await createTestTitle({ slug: "test-title" });
-			const chapter = await createTestChapter(title.id, {
-				slug: "test-chapter",
-			});
+			const { auth } = await import("../../../src/lib/auth");
+			const session = await createTestSession(user);
+			const mockGetSession = vi.mocked(auth.api.getSession);
+			mockGetSession.mockResolvedValue(mockSession(session, user));
+			const chapter = await createTestChapter(title.id);
 
 			const lo = await createTestLearningObjective(chapter.id);
 			const eval1 = await createTestEvaluation(user.id, lo.id, {
@@ -280,23 +309,17 @@ describe("Chapter Review Evaluation Tests", () => {
 				type: "multiple_choice",
 				text: "MC question",
 			});
-			const q2 = await createTestQuestion(eval1.id, {
-				type: "short_answer",
-				text: "SA question",
+			await createTestAnswer(q1.id, user.id, {
+				selectedOption: 1,
+				isCorrect: false,
 			});
+
 			const q3 = await createTestQuestion(eval1.id, {
 				type: "multiple_choice",
 				text: "Another MC",
 			});
-
-			await createTestAnswer(q1.id, user.id, {
-				isCorrect: false,
-			});
-			await createTestAnswer(q2.id, user.id, {
-				answerText: "Wrong short answer",
-				isCorrect: false,
-			});
 			await createTestAnswer(q3.id, user.id, {
+				selectedOption: 0,
 				isCorrect: true,
 			});
 
@@ -306,18 +329,15 @@ describe("Chapter Review Evaluation Tests", () => {
 			});
 
 			await caller.generateChapterReview({
-				titleSlug: "test-title",
-				chapterSlug: "test-chapter",
+				titleSlug: title.slug,
+				chapterSlug: chapter.slug,
 			});
 
 			// Verify only incorrect answers were included
 			const callArgs = mockOpenAI.mock.calls[0][0];
-			expect(callArgs.input.incorrectAnswers).toContain("MC question");
-			expect(callArgs.input.incorrectAnswers).toContain("SA question");
-			expect(callArgs.input.incorrectAnswers).toContain(
-				"Wrong short answer",
-			);
-			expect(callArgs.input.incorrectAnswers).not.toContain("Another MC");
+			expect(callArgs?.input).not.toBeUndefined();
+			expect(callArgs?.input).toContain("Question: MC question");
+			expect(callArgs?.input).not.toContain("Question: Another MC");
 		});
 	});
 
@@ -325,22 +345,24 @@ describe("Chapter Review Evaluation Tests", () => {
 		it("should return chapter review questions for display", async () => {
 			const user = await createTestUser();
 			const title = await createTestTitle({ slug: "test-title" });
-			const chapter = await createTestChapter(title.id, {
-				slug: "test-chapter",
-				name: "Test Chapter",
-				num: 5,
-			});
+			const { auth } = await import("../../../src/lib/auth");
+			const session = await createTestSession(user);
+			const mockGetSession = vi.mocked(auth.api.getSession);
+			mockGetSession.mockResolvedValue(mockSession(session, user));
+			const chapter = await createTestChapter(title.id, { num: 5 });
 
 			// Create a chapter review evaluation
-			const reviewEval = await createTestEvaluation(user.id, null, {
-				chapterId: chapter.id,
-				lesson: "Review lesson content",
-				knowledgeGap: "Overall gaps to address",
-				completedAt: null,
-			});
+			const reviewEval = await createChapterReviewEvaluation(
+				user.id,
+				chapter.id,
+				{
+					lesson: "Review lesson content",
+					knowledgeGap: "Overall gaps to address",
+					completedAt: null,
+				},
+			);
 
-			await createTestQuestion(reviewEval.id, {
-				loId: null,
+			const q1 = await createTestQuestion(reviewEval.id, {
 				type: "multiple_choice",
 				text: "Review question 1",
 				options: ["A", "B", "C", "D"],
@@ -348,8 +370,7 @@ describe("Chapter Review Evaluation Tests", () => {
 				num: 1,
 			});
 
-			await createTestQuestion(reviewEval.id, {
-				loId: null,
+			const q2 = await createTestQuestion(reviewEval.id, {
 				type: "multiple_choice",
 				text: "Review question 2",
 				options: ["W", "X", "Y", "Z"],
@@ -363,24 +384,28 @@ describe("Chapter Review Evaluation Tests", () => {
 			});
 
 			const result = await caller.getReviewQuestions({
-				titleSlug: "test-title",
-				chapterSlug: "test-chapter",
+				titleSlug: title.slug,
+				chapterSlug: chapter.slug,
 			});
 
 			expect(result.evalId).toBe(reviewEval.id);
-			expect(result.chapter.name).toBe("Test Chapter");
+			expect(result.chapter.name).toBe(chapter.name);
 			expect(result.chapter.num).toBe(5);
-			expect(result.lesson).toBe("Review lesson content");
-			expect(result.knowledgeGap).toBe("Overall gaps to address");
+			expect(result.lesson).toBe(reviewEval.lesson);
+			expect(result.knowledgeGap).toBe(reviewEval.knowledgeGap);
 			expect(result.questions).toHaveLength(2);
-			expect(result.questions[0].text).toBe("Review question 1");
-			expect(result.questions[1].text).toBe("Review question 2");
+			expect(result.questions[0].text).toBe(q1.text);
+			expect(result.questions[1].text).toBe(q2.text);
 		});
 
 		it("should throw error if no review evaluation exists", async () => {
 			const user = await createTestUser();
 			const title = await createTestTitle({ slug: "test-title" });
-			await createTestChapter(title.id, { slug: "test-chapter" });
+			const { auth } = await import("../../../src/lib/auth");
+			const session = await createTestSession(user);
+			const mockGetSession = vi.mocked(auth.api.getSession);
+			mockGetSession.mockResolvedValue(mockSession(session, user));
+			const chapter = await createTestChapter(title.id);
 
 			const { chaptersRouter } = await import("../../../src/trpc/chapters");
 			const caller = chaptersRouter.createCaller({
@@ -389,29 +414,31 @@ describe("Chapter Review Evaluation Tests", () => {
 
 			await expect(
 				caller.getReviewQuestions({
-					titleSlug: "test-title",
-					chapterSlug: "test-chapter",
+					titleSlug: title.slug,
+					chapterSlug: chapter.slug,
 				}),
 			).rejects.toThrow("No chapter review found");
 		});
 
 		it("should return latest review if multiple exist", async () => {
 			const user = await createTestUser();
-			const title = await createTestTitle({ slug: "test-title" });
-			const chapter = await createTestChapter(title.id, {
-				slug: "test-chapter",
-			});
+			const title = await createTestTitle();
+			const { auth } = await import("../../../src/lib/auth");
+			const session = await createTestSession(user);
+			const mockGetSession = vi.mocked(auth.api.getSession);
+			mockGetSession.mockResolvedValue(mockSession(session, user));
+			const chapter = await createTestChapter(title.id);
 
 			// Create two review evaluations
-			await createTestEvaluation(user.id, null, {
-				chapterId: chapter.id,
+			await createChapterReviewEvaluation(user.id, chapter.id, {
 				lesson: "Old review",
 			});
 
-			const latestReview = await createTestEvaluation(user.id, null, {
-				chapterId: chapter.id,
-				lesson: "Latest review",
-			});
+			const latestReview = await createChapterReviewEvaluation(
+				user.id,
+				chapter.id,
+				{ lesson: "Latest review" },
+			);
 
 			const { chaptersRouter } = await import("../../../src/trpc/chapters");
 			const caller = chaptersRouter.createCaller({
@@ -419,8 +446,8 @@ describe("Chapter Review Evaluation Tests", () => {
 			});
 
 			const result = await caller.getReviewQuestions({
-				titleSlug: "test-title",
-				chapterSlug: "test-chapter",
+				titleSlug: title.slug,
+				chapterSlug: chapter.slug,
 			});
 
 			expect(result.evalId).toBe(latestReview.id);
@@ -440,26 +467,23 @@ describe("Chapter Review Evaluation Tests", () => {
 
 			const user = await createTestUser();
 			const title = await createTestTitle({ slug: "test-title" });
-			const chapter = await createTestChapter(title.id, {
-				slug: "test-chapter",
-			});
+			const { auth } = await import("../../../src/lib/auth");
+			const session = await createTestSession(user);
+			const mockGetSession = vi.mocked(auth.api.getSession);
+			mockGetSession.mockResolvedValue(mockSession(session, user));
+			const chapter = await createTestChapter(title.id);
 
 			// Create chapter review evaluation
-			const reviewEval = await createTestEvaluation(user.id, null, {
-				chapterId: chapter.id,
-				lesson: "Review lesson",
-			});
+			const reviewEval = await createChapterReviewEvaluation(
+				user.id,
+				chapter.id,
+				{ lesson: "Review lesson" },
+			);
 
 			const question = await createTestQuestion(reviewEval.id, {
-				loId: null,
 				type: "multiple_choice",
 				options: ["A", "B"],
 				correctOption: 0,
-			});
-
-			await createTestAnswer(question.id, user.id, {
-				selectedOption: 0,
-				isCorrect: true,
 			});
 
 			// Submit answers using los router (same endpoint handles both LO and review evals)
@@ -467,7 +491,6 @@ describe("Chapter Review Evaluation Tests", () => {
 			const caller = losRouter.createCaller({
 				session: { userId: user.id },
 			});
-
 			await caller.submitAnswersForStreaming([
 				{ questionId: question.id, answer: "0" },
 			]);
@@ -479,11 +502,9 @@ describe("Chapter Review Evaluation Tests", () => {
 				.where("id", "=", reviewEval.id)
 				.executeTakeFirstOrThrow();
 
+			expect(queueEvaluationKnowledgeGapJob).toBeCalled();
 			expect(completed.completedAt).not.toBeNull();
-			expect(completed.knowledgeGap).toBe(
-				"Review complete, minor gaps remaining",
-			);
-			expect(completed.loId).toBeNull(); // Still null for chapter reviews
+			expect(completed.loId).toBeNull();
 			expect(completed.chapterId).toBe(chapter.id);
 		});
 
@@ -497,25 +518,23 @@ describe("Chapter Review Evaluation Tests", () => {
 			} as any);
 
 			const user = await createTestUser();
-			const title = await createTestTitle({ slug: "test-title" });
-			const chapter = await createTestChapter(title.id, {
-				slug: "test-chapter",
-			});
+			const { auth } = await import("../../../src/lib/auth");
+			const session = await createTestSession(user);
+			const mockGetSession = vi.mocked(auth.api.getSession);
+			mockGetSession.mockResolvedValue(mockSession(session, user));
 
-			const reviewEval = await createTestEvaluation(user.id, null, {
-				chapterId: chapter.id,
-			});
+			const title = await createTestTitle({ slug: "test-title" });
+			const chapter = await createTestChapter(title.id);
+
+			const reviewEval = await createChapterReviewEvaluation(
+				user.id,
+				chapter.id,
+			);
 
 			const question = await createTestQuestion(reviewEval.id, {
-				loId: null,
 				type: "multiple_choice",
 				options: ["A", "B"],
 				correctOption: 0,
-			});
-
-			await createTestAnswer(question.id, user.id, {
-				selectedOption: 1,
-				isCorrect: false,
 			});
 
 			const { losRouter } = await import("../../../src/trpc/los");

@@ -633,7 +633,6 @@ export const losRouter = createTRPCRouter({
 					.where("c.slug", "=", chapterSlug)
 					.where("t.slug", "=", titleSlug)
 					.where("e.userId", "=", session.userId)
-					.where("e.completedAt", "is not", null)
 					.orderBy("e.id", "desc")
 					.limit(1)
 					.executeTakeFirst();

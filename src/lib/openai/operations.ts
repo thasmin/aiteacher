@@ -295,8 +295,8 @@ Incorrect options should be plausible but clearly wrong to someone who has maste
 		multipleChoiceQuestions: z.array(
 			z.object({
 				text: z.string(),
-				options: z.array(z.string()).length(4),
-				correctOption: z.number().min(0).max(3),
+				options: z.array(z.string()),
+				correctOption: z.number().min(0),
 			}),
 		),
 	}),

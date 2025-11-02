@@ -190,6 +190,33 @@ export async function createTestEvaluation(
 	return result;
 }
 
+export async function createChapterReviewEvaluation(
+	userId: string,
+	chapterId: number,
+	overrides: Partial<{
+		lesson: string;
+		knowledgeGap: string | null;
+		completedAt: Date | null;
+	}> = {},
+) {
+	const defaultEval = {
+		userId,
+		chapterId,
+		lesson: overrides.lesson ?? "Test lesson content",
+		knowledgeGap: overrides.knowledgeGap ?? "Test knowledge gap content",
+		completedAt: overrides.completedAt ?? null,
+		...overrides,
+	};
+
+	const result = await testDb
+		.insertInto("evaluations")
+		.values(defaultEval)
+		.returningAll()
+		.executeTakeFirstOrThrow();
+
+	return result;
+}
+
 export async function createTestQuestion(
 	evalId: number,
 	overrides: Partial<{
