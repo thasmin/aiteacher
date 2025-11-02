@@ -87,8 +87,6 @@ const queryFeedback = async (job: FeedbackJob) => {
 		await Promise.all(answerIds.map((id) => getAnswerFeedback(id)));
 		log("Completed answer feedback for", answerIds.length, "answers");
 
-		// Note: Knowledge gap generation and completion marking now happens in submitAnswersForStreaming
-
 		// Step 2: Queue flashcards if chapter is complete
 		try {
 			const evaluation = await db

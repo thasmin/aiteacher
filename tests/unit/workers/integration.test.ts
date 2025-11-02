@@ -28,11 +28,6 @@ vi.mock("../../../src/lib/openai/getAnswerFeedback", () => ({
 	default: mockGetAnswerFeedback,
 }));
 
-const mockGeneratePersonalizedLesson = vi.fn();
-vi.mock("../../../src/lib/openai/generatePersonalizedLesson", () => ({
-	default: mockGeneratePersonalizedLesson,
-}));
-
 // Mock PgBoss to capture queued jobs
 const mockSend = vi.fn();
 const mockGetBoss = vi.fn().mockResolvedValue({

@@ -12,7 +12,6 @@ import {
 	createTestUser,
 } from "../../db/helpers";
 import { setupTestDatabase } from "../../db/setup-test-db";
-import { testDb } from "../../db/test-db";
 
 const mockGenerateFlashcardsForUser = vi.fn();
 const mockCheckAllLearningObjectivesCompleted = vi.fn();
@@ -29,10 +28,6 @@ vi.mock("../../../src/lib/openai/getQuestion", () => ({
 const mockGetAnswerFeedback = vi.fn();
 vi.mock("../../../src/lib/openai/getAnswerFeedback", () => ({
 	default: mockGetAnswerFeedback,
-}));
-const mockGeneratePersonalizedLesson = vi.fn();
-vi.mock("../../../src/lib/openai/generatePersonalizedLesson", () => ({
-	default: mockGeneratePersonalizedLesson,
 }));
 const mockSend = vi.fn();
 const mockGetBoss = vi.fn().mockResolvedValue({
