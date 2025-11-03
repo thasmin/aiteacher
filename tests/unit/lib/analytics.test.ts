@@ -257,6 +257,32 @@ describe("Analytics System", { concurrent: false }, () => {
 			});
 		});
 
+		it("should track flashcards_reviewed event", async () => {
+			const user = await createTestUser();
+			const title = await createTestTitle();
+			const chapter = await createTestChapter(title.id);
+
+			await trackAnalytics("flashcards_reviewed", user.id, {
+				chapterId: chapter.id,
+				titleId: title.id,
+				flashcardCount: 10,
+			});
+
+			const event = await testDb
+				.selectFrom("analyticsEvents")
+				.where("userId", "=", user.id)
+				.where("eventType", "=", "flashcards_reviewed")
+				.selectAll()
+				.executeTakeFirst();
+
+			expect(event).toBeDefined();
+			expect(event?.metadata).toMatchObject({
+				chapterId: chapter.id,
+				titleId: title.id,
+				flashcardCount: 10,
+			});
+		});
+
 		it("should track personalized_lesson_generated event", async () => {
 			const user = await createTestUser();
 			const title = await createTestTitle();

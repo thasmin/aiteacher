@@ -185,9 +185,14 @@ export const chaptersRouter = createTRPCRouter({
 
 			const result = await getExistingFlashcards(chapter.id, session.userId);
 
-			// Track flashcards viewed event if user has flashcards
+			// Track flashcards viewed and reviewed events if user has flashcards
 			if (result.flashcards.length > 0) {
 				await trackAnalytics("flashcards_viewed", session.userId, {
+					chapterId: chapter.id,
+					titleId: chapter.titleId,
+					flashcardCount: result.flashcards.length,
+				});
+				await trackAnalytics("flashcards_reviewed", session.userId, {
 					chapterId: chapter.id,
 					titleId: chapter.titleId,
 					flashcardCount: result.flashcards.length,

@@ -11,6 +11,7 @@ type AnalyticsEventType =
 	| "lesson_completed"
 	| "personalized_lesson_generated"
 	| "flashcards_viewed"
+	| "flashcards_reviewed"
 	| "user_registered";
 
 interface AnalyticsEventMetadata {
