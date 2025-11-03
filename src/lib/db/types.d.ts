@@ -242,7 +242,6 @@ export interface DB {
 	account: Account;
 	answers: Answers;
 	chapters: Chapters;
-	chapterReviewEvaluations: Evaluations;
 	evaluations: Evaluations;
 	flashcards: Flashcards;
 	goals: Goals;

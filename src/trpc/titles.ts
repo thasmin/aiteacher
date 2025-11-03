@@ -350,7 +350,7 @@ async function getProgress(
 	// All LOs in current chapter are complete - check if chapter review is needed
 	// Check if there are any chapter review evaluations for this chapter
 	const chapterReviewEvaluations = await db
-		.selectFrom("chapterReviewEvaluations as e")
+		.selectFrom("evaluations as e")
 		.where("e.chapterId", "=", lastActivity.chapterId)
 		.where("e.userId", "=", userId)
 		.where("e.completedAt", "is not", null)
