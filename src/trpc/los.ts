@@ -457,24 +457,36 @@ export const losRouter = createTRPCRouter({
 			// Generate knowledge gap from incorrect answers
 			await queueEvaluationKnowledgeGapJob(evalId, session.userId);
 
-			// Track analytics events (only for LO evaluations, not chapter reviews)
+			// Get chapter and title context
+			let context: { chapterId: number; titleId: number };
 			if (loId !== null) {
-				// Get chapter and title context
-				const context = await db
+				// For LO evaluations
+				context = await db
 					.selectFrom("learningObjectives as lo")
 					.innerJoin("chapters as c", "lo.chapterId", "c.id")
 					.select(["c.id as chapterId", "c.titleId"])
 					.where("lo.id", "=", loId)
 					.executeTakeFirstOrThrow();
+			} else {
+				// For chapter reviews
+				context = await db
+					.selectFrom("evaluations as e")
+					.innerJoin("chapters as c", "e.chapterId", "c.id")
+					.select(["c.id as chapterId", "c.titleId"])
+					.where("e.id", "=", evalId)
+					.executeTakeFirstOrThrow();
+			}
 
-				// Track lesson_completed
-				await trackAnalytics("lesson_completed", session.userId, {
-					evalId,
-					loId,
-					chapterId: context.chapterId,
-					titleId: context.titleId,
-				});
+			// Track lesson_completed for both LO evaluations and chapter reviews
+			await trackAnalytics("lesson_completed", session.userId, {
+				evalId,
+				loId: loId ?? undefined,
+				chapterId: context.chapterId,
+				titleId: context.titleId,
+			});
 
+			// Track chapter and title completion (only for LO evaluations, not chapter reviews)
+			if (loId !== null) {
 				// Check if all LOs in chapter are completed
 				const loStats = await db
 					.selectFrom("learningObjectives as lo")

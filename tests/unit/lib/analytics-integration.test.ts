@@ -1,5 +1,6 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+	createChapterReviewEvaluation,
 	createTestAnswer,
 	createTestChapter,
 	createTestEvaluation,
@@ -120,6 +121,65 @@ describe("Analytics Integration Tests", { concurrent: false }, () => {
 			expect(events).toHaveLength(1);
 			expect(events[0].metadata).toMatchObject({
 				loId: lo.id,
+				chapterId: chapter.id,
+				titleId: title.id,
+			});
+		});
+
+		it("should track lesson_completed for chapter review with null loId", async () => {
+			const user = await createTestUser();
+			const title = await createTestTitle();
+			const chapter = await createTestChapter(title.id);
+
+			// Create a chapter review evaluation (loId is null)
+			const evaluation = await createChapterReviewEvaluation(user.id, chapter.id, {
+				lesson: "Chapter review lesson",
+				knowledgeGap: "Review gap",
+			});
+
+			const question = await createTestQuestion(evaluation.id, {
+				type: "multiple_choice",
+				text: "Review question",
+			});
+			await createTestAnswer(question.id, user.id, {
+				selectedOption: 0,
+				isCorrect: true,
+			});
+
+			// Mock AI response for knowledge gap generation
+			const { openai } = await import("../../../src/lib/openai/common");
+			const mockOpenAI = vi.mocked(openai.responses.parse);
+			mockOpenAI.mockResolvedValue({
+				output_parsed: {
+					knowledgeGap: "Review knowledge gap",
+				},
+			} as any);
+
+			// Mock auth
+			const { auth } = await import("../../../src/lib/auth");
+			const session = await createTestSession(user);
+			const mockGetSession = vi.mocked(auth.api.getSession);
+			mockGetSession.mockResolvedValue(mockSession(session, user));
+
+			const { losRouter } = await import("../../../src/trpc/los");
+			const ctx = { session: { userId: user.id } };
+			const caller = losRouter.createCaller(ctx);
+
+			await caller.submitAnswersForStreaming([
+				{ questionId: question.id, answer: "0" },
+			]);
+
+			// Check that lesson_completed event was tracked with null loId
+			const events = await testDb
+				.selectFrom("analyticsEvents")
+				.where("userId", "=", user.id)
+				.where("eventType", "=", "lesson_completed")
+				.selectAll()
+				.execute();
+
+			expect(events).toHaveLength(1);
+			expect(events[0].metadata).toMatchObject({
+				loId: null,
 				chapterId: chapter.id,
 				titleId: title.id,
 			});
