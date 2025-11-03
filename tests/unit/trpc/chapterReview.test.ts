@@ -339,6 +339,198 @@ describe("Chapter Review Evaluation Tests", () => {
 			expect(callArgs?.input).toContain("Question: MC question");
 			expect(callArgs?.input).not.toContain("Question: Another MC");
 		});
+
+		it("should reuse existing unfinished chapter review instead of creating new one", async () => {
+			const user = await createTestUser();
+			const title = await createTestTitle({ slug: "test-title" });
+			const { auth } = await import("../../../src/lib/auth");
+			const session = await createTestSession(user);
+			const mockGetSession = vi.mocked(auth.api.getSession);
+			mockGetSession.mockResolvedValue(mockSession(session, user));
+			const chapter = await createTestChapter(title.id);
+
+			// Create completed LO evaluation
+			const lo = await createTestLearningObjective(chapter.id);
+			await createTestEvaluation(user.id, lo.id, {
+				completedAt: new Date(),
+			});
+
+			// Create an unfinished chapter review evaluation
+			const existingReviewEval = await createChapterReviewEvaluation(
+				user.id,
+				chapter.id,
+				{
+					lesson: "Existing review lesson",
+					knowledgeGap: "Existing gap",
+					completedAt: null, // Not completed
+				},
+			);
+
+			const { chaptersRouter } = await import("../../../src/trpc/chapters");
+			const caller = chaptersRouter.createCaller({
+				session: { userId: user.id },
+			});
+
+			const result = await caller.generateChapterReview({
+				titleSlug: title.slug,
+				chapterSlug: chapter.slug,
+			});
+
+			// Should return the existing review evaluation ID
+			expect(result.reviewEvalId).toBe(existingReviewEval.id);
+
+			// Verify no new evaluation was created
+			const allReviews = await testDb
+				.selectFrom("evaluations")
+				.selectAll()
+				.where("chapterId", "=", chapter.id)
+				.where("loId", "is", null)
+				.where("userId", "=", user.id)
+				.execute();
+
+			expect(allReviews).toHaveLength(1);
+			expect(allReviews[0].id).toBe(existingReviewEval.id);
+		});
+
+		it("should create new chapter review if previous one is completed", async () => {
+			const { openai } = await import("../../../src/lib/openai/common");
+			const mockOpenAI = vi.mocked(openai.responses.parse);
+			mockOpenAI.mockResolvedValue({
+				output_parsed: {
+					lesson: "New review lesson",
+					overallGap: "New gap",
+					multipleChoiceQuestions: [
+						{
+							text: "New question",
+							options: ["A", "B"],
+							correctOption: 0,
+						},
+					],
+				},
+			} as any);
+
+			const user = await createTestUser();
+			const title = await createTestTitle({ slug: "test-title" });
+			const { auth } = await import("../../../src/lib/auth");
+			const session = await createTestSession(user);
+			const mockGetSession = vi.mocked(auth.api.getSession);
+			mockGetSession.mockResolvedValue(mockSession(session, user));
+			const chapter = await createTestChapter(title.id);
+
+			// Create completed LO evaluation
+			const lo = await createTestLearningObjective(chapter.id);
+			await createTestEvaluation(user.id, lo.id, {
+				completedAt: new Date(),
+			});
+
+			// Create a completed chapter review evaluation
+			const completedReviewEval = await createChapterReviewEvaluation(
+				user.id,
+				chapter.id,
+				{
+					lesson: "Old review lesson",
+					knowledgeGap: "Old gap",
+					completedAt: new Date(), // Completed
+				},
+			);
+
+			const { chaptersRouter } = await import("../../../src/trpc/chapters");
+			const caller = chaptersRouter.createCaller({
+				session: { userId: user.id },
+			});
+
+			const result = await caller.generateChapterReview({
+				titleSlug: title.slug,
+				chapterSlug: chapter.slug,
+			});
+
+			// Should return a new review evaluation ID
+			expect(result.reviewEvalId).not.toBe(completedReviewEval.id);
+
+			// Verify new evaluation was created
+			const newReview = await testDb
+				.selectFrom("evaluations")
+				.selectAll()
+				.where("id", "=", result.reviewEvalId)
+				.executeTakeFirstOrThrow();
+
+			expect(newReview.chapterId).toBe(chapter.id);
+			expect(newReview.loId).toBeNull();
+			expect(newReview.userId).toBe(user.id);
+			expect(newReview.lesson).toBe("New review lesson");
+			expect(newReview.completedAt).toBeNull();
+
+			// Verify both reviews exist
+			const allReviews = await testDb
+				.selectFrom("evaluations")
+				.selectAll()
+				.where("chapterId", "=", chapter.id)
+				.where("loId", "is", null)
+				.where("userId", "=", user.id)
+				.execute();
+
+			expect(allReviews).toHaveLength(2);
+		});
+
+		it("should create new chapter review if no previous review exists", async () => {
+			const { openai } = await import("../../../src/lib/openai/common");
+			const mockOpenAI = vi.mocked(openai.responses.parse);
+			mockOpenAI.mockResolvedValue({
+				output_parsed: {
+					lesson: "First review lesson",
+					overallGap: "First gap",
+					multipleChoiceQuestions: [
+						{
+							text: "First question",
+							options: ["A", "B"],
+							correctOption: 0,
+						},
+					],
+				},
+			} as any);
+
+			const user = await createTestUser();
+			const title = await createTestTitle({ slug: "test-title" });
+			const { auth } = await import("../../../src/lib/auth");
+			const session = await createTestSession(user);
+			const mockGetSession = vi.mocked(auth.api.getSession);
+			mockGetSession.mockResolvedValue(mockSession(session, user));
+			const chapter = await createTestChapter(title.id);
+
+			// Create completed LO evaluation
+			const lo = await createTestLearningObjective(chapter.id);
+			await createTestEvaluation(user.id, lo.id, {
+				completedAt: new Date(),
+			});
+
+			// No existing chapter review
+
+			const { chaptersRouter } = await import("../../../src/trpc/chapters");
+			const caller = chaptersRouter.createCaller({
+				session: { userId: user.id },
+			});
+
+			const result = await caller.generateChapterReview({
+				titleSlug: title.slug,
+				chapterSlug: chapter.slug,
+			});
+
+			// Should create a new review evaluation
+			expect(result.reviewEvalId).toBeDefined();
+
+			// Verify the new review was created
+			const newReview = await testDb
+				.selectFrom("evaluations")
+				.selectAll()
+				.where("id", "=", result.reviewEvalId)
+				.executeTakeFirstOrThrow();
+
+			expect(newReview.chapterId).toBe(chapter.id);
+			expect(newReview.loId).toBeNull();
+			expect(newReview.userId).toBe(user.id);
+			expect(newReview.lesson).toBe("First review lesson");
+			expect(newReview.completedAt).toBeNull();
+		});
 	});
 
 	describe("getReviewQuestions", () => {

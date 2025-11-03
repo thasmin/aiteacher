@@ -221,6 +221,21 @@ export const chaptersRouter = createTRPCRouter({
 					.where("c.slug", "=", chapterSlug)
 					.executeTakeFirstOrThrow();
 
+				// check for unfinished chapter review evaluations
+				const unfinishedReviewId = await db
+					.selectFrom("evaluations as e")
+					.where("e.chapterId", "=", chapter.id)
+					.where("e.loId", "is", null) // chapter review
+					.where("e.userId", "=", session.userId)
+					.where("e.completedAt", "is", null) // not completed
+					.select("id")
+					.executeTakeFirst()
+					.then((evl) => evl?.id);
+
+				if (unfinishedReviewId) {
+					return { reviewEvalId: unfinishedReviewId };
+				}
+
 				// Get all completed LO evaluations with their knowledge gaps and incorrect answers
 				const completedEvaluations = await db
 					.selectFrom("evaluations as e")
