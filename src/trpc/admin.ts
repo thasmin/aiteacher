@@ -221,13 +221,7 @@ export const adminRouter = createTRPCRouter({
 		.query(async ({ input: { userId } }) => {
 			const events = await db
 				.selectFrom("analyticsEvents")
-				.select([
-					"id",
-					"eventType",
-					"metadata",
-					"processed",
-					"createdAt",
-				])
+				.select(["id", "eventType", "metadata", "processed", "createdAt"])
 				.where("userId", "=", userId)
 				.orderBy("createdAt", "desc")
 				.execute();
