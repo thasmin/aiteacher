@@ -480,7 +480,7 @@ export const losRouter = createTRPCRouter({
 			// Track lesson_completed for both LO evaluations and chapter reviews
 			await trackAnalytics("lesson_completed", session.userId, {
 				evalId,
-				loId: loId ?? undefined,
+				loId: loId,
 				chapterId: context.chapterId,
 				titleId: context.titleId,
 			});
@@ -504,7 +504,6 @@ export const losRouter = createTRPCRouter({
 					])
 					.where("lo.chapterId", "=", context.chapterId)
 					.where("lo.deleted", "=", false)
-					.where("e.completedAt", "is not", null)
 					.executeTakeFirst();
 
 				const isChapterCompleted =

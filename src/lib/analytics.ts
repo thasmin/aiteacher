@@ -17,7 +17,7 @@ type AnalyticsEventType =
 interface AnalyticsEventMetadata {
 	chapterId?: number;
 	titleId?: number;
-	loId?: number;
+	loId?: number | null;
 	evalId?: number;
 	score?: number;
 	email?: string;

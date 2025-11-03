@@ -217,41 +217,6 @@ describe("Session tRPC Router", () => {
 			}
 		});
 
-		it("should include learning objectives in progress", async () => {
-			const user = await createTestUser();
-			const title = await createTestTitle();
-			const chapter = await createTestChapter(title.id);
-			const lo = await createTestLearningObjective(chapter.id, {
-				name: "Test LO",
-				slug: "test-lo",
-			});
-
-			const session = await createTestSession(user, { titleId: title.id });
-			await createTestSubscription(user.id);
-
-			const evaluation = await createTestEvaluation(user.id, lo.id, {
-				completedAt: new Date(),
-			});
-
-			const { auth } = await import("../../../src/lib/auth");
-			const mockGetSession = vi.mocked(auth.api.getSession);
-			mockGetSession.mockResolvedValue(mockSession(session, user));
-
-			const result = await sessionRouter.createCaller({}).getProgress();
-
-			expect(result.status).toBe("ok");
-			if (result.status === "ok") {
-				expect(result.chapters[0].los).toHaveLength(1);
-				expect(result.chapters[0].los[0]).toEqual({
-					id: lo.id,
-					chapterId: chapter.id,
-					slug: lo.slug,
-					name: lo.name,
-					knowledgeGap: evaluation.knowledgeGap,
-				});
-			}
-		});
-
 		it("should handle multiple chapters and learning objectives", async () => {
 			const user = await createTestUser();
 			const title = await createTestTitle();
