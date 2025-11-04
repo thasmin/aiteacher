@@ -132,7 +132,7 @@ export const losRouter = createTRPCRouter({
 						])
 						.where("a.id", "is", null)
 						.orderBy("q.type", "asc")
-						.orderBy("q.id")
+						.orderBy("q.num", "asc")
 						.where("q.evalId", "=", newEvaluation.id)
 						.execute();
 
@@ -188,7 +188,7 @@ export const losRouter = createTRPCRouter({
 					])
 					.where("a.id", "is", null)
 					.orderBy("q.type", "asc")
-					.orderBy("q.id")
+					.orderBy("q.num", "asc")
 					.where("q.evalId", "=", evaluation.id)
 					.execute();
 				// find out whether these questions are the lo's default
