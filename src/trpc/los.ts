@@ -664,7 +664,7 @@ export const losRouter = createTRPCRouter({
 						"q.correctOption",
 					])
 					.where("e.id", "=", evl.evalId)
-					.orderBy("q.id", "asc")
+					.orderBy("q.num", "asc")
 					.execute();
 
 				const lo = {

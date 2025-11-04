@@ -177,6 +177,7 @@ interface LastActivity {
 	loId: number | null;
 	loName: string | null;
 	knowledgeGap?: string;
+	numIncorrect: number;
 }
 
 interface ProgressResultCommon {
@@ -234,12 +235,29 @@ async function getProgress(
 		.executeTakeFirstOrThrow();
 
 	// last activity is the most recent completed evaluation
-	const lastEvaluation = await db
+	const lastEvaluationQuery = db
 		.selectFrom("evaluations as e")
 		.leftJoin("learningObjectives as lo", "lo.id", "e.loId")
 		.innerJoin("chapters as c", "c.id", "e.chapterId")
 		.innerJoin("hasAccess as ha", (eb) =>
 			eb.onRef("ha.chapterId", "=", "c.id").on("ha.userId", "=", userId),
+		)
+		.innerJoinLateral(
+			(eb) =>
+				eb
+					.selectFrom("answers as a")
+					.innerJoin("questions as q", "q.id", "a.questionId")
+					.select((eb2) => [
+						"q.evalId",
+						eb2.fn
+							.count<string>("a.id")
+							.filterWhere("a.isCorrect", "=", false)
+							.as("numIncorrect"),
+					])
+					.whereRef("q.evalId", "=", "e.id")
+					.groupBy("q.evalId")
+					.as("num_incorrect"),
+			(join) => join.onTrue(),
 		)
 		.where("c.titleId", "=", titleId)
 		.where("e.userId", "=", userId)
@@ -257,8 +275,9 @@ async function getProgress(
 			"c.name as chapterName",
 			"e.knowledgeGap",
 			"ha.hasAccess",
-		])
-		.executeTakeFirst();
+			"numIncorrect",
+		]);
+	const lastEvaluation = await lastEvaluationQuery.executeTakeFirst();
 
 	if (!lastEvaluation) {
 		// No completed evaluations yet - suggest first LO of first chapter
@@ -299,6 +318,7 @@ async function getProgress(
 		loId: lastEvaluation.loId,
 		loName: lastEvaluation.loName,
 		knowledgeGap: lastEvaluation.knowledgeGap ?? undefined,
+		numIncorrect: +lastEvaluation.numIncorrect,
 	};
 	const lastChapterLOs = await db
 		.selectFrom("learningObjectives as lo")

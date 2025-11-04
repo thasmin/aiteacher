@@ -178,6 +178,17 @@ function RouteComponent() {
 	// this page should show what you just completed, explain your evaluation changed, and suggest next steps
 	function getJustCompletedDescription() {
 		if (!data?.common) return null;
+		if (
+			data.common.lastActivity.loId &&
+			data.common.lastActivity.numIncorrect === 0
+		) {
+			return (
+				<div>
+					You already know <b>quite a lot</b> about{" "}
+					{data.common.lastActivity.loName}. <b>Wonderful!</b>
+				</div>
+			);
+		}
 		if (data.common.lastActivity.loId)
 			return (
 				<div>

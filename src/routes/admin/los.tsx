@@ -171,7 +171,6 @@ function RouteComponent() {
 										onClick={() =>
 											generateDefaultContentMutation.mutate({ loId: lo.id })
 										}
-										disabled={generateDefaultContentMutation.isPending}
 									>
 										{generateDefaultContentMutation.isPending &&
 										generateDefaultContentMutation.variables?.loId === lo.id
