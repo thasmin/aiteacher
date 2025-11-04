@@ -1,9 +1,11 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { titlesRouter } from "../../../src/trpc/titles";
 import {
+	createTestAnswer,
 	createTestChapter,
 	createTestEvaluation,
 	createTestLearningObjective,
+	createTestQuestion,
 	createTestSession,
 	createTestTitle,
 	createTestUser,
@@ -343,9 +345,14 @@ describe("Titles tRPC Router", () => {
 			const title = await createTestTitle();
 			const chapter = await createTestChapter(title.id, { num: 1 });
 			const lo = await createTestLearningObjective(chapter.id);
-			await createTestEvaluation(user.id, lo.id, {
+			const evl = await createTestEvaluation(user.id, lo.id, {
 				completedAt: new Date(),
 				knowledgeGap: null,
+			});
+			const q = await createTestQuestion(evl.id);
+			await createTestAnswer(q.id, user.id, {
+				isCorrect: true,
+				selectedOption: 0,
 			});
 
 			const { auth } = await import("../../../src/lib/auth");
