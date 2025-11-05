@@ -29,6 +29,10 @@ export const Route = createFileRoute(
 function RouteComponent() {
 	const { titleSlug, chapterSlug } = Route.useParams();
 	return (
-		<LessonQuizPage mode="review" titleSlug={titleSlug} chapterSlug={chapterSlug} />
+		<LessonQuizPage
+			mode="review"
+			titleSlug={titleSlug}
+			chapterSlug={chapterSlug}
+		/>
 	);
 }

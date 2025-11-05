@@ -6,13 +6,13 @@ import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState } from "react";
 import * as z from "zod/v4";
 import { notifyBugsnag } from "../../postgres/utils";
+import { useTRPC } from "../trpc/react";
 import AskQuestion from "./AskQuestion";
 import GradingModal from "./GradingModal";
 import Layout from "./Layout";
 import LoadingLessonModal from "./LoadingLessonModal";
 import LoadingModal from "./LoadingModal";
 import { useToast } from "./ToastContext";
-import { useTRPC } from "../trpc/react";
 
 // hash function from https://stackoverflow.com/a/52171480
 const cyrb53 = (str: string, seed = 0) => {
@@ -56,36 +56,28 @@ export default function LessonQuizPage(props: LessonQuizPageProps) {
 
 	// Query based on mode
 	const loQuery = useQuery(
-		props.mode === "lesson"
-			? trpc.los.questions.queryOptions(
-					{ titleSlug, chapterSlug, loSlug: props.loSlug },
-					{
-						retry: (_failureCount, error) => error.data?.httpStatus !== 404,
-						refetchInterval: hasLesson ? false : 2000,
-					},
-			  )
-			: // For type safety, we need to provide a disabled query
-			  {
-					queryKey: ["disabled"],
-					queryFn: () => null,
-					enabled: false,
-			  },
+		trpc.los.questions.queryOptions(
+			{
+				titleSlug,
+				chapterSlug,
+				loSlug: props.mode === "lesson" ? props.loSlug : "",
+			},
+			{
+				retry: (_failureCount, error) => error.data?.httpStatus !== 404,
+				refetchInterval: hasLesson ? false : 2000,
+				enabled: props.mode === "lesson",
+			},
+		),
 	);
 
 	const reviewQuery = useQuery(
-		props.mode === "review"
-			? trpc.chapters.getReviewQuestions.queryOptions(
-					{ titleSlug, chapterSlug },
-					{
-						retry: (_failureCount, error) => error.data?.httpStatus !== 404,
-					},
-			  )
-			: // For type safety, we need to provide a disabled query
-			  {
-					queryKey: ["disabled"],
-					queryFn: () => null,
-					enabled: false,
-			  },
+		trpc.chapters.getReviewQuestions.queryOptions(
+			{ titleSlug, chapterSlug },
+			{
+				retry: (_failureCount, error) => error.data?.httpStatus !== 404,
+				enabled: props.mode === "review",
+			},
+		),
 	);
 
 	// Unified data access
