@@ -210,8 +210,7 @@ export default function LessonQuizPage(props: LessonQuizPageProps) {
 
 	// Error/not found states
 	const notFound =
-		!isLoading &&
-		(isReviewMode ? !reviewQuery.data : !loQuery.data);
+		!isLoading && (isReviewMode ? !reviewQuery.data : !loQuery.data);
 	const notFoundMessage = isReviewMode
 		? "Chapter review not found"
 		: "Lesson not found";
@@ -283,7 +282,8 @@ export default function LessonQuizPage(props: LessonQuizPageProps) {
 										{questions &&
 											questions.length > 0 &&
 											answers.filter((a) => a !== "").length > 0 &&
-											answers.filter((a) => a !== "").length < questions.length && (
+											answers.filter((a) => a !== "").length <
+												questions.length && (
 												<div className="sticky bottom-0 left-0 right-0 flex justify-center pb-4 pt-8">
 													<button
 														type="button"
@@ -291,21 +291,7 @@ export default function LessonQuizPage(props: LessonQuizPageProps) {
 														className="px-6 py-3 bg-[#009AFF] rounded-full text-white font-semibold hover:bg-[#008DE9] transition-colors shadow-lg flex items-center gap-2"
 														data-testid="jump-to-unanswered"
 													>
-														<span>Jump to Unanswered Question</span>
-														<svg
-															width="20"
-															height="20"
-															viewBox="0 0 16 16"
-															fill="none"
-														>
-															<path
-																d="M8 2L8 14M8 14L12 10M8 14L4 10"
-																stroke="white"
-																strokeWidth="1.5"
-																strokeLinecap="round"
-																strokeLinejoin="round"
-															/>
-														</svg>
+														<span>Jump Back</span>
 													</button>
 												</div>
 											)}
