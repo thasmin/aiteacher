@@ -265,7 +265,7 @@ export default function LessonQuizPage(props: LessonQuizPageProps) {
 										animate={{ opacity: 1, x: 0 }}
 										exit={{ x: -200, opacity: 0 }}
 										transition={{ duration: 0.3 }}
-										className="flex-1 w-full"
+										className="flex-1 w-full relative"
 									>
 										{!isReviewMode && (lesson ?? "") === "" && (
 											<div className="text-[#373E43] text-center mt-8">
@@ -279,6 +279,36 @@ export default function LessonQuizPage(props: LessonQuizPageProps) {
 												__html: marked(lesson ?? "") as string,
 											}}
 										/>
+										{/* Jump to first unanswered button - only show on lesson when questions have been answered */}
+										{questions &&
+											questions.length > 0 &&
+											answers.filter((a) => a !== "").length > 0 &&
+											answers.filter((a) => a !== "").length < questions.length && (
+												<div className="sticky bottom-0 left-0 right-0 flex justify-center pb-4 pt-8">
+													<button
+														type="button"
+														onClick={handleJumpToFirstUnanswered}
+														className="px-6 py-3 bg-[#009AFF] rounded-full text-white font-semibold hover:bg-[#008DE9] transition-colors shadow-lg flex items-center gap-2"
+														data-testid="jump-to-unanswered"
+													>
+														<span>Jump to Unanswered Question</span>
+														<svg
+															width="20"
+															height="20"
+															viewBox="0 0 16 16"
+															fill="none"
+														>
+															<path
+																d="M8 2L8 14M8 14L12 10M8 14L4 10"
+																stroke="white"
+																strokeWidth="1.5"
+																strokeLinecap="round"
+																strokeLinejoin="round"
+															/>
+														</svg>
+													</button>
+												</div>
+											)}
 									</motion.li>
 								)}
 								{currentCardIndex > 0 && (
@@ -382,36 +412,6 @@ export default function LessonQuizPage(props: LessonQuizPageProps) {
 								</svg>
 							</button>
 						</div>
-
-						{/* Jump to first unanswered button - only show if there are unanswered questions */}
-						{questions &&
-							questions.length > 0 &&
-							answers.filter((a) => a !== "").length < questions.length && (
-								<button
-									type="button"
-									onClick={handleJumpToFirstUnanswered}
-									className="px-4 py-2 bg-[#001726] rounded-full text-white font-medium hover:bg-[#002A3E] transition-colors flex items-center gap-2"
-									data-testid="jump-to-unanswered"
-								>
-									<span className="hidden sm:inline">Next Unanswered</span>
-									<span className="sm:hidden">Skip</span>
-									<svg
-										width="16"
-										height="16"
-										viewBox="0 0 16 16"
-										fill="none"
-										className="rotate-180"
-									>
-										<path
-											d="M8 2L8 14M8 14L12 10M8 14L4 10"
-											stroke="white"
-											strokeWidth="1.5"
-											strokeLinecap="round"
-											strokeLinejoin="round"
-										/>
-									</svg>
-								</button>
-							)}
 					</div>
 				</div>
 			)}
