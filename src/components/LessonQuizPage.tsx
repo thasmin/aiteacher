@@ -190,6 +190,22 @@ export default function LessonQuizPage(props: LessonQuizPageProps) {
 		window.sessionStorage.setItem(storageKey, JSON.stringify(update));
 	};
 
+	const handleJumpToLesson = () => {
+		setCurrentCardIndex(0);
+		window.scrollTo({ top: 0, behavior: "smooth" });
+	};
+
+	const handleJumpToFirstUnanswered = () => {
+		if (!questions) return;
+		// Find first unanswered question (index in answers array)
+		const firstUnansweredIndex = answers.findIndex((a, i) => !a || a === "");
+		if (firstUnansweredIndex !== -1) {
+			// +1 because card 0 is the lesson
+			setCurrentCardIndex(firstUnansweredIndex + 1);
+			window.scrollTo({ top: 0, behavior: "smooth" });
+		}
+	};
+
 	// Error/not found states
 	const notFound =
 		!isLoading &&
@@ -285,7 +301,34 @@ export default function LessonQuizPage(props: LessonQuizPageProps) {
 							</AnimatePresence>
 						</ul>
 					</div>
-					<div className="flex justify-center mt-4">
+					<div className="flex justify-center mt-4 gap-3">
+						{/* Jump to lesson button - only show when not on lesson */}
+						{currentCardIndex > 0 && (
+							<button
+								type="button"
+								onClick={handleJumpToLesson}
+								className="px-4 py-2 bg-[#001726] rounded-full text-white font-medium hover:bg-[#002A3E] transition-colors flex items-center gap-2"
+								data-testid="jump-to-lesson"
+							>
+								<svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+									<path
+										d="M2 4.5C2 3.67 2.67 3 3.5 3H6.5C7.33 3 8 3.67 8 4.5V11.5C8 12.33 7.33 13 6.5 13H3.5C2.67 13 2 12.33 2 11.5V4.5Z"
+										stroke="white"
+										strokeWidth="1.5"
+										strokeLinecap="round"
+									/>
+									<path
+										d="M8 4.5C8 3.67 8.67 3 9.5 3H12.5C13.33 3 14 3.67 14 4.5V11.5C14 12.33 13.33 13 12.5 13H9.5C8.67 13 8 12.33 8 11.5V4.5Z"
+										stroke="white"
+										strokeWidth="1.5"
+										strokeLinecap="round"
+									/>
+								</svg>
+								<span className="hidden sm:inline">Lesson</span>
+							</button>
+						)}
+
+						{/* Main navigation controls */}
 						<div className="flex items-center gap-0.5 px-4 py-2 bg-[#001726] rounded-full text-white font-medium">
 							<button
 								type="button"
@@ -337,6 +380,35 @@ export default function LessonQuizPage(props: LessonQuizPageProps) {
 								</svg>
 							</button>
 						</div>
+
+						{/* Jump to first unanswered button - only show if there are unanswered questions */}
+						{questions &&
+							answers.some((a, i) => i < questions.length && (!a || a === "")) && (
+								<button
+									type="button"
+									onClick={handleJumpToFirstUnanswered}
+									className="px-4 py-2 bg-[#001726] rounded-full text-white font-medium hover:bg-[#002A3E] transition-colors flex items-center gap-2"
+									data-testid="jump-to-unanswered"
+								>
+									<span className="hidden sm:inline">Next Unanswered</span>
+									<span className="sm:hidden">Skip</span>
+									<svg
+										width="16"
+										height="16"
+										viewBox="0 0 16 16"
+										fill="none"
+										className="rotate-180"
+									>
+										<path
+											d="M8 2L8 14M8 14L12 10M8 14L4 10"
+											stroke="white"
+											strokeWidth="1.5"
+											strokeLinecap="round"
+											strokeLinejoin="round"
+										/>
+									</svg>
+								</button>
+							)}
 					</div>
 				</div>
 			)}
