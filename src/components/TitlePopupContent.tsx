@@ -1,7 +1,6 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { Link } from "@tanstack/react-router";
 import clsx from "clsx";
-import type { SqlBool } from "kysely";
 import { AnimatePresence, motion } from "motion/react";
 import type React from "react";
 import { useEffect, useState } from "react";
@@ -27,13 +26,11 @@ interface Props {
 		name: string;
 		description: string;
 		titleSlug: string;
-		score: number | null;
-		tookAssessment: SqlBool;
 		hasAccess: boolean;
 		los: {
 			id: number;
 			name: string;
-			score: number | null;
+			isCompleted: boolean;
 		}[];
 	};
 	sourceRect: DOMRect | null;
@@ -100,9 +97,9 @@ const TitlePopupContent: React.FC<Props> = ({
 					},
 				};
 
-	const status = chapter.los.every((lo) => lo.score && lo.score >= 90)
+	const status = chapter.los.every((lo) => lo.isCompleted)
 		? "complete"
-		: chapter.los.some((lo) => lo.score)
+		: chapter.los.some((lo) => lo.isCompleted)
 			? "in-progress"
 			: "not-started";
 
@@ -128,7 +125,7 @@ const TitlePopupContent: React.FC<Props> = ({
 						style={{ width: cardWidth }}
 						className="max-w-full bg-white rounded-[2.5rem] w-full h-full border border-gray-200 px-10 py-10 flex flex-col gap-4 overflow-scroll"
 					>
-						{chapter.score && (
+						{status !== "not-started" && (
 							<div
 								className={clsx(
 									{
@@ -175,7 +172,7 @@ const TitlePopupContent: React.FC<Props> = ({
 												<div className="grow">{lo.name}</div>
 											</div>
 											<div className="bg-white rounded w-8 h-8 flex items-center justify-center">
-												{(lo.score ?? 0) >= 90 && <CheckIcon />}
+												{lo.isCompleted && <CheckIcon />}
 											</div>
 										</div>
 									</li>

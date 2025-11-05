@@ -18,8 +18,7 @@ const loadUserProgress = createServerFn({ method: "GET" })
 			.innerJoin("chapters as c", "lo.chapterId", "c.id")
 			.select([
 				"e.id",
-				"e.score",
-				"e.gradedAt",
+				"e.completedAt",
 				"e.lesson",
 				"lo.id as loId",
 				"lo.name as loName",
@@ -104,8 +103,9 @@ function RouteComponent() {
 							{e.loName} for {e.chapterName}
 						</div>
 						<div>
-							Score: {e.score}{" "}
-							{e.gradedAt ? `on ${dayjs(e.gradedAt).format("MMMM d")}` : ""}
+							{e.completedAt
+								? `on ${dayjs(e.completedAt).format("MMMM d")}`
+								: ""}
 						</div>
 					</div>
 					{questions

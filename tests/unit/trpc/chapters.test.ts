@@ -54,7 +54,7 @@ describe("Chapters Router", () => {
 	});
 
 	describe("checkAllLearningObjectivesCompleted", () => {
-		it("should return true when all LOs have score >= 90", async () => {
+		it("should return true when all LOs are completed", async () => {
 			const user = await createTestUser();
 			const title = await createTestTitle();
 			const chapter = await createTestChapter(title.id);
@@ -62,12 +62,10 @@ describe("Chapters Router", () => {
 			const lo2 = await createTestLearningObjective(chapter.id);
 
 			await createTestEvaluation(user.id, lo1.id, {
-				score: 90,
-				gradedAt: new Date(),
+				completedAt: new Date(),
 			});
 			await createTestEvaluation(user.id, lo2.id, {
-				score: 95,
-				gradedAt: new Date(),
+				completedAt: new Date(),
 			});
 
 			const result = await checkAllLearningObjectivesCompleted(
@@ -77,7 +75,7 @@ describe("Chapters Router", () => {
 			expect(result).toBe(true);
 		});
 
-		it("should return false when any LO has score < 90", async () => {
+		it("should return false when any LO is not completed", async () => {
 			const user = await createTestUser();
 			const title = await createTestTitle();
 			const chapter = await createTestChapter(title.id);
@@ -85,12 +83,10 @@ describe("Chapters Router", () => {
 			const lo2 = await createTestLearningObjective(chapter.id);
 
 			await createTestEvaluation(user.id, lo1.id, {
-				score: 90,
-				gradedAt: new Date(),
+				completedAt: new Date(),
 			});
 			await createTestEvaluation(user.id, lo2.id, {
-				score: 89,
-				gradedAt: new Date(),
+				completedAt: null,
 			});
 
 			const result = await checkAllLearningObjectivesCompleted(
@@ -108,8 +104,7 @@ describe("Chapters Router", () => {
 			await createTestLearningObjective(chapter.id);
 
 			await createTestEvaluation(user.id, lo1.id, {
-				score: 90,
-				gradedAt: new Date(),
+				completedAt: new Date(),
 			});
 
 			const result = await checkAllLearningObjectivesCompleted(
@@ -317,46 +312,17 @@ describe("Chapters Router", () => {
 	});
 
 	describe("los - Content Delivery", () => {
-		it("should return needs-assessment when no assessment and no default content", async () => {
-			const { chaptersRouter } = await import("../../../src/trpc/chapters");
-			const user = await createTestUser();
-			const title = await createTestTitle();
-			const chapter = await createTestChapter(title.id, { num: 1 });
-			await createTestLearningObjective(chapter.id);
-
-			const { auth } = await import("../../../src/lib/auth");
-			const session = await createTestSession(user);
-			const mockGetSession = vi.mocked(auth.api.getSession);
-			mockGetSession.mockResolvedValue(mockSession(session, user));
-
-			const ctx = { session: { userId: user.id } };
-			const caller = chaptersRouter.createCaller(ctx);
-
-			const result = await caller.los({
-				titleSlug: title.slug,
-				chapterSlug: chapter.slug,
-			});
-
-			expect(result).toEqual({ status: "needs-assessment" });
-		});
-
-		it("should return success when assessment exists", async () => {
+		it("should return success when evaluation exists", async () => {
 			const { chaptersRouter } = await import("../../../src/trpc/chapters");
 			const user = await createTestUser();
 			const title = await createTestTitle();
 			const chapter = await createTestChapter(title.id, { num: 1 });
 			const lo = await createTestLearningObjective(chapter.id);
 
-			// Create assessment
-			await testDb
-				.insertInto("chapterAssessments")
-				.values({
-					chapterId: chapter.id,
-					userId: user.id,
-					answer: "Test answer",
-					score: 85,
-				})
-				.execute();
+			// Create evaluation
+			await createTestEvaluation(user.id, lo.id, {
+				lesson: "Test lesson",
+			});
 
 			const { auth } = await import("../../../src/lib/auth");
 			const session = await createTestSession(user);
@@ -421,26 +387,16 @@ describe("Chapters Router", () => {
 			expect(result.los?.[0].id).toBe(lo.id);
 		});
 
-		it("should include evaluation scores in learning objectives", async () => {
+		it("should include evaluation completion status in learning objectives", async () => {
 			const { chaptersRouter } = await import("../../../src/trpc/chapters");
 			const user = await createTestUser();
 			const title = await createTestTitle();
 			const chapter = await createTestChapter(title.id, { num: 1 });
 			const lo = await createTestLearningObjective(chapter.id);
 
-			// Create assessment and evaluation
-			await testDb
-				.insertInto("chapterAssessments")
-				.values({
-					chapterId: chapter.id,
-					userId: user.id,
-					answer: "Test answer",
-					score: 85,
-				})
-				.execute();
+			// Create completed evaluation
 			await createTestEvaluation(user.id, lo.id, {
-				score: 95,
-				gradedAt: new Date(),
+				completedAt: new Date(),
 			});
 
 			const { auth } = await import("../../../src/lib/auth");
@@ -458,7 +414,7 @@ describe("Chapters Router", () => {
 
 			expect(result.status).toBe("success");
 			expect(result.los).toHaveLength(1);
-			expect(result.los?.[0].score).toBe(95);
+			expect(result.los?.[0].isCompleted).toBe(true);
 		});
 	});
 
@@ -472,14 +428,12 @@ describe("Chapters Router", () => {
 			const lo1 = await createTestLearningObjective(chapter.id);
 			const lo2 = await createTestLearningObjective(chapter.id);
 
-			// Complete all LOs with score >= 90
+			// Complete all LOs
 			await createTestEvaluation(user.id, lo1.id, {
-				score: 90,
-				gradedAt: new Date(),
+				completedAt: new Date(),
 			});
 			await createTestEvaluation(user.id, lo2.id, {
-				score: 95,
-				gradedAt: new Date(),
+				completedAt: new Date(),
 			});
 
 			mockGenerateFlashcardsForUser.mockResolvedValue(undefined);
@@ -523,14 +477,12 @@ describe("Chapters Router", () => {
 			const lo1 = await createTestLearningObjective(chapter.id);
 			const lo2 = await createTestLearningObjective(chapter.id);
 
-			// Complete all LOs with score >= 90
+			// Complete all LOs
 			await createTestEvaluation(user.id, lo1.id, {
-				score: 90,
-				gradedAt: new Date(),
+				completedAt: new Date(),
 			});
 			await createTestEvaluation(user.id, lo2.id, {
-				score: 95,
-				gradedAt: new Date(),
+				completedAt: new Date(),
 			});
 
 			// Create existing flashcard
@@ -573,8 +525,7 @@ describe("Chapters Router", () => {
 
 			// Only complete one LO
 			await createTestEvaluation(user.id, lo1.id, {
-				score: 90,
-				gradedAt: new Date(),
+				completedAt: new Date(),
 			});
 
 			const { auth } = await import("../../../src/lib/auth");

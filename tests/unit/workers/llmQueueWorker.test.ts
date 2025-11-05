@@ -12,7 +12,6 @@ import {
 	createTestUser,
 } from "../../db/helpers";
 import { setupTestDatabase } from "../../db/setup-test-db";
-import { testDb } from "../../db/test-db";
 
 const mockGenerateFlashcardsForUser = vi.fn();
 const mockCheckAllLearningObjectivesCompleted = vi.fn();
@@ -29,14 +28,6 @@ vi.mock("../../../src/lib/openai/getQuestion", () => ({
 const mockGetAnswerFeedback = vi.fn();
 vi.mock("../../../src/lib/openai/getAnswerFeedback", () => ({
 	default: mockGetAnswerFeedback,
-}));
-const mockCalculateScore = vi.fn();
-vi.mock("../../../src/lib/openai/calculateScore", () => ({
-	default: mockCalculateScore,
-}));
-const mockGeneratePersonalizedLesson = vi.fn();
-vi.mock("../../../src/lib/openai/generatePersonalizedLesson", () => ({
-	default: mockGeneratePersonalizedLesson,
 }));
 const mockSend = vi.fn();
 const mockGetBoss = vi.fn().mockResolvedValue({
@@ -58,7 +49,6 @@ describe("LLM Queue Worker - Flashcard Jobs", () => {
 	beforeEach(async () => {
 		vi.clearAllMocks();
 		mockSend.mockResolvedValue("job-id");
-		mockCalculateScore.mockResolvedValue(undefined);
 		mockQueueEvaluationLessonJob.mockResolvedValue("job-id");
 	});
 
@@ -91,7 +81,7 @@ describe("LLM Queue Worker - Flashcard Jobs", () => {
 
 			const futureDate = new Date(Date.now() + 10000); // 10 seconds in the future
 			await createTestEvaluation(user.id, lo.id, {
-				gradedAt: futureDate,
+				completedAt: futureDate,
 			});
 
 			const job = createFlashcardsJob({
@@ -126,14 +116,6 @@ describe("LLM Queue Worker - Flashcard Jobs", () => {
 			expect(mockGetAnswerFeedback).toHaveBeenCalledWith(1);
 			expect(mockGetAnswerFeedback).toHaveBeenCalledWith(2);
 			expect(mockGetAnswerFeedback).toHaveBeenCalledWith(3);
-			expect(mockCalculateScore).toHaveBeenCalledWith(
-				{ userId: user.id },
-				evaluation.id,
-			);
-			expect(mockQueueEvaluationLessonJob).toHaveBeenCalledWith(
-				evaluation.id,
-				user.id,
-			);
 		});
 
 		it("should queue flashcard generation when all learning objectives are completed", async () => {
@@ -171,7 +153,7 @@ describe("LLM Queue Worker - Flashcard Jobs", () => {
 			});
 		});
 
-		it("should always queue lesson generation for re-study", async () => {
+		it("should process feedback without queueing lesson generation", async () => {
 			const user = await createTestUser();
 			const title = await createTestTitle();
 			const chapter = await createTestChapter(title.id);
@@ -186,10 +168,9 @@ describe("LLM Queue Worker - Flashcard Jobs", () => {
 
 			await handleJob({ name: "llm-queue", data: job });
 
-			expect(mockQueueEvaluationLessonJob).toHaveBeenCalledWith(
-				evaluation.id,
-				user.id,
-			);
+			// Feedback processing no longer queues evaluation lesson jobs
+			// Knowledge gap generation happens in submitAnswersForStreaming instead
+			expect(mockGetAnswerFeedback).toHaveBeenCalledWith(1);
 		});
 
 		it("should handle errors gracefully and continue processing", async () => {
@@ -217,18 +198,8 @@ describe("LLM Queue Worker - Flashcard Jobs", () => {
 				handleJob({ name: "llm-queue", data: job }),
 			).resolves.not.toThrow();
 
-			// Should still process feedback and calculate score
+			// Should still process feedback
 			expect(mockGetAnswerFeedback).toHaveBeenCalledWith(1);
-			expect(mockCalculateScore).toHaveBeenCalledWith(
-				{ userId: user.id },
-				evaluation.id,
-			);
-
-			// Should still queue lesson generation
-			expect(mockQueueEvaluationLessonJob).toHaveBeenCalledWith(
-				evaluation.id,
-				user.id,
-			);
 		});
 
 		it("should throw error when feedback processing fails", async () => {
@@ -281,17 +252,6 @@ describe("LLM Queue Worker - Flashcard Jobs", () => {
 			const chapter = await createTestChapter(title.id);
 			const lo = await createTestLearningObjective(chapter.id);
 
-			// Create a chapter assessment that the generateQuestions function expects
-			await testDb
-				.insertInto("chapterAssessments")
-				.values({
-					chapterId: chapter.id,
-					userId: user.id,
-					answer: "Test chapter assessment answer",
-					score: 75,
-				})
-				.execute();
-
 			const job = createLessonsJob({
 				loId: lo.id,
 				userId: user.id,
@@ -312,7 +272,6 @@ describe("LLM Queue Worker - Flashcard Jobs", () => {
 			mockGetAnswerFeedback.mockResolvedValue({
 				answerId: 1,
 				text: "Test answer",
-				score: 85,
 				feedback: "Good answer",
 				isComplete: true,
 			});
@@ -328,10 +287,6 @@ describe("LLM Queue Worker - Flashcard Jobs", () => {
 			expect(mockGetAnswerFeedback).toHaveBeenCalledTimes(2);
 			expect(mockGetAnswerFeedback).toHaveBeenCalledWith(1);
 			expect(mockGetAnswerFeedback).toHaveBeenCalledWith(2);
-			expect(mockCalculateScore).toHaveBeenCalledWith(
-				{ userId: user.id },
-				evaluation.id,
-			);
 		});
 
 		it("should throw error for invalid job data", async () => {
@@ -355,73 +310,6 @@ describe("LLM Queue Worker - Flashcard Jobs", () => {
 				},
 			};
 			await expect(handleJob(invalidJob)).rejects.toThrow();
-		});
-	});
-
-	describe("Integration with new job types", () => {
-		it("should work with all job types using proper validation", async () => {
-			const user = await createTestUser();
-			const title = await createTestTitle();
-			const chapter = await createTestChapter(title.id);
-			const lo = await createTestLearningObjective(chapter.id);
-			const evaluation = await createTestEvaluation(user.id, lo.id);
-
-			mockGetAnswerFeedback.mockResolvedValue({
-				answerId: 1,
-				text: "Test answer",
-				score: 85,
-				feedback: "Good answer",
-				isComplete: true,
-			});
-			mockCalculateScore.mockResolvedValue(undefined);
-			mockCheckAllLearningObjectivesCompleted.mockResolvedValue(false);
-
-			await testDb
-				.insertInto("chapterAssessments")
-				.values({
-					chapterId: chapter.id,
-					userId: user.id,
-					answer: "Test chapter assessment answer",
-					score: 75,
-				})
-				.execute();
-
-			const flashcardJob = createFlashcardsJob({
-				chapterId: chapter.id,
-				titleId: title.id,
-				userId: user.id,
-			});
-			const lessonJob = createLessonsJob({
-				loId: lo.id,
-				userId: user.id,
-			});
-			const feedbackJob = createFeedbackJob({
-				evalId: evaluation.id,
-				answerIds: [1, 2],
-				userId: user.id,
-			});
-
-			await expect(
-				handleJob({ name: "llm-queue", data: flashcardJob }),
-			).resolves.not.toThrow();
-			await expect(
-				handleJob({ name: "llm-queue", data: lessonJob }),
-			).resolves.not.toThrow();
-			await expect(
-				handleJob({ name: "llm-queue", data: feedbackJob }),
-			).resolves.not.toThrow();
-
-			expect(mockGenerateFlashcardsForUser).toHaveBeenCalledWith(
-				title.id,
-				chapter.id,
-				user.id,
-			);
-			expect(mockGenerateQuestions).toHaveBeenCalledWith(lo.id, user.id);
-			expect(mockGetAnswerFeedback).toHaveBeenCalledTimes(2);
-			expect(mockCalculateScore).toHaveBeenCalledWith(
-				{ userId: user.id },
-				evaluation.id,
-			);
 		});
 	});
 });

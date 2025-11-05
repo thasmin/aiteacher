@@ -1,10 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-	createFileRoute,
-	Link,
-	redirect,
-	useRouter,
-} from "@tanstack/react-router";
+import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
+import clsx from "clsx";
 import { marked } from "marked";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState } from "react";
@@ -77,7 +73,6 @@ function RouteComponent() {
 		if (!loQuery.data?.lo.lesson) return;
 		if (loQuery.data.lo.lesson.length > 0) setHasLesson(true);
 	}, [loQuery.data]);
-	const isPersonalized = loQuery.data?.isPersonalized;
 	const lo = loQuery.data?.lo;
 	const questions = loQuery.data?.questions;
 
@@ -179,25 +174,6 @@ function RouteComponent() {
 										transition={{ duration: 0.3 }}
 										className="flex-1 w-full"
 									>
-										{!isPersonalized && (
-											<div
-												data-testid="personalized-lesson-prompt"
-												className="mb-6 pb-6 p-8 rounded-2xl border-b border-[#EAEAEA] flex flex-col items-start gap-4"
-											>
-												<div className="text-[#373E43]">
-													Would you like a personalized lesson based on your
-													knowledge gap?
-												</div>
-												<Link
-													data-testid="get-personalized-lesson-link"
-													to="/certification/$titleSlug/chapter/$chapterSlug/assessment"
-													params={{ titleSlug, chapterSlug }}
-													className="px-6 py-3 text-white rounded-3xl font-semibold bg-[#009AFF] hover:bg-[#008DE9] transition-colors"
-												>
-													Get a personalized lesson
-												</Link>
-											</div>
-										)}
 										{(lo.lesson ?? "") === "" && (
 											<div className="text-[#373E43] text-center mt-8">
 												<div className="animate-spin border-t-2 border-[#EAEAEA] rounded-full w-6 h-6 mx-auto" />
@@ -260,7 +236,9 @@ function RouteComponent() {
 								disabled={
 									answers.filter((a) => a !== "").length !== questions.length
 								}
-								className="disabled:opacity-50"
+								className={clsx(
+									currentCardIndex === totalCards - 1 && "disabled:opacity-50",
+								)}
 							>
 								{currentCardIndex < totalCards - 1
 									? `${currentCardIndex + 1} of ${totalCards}`

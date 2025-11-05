@@ -9,7 +9,6 @@ import {
 import {
 	createTestAnswer,
 	createTestChapter,
-	createTestChapterAssessment,
 	createTestEvaluation,
 	createTestFlashcard,
 	createTestLearningObjective,
@@ -229,7 +228,9 @@ describe("Auth Application Logic", () => {
 					.values({
 						email,
 						ipAddress: "127.0.0.1",
-						createdAt: dayjs().subtract(i + 6, "minute").toDate(),
+						createdAt: dayjs()
+							.subtract(i + 6, "minute")
+							.toDate(),
 					})
 					.execute();
 			}
@@ -298,7 +299,6 @@ describe("Auth Application Logic", () => {
 				isCorrect: true,
 			});
 			await createTestEvaluation(anonymousUser.id, lo.id);
-			await createTestChapterAssessment(chapter.id, anonymousUser.id);
 			await createTestFlashcard(chapter.id, anonymousUser.id);
 			await createTestSubscription(anonymousUser.id);
 			await createTestTitlePurchase(anonymousUser.id, title.id);
@@ -307,49 +307,37 @@ describe("Auth Application Logic", () => {
 			await transferAnonymousUserData(anonymousUser.id, realUser.id);
 
 			// Verify all data was transferred
-			const [
-				answers,
-				evaluations,
-				assessments,
-				flashcards,
-				subscriptions,
-				purchases,
-			] = await Promise.all([
-				testDb
-					.selectFrom("answers")
-					.selectAll()
-					.where("userId", "=", realUser.id)
-					.execute(),
-				testDb
-					.selectFrom("evaluations")
-					.selectAll()
-					.where("userId", "=", realUser.id)
-					.execute(),
-				testDb
-					.selectFrom("chapterAssessments")
-					.selectAll()
-					.where("userId", "=", realUser.id)
-					.execute(),
-				testDb
-					.selectFrom("flashcards")
-					.selectAll()
-					.where("userId", "=", realUser.id)
-					.execute(),
-				testDb
-					.selectFrom("subscriptions")
-					.selectAll()
-					.where("userId", "=", realUser.id)
-					.execute(),
-				testDb
-					.selectFrom("titlePurchases")
-					.selectAll()
-					.where("userId", "=", realUser.id)
-					.execute(),
-			]);
+			const [answers, evaluations, flashcards, subscriptions, purchases] =
+				await Promise.all([
+					testDb
+						.selectFrom("answers")
+						.selectAll()
+						.where("userId", "=", realUser.id)
+						.execute(),
+					testDb
+						.selectFrom("evaluations")
+						.selectAll()
+						.where("userId", "=", realUser.id)
+						.execute(),
+					testDb
+						.selectFrom("flashcards")
+						.selectAll()
+						.where("userId", "=", realUser.id)
+						.execute(),
+					testDb
+						.selectFrom("subscriptions")
+						.selectAll()
+						.where("userId", "=", realUser.id)
+						.execute(),
+					testDb
+						.selectFrom("titlePurchases")
+						.selectAll()
+						.where("userId", "=", realUser.id)
+						.execute(),
+				]);
 
 			expect(answers.length).toBeGreaterThan(0);
 			expect(evaluations.length).toBe(2); // 2 evaluations created
-			expect(assessments.length).toBe(1);
 			expect(flashcards.length).toBe(1);
 			expect(subscriptions.length).toBe(1);
 			expect(purchases.length).toBe(1);
@@ -358,11 +346,6 @@ describe("Auth Application Logic", () => {
 			const anonData = await Promise.all([
 				testDb
 					.selectFrom("answers")
-					.selectAll()
-					.where("userId", "=", anonymousUser.id)
-					.execute(),
-				testDb
-					.selectFrom("chapterAssessments")
 					.selectAll()
 					.where("userId", "=", anonymousUser.id)
 					.execute(),
@@ -392,7 +375,6 @@ describe("Auth Application Logic", () => {
 				selectedOption: 0,
 				isCorrect: true,
 			});
-			await createTestChapterAssessment(chapter.id, user.id);
 			await createTestFlashcard(chapter.id, user.id);
 			await createTestSubscription(user.id);
 			await createTestTitlePurchase(user.id, title.id);
@@ -405,7 +387,6 @@ describe("Auth Application Logic", () => {
 				answers,
 				questions,
 				evaluations,
-				assessments,
 				flashcards,
 				subscriptions,
 				purchases,
@@ -422,11 +403,6 @@ describe("Auth Application Logic", () => {
 					.execute(),
 				testDb
 					.selectFrom("evaluations")
-					.selectAll()
-					.where("userId", "=", user.id)
-					.execute(),
-				testDb
-					.selectFrom("chapterAssessments")
 					.selectAll()
 					.where("userId", "=", user.id)
 					.execute(),
@@ -450,7 +426,6 @@ describe("Auth Application Logic", () => {
 			expect(answers).toHaveLength(0);
 			expect(questions).toHaveLength(0);
 			expect(evaluations).toHaveLength(0);
-			expect(assessments).toHaveLength(0);
 			expect(flashcards).toHaveLength(0);
 			expect(subscriptions).toHaveLength(0);
 			expect(purchases).toHaveLength(0);

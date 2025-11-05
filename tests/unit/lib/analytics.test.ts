@@ -37,7 +37,6 @@ describe("Analytics System", { concurrent: false }, () => {
 				titleId: title.id,
 			});
 
-
 			const events = await testDb
 				.selectFrom("analyticsEvents")
 				.where("userId", "=", user.id)
@@ -58,7 +57,6 @@ describe("Analytics System", { concurrent: false }, () => {
 				email: user.email,
 				name: user.name,
 			});
-
 
 			const event = await testDb
 				.selectFrom("analyticsEvents")
@@ -91,7 +89,6 @@ describe("Analytics System", { concurrent: false }, () => {
 				name: user.name,
 			});
 
-
 			const event = await testDb
 				.selectFrom("analyticsEvents")
 				.where("userId", "=", user.id)
@@ -113,7 +110,6 @@ describe("Analytics System", { concurrent: false }, () => {
 			await trackAnalytics("title_started", user.id, {
 				titleId: title.id,
 			});
-
 
 			const event = await testDb
 				.selectFrom("analyticsEvents")
@@ -140,9 +136,7 @@ describe("Analytics System", { concurrent: false }, () => {
 				chapterId: chapter.id,
 				titleId: title.id,
 				evalId: evaluation.id,
-				isPersonalized: false,
 			});
-
 
 			const event = await testDb
 				.selectFrom("analyticsEvents")
@@ -157,7 +151,6 @@ describe("Analytics System", { concurrent: false }, () => {
 				chapterId: chapter.id,
 				titleId: title.id,
 				evalId: evaluation.id,
-				isPersonalized: false,
 			});
 		});
 
@@ -175,7 +168,6 @@ describe("Analytics System", { concurrent: false }, () => {
 				titleId: title.id,
 				score: 85,
 			});
-
 
 			const event = await testDb
 				.selectFrom("analyticsEvents")
@@ -201,7 +193,6 @@ describe("Analytics System", { concurrent: false }, () => {
 				score: 90,
 			});
 
-
 			const event = await testDb
 				.selectFrom("analyticsEvents")
 				.where("userId", "=", user.id)
@@ -225,7 +216,6 @@ describe("Analytics System", { concurrent: false }, () => {
 				titleId: title.id,
 				score: 88,
 			});
-
 
 			const event = await testDb
 				.selectFrom("analyticsEvents")
@@ -252,11 +242,36 @@ describe("Analytics System", { concurrent: false }, () => {
 				flashcardCount: 10,
 			});
 
-
 			const event = await testDb
 				.selectFrom("analyticsEvents")
 				.where("userId", "=", user.id)
 				.where("eventType", "=", "flashcards_viewed")
+				.selectAll()
+				.executeTakeFirst();
+
+			expect(event).toBeDefined();
+			expect(event?.metadata).toMatchObject({
+				chapterId: chapter.id,
+				titleId: title.id,
+				flashcardCount: 10,
+			});
+		});
+
+		it("should track flashcards_reviewed event", async () => {
+			const user = await createTestUser();
+			const title = await createTestTitle();
+			const chapter = await createTestChapter(title.id);
+
+			await trackAnalytics("flashcards_reviewed", user.id, {
+				chapterId: chapter.id,
+				titleId: title.id,
+				flashcardCount: 10,
+			});
+
+			const event = await testDb
+				.selectFrom("analyticsEvents")
+				.where("userId", "=", user.id)
+				.where("eventType", "=", "flashcards_reviewed")
 				.selectAll()
 				.executeTakeFirst();
 
@@ -279,7 +294,6 @@ describe("Analytics System", { concurrent: false }, () => {
 				chapterId: chapter.id,
 				titleId: title.id,
 			});
-
 
 			const event = await testDb
 				.selectFrom("analyticsEvents")

@@ -4,21 +4,21 @@ import { getBoss } from "./pgBoss";
 
 async function publishTestJob(email: string) {
 	try {
-		const assessment = await db
+		const evaluation = await db
 			.selectFrom("users as u")
-			.innerJoin("chapterAssessments as ca", "u.id", "ca.userId")
-			.innerJoin("learningObjectives as lo", "ca.chapterId", "lo.chapterId")
+			.innerJoin("evaluations as e", "u.id", "e.userId")
 			.where("u.email", "=", email)
-			.orderBy("ca.createdAt", "asc")
+			.where("e.loId", "is not", null)
+			.orderBy("e.createdAt", "asc")
 			.limit(1)
-			.select(["lo.id as loId", "u.id as userId"])
+			.select(["e.loId as loId", "u.id as userId"])
 			.executeTakeFirst();
 
-		if (!assessment) {
-			logError(`No chapter assessments found for email: ${email}`);
+		if (!evaluation || !evaluation.loId) {
+			logError(`No evaluations found for email: ${email}`);
 			process.exit(1);
 		}
-		const { loId, userId } = assessment;
+		const { loId, userId } = evaluation;
 		log("Publishing test job for learning objective ID:", loId, userId);
 		const boss = await getBoss();
 		await boss.createQueue("llm-queue");

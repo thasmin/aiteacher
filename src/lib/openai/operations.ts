@@ -41,6 +41,8 @@ Please avoid creating more than 10 multiple choice questions and avoid creating 
 The multiple choice questions should have 3-5 options where only one is correct.
 The multiple choice questions should be challenging to an expert in the subject.
 The options might be randomized and should not have a letter in front of them.
+The correct option should be indicated with a number that is a zero-based index.
+The correct option should not always be in the same position.
 Incorrect options should be similar to the correct option except for a small detail that makes it clearly incorrect.
 Here are some similar questions that you can use as a model for the questions you generate. Do not reuse these questions exactly.
 {{exampleQuestions}}
@@ -70,8 +72,7 @@ const shortAnswerFeedbackConfig = {
 	template: `
 A student is preparing for a certification test on {{titleName}}.
 They are studying a chapter titled {{chapterName}}.
-Your student is trying to learn the learning objective "{{loName}}".
-which is defined as "{{loDescription}}".
+{{loDetails}}
 They were asked the question "{{questionText}}"
 They answered "{{answerText}}"
 Please grade their answer using an integer score between 1 and 100, give them feedback,
@@ -82,8 +83,7 @@ Assume the student has read the chapter and knows the content.
 	parameters: z.object({
 		titleName: z.string(),
 		chapterName: z.string(),
-		loName: z.string(),
-		loDescription: z.string(),
+		loDetails: z.string(),
 		questionText: z.string(),
 		answerText: z.string(),
 	}),
@@ -99,8 +99,7 @@ const multipleChoiceFeedbackConfig = {
 	template: `
 A student is preparing for a certification test on {{titleName}}.
 They are studying a chapter titled {{chapterName}}.
-Your student is trying to learn the learning objective "{{loName}}".
-which is defined as "{{loDescription}}".
+{{loDetails}}
 They were asked the question "{{questionText}}"
 The options were: {{options}}
 They answered "{{answerText}}"
@@ -109,51 +108,12 @@ In twenty words or less, explain why their answer is correct or incorrect. Do no
 	parameters: z.object({
 		titleName: z.string(),
 		chapterName: z.string(),
-		loName: z.string(),
-		loDescription: z.string(),
+		loDetails: z.string(),
 		questionText: z.string(),
 		options: z.string(),
 		answerText: z.string(),
 	}),
 	responseSchema: z.string(),
-};
-
-const chapterAssessmentConfig = {
-	name: "chapter-assessment",
-	config: DEFAULT_LLM_CONFIG,
-	template: `
-A student is preparing for a certification test on {{titleName}}.
-They are studying a chapter titled {{chapterName}}.
-To assess their understanding of this chapter, they are presented with the question: "{{question}}".
-Their response is: {{answer}}.
-In this chapter, there are specific learning objectives that the student should work on.
-{{loDescriptions}}
-Please provide an integer score between 60 and 100 that reflects how well the student answered the question.
-Then please provide a one or two sentence summary of the student's strengths and knowledge gap based on their answer.
-This knowledge gap summary should be directed towards the student.
-For each learning objective:
-1. Evaluate the student's knowledge with an integer on a scale from 60 to 100, reflecting the student's understanding based on their answer. Once the student masters all learning objectives, they should be able to answer all final exam questions related to this chapter accurately.
-2. Indicate whether the student already has a firm grasp of this learning objective and further studying will be ineffective compared to studying other learning objectives for this test.
-`,
-	parameters: z.object({
-		titleName: z.string(),
-		chapterName: z.string(),
-		question: z.string(),
-		answer: z.string(),
-		loDescriptions: z.string(),
-	}),
-	responseSchema: z.object({
-		score: z.number().min(0).max(100),
-		knowledgeGap: z.string(),
-		learningObjectives: z.array(
-			z.object({
-				name: z.string(),
-				score: z.number().min(0).max(100),
-				knowledgeGap: z.string(),
-				shouldNotStudy: z.boolean(),
-			}),
-		),
-	}),
 };
 
 const losConfig = {
@@ -272,57 +232,73 @@ Each side of the flashcard can only have markdown formatted text. Do not make al
 	}),
 };
 
-const scoreCalculationConfig = {
-	name: "calculate-score",
-	config: DEFAULT_LLM_CONFIG,
-	template: `
-A student is preparing for a certification test on {{titleName}}.
-They are studying a chapter titled {{chapterName}}.
-Your student is trying to learn the learning objective "{{loName}}"
-which is defined as "{{loDescription}}".
-They were asked some questions to test their knowledge of the learning objective.
-{{answerDescriptions}}
-Please give an integer score from 60 to 100 that represents their knowledge of the learning objective.
-To create this score, each correct multiple choice question is scored as 100 and each incorrect multiple choice question is scored as 60.`,
-	parameters: z.object({
-		titleName: z.string(),
-		chapterName: z.string(),
-		loName: z.string(),
-		loDescription: z.string(),
-		answerDescriptions: z.string(),
-	}),
-	responseSchema: z.object({
-		score: z.number().min(0).max(100),
-	}),
-};
+// Score calculation removed - replaced with knowledge gap tracking
 
-const personalizedLessonConfig = {
-	name: "personalized-lesson",
+const knowledgeGapFromAnswersConfig = {
+	name: "knowledge-gap-from-answers",
 	config: DEFAULT_LLM_CONFIG,
 	template: `
 A student is preparing for a certification test on {{titleName}}.
 They are studying a chapter titled {{chapterName}}.
-Your student is trying to learn the learning objective "{{loName}}"
-which is defined as "{{loDescription}}".
+{{loDetails}}
 They were asked some questions to test their knowledge of the learning objective.
 {{answerDescriptions}}
 Create a one or two sentence summary of their knowledge gap based on the questions they got wrong.
-This knowledge gap summary should be directed towards the student.
-Please create a lesson with the information necessary to master the learning objective. The lesson should be directed towards the student. Do not include next steps in the lesson.
-The student can only read markdown-formatted text.
-Please start the lesson by identifying what the student got wrong
-and proceed with the information necessary for the student to get the next question right.
-The lesson should be direct and concise.`,
+This knowledge gap summary should be directed towards the student and identify specific areas they need to focus on.
+If they got all questions correct, acknowledge their understanding.`,
 	parameters: z.object({
 		titleName: z.string(),
 		chapterName: z.string(),
-		loName: z.string(),
-		loDescription: z.string(),
+		loDetails: z.string(),
 		answerDescriptions: z.string(),
 	}),
 	responseSchema: z.object({
 		knowledgeGap: z.string(),
+	}),
+};
+
+const chapterReviewContentConfig = {
+	name: "chapter-review-content",
+	config: DEFAULT_LLM_CONFIG,
+	template: `
+A student is preparing for a certification test on {{titleName}}.
+They have completed all learning objectives in the chapter titled "{{chapterName}}".
+However, they made some mistakes and need a custom review lesson.
+
+Here are the learning objectives they studied and their knowledge gaps:
+{{loKnowledgeGaps}}
+
+And here are specific incorrect answers that need addressing:
+{{incorrectAnswers}}
+
+Create a comprehensive review lesson that addresses all of these knowledge gaps.
+The lesson should be directed towards the student and begin with an overall summary of what they need to review.
+Format the lesson in markdown with proper headings and subheadings.
+The lesson should be practical and focused on helping them master the areas where they struggled.
+
+Then, create 8-10 multiple choice questions that specifically test the knowledge gaps identified above.
+The questions should be different than the ones they answered incorrectly before.
+The questions should be challenging and cover all the areas where the student struggled.
+Each question should have 4 options where only one is correct.
+The correct option should be indicated with a number that is a zero-based index.
+The correct option should not always be in the same position.
+Incorrect options should be plausible but clearly wrong to someone who has mastered the material.`,
+	parameters: z.object({
+		titleName: z.string(),
+		chapterName: z.string(),
+		loKnowledgeGaps: z.string(),
+		incorrectAnswers: z.string(),
+	}),
+	responseSchema: z.object({
+		overallGap: z.string(),
 		lesson: z.string(),
+		multipleChoiceQuestions: z.array(
+			z.object({
+				text: z.string(),
+				options: z.array(z.string()),
+				correctOption: z.number().min(0),
+			}),
+		),
 	}),
 };
 
@@ -366,13 +342,12 @@ Incorrect options should be similar to the correct option except for a small det
 
 export default {
 	parse: {
-		scoreCalculation: llmParse(scoreCalculationConfig),
-		personalizedLesson: llmParse(personalizedLessonConfig),
+		knowledgeGapFromAnswers: llmParse(knowledgeGapFromAnswersConfig),
+		chapterReviewContent: llmParse(chapterReviewContentConfig),
 		lesson: llmParse(lessonConfig),
 		questions: llmParse(questionsConfig),
 		shortAnswerFeedback: llmParse(shortAnswerFeedbackConfig),
 		multipleChoiceFeedback: llmParse(multipleChoiceFeedbackConfig),
-		chapterAssessment: llmParse(chapterAssessmentConfig),
 		los: llmParse(losConfig),
 		title: llmParse(titleConfig),
 		personalizedFlashcards: llmParse(personalizedFlashcardsConfig),
@@ -380,7 +355,6 @@ export default {
 		defaultContent: llmParse(defaultContentConfig),
 	},
 	stream: {
-		chapterAssessment: llmStream(chapterAssessmentConfig),
 		multipleChoiceFeedback: llmStream(multipleChoiceFeedbackConfig),
 	},
 };

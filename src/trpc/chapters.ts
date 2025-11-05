@@ -1,12 +1,13 @@
 import { TRPCError } from "@trpc/server";
 import type { RedisClient } from "bun";
+import { sql } from "kysely";
 import * as z from "zod/v4";
 import { trackAnalytics } from "../lib/analytics";
 import db from "../lib/db/db";
-import generateChapterAssessment from "../lib/openai/generateChapterAssessment";
 import generateFlashcardsForTitle from "../lib/openai/generateFlashcardsForTitle";
 import generateFlashcardsForUser from "../lib/openai/generateFlashcardsForUser";
 import { getExistingFlashcards } from "../lib/openai/getFlashcards";
+import operations from "../lib/openai/operations";
 import {
 	type ChapterCompletionUpdate,
 	subscribeChapterCompletionUpdates,
@@ -20,31 +21,29 @@ export async function checkAllLearningObjectivesCompleted(
 ): Promise<boolean> {
 	const learningObjectives = await db
 		.selectFrom("learningObjectives as lo")
-		.leftJoin("latestEvaluations as e", (join) =>
-			join.onRef("e.loId", "=", "lo.id").on("e.userId", "=", userId),
+		.leftJoin("evaluations as e", (join) =>
+			join
+				.onRef("e.loId", "=", "lo.id")
+				.on("e.userId", "=", userId)
+				.on("e.completedAt", "is not", null),
 		)
 		.where("lo.chapterId", "=", chapterId)
-		.select(["lo.id", "e.score"])
+		.select(["lo.id", "e.completedAt"])
 		.execute();
 
 	return (
 		learningObjectives.length > 0 &&
-		learningObjectives.every((lo) => lo.score !== null && lo.score >= 90)
+		learningObjectives.every((lo) => lo.completedAt !== null)
 	);
 }
 
 export const chaptersRouter = createTRPCRouter({
 	bySlug: authedProcedure
 		.input(z.object({ titleSlug: z.string(), chapterSlug: z.string() }))
-		.query(async ({ ctx: { session }, input: { titleSlug, chapterSlug } }) => {
+		.query(async ({ input: { titleSlug, chapterSlug } }) => {
 			const chapter = await db
 				.selectFrom("chapters as c")
 				.innerJoin("titles as t", "c.titleId", "t.id")
-				.leftJoin("chapterAssessments as ca", (join) =>
-					join
-						.onRef("ca.chapterId", "=", "c.id")
-						.on("ca.userId", "=", session.userId ?? ""),
-				)
 				.select([
 					"t.id as titleId",
 					"t.slug as titleSlug",
@@ -54,7 +53,6 @@ export const chaptersRouter = createTRPCRouter({
 					"c.num as chapterNum",
 					"c.name as chapterName",
 					"c.question",
-					"ca.score",
 				])
 				.where("t.slug", "=", titleSlug)
 				.where("c.slug", "=", chapterSlug)
@@ -79,40 +77,13 @@ export const chaptersRouter = createTRPCRouter({
 						.onRef("ha.chapterId", "=", "c.id")
 						.on("ha.userId", "=", session.userId),
 				)
-				.leftJoin("chapterAssessments as ca", (join) =>
-					join
-						.onRef("ca.chapterId", "=", "c.id")
-						.on("ca.userId", "=", session.userId),
-				)
-				.select(["c.id as chapterId", "ha.hasAccess", "ca.id as assessmentId"])
+				.select(["c.id as chapterId", "ha.hasAccess"])
 				.where("c.slug", "=", chapterSlug)
 				.where("t.slug", "=", titleSlug)
 				.executeTakeFirst();
 
 			if (!chapterData) return { status: "no-session" as const };
 			if (!chapterData.hasAccess) return { status: "no-access" as const };
-
-			// Check if we need assessment - only if no assessment exists AND no default content available
-			if (!chapterData.assessmentId) {
-				// Check if all learning objectives have default content
-				const losWithDefaultContent = await db
-					.selectFrom("learningObjectives as lo")
-					.innerJoin("chapters as c", "lo.chapterId", "c.id")
-					.innerJoin("titles as t", "c.titleId", "t.id")
-					.leftJoin("questions as q", "q.loId", "lo.id")
-					.select(["lo.id", "lo.defaultLesson", "q.id as questionId"])
-					.where("c.slug", "=", chapterSlug)
-					.where("t.slug", "=", titleSlug)
-					.execute();
-
-				const hasAnyDefaultContent = losWithDefaultContent.some(
-					(lo) => lo.defaultLesson && lo.defaultLesson !== "" && lo.questionId,
-				);
-
-				if (!hasAnyDefaultContent) {
-					return { status: "needs-assessment" as const };
-				}
-			}
 
 			const data = await db
 				.selectFrom("chapters as c")
@@ -125,10 +96,11 @@ export const chaptersRouter = createTRPCRouter({
 						.onRef("ha.chapterId", "=", "c.id")
 						.on("ha.userId", "=", session.userId),
 				)
-				.leftJoin("latestEvaluations as e", (join) =>
+				.leftJoin("evaluations as e", (join) =>
 					join
 						.onRef("e.loId", "=", "lo.id")
-						.on("e.userId", "=", session.userId),
+						.on("e.userId", "=", session.userId)
+						.on("e.completedAt", "is not", null),
 				)
 				.select([
 					"c.id as chapterId",
@@ -136,7 +108,7 @@ export const chaptersRouter = createTRPCRouter({
 					"lo.slug as loSlug",
 					"lo.name as loName",
 					"lo.description as loDescription",
-					"e.score",
+					"e.completedAt",
 					"ha.hasAccess",
 				])
 				.where("c.slug", "=", chapterSlug)
@@ -153,15 +125,9 @@ export const chaptersRouter = createTRPCRouter({
 					chapterId: d.chapterId,
 					name: d.loName,
 					description: d.loDescription,
-					score: d.score,
+					isCompleted: d.completedAt !== null,
 				})),
 			};
-		}),
-
-	gradeAssessment: authedProcedure
-		.input(z.object({ chapterId: z.number(), answer: z.string() }))
-		.mutation(async ({ ctx: { session }, input: { chapterId, answer } }) => {
-			return generateChapterAssessment(session, chapterId, answer);
 		}),
 
 	flashcards: authedProcedure
@@ -188,17 +154,18 @@ export const chaptersRouter = createTRPCRouter({
 
 			const learningObjectives = await db
 				.selectFrom("learningObjectives as lo")
-				.leftJoin("latestEvaluations as e", (join) =>
+				.leftJoin("evaluations as e", (join) =>
 					join
 						.onRef("e.loId", "=", "lo.id")
-						.on("e.userId", "=", session.userId),
+						.on("e.userId", "=", session.userId)
+						.on("e.completedAt", "is not", null),
 				)
 				.where("lo.chapterId", "=", chapter.id)
-				.select(["lo.id", "e.score"])
+				.select(["lo.id", "e.completedAt"])
 				.execute();
 			const allLOsCompleted =
 				learningObjectives.length > 0 &&
-				learningObjectives.every((lo) => lo.score !== null && lo.score >= 90);
+				learningObjectives.every((lo) => lo.completedAt !== null);
 			if (allLOsCompleted) {
 				const userFlashcards = await db
 					.selectFrom("flashcards")
@@ -218,9 +185,14 @@ export const chaptersRouter = createTRPCRouter({
 
 			const result = await getExistingFlashcards(chapter.id, session.userId);
 
-			// Track flashcards viewed event if user has flashcards
+			// Track flashcards viewed and reviewed events if user has flashcards
 			if (result.flashcards.length > 0) {
 				await trackAnalytics("flashcards_viewed", session.userId, {
+					chapterId: chapter.id,
+					titleId: chapter.titleId,
+					flashcardCount: result.flashcards.length,
+				});
+				await trackAnalytics("flashcards_reviewed", session.userId, {
 					chapterId: chapter.id,
 					titleId: chapter.titleId,
 					flashcardCount: result.flashcards.length,
@@ -239,6 +211,282 @@ export const chaptersRouter = createTRPCRouter({
 		.input(z.object({ titleSlug: z.string() }))
 		.mutation(async ({ input: { titleSlug } }) => {
 			return await generateFlashcardsForTitle(titleSlug);
+		}),
+
+	generateChapterReview: authedProcedure
+		.input(z.object({ titleSlug: z.string(), chapterSlug: z.string() }))
+		.mutation(
+			async ({ ctx: { session }, input: { titleSlug, chapterSlug } }) => {
+				// Get chapter and title info
+				const chapter = await db
+					.selectFrom("chapters as c")
+					.innerJoin("titles as t", "c.titleId", "t.id")
+					.select(["c.id", "c.name as chapterName", "t.name as titleName"])
+					.where("t.slug", "=", titleSlug)
+					.where("c.slug", "=", chapterSlug)
+					.executeTakeFirstOrThrow();
+
+				// check for unfinished chapter review evaluations
+				const unfinishedReviewId = await db
+					.selectFrom("evaluations as e")
+					.where("e.chapterId", "=", chapter.id)
+					.where("e.loId", "is", null) // chapter review
+					.where("e.userId", "=", session.userId)
+					.where("e.completedAt", "is", null) // not completed
+					.select("id")
+					.executeTakeFirst()
+					.then((evl) => evl?.id);
+
+				if (unfinishedReviewId) {
+					return { reviewEvalId: unfinishedReviewId };
+				}
+
+				// Get all completed LO evaluations with their knowledge gaps and incorrect answers
+				const completedEvaluations = await db
+					.selectFrom("evaluations as e")
+					.innerJoin("learningObjectives as lo", "e.loId", "lo.id")
+					.select(["e.id as evalId", "lo.name as loName", "e.knowledgeGap"])
+					.where("lo.chapterId", "=", chapter.id)
+					.where("e.userId", "=", session.userId)
+					.where("e.completedAt", "is not", null)
+					.execute();
+
+				if (completedEvaluations.length === 0) {
+					throw new TRPCError({
+						code: "BAD_REQUEST",
+						message: "No completed learning objectives found for this chapter",
+					});
+				}
+
+				// Collect LO knowledge gaps
+				const loKnowledgeGaps = completedEvaluations
+					.map(
+						(e) =>
+							`${e.loName}: ${e.knowledgeGap || "No specific gaps identified"}`,
+					)
+					.join("\n\n");
+
+				// Collect all incorrect answers from all evaluations
+				const incorrectAnswers = await db
+					.selectFrom("questions as q")
+					.innerJoin("answers as a", "q.id", "a.questionId")
+					.select([
+						"q.text as questionText",
+						"q.type",
+						"a.answerText",
+						"a.isCorrect",
+					])
+					.where(
+						"q.evalId",
+						"in",
+						completedEvaluations.map((e) => e.evalId),
+					)
+					.where("a.isCorrect", "=", false)
+					.execute();
+
+				const incorrectAnswersText = incorrectAnswers
+					.map((a) => {
+						if (a.type === "multiple_choice") {
+							return `Question: ${a.questionText}\nStudent answered incorrectly`;
+						}
+						return `Question: ${a.questionText}\nStudent's answer: ${a.answerText}`;
+					})
+					.join("\n\n");
+
+				// Generate chapter review lesson and questions
+				const reviewContent = await operations.parse.chapterReviewContent({
+					titleName: chapter.titleName,
+					chapterName: chapter.chapterName,
+					loKnowledgeGaps,
+					incorrectAnswers:
+						incorrectAnswersText || "No incorrect answers recorded",
+				});
+
+				// Create chapter review evaluation (lo_id = NULL, chapter_id set)
+				const reviewEvaluation = await db
+					.insertInto("evaluations")
+					.values({
+						chapterId: chapter.id,
+						loId: null, // NULL for chapter reviews
+						userId: session.userId,
+						lesson: reviewContent.lesson,
+						knowledgeGap: reviewContent.overallGap,
+						completedAt: null, // Not completed yet
+					})
+					.returning("id")
+					.executeTakeFirstOrThrow();
+
+				// Create questions for the review
+				await Promise.all(
+					reviewContent.multipleChoiceQuestions.map((q, index) =>
+						db
+							.insertInto("questions")
+							.values({
+								evalId: reviewEvaluation.id,
+								loId: null,
+								text: q.text,
+								type: "multiple_choice",
+								options: sql`(${JSON.stringify(q.options)})::jsonb`,
+								correctOption: q.correctOption,
+								num: index + 1,
+							})
+							.execute(),
+					),
+				);
+
+				return { reviewEvalId: reviewEvaluation.id };
+			},
+		),
+
+	getReviewQuestions: authedProcedure
+		.input(z.object({ titleSlug: z.string(), chapterSlug: z.string() }))
+		.query(async ({ ctx: { session }, input: { titleSlug, chapterSlug } }) => {
+			// Get chapter info
+			const chapter = await db
+				.selectFrom("chapters as c")
+				.innerJoin("titles as t", "c.titleId", "t.id")
+				.select([
+					"c.id as chapterId",
+					"c.name as chapterName",
+					"c.num as chapterNum",
+					"t.name as titleName",
+				])
+				.where("c.slug", "=", chapterSlug)
+				.where("t.slug", "=", titleSlug)
+				.executeTakeFirst();
+
+			if (!chapter) {
+				throw new TRPCError({
+					code: "NOT_FOUND",
+					message: "Chapter not found",
+				});
+			}
+
+			// Get the latest chapter review evaluation for this user
+			const evaluation = await db
+				.selectFrom("evaluations as e")
+				.select(["e.id", "e.lesson", "e.knowledgeGap"])
+				.where("e.chapterId", "=", chapter.chapterId)
+				.where("e.loId", "is", null) // Chapter reviews have null loId
+				.where("e.userId", "=", session.userId)
+				.orderBy("e.id", "desc")
+				.limit(1)
+				.executeTakeFirst();
+
+			if (!evaluation) {
+				throw new TRPCError({
+					code: "NOT_FOUND",
+					message: "No chapter review found. Please generate a review first.",
+				});
+			}
+
+			// Get questions for this evaluation
+			const questions = await db
+				.selectFrom("questions as q")
+				.select(["q.id", "q.text", "q.type", "q.options", "q.correctOption"])
+				.where("q.evalId", "=", evaluation.id)
+				.orderBy("q.num", "asc")
+				.execute();
+
+			return {
+				evalId: evaluation.id,
+				chapter: {
+					name: chapter.chapterName,
+					num: chapter.chapterNum,
+				},
+				titleName: chapter.titleName,
+				lesson: evaluation.lesson,
+				knowledgeGap: evaluation.knowledgeGap,
+				questions: questions.map((q) => ({
+					id: q.id,
+					text: q.text,
+					type: q.type,
+					options: q.options,
+					correctOption: q.correctOption,
+				})),
+			};
+		}),
+
+	getReviewFeedback: authedProcedure
+		.input(z.object({ titleSlug: z.string(), chapterSlug: z.string() }))
+		.query(async ({ ctx: { session }, input: { titleSlug, chapterSlug } }) => {
+			// Get chapter info
+			const chapter = await db
+				.selectFrom("chapters as c")
+				.innerJoin("titles as t", "c.titleId", "t.id")
+				.select([
+					"c.id as chapterId",
+					"c.name as chapterName",
+					"c.num as chapterNum",
+					"t.name as titleName",
+				])
+				.where("c.slug", "=", chapterSlug)
+				.where("t.slug", "=", titleSlug)
+				.executeTakeFirst();
+
+			if (!chapter) {
+				throw new TRPCError({
+					code: "NOT_FOUND",
+					message: "Chapter not found",
+				});
+			}
+
+			// Get the latest chapter review evaluation
+			const evaluation = await db
+				.selectFrom("evaluations as e")
+				.select(["e.id", "e.lesson", "e.knowledgeGap"])
+				.where("e.chapterId", "=", chapter.chapterId)
+				.where("e.loId", "is", null)
+				.where("e.userId", "=", session.userId)
+				.orderBy("e.id", "desc")
+				.limit(1)
+				.executeTakeFirst();
+
+			if (!evaluation) {
+				throw new TRPCError({
+					code: "NOT_FOUND",
+					message: "No chapter review found",
+				});
+			}
+
+			// Get questions and answers
+			const questionsWithAnswers = await db
+				.selectFrom("questions as q")
+				.leftJoin("answers as a", "q.id", "a.questionId")
+				.select([
+					"q.id",
+					"q.text",
+					"q.type",
+					"q.options",
+					"q.correctOption",
+					"a.answerText",
+					"a.isCorrect",
+					"a.feedback",
+				])
+				.where("q.evalId", "=", evaluation.id)
+				.orderBy("q.num", "asc")
+				.execute();
+
+			return {
+				evalId: evaluation.id,
+				chapter: {
+					name: chapter.chapterName,
+					num: chapter.chapterNum,
+				},
+				titleName: chapter.titleName,
+				lesson: evaluation.lesson,
+				knowledgeGap: evaluation.knowledgeGap,
+				questions: questionsWithAnswers.map((q) => ({
+					id: q.id,
+					text: q.text,
+					type: q.type,
+					options: q.options,
+					correctOption: q.correctOption,
+					answerText: q.answerText,
+					isCorrect: q.isCorrect,
+					feedback: q.feedback,
+				})),
+			};
 		}),
 
 	completionFeedbackSubscription: authedProcedure

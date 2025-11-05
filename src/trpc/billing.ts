@@ -116,7 +116,9 @@ export const billingRouter = createTRPCRouter({
 					.executeTakeFirst();
 
 				if (!user) {
-					notifyBugsnag(`User not found for subscription URL: ${session.userId}`);
+					notifyBugsnag(
+						`User not found for subscription URL: ${session.userId}`,
+					);
 					throw new TRPCError({
 						code: "INTERNAL_SERVER_ERROR",
 						message: "User account not found",
@@ -198,7 +200,9 @@ export const billingRouter = createTRPCRouter({
 
 			const stripe = getStripeClient();
 			if (!stripe) {
-				notifyBugsnag("Stripe client not available when creating billing portal");
+				notifyBugsnag(
+					"Stripe client not available when creating billing portal",
+				);
 				throw new TRPCError({
 					code: "INTERNAL_SERVER_ERROR",
 					message: "Billing service is temporarily unavailable",

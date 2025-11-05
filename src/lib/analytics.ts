@@ -11,17 +11,17 @@ type AnalyticsEventType =
 	| "lesson_completed"
 	| "personalized_lesson_generated"
 	| "flashcards_viewed"
+	| "flashcards_reviewed"
 	| "user_registered";
 
 interface AnalyticsEventMetadata {
 	chapterId?: number;
 	titleId?: number;
-	loId?: number;
+	loId?: number | null;
 	evalId?: number;
 	score?: number;
 	email?: string;
 	name?: string;
-	isPersonalized?: boolean;
 	flashcardCount?: number;
 	[key: string]: unknown;
 }
@@ -141,7 +141,7 @@ async function evaluateConditions(
 				.innerJoin("chapters", "learningObjectives.chapterId", "chapters.id")
 				.select("evaluations.id")
 				.where("evaluations.userId", "=", event.userId)
-				.where("evaluations.gradedAt", "is not", null)
+				.where("evaluations.completedAt", "is not", null)
 				.where("chapters.id", "!=", metadata.chapterId)
 				.limit(1)
 				.execute();

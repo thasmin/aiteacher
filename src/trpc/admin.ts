@@ -38,8 +38,8 @@ export const adminRouter = createTRPCRouter({
 				eb.not(
 					eb.exists(
 						eb
-							.selectFrom("chapterAssessments")
-							.whereRef("chapterAssessments.userId", "=", "users.id"),
+							.selectFrom("evaluations")
+							.whereRef("evaluations.userId", "=", "users.id"),
 					),
 				),
 			)
@@ -221,13 +221,7 @@ export const adminRouter = createTRPCRouter({
 		.query(async ({ input: { userId } }) => {
 			const events = await db
 				.selectFrom("analyticsEvents")
-				.select([
-					"id",
-					"eventType",
-					"metadata",
-					"processed",
-					"createdAt",
-				])
+				.select(["id", "eventType", "metadata", "processed", "createdAt"])
 				.where("userId", "=", userId)
 				.orderBy("createdAt", "desc")
 				.execute();

@@ -21,7 +21,7 @@ const GradingModal: React.FC<Props> = ({ show }) => {
 
 						<Dialog.Description className="text-gray-600 text-center mb-4">
 							Your answer is being analyzed by our AI teacher. This process
-							typically takes 10-15 seconds.
+							typically takes 5-10 seconds.
 						</Dialog.Description>
 					</div>
 				</Dialog.Content>

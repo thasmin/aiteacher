@@ -3,7 +3,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { adminRouter } from "../../../src/trpc/admin";
 import {
 	createTestChapter,
-	createTestChapterAssessment,
+	createTestEvaluation,
 	createTestLearningObjective,
 	createTestSession,
 	createTestTitle,
@@ -171,11 +171,12 @@ describe("Admin tRPC Router", () => {
 			expect(newUserExists).toBeDefined();
 		});
 
-		it("should not delete anonymous users with assessments", async () => {
+		it("should not delete anonymous users with completed evaluations", async () => {
 			const admin = await createTestUser({ role: "admin" });
 			const session = await createTestSession(admin);
 			const title = await createTestTitle();
 			const chapter = await createTestChapter(title.id);
+			const lo = await createTestLearningObjective(chapter.id);
 
 			// Create an old anonymous user with an assessment
 			const oldAnonUserWithAssessment = await createTestUser({
@@ -187,10 +188,9 @@ describe("Admin tRPC Router", () => {
 				isAnonymous: true,
 				createdAt: dayjs().subtract(4, "days").toDate(),
 			});
-			await createTestChapterAssessment(
-				chapter.id,
-				oldAnonUserWithAssessment.id,
-			);
+			await createTestEvaluation(oldAnonUserWithAssessment.id, lo.id, {
+				completedAt: new Date(),
+			});
 
 			const { auth } = await import("../../../src/lib/auth");
 			const mockGetSession = vi.mocked(auth.api.getSession);

@@ -11,7 +11,6 @@ import TitlePopupContent from "../components/TitlePopupContent";
 import { useToast } from "../components/ToastContext";
 import { getSession } from "../lib/auth";
 import { authClient } from "../lib/authClient";
-import { scoreBG } from "../lib/clientUtils";
 import db from "../lib/db/db";
 import { useTRPC } from "../trpc/react";
 
@@ -200,14 +199,6 @@ function NextActionCard({ slug }: NextActionCardProps) {
 		if (!progressQuery.data) return null;
 
 		switch (progressQuery.data.status) {
-			case "suggest-assessment":
-			case "needs-assessment":
-				return {
-					type: "assessment" as const,
-					chapterSlug: progressQuery.data.chapterSlug,
-					chapterName: progressQuery.data.chapterName,
-					message: `Tell us what you know about the chapter ${progressQuery.data.chapterName}`,
-				};
 			case "suggest-lo":
 				return {
 					type: "learning-objective" as const,
@@ -216,7 +207,7 @@ function NextActionCard({ slug }: NextActionCardProps) {
 					loSlug: progressQuery.data.loSlug,
 					loName: progressQuery.data.loName,
 					message: progressQuery.data.redo
-						? `Review "${progressQuery.data.loName}" (Previous score: ${progressQuery.data.prevScore}%)`
+						? `Review "${progressQuery.data.loName}"`
 						: `Learn about "${progressQuery.data.loName}"`,
 				};
 			case "all-done":
@@ -243,23 +234,6 @@ function NextActionCard({ slug }: NextActionCardProps) {
 						<p className="text-sm mb-1">{nextAction.message}</p>
 						{nextAction.type === "learning-objective" && (
 							<p className="text-sm mb-3">(from {nextAction.chapterName})</p>
-						)}
-						{nextAction.type === "assessment" && (
-							<button
-								type="button"
-								onClick={() =>
-									navigate({
-										to: "/certification/$titleSlug/chapter/$chapterSlug",
-										params: {
-											titleSlug: slug,
-											chapterSlug: nextAction.chapterSlug,
-										},
-									})
-								}
-								className="bg-sky-dark hover:bg-sky hover:scale-115 text-white px-4 py-2 rounded-lg text-sm font-medium transition-all"
-							>
-								Start Assessment
-							</button>
 						)}
 						{nextAction.type === "learning-objective" && (
 							<button
@@ -403,13 +377,8 @@ function RouteComponent() {
 										</div>
 									)}
 									{chapter.hasAccess &&
-										chapter.los.every((lo) => lo.score && lo.score >= 90) && (
-											<div
-												className={clsx(
-													scoreBG(chapter.score),
-													"absolute top-2 right-2 w-11 h-11 rounded-full text-2xl flex items-center justify-center",
-												)}
-											>
+										chapter.los.every((lo) => lo.isCompleted) && (
+											<div className="absolute top-2 right-2 w-11 h-11 rounded-full text-2xl flex items-center justify-center bg-[#EEFFCB]">
 												<svg className="w-8 h-8 fill-none" viewBox="0 0 24 24">
 													<path
 														d="M6 12.5L10 16.5L18 8.5"
@@ -422,8 +391,8 @@ function RouteComponent() {
 											</div>
 										)}
 									{chapter.hasAccess &&
-										!chapter.los.every((lo) => lo.score && lo.score >= 90) &&
-										chapter.los.some((lo) => lo.score) && (
+										!chapter.los.every((lo) => lo.isCompleted) &&
+										chapter.los.some((lo) => lo.isCompleted) && (
 											<div className="absolute top-2 right-2 w-11 h-11 rounded-full text-2xl flex items-center justify-center bg-[#78D8FF]">
 												<svg className="w-8 h-8 fill-none" viewBox="0 0 24 24">
 													<path

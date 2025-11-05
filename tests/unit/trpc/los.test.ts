@@ -1,5 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+	createDefaultQuestion,
+	createTestAnswer,
 	createTestChapter,
 	createTestEvaluation,
 	createTestLearningObjective,
@@ -23,6 +25,7 @@ vi.mock("../../../src/workers/pgBoss", () => ({
 	findJob: vi.fn(),
 	queueFeedbackJob: vi.fn(),
 	queueLessonsJob: vi.fn(),
+	queueEvaluationKnowledgeGapJob: vi.fn(),
 }));
 
 // Mock Bugsnag
@@ -89,17 +92,13 @@ describe("LOs Router", () => {
 			});
 
 			// Create default question using createTestQuestion which adds loId
-			await testDb
-				.insertInto("questions")
-				.values({
-					loId: lo.id,
-					text: "What is the capital of France?",
-					type: "short_answer",
-					options: null,
-					correctOption: null,
-					num: 1,
-				})
-				.execute();
+			await createDefaultQuestion(lo.id, {
+				text: "What is the capital of France?",
+				type: "multiple_choice",
+				options: ["Paris", "London", "Berlin", "Madrid"],
+				correctOption: 0,
+				num: 1,
+			});
 
 			const { auth } = await import("../../../src/lib/auth");
 			const session = await createTestSession(user);
@@ -115,7 +114,6 @@ describe("LOs Router", () => {
 				loSlug: lo.slug,
 			});
 
-			expect(result.isPersonalized).toBe(false);
 			expect(result.lo.lesson).toBe("This is the default lesson content");
 			expect(result.questions).toHaveLength(1);
 			expect(result.questions[0].text).toBe("What is the capital of France?");
@@ -203,7 +201,6 @@ describe("LOs Router", () => {
 					loId: lo.id,
 					chapterId: chapter.id,
 					titleId: title.id,
-					isPersonalized: false,
 				}),
 			);
 
@@ -227,7 +224,7 @@ describe("LOs Router", () => {
 			// Create previous evaluation
 			await createTestEvaluation(user.id, lo1.id, {
 				lesson: "Previous lesson",
-				gradedAt: new Date(),
+				completedAt: new Date(),
 			});
 
 			// Set up default content for second LO
@@ -351,7 +348,6 @@ describe("LOs Router", () => {
 				loSlug: lo.slug,
 			});
 
-			expect(result.isPersonalized).toBe(true);
 			expect(result.lo.lesson).toBe("Generated lesson content");
 			expect(result.questions).toHaveLength(0);
 			expect(mockFindActiveLessonsJob).toHaveBeenCalledWith(lo.id, user.id);
@@ -369,7 +365,7 @@ describe("LOs Router", () => {
 
 			const evaluation = await createTestEvaluation(user.id, lo.id, {
 				lesson: "Test lesson",
-				gradedAt: new Date(),
+				completedAt: new Date(),
 			});
 
 			const question = await createTestQuestion(evaluation.id, {
@@ -378,20 +374,12 @@ describe("LOs Router", () => {
 				options: ["A", "B", "C"],
 				correctOption: 1,
 			});
-
-			// Create answer
-			await testDb
-				.insertInto("answers")
-				.values({
-					questionId: question.id,
-					userId: user.id,
-					selectedOption: 1,
-					isCorrect: true,
-					isComplete: true,
-					score: 100,
-					feedback: "Correct!",
-				})
-				.execute();
+			await createTestAnswer(question.id, user.id, {
+				selectedOption: 1,
+				isCorrect: true,
+				isComplete: true,
+				feedback: "Correct!",
+			});
 
 			const { auth } = await import("../../../src/lib/auth");
 			const session = await createTestSession(user);
@@ -410,7 +398,6 @@ describe("LOs Router", () => {
 			expect(result.lo.id).toBe(lo.id);
 			expect(result.questions).toHaveLength(1);
 			expect(result.questions[0].isCorrect).toBe(true);
-			expect(result.questions[0].score).toBe(100);
 			expect(result.questions[0].feedback).toBe("Correct!");
 		});
 
@@ -489,11 +476,11 @@ describe("LOs Router", () => {
 			// Verify evaluation was marked as graded
 			const updatedEval = await testDb
 				.selectFrom("evaluations")
-				.select("gradedAt")
+				.select("completedAt")
 				.where("id", "=", evaluation.id)
 				.executeTakeFirst();
 
-			expect(updatedEval?.gradedAt).not.toBeNull();
+			expect(updatedEval?.completedAt).not.toBeNull();
 		});
 
 		it("should mark multiple choice answers as correct/incorrect", async () => {
@@ -661,19 +648,15 @@ describe("LOs Router", () => {
 
 			const question = await createTestQuestion(evaluation.id, {
 				text: "Test question",
-				type: "short_answer",
+				type: "multiple_choice",
+				options: ["A", "B", "C"],
+				correctOption: 1,
 			});
-
-			// Create initial answer
-			await testDb
-				.insertInto("answers")
-				.values({
-					questionId: question.id,
-					userId: user.id,
-					answerText: "Old answer",
-					isComplete: false,
-				})
-				.execute();
+			await createTestAnswer(question.id, user.id, {
+				selectedOption: 0,
+				isCorrect: false,
+				isComplete: false,
+			});
 
 			mockQueueFeedbackJob.mockResolvedValue("job-id");
 
@@ -686,7 +669,10 @@ describe("LOs Router", () => {
 			const caller = losRouter.createCaller(ctx);
 
 			await caller.submitAnswersForStreaming([
-				{ questionId: question.id, answer: "New answer" },
+				{
+					questionId: question.id,
+					answer: question.correctOption?.toString() || "",
+				},
 			]);
 
 			// Verify only one answer exists
@@ -697,7 +683,7 @@ describe("LOs Router", () => {
 				.execute();
 
 			expect(answers).toHaveLength(1);
-			expect(answers[0].answerText).toBe("New answer");
+			expect(answers[0].selectedOption).toBe(1);
 		});
 	});
 
@@ -711,7 +697,7 @@ describe("LOs Router", () => {
 
 			const evaluation = await createTestEvaluation(user.id, lo.id, {
 				lesson: "Test lesson",
-				gradedAt: new Date(),
+				completedAt: new Date(),
 			});
 
 			await createTestQuestion(evaluation.id, {

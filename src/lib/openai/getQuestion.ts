@@ -16,30 +16,37 @@ export default async function generateQuestions(
 	loId: number,
 	userId: string,
 ): Promise<Question[]> {
-	const { titleName, chapterName, loName, loDescription, defaultLesson } =
-		await db
-			.selectFrom("learningObjectives as lo")
-			.innerJoin("chapters as c", "lo.chapterId", "c.id")
-			.innerJoin("titles as t", "c.titleId", "t.id")
-			.where("lo.id", "=", loId)
-			.select([
-				"t.name as titleName",
-				"c.name as chapterName",
-				"lo.name as loName",
-				"lo.description as loDescription",
-				"lo.defaultLesson as defaultLesson",
-			])
-			.executeTakeFirstOrThrow();
+	const {
+		titleName,
+		chapterName,
+		loName,
+		loDescription,
+		defaultLesson,
+		chapterId,
+	} = await db
+		.selectFrom("learningObjectives as lo")
+		.innerJoin("chapters as c", "lo.chapterId", "c.id")
+		.innerJoin("titles as t", "c.titleId", "t.id")
+		.where("lo.id", "=", loId)
+		.select([
+			"t.name as titleName",
+			"c.id as chapterId",
+			"c.name as chapterName",
+			"lo.name as loName",
+			"lo.description as loDescription",
+			"lo.defaultLesson as defaultLesson",
+		])
+		.executeTakeFirstOrThrow();
 
 	const latestEval = await db
 		.selectFrom("evaluations")
-		.select(["id", "gradedAt"])
+		.select(["id", "completedAt"])
 		.where("loId", "=", loId)
 		.where("userId", "=", userId)
-		.orderBy("gradedAt", "desc")
+		.orderBy("completedAt", "desc")
 		.limit(1)
 		.executeTakeFirst();
-	if (latestEval && !latestEval.gradedAt) {
+	if (latestEval && !latestEval.completedAt) {
 		const existingQuestions = await db
 			.selectFrom("questions")
 			.where("evalId", "=", latestEval.id)
@@ -63,11 +70,12 @@ export default async function generateQuestions(
 				.insertInto("evaluations")
 				.values({
 					loId,
+					chapterId,
 					userId,
 					lesson: defaultLesson,
 					knowledgeGap:
 						"Review the lesson content and test your understanding with the questions below.",
-					gradedAt: null,
+					completedAt: null,
 				})
 				.returning("id")
 				.executeTakeFirstOrThrow();
@@ -96,6 +104,7 @@ export default async function generateQuestions(
 				.execute();
 		}
 	}
+
 	let scoreMessage = "";
 	if (latestEval) {
 		const questions = await db
@@ -120,27 +129,9 @@ export default async function generateQuestions(
 			}),
 		].join("\n");
 	} else {
-		// Check if there's a chapter assessment
-		const assessment = await db
-			.selectFrom("chapterAssessments as ca")
-			.innerJoin("chapters as c", "ca.chapterId", "c.id")
-			.innerJoin("learningObjectives as lo", "ca.chapterId", "lo.chapterId")
-			.where("ca.userId", "=", userId)
-			.where("lo.id", "=", loId)
-			.select(["c.question", "ca.answer"])
-			.executeTakeFirst();
-
-		if (assessment) {
-			scoreMessage = [
-				"The student previously answered a question for the chapter that contains this learning objective.",
-				`Question: ${assessment.question}`,
-				`Answer: ${assessment.answer}`,
-			].join("\n");
-		} else {
-			// No assessment - student is skipping directly to evaluation
-			scoreMessage =
-				"The student is starting this learning objective without a prior chapter assessment.";
-		}
+		// No previous evaluation - student is starting fresh
+		scoreMessage =
+			"The student is starting this learning objective without prior evaluation.";
 	}
 
 	const titleInfo = await db
@@ -152,10 +143,10 @@ export default async function generateQuestions(
 		.executeTakeFirstOrThrow();
 
 	// Step 1: Generate lesson content first
-	// Use default lesson if no chapter assessment exists, otherwise generate personalized lesson
+	// Use default lesson if no prior evaluation exists, otherwise generate personalized lesson
 	const useDefaultLesson =
 		scoreMessage ===
-		"The student is starting this learning objective without a prior chapter assessment.";
+		"The student is starting this learning objective without prior evaluation.";
 
 	let lessonParsed: { lesson: string; knowledgeGap: string } | undefined;
 	if (useDefaultLesson && defaultLesson) {
@@ -233,7 +224,7 @@ export default async function generateQuestions(
 			.selectFrom("evaluations as e")
 			.where("e.userId", "=", userId)
 			.where("e.loId", "=", loId)
-			.where("e.gradedAt", "is", null)
+			.where("e.completedAt", "is", null)
 			.select("id")
 			.orderBy("createdAt", "desc")
 			.executeTakeFirst()
@@ -244,7 +235,7 @@ export default async function generateQuestions(
 				.set({
 					lesson: lessonParsed.lesson,
 					knowledgeGap: lessonParsed.knowledgeGap,
-					gradedAt: null,
+					completedAt: null,
 				})
 				.where("id", "=", evalId)
 				.execute();
@@ -253,10 +244,11 @@ export default async function generateQuestions(
 				.insertInto("evaluations")
 				.values({
 					loId,
+					chapterId,
 					userId,
 					lesson: lessonParsed.lesson,
 					knowledgeGap: lessonParsed.knowledgeGap,
-					gradedAt: null,
+					completedAt: null,
 				})
 				.returning("id")
 				.executeTakeFirstOrThrow();

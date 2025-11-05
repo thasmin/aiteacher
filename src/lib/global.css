@@ -15,6 +15,7 @@
 	--color-blush: #fab2b6;
 	--color-petal: #fddfeb;
 	--color-mist: #c6dce2;
+	--color-sage-dark: #468968;
 	--color-sage: #91c7ad;
 	--color-teal: #7dbeb0;
 	--color-sky: #71bbd1;
@@ -33,6 +34,10 @@ button {
 }
 button:disabled {
 	@apply cursor-default;
+}
+
+b {
+	font-weight: 600;
 }
 
 @theme {

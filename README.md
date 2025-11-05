@@ -50,11 +50,10 @@ This project is a comprehensive learning platform powered by LLMs that generates
 The database schema includes tables for:
 - Users and authentication (users, sessions, account, verification)
 - Content (titles, chapters, learning objectives with default lesson support)
-- User progress (evaluations, answers)
+- User progress (evaluations tracking completion and knowledge gaps, answers)
 - Question management (questions linked to either evaluations or learning objectives directly)
 - Learning aids (flashcards linked to chapters, optionally associated with specific users)
 - Payments (subscriptions, title_purchases)
-- Chapter assessments (chapter_assessments with real-time knowledge gap streaming support)
 
 ### Migration System
 The project uses a custom migration system:
@@ -112,9 +111,8 @@ The application uses OpenAI's GPT-4o-mini model for all LLM operations, leveragi
 ### Implementation
 - [`src/lib/openai/common.ts`](src/lib/openai/common.ts): Core OpenAI integration
 - [`src/lib/openai/getAnswerFeedback.ts`](src/lib/openai/getAnswerFeedback.ts): Streaming answer feedback with real-time updates
-- [`src/lib/openai/calculateScore.ts`](src/lib/openai/calculateScore.ts): Fast score calculation (~2-3 seconds) with analytics tracking
-- [`src/lib/openai/generatePersonalizedLesson.ts`](src/lib/openai/generatePersonalizedLesson.ts): Background generation of personalized lessons for future study
-- [`src/lib/openai/generateChapterAssessment.ts`](src/lib/openai/generateChapterAssessment.ts): Real-time streaming chapter assessment processing
+- [`src/lib/openai/getQuestion.ts`](src/lib/openai/getQuestion.ts): Question and lesson generation for learning objectives
+- [`src/lib/openai/operations.ts`](src/lib/openai/operations.ts): LLM operation definitions including knowledge gap analysis and chapter reviews
 - [`src/lib/openai/llm.ts`](src/lib/openai/llm.ts): Enhanced LLM streaming operations with structured JSON parsing using `incomplete-json-parser`
 - [`src/workers/llmQueueWorker.ts`](src/workers/llmQueueWorker.ts): Background processing for LLM tasks
 
@@ -125,20 +123,15 @@ The application uses OpenAI's GPT-4o-mini model for all LLM operations, leveragi
 - Supports streaming feedback processing for real-time user experience
 
 ### Real-time Streaming Feedback with Redis Pub/Sub
-The application now supports real-time streaming for both answer feedback and chapter assessments using Redis as a pub/sub server:
+The application uses Redis as a pub/sub server to enable real-time streaming feedback updates:
 
 **Answer Feedback Streaming:**
 - **Redis Pub/Sub**: Real-time communication using Redis publish/subscribe for instant feedback updates
 - **WebSocket-like Experience**: tRPC subscriptions provide WebSocket-like real-time updates without polling
-- **Background Processing**: New `feedback` job type processes answer feedback asynchronously
+- **Background Processing**: Feedback job type processes answer feedback asynchronously
 - **Completion Status**: [`answers.is_complete`](postgres/20250813013809_answers_is_complete.sql) field tracks feedback completion state
 - **Subscription Interface**: Frontend subscribes to Redis channels for real-time feedback updates
-
-**Chapter Assessment Streaming:**
-- **Real-time Knowledge Gap Updates**: Chapter assessments now stream knowledge gap analysis in real-time as the LLM generates responses
-- **Live Progress Display**: Users see immediate feedback on the progress page as their assessment is being processed
-- **Enhanced User Experience**: No more waiting for complete assessment results - users get instant insights into their knowledge gaps
-- **Structured JSON Streaming**: Uses `incomplete-json-parser` to handle partial JSON responses during streaming
+- **Enhanced User Experience**: Users see feedback streaming in real-time as the LLM generates responses
 
 ## User Feedback System
 
@@ -162,12 +155,12 @@ The application tracks user progression through analytics events that are automa
 **Tracked Events:**
 - `user_registered`: When a new user creates an account
 - `lesson_started`: When a user begins viewing a lesson
-- `lesson_completed`: When a user finishes a lesson
+- `lesson_completed`: When a user finishes a lesson and completes all questions
 - `chapter_completed`: When all learning objectives in a chapter are completed
 - `title_completed`: When all chapters in a title are completed
 - `title_started`: When a user begins a new title
-- `personalized_lesson_generated`: When AI generates personalized lesson content
 - `flashcards_viewed`: When a user views flashcards
+- `flashcards_reviewed`: When a user actively reviews flashcards for a chapter
 
 **Event Storage:**
 - [`src/lib/analytics.ts`](src/lib/analytics.ts): Core analytics tracking and event processing
@@ -711,34 +704,28 @@ The test suite includes comprehensive coverage for the new streaming feedback fu
 - **Integration Testing**: Verifies coordination between feedback, flashcard, and lesson generation
 - **Data Validation**: Tests job data structure validation and error cases
 
-#### Two-Phase Evaluation Testing
-The test suite includes comprehensive coverage for the split evaluation system:
+#### Knowledge Gap and Completion Testing
+The test suite includes comprehensive coverage for the knowledge gap tracking system:
 
-**Score Calculation Tests** ([`calculateScore.test.ts`](tests/unit/lib/openai/calculateScore.test.ts)):
-- Fast score calculation without modifying lesson content
-- Historical preservation (lesson/knowledgeGap remain unchanged)
-- Multiple choice and short answer question handling
+**Completion-Based Evaluation Tests** ([`completionBasedEvaluation.test.ts`](tests/unit/lib/openai/completionBasedEvaluation.test.ts)):
+- Evaluation completion without scoring
+- Knowledge gap generation from incorrect answers
 - Analytics event tracking (lesson_completed, chapter_completed, title_completed)
+- Completion timestamp management
 - Error handling and security validation
 
-**Personalized Lesson Tests** ([`generatePersonalizedLesson.test.ts`](tests/unit/lib/openai/generatePersonalizedLesson.test.ts)):
-- New draft evaluation creation with AI-refined content
-- Original evaluation preservation (no modifications)
-- User permission validation and security
-- Mixed question types support
-- Transaction rollback and error recovery
+**Chapter Review Tests** ([`chapterReview.test.ts`](tests/unit/trpc/chapterReview.test.ts)):
+- Chapter review generation based on knowledge gaps
+- Aggregation of incorrect answers across all learning objectives
+- Review lesson creation targeting weak areas
+- Multiple choice question generation for identified gaps
+- Chapter review evaluation structure (`lo_id IS NULL`)
 
-**Lifecycle Integration Tests** ([`evaluationLifecycle.test.ts`](tests/unit/lib/openai/evaluationLifecycle.test.ts)):
-- Draft creation and reuse logic
-- End-to-end two-phase completion flow (score → personalized lesson)
-- Multiple study cycle handling
-- Integration with `latest_evaluations` database view
-
-**Historical Data Tests** ([`historicalPreservation.test.ts`](tests/unit/lib/openai/historicalPreservation.test.ts)):
-- Exact content preservation for completed evaluations
-- Learning journey reconstruction from historical data
-- Progress tracking accuracy across multiple sessions
-- Analytics query capabilities for content effectiveness
+**Chapter Completion Tests** ([`chapterCompletion.test.ts`](tests/unit/trpc/chapterCompletion.test.ts)):
+- Chapter completion detection logic
+- Flashcard generation triggering
+- Learning objective completion status tracking
+- Integration with completion-based views
 
 Run tests with:
 ```bash
@@ -789,10 +776,9 @@ The application uses a sophisticated data model system that tracks user progress
 - **[`learning_objectives`](postgres/01_schema.sql:87)**: Specific learning goals within chapters with default lesson support
 
 #### Progress Tracking Models
-- **[`chapter_assessments`](postgres/01_schema.sql:78)**: Initial chapter assessments that determine user knowledge
-- **[`evaluations`](postgres/01_schema.sql:99)**: Learning objective evaluations with lessons and scores
+- **[`evaluations`](postgres/01_schema.sql:99)**: Learning objective completions with lessons and knowledge gaps. Can also represent chapter reviews when `lo_id` is `NULL`
 - **[`questions`](postgres/01_schema.sql:109)**: Generated questions for evaluations or default questions linked directly to learning objectives
-- **[`answers`](postgres/01_schema.sql:123)**: User responses with feedback and scoring
+- **[`answers`](postgres/01_schema.sql:123)**: User responses with feedback and correctness tracking
 - **[`flashcards`](postgres/01_schema.sql:138)**: Personalized study aids generated from user performance
 
 ### Data Flow Through User Journey
@@ -800,15 +786,15 @@ The application uses a sophisticated data model system that tracks user progress
 #### 1. Flexible Learning Access
 Students can access learning objectives through multiple pathways:
 
-**Direct Access (Default Experience):**
+**Direct Access:**
 1. **Immediate Learning**: Students navigate directly to learning objectives from chapter pages
 2. **Default Content Usage**: System automatically uses pre-defined content stored in `learning_objectives.default_lesson`
 3. **Automatic Evaluation Creation**: [`trpc.los.questions`](src/trpc/los.ts) creates evaluations from default content when none exist
 
-**Assessment-Based Personalization (Optional):**
-1. **Assessment Entry**: Students choose "Get a personalized lesson" from lesson pages or access `/assessment` route
-2. **Chapter Assessment**: [`chapters.gradeAssessment`](src/trpc/chapters.ts:198) processes student responses
-3. **Personalized Generation**: [`generateChapterAssessment()`](src/lib/openai/generateChapterAssessment.ts) creates tailored lessons based on knowledge gaps
+**Chapter Reviews (After Completion):**
+1. **Review Generation**: When all learning objectives in a chapter are completed, students can take a chapter review
+2. **Targeted Content**: [`chapters.generateChapterReview`](src/trpc/chapters.ts) creates lessons and questions based on knowledge gaps and incorrect answers
+3. **Consolidated Practice**: Reviews test all weak areas identified during chapter study in a single evaluation
 
 #### 2. Learning Objective Evaluation Cycle
 The system provides a unified evaluation experience regardless of content source:
@@ -837,45 +823,46 @@ The system provides a unified evaluation experience regardless of content source
    - Processes responses to generate personalized learning objectives
 
 **Answer Processing (Unified Flow):**
-5. **Real-time Feedback**: [`los.submitAnswersForStreaming`](src/trpc/los.ts:200) handles all question types
+5. **Real-time Feedback**: [`los.submitAnswersForStreaming`](src/trpc/los.ts) handles all question types
    - Creates [`answers`](postgres/01_schema.sql:123) with streaming feedback support
    - Background processing via Redis pub/sub for immediate updates
    - Consistent evaluation completion regardless of content source
 
-6. **Split Evaluation Completion**: Two-phase process for optimal user experience
-   - **Fast Path** ([`calculateScore()`](src/lib/openai/calculateScore.ts:11)): Calculates score quickly (~2-3 seconds)
-     - Updates evaluation with `score` and `gradedAt`
-     - **Preserves Historical Data**: Keeps exact `lesson` and `knowledgeGap` student studied
-     - Tracks analytics events for progress tracking
-   - **Slow Path** ([`generatePersonalizedLesson()`](src/lib/openai/generatePersonalizedLesson.ts:9)): Runs in background
-     - Analyzes performance to generate improved content
-     - Creates new draft evaluation with AI-refined lesson and knowledge gap
-     - Ready for future study sessions
+6. **Evaluation Completion**: Knowledge gap tracking process
+   - **Answer Analysis**: [`getAnswerFeedback()`](src/lib/openai/getAnswerFeedback.ts) provides immediate feedback
+   - **Knowledge Gap Generation**: [`queueEvaluationKnowledgeGapJob`](src/workers/pgBoss.ts) identifies areas needing focus
+   - **Completion Tracking**: Updates evaluation with `completedAt` timestamp
+   - **Analytics Events**: Tracks lesson_completed, chapter_completed, and title_completed events
 
 #### 3. Progress Views and Tracking
 The system maintains several views for efficient progress tracking:
 
-- **[`latest_evaluations`](postgres/01_schema.sql:188)**: Shows most recent evaluation per learning objective
-- **[`chapter_scores`](postgres/01_schema.sql:194)**: Aggregates average scores by chapter
-- **[`latest_titles`](postgres/01_schema.sql:204)**: Tracks user's most recent activity across titles
+- **[`latest_lo_evaluations`](postgres/20251030000000_remove_scores_paradigm_shift.sql:85)**: Shows most recent completed evaluation per learning objective per user
+- **[`chapter_review_evaluations`](postgres/20251030000000_remove_scores_paradigm_shift.sql:103)**: Lists all chapter review evaluations (where `lo_id IS NULL`)
+- **[`latest_titles`](postgres/20251030000000_remove_scores_paradigm_shift.sql:63)**: Tracks user's most recent activity across titles
 - **[`has_access`](postgres/01_schema.sql:179)**: Determines content access based on purchases/subscriptions
 
 #### 4. Adaptive Content Generation
 Based on user performance:
 
-1. **Flashcard Generation**: When all learning objectives in a chapter are completed (score ≥ 90)
-   - [`generateFlashcardsForUser()`](src/trpc/chapters.ts:10) analyzes wrong answers
+1. **Flashcard Generation**: When all learning objectives in a chapter are completed
+   - [`generateFlashcardsForUser()`](src/lib/openai/generateFlashcardsForUser.ts) analyzes wrong answers
    - Creates personalized [`flashcards`](postgres/01_schema.sql:138) targeting weak areas
-   - Uses LLM to generate front/back content with justifications
+   - Uses LLM to generate front/back content focused on knowledge gaps
 
-2. **Session Tracking**: [`sessions`](postgres/01_schema.sql:15) table tracks current title for seamless continuation
+2. **Chapter Reviews**: After completing all learning objectives in a chapter
+   - [`chapters.generateChapterReview`](src/trpc/chapters.ts) creates targeted review content
+   - Generates lessons addressing identified knowledge gaps
+   - Creates questions testing weak areas from all chapter learning objectives
+
+3. **Session Tracking**: [`sessions`](postgres/01_schema.sql:15) table tracks current title for seamless continuation
 
 ### Real-time Data Updates
 
 #### Progress Queries
-- **[`session.getProgress`](src/trpc/session.ts:39)**: Provides comprehensive progress overview
+- **[`session.getProgress`](src/trpc/session.ts)**: Provides comprehensive progress overview
   - Joins multiple tables to show chapter completion status
-  - Includes learning objective scores and access permissions
+  - Includes learning objective completion status and access permissions
   - Used by progress components throughout the application
 
 #### Dynamic Content Loading
@@ -908,8 +895,8 @@ The system now supports four types of background jobs:
    - Include `loId`, `userId`, and `timestamp`
 
 2. **Flashcard Generation Jobs** (`query: "flashcards"`):
-   - Automatically triggered when all learning objectives in a chapter are completed with scores ≥ 90%
-   - Generate personalized flashcards based on user's wrong answers and performance patterns
+   - Automatically triggered when all learning objectives in a chapter are completed
+   - Generate personalized flashcards based on user's incorrect answers and knowledge gaps
    - Include `chapterId`, `titleId`, `userId`, and `timestamp`
    - Replace existing flashcards for the user in that chapter to ensure fresh, relevant content
 
@@ -917,25 +904,25 @@ The system now supports four types of background jobs:
    - Process answer feedback with real-time streaming updates
    - Handle multiple answer IDs simultaneously for efficient batch processing
    - Include `evalId`, `answerIds`, `userId`, and `timestamp`
-   - Automatically trigger score calculation and personalized lesson generation upon completion
+   - Automatically trigger evaluation completion and knowledge gap generation
 
-4. **Evaluation Lesson Jobs** (`query: "evaluation-lesson"`):
-   - **NEW**: Generate personalized lessons for future study sessions based on completed evaluation performance
-   - Run in background after score is calculated to avoid blocking user experience
+4. **Knowledge Gap Jobs** (`query: "evaluation-knowledge-gap"`):
+   - Generate knowledge gap summaries based on incorrect answers
+   - Identify specific areas where students need additional focus
    - Include `evalId`, `userId`, and `timestamp`
-   - Create new draft evaluations with AI-refined content for subsequent study
+   - Update evaluations with targeted knowledge gap descriptions
 
 #### Job Processing Flow
 1. **Job Creation**: Jobs are added to the `llm-queue` with appropriate context (learning objective, chapter, or evaluation)
 2. **Worker Processing**: Background workers route jobs based on query type:
-   - `lessons`: Call [`generateQuestions()`](src/lib/openai/getQuestion.ts:63) to create lessons and questions
-   - `flashcards`: Call [`generateFlashcardsForUser()`](src/trpc/chapters.ts:10) to create personalized flashcards
-   - `feedback`: Sequential processing for fast user experience:
-     1. Call [`getAnswerFeedback()`](src/lib/openai/getAnswerFeedback.ts:11) for streaming feedback (parallel for all answers)
-     2. Call [`calculateScore()`](src/lib/openai/calculateScore.ts:11) to compute score quickly (~2-3 seconds)
+   - `lessons`: Call [`generateQuestions()`](src/lib/openai/getQuestion.ts) to create lessons and questions
+   - `flashcards`: Call [`generateFlashcardsForUser()`](src/lib/openai/generateFlashcardsForUser.ts) to create personalized flashcards
+   - `feedback`: Process answer feedback with real-time streaming:
+     1. Call [`getAnswerFeedback()`](src/lib/openai/getAnswerFeedback.ts) for streaming feedback (parallel for all answers)
+     2. Mark evaluation as complete with `completedAt` timestamp
      3. Queue flashcard generation if chapter is complete
-     4. Queue evaluation-lesson job for background personalized lesson generation
-   - `evaluation-lesson`: Call [`generatePersonalizedLesson()`](src/lib/openai/generatePersonalizedLesson.ts:9) to create AI-refined content for future study
+     4. Queue knowledge gap job for background analysis
+   - `evaluation-knowledge-gap`: Call knowledge gap analysis to identify specific learning needs
 3. **Content Generation**: LLM generates personalized content and stores it in appropriate database tables
 4. **Job Completion**: Workers mark jobs as completed, making content available for immediate access
 
@@ -948,55 +935,45 @@ The system now supports four types of background jobs:
 
 ### Data Consistency and Views
 The system maintains data consistency through:
-- **Database constraints**: Ensure valid scores, proper relationships
+- **Database constraints**: Ensure proper relationships and data integrity
 - **Transactional operations**: Critical updates wrapped in database transactions
-- **Materialized views**: Efficient querying of complex progress calculations
-- **Indexes**: Optimized for common query patterns (user progress, recent activity)
+- **Database views**: Efficient querying of completion status and user progress
+- **Indexes**: Optimized for common query patterns (user progress, recent activity, completion tracking)
 
-### Two-Phase Evaluation System
+### Knowledge Gap Tracking System
 
-The application implements a sophisticated two-phase evaluation system that optimizes for both fast user feedback and accurate historical preservation:
+The application uses a knowledge gap-based approach that focuses on identifying and addressing specific learning needs rather than numeric scoring:
 
-#### **Phase 1: Draft Creation**
-- **Trigger**: When users start studying a learning objective
-- **Process**: [`generateQuestions()`](src/lib/openai/getQuestion.ts:27) creates draft evaluations
-- **Content**: Includes AI-generated lesson and knowledge gap for immediate study
-- **State**: `gradedAt` remains `NULL` (draft state)
-- **Reuse Logic**: Existing draft evaluations are updated with new questions rather than creating duplicates
+#### **Completion-Based Progress Tracking**
+- **No Numeric Scores**: System tracks completion status (`completedAt`) instead of numerical grades
+- **Knowledge Gap Focus**: Identifies specific topics and concepts students need to review
+- **Targeted Feedback**: Each incorrect answer generates specific, actionable feedback
+- **Adaptive Content**: Chapter reviews and flashcards target identified knowledge gaps
 
-#### **Phase 2: Split Evaluation Completion**
-After students submit their answers, the system splits evaluation completion into two operations for optimal user experience:
+#### **Evaluation Lifecycle**
+1. **Creation**: Student starts learning objective, system creates evaluation with lesson content
+2. **Question Answering**: Student progresses through questions with real-time feedback
+3. **Completion**: All questions answered, evaluation marked with `completedAt` timestamp
+4. **Knowledge Gap Analysis**: Background job analyzes incorrect answers to identify learning needs
+5. **Content Generation**: System generates targeted flashcards and chapter reviews based on gaps
 
-**Fast Path - Score Calculation (~2-3 seconds):**
-- **Process**: [`calculateScore()`](src/lib/openai/calculateScore.ts:11) runs immediately after answer feedback
-- **Operations**:
-  - Calculates overall score using fast LLM operation
-  - Sets `score` and `gradedAt` on the evaluation
-  - **Preserves Historical Data**: Does NOT modify `lesson` or `knowledgeGap` - keeps exact content student studied
-  - Tracks analytics events (lesson_completed, chapter_completed, title_completed)
-- **Result**: Score available immediately for progress page display
-
-**Slow Path - Personalized Lesson Generation (background):**
-- **Process**: [`generatePersonalizedLesson()`](src/lib/openai/generatePersonalizedLesson.ts:9) runs in background queue
-- **Operations**:
-  - Analyzes student performance to generate improved content
-  - Creates new draft evaluation with AI-refined lesson and knowledge gap
-  - Does NOT modify the completed evaluation (historical preservation)
-- **Result**: Personalized content ready for next study session
+#### **Chapter Review System**
+When all learning objectives in a chapter are completed:
+- **Aggregated Analysis**: [`chapters.generateChapterReview`](src/trpc/chapters.ts) collects all knowledge gaps and incorrect answers from the chapter
+- **Targeted Lesson**: Generates comprehensive review lesson addressing all identified weak areas
+- **Consolidated Questions**: Creates 8-10 multiple choice questions testing specific knowledge gaps
+- **Reusable Structure**: Chapter reviews use the same evaluation structure with `lo_id IS NULL`
 
 #### **Benefits**
-- **Fast User Experience**: Score appears in ~3-5 seconds instead of 10-20 seconds
-- **No Race Conditions**: Progress page immediately shows results instead of "Ready to start learning?"
-- **Historical Accuracy**: Completed evaluations preserve exact content student studied
-- **Adaptive Learning**: Future study sessions use content refined based on performance
-- **Efficient Resource Use**: Heavy LLM operations run in background without blocking users
-- **Analytics Support**: Complete historical record enables content effectiveness analysis
+- **Reduced Anxiety**: No pass/fail pressure, focus shifts to learning and improvement
+- **Clearer Guidance**: Specific knowledge gaps instead of abstract numerical scores
+- **Better Retention**: Targeted review of actual misconceptions and gaps
+- **Simplified Architecture**: Elimination of complex scoring logic and race conditions
+- **Flexible Learning**: Students can complete objectives at their own pace without grade pressure
 
 #### **Data Flow Example**
-1. Student answers questions → Feedback jobs queued
-2. Feedback generated (parallel) → Score calculation triggered (~2s)
-3. **Score available** → Progress page updates immediately ✅
-4. Personalized lesson job queued → Runs in background
-5. New draft evaluation created → Ready for future study
-
-This architecture solves the race condition bug where users saw "Ready to start learning?" by ensuring scores are available quickly while still generating high-quality personalized content for future sessions.
+1. Student completes questions → Real-time feedback via Redis pub/sub
+2. All questions answered → Evaluation marked complete with `completedAt`
+3. Background job analyzes answers → Knowledge gap summary generated
+4. Chapter completion detected → Flashcards and chapter review content queued
+5. Student progresses to next objective or reviews identified knowledge gaps

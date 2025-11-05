@@ -7,7 +7,13 @@ vi.mock("../../../src/workers/pgBoss", () => ({
 		.mockResolvedValue({ send: vi.fn().mockResolvedValue("job-id") }),
 	queueFeedbackJob: vi.fn().mockResolvedValue("job-id"),
 	queueLessonsJob: vi.fn().mockResolvedValue("job-id"),
+	queueEvaluationKnowledgeGapJob: vi.fn().mockResolvedValue("job-id"),
 	findActiveLessonsJob: vi.fn().mockResolvedValue(null),
+}));
+
+// Mock analytics
+vi.mock("../../../src/lib/analytics", () => ({
+	trackAnalytics: vi.fn(),
 }));
 
 import { losRouter } from "../../../src/trpc/los";

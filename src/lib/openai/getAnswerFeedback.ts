@@ -16,8 +16,8 @@ export default async function getAnswerFeedback(
 		.selectFrom("answers as a")
 		.innerJoin("questions as q", "a.questionId", "q.id")
 		.innerJoin("evaluations as e", "q.evalId", "e.id")
-		.innerJoin("learningObjectives as lo", "e.loId", "lo.id")
-		.innerJoin("chapters as c", "lo.chapterId", "c.id")
+		.leftJoin("learningObjectives as lo", "e.loId", "lo.id")
+		.innerJoin("chapters as c", "e.chapterId", "c.id")
 		.innerJoin("titles as t", "c.titleId", "t.id")
 		.select([
 			"a.id as answerId",
@@ -58,8 +58,9 @@ export default async function getAnswerFeedback(
 	const parameters = {
 		titleName: data.titleName,
 		chapterName: data.chapterName,
-		loName: data.loName,
-		loDescription: data.loDescription,
+		loDetails: data.loName
+			? `Your student is trying to learn the learning objective "${data.loName}". which is defined as "${data.loDescription}".`
+			: "Your student is reviewing topics that they previously answered a question incorrectly on.",
 		questionText: data.questionText,
 		options: data.options?.join("\n") ?? "",
 		answerText:
@@ -90,7 +91,6 @@ export default async function getAnswerFeedback(
 					onComplete: (fullText) => {
 						db.updateTable("answers")
 							.set({
-								score: score,
 								feedback: fullText,
 								isComplete: true,
 							})
@@ -149,7 +149,7 @@ export default async function getAnswerFeedback(
 
 			await db
 				.updateTable("answers")
-				.set({ score, feedback, isComplete: true })
+				.set({ feedback, isComplete: true })
 				.where("id", "=", answerId)
 				.execute();
 		} catch (error) {

@@ -5,7 +5,7 @@ interface Props {
 	chapterSlug: string;
 	loSlug: string;
 	hasAccess: boolean;
-	className: string;
+	className?: string;
 	onShowPaywall: () => void;
 }
 const LOLink: React.FC<React.PropsWithChildren<Props>> = ({

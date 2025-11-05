@@ -24,8 +24,8 @@ export const FeedbackJobDataSchema = z.object({
 	timestamp: z.number(),
 });
 
-export const EvaluationLessonJobDataSchema = z.object({
-	query: z.literal("evaluation-lesson"),
+export const EvaluationKnowledgeGapJobDataSchema = z.object({
+	query: z.literal("evaluationKnowledgeGap"),
 	evalId: z.number(),
 	userId: z.string(),
 	timestamp: z.number(),
@@ -35,14 +35,16 @@ export const EvaluationLessonJobDataSchema = z.object({
 export type LessonsJob = z.infer<typeof LessonsJobDataSchema>;
 export type FlashcardsJob = z.infer<typeof FlashcardsJobDataSchema>;
 export type FeedbackJob = z.infer<typeof FeedbackJobDataSchema>;
-export type EvaluationLessonJob = z.infer<typeof EvaluationLessonJobDataSchema>;
+export type EvaluationKnowledgeGapJob = z.infer<
+	typeof EvaluationKnowledgeGapJobDataSchema
+>;
 
 // Tagged union of all job types
 export type QueueJob =
 	| LessonsJob
 	| FlashcardsJob
 	| FeedbackJob
-	| EvaluationLessonJob;
+	| EvaluationKnowledgeGapJob;
 
 // Type guards for runtime type checking
 export const isLessonsJob = (job: QueueJob): job is LessonsJob =>
@@ -51,9 +53,9 @@ export const isFlashcardsJob = (job: QueueJob): job is FlashcardsJob =>
 	job.query === "flashcards";
 export const isFeedbackJob = (job: QueueJob): job is FeedbackJob =>
 	job.query === "feedback";
-export const isEvaluationLessonJob = (
+export const isEvaluationKnowledgeGapJob = (
 	job: QueueJob,
-): job is EvaluationLessonJob => job.query === "evaluation-lesson";
+): job is EvaluationKnowledgeGapJob => job.query === "evaluationKnowledgeGap";
 
 // Schema for validating incoming jobs from pg-boss
 export const QueueJobSchema = z.object({
@@ -62,7 +64,7 @@ export const QueueJobSchema = z.object({
 		LessonsJobDataSchema,
 		FlashcardsJobDataSchema,
 		FeedbackJobDataSchema,
-		EvaluationLessonJobDataSchema,
+		EvaluationKnowledgeGapJobDataSchema,
 	]),
 });
 export type JobSchema = z.infer<typeof QueueJobSchema>["data"];
@@ -92,13 +94,13 @@ export const createFeedbackJob = (
 	timestamp: Date.now(),
 });
 
-export const createEvaluationLessonJob = (
+export const createEvaluationKnowledgeGapJob = (
 	data: Omit<
-		z.infer<typeof EvaluationLessonJobDataSchema>,
+		z.infer<typeof EvaluationKnowledgeGapJobDataSchema>,
 		"query" | "timestamp"
 	>,
-): EvaluationLessonJob => ({
+): EvaluationKnowledgeGapJob => ({
 	...data,
-	query: "evaluation-lesson",
+	query: "evaluationKnowledgeGap",
 	timestamp: Date.now(),
 });

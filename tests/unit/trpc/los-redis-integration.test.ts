@@ -192,8 +192,6 @@ describe("Redis Integration with tRPC", () => {
 				selectedOption: 0,
 				isCorrect: true,
 				isComplete: true,
-				score: 100,
-				feedback: "Correct!",
 			});
 			const answer2 = await createTestAnswer(question2.id, user.id, {
 				answerText: "My short answer",
@@ -212,7 +210,6 @@ describe("Redis Integration with tRPC", () => {
 					"q.options",
 					"a.isComplete",
 					"a.isCorrect",
-					"a.score",
 					"a.feedback",
 					"a.answerText",
 					"a.selectedOption",
@@ -231,8 +228,7 @@ describe("Redis Integration with tRPC", () => {
 				options: ["A", "B", "C", "D"],
 				isComplete: true,
 				isCorrect: true,
-				score: 100,
-				feedback: "Correct!",
+				feedback: null,
 				answerText: null,
 				selectedOption: 0,
 			});
@@ -244,7 +240,6 @@ describe("Redis Integration with tRPC", () => {
 				options: null,
 				isComplete: false,
 				isCorrect: null,
-				score: null,
 				feedback: null,
 				answerText: "My short answer",
 				selectedOption: null,

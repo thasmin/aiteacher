@@ -1,9 +1,11 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { titlesRouter } from "../../../src/trpc/titles";
 import {
+	createTestAnswer,
 	createTestChapter,
-	createTestChapterAssessment,
+	createTestEvaluation,
 	createTestLearningObjective,
+	createTestQuestion,
 	createTestSession,
 	createTestTitle,
 	createTestUser,
@@ -199,17 +201,14 @@ describe("Titles tRPC Router", () => {
 				expect(result).toHaveLength(2);
 				expect(result[0]).toEqual(
 					expect.objectContaining({
-						score: null,
-						tookAssessment: false,
 						hasAccess: true, // Chapter 1 has access
 						los: expect.any(Array),
 					}),
 				);
 				expect(result[1]).toEqual(
 					expect.objectContaining({
-						score: null,
-						tookAssessment: false,
 						hasAccess: false, // Chapter 2 doesn't have access
+						los: expect.any(Array),
 					}),
 				);
 			});
@@ -270,11 +269,12 @@ describe("Titles tRPC Router", () => {
 			);
 		});
 
-		it("should return needs-assessment status when user has no activity", async () => {
+		it("should return suggest-lo status when user has no activity", async () => {
 			const user = await createTestUser();
 			const session = await createTestSession(user);
 			const title = await createTestTitle();
 			const chapter = await createTestChapter(title.id, { num: 1 });
+			const lo = await createTestLearningObjective(chapter.id);
 
 			const { auth } = await import("../../../src/lib/auth");
 			const mockGetSession = vi.mocked(auth.api.getSession);
@@ -285,9 +285,11 @@ describe("Titles tRPC Router", () => {
 
 			expect(result).toEqual(
 				expect.objectContaining({
-					status: "needs-assessment",
+					status: "suggest-lo",
 					chapterSlug: chapter.slug,
 					chapterName: chapter.name,
+					loName: lo.name,
+					loSlug: lo.slug,
 				}),
 			);
 		});
@@ -307,32 +309,6 @@ describe("Titles tRPC Router", () => {
 			expect(result).toEqual(
 				expect.objectContaining({
 					status: "no-chapter",
-				}),
-			);
-		});
-
-		it("should return suggest-assessment when user has last activity in another chapter", async () => {
-			const user = await createTestUser();
-			const session = await createTestSession(user);
-			const title = await createTestTitle();
-			// Chapters 1 and 2 have default access for all users
-			const chapter1 = await createTestChapter(title.id, { num: 1 });
-			await createTestChapter(title.id, { num: 2 });
-
-			// Create assessment in chapter 1
-			await createTestChapterAssessment(chapter1.id, user.id);
-
-			const { auth } = await import("../../../src/lib/auth");
-			const mockGetSession = vi.mocked(auth.api.getSession);
-			mockGetSession.mockResolvedValue(mockSession(session, user));
-
-			const caller = titlesRouter.createCaller({});
-			const result = await caller.progress({ slug: title.slug });
-
-			expect(result).toEqual(
-				expect.objectContaining({
-					status: "suggest-assessment",
-					common: expect.any(Object),
 				}),
 			);
 		});
@@ -367,11 +343,17 @@ describe("Titles tRPC Router", () => {
 			const user = await createTestUser();
 			const session = await createTestSession(user);
 			const title = await createTestTitle();
-			// Use chapter 1 which has default access
 			const chapter = await createTestChapter(title.id, { num: 1 });
-
-			// Create assessment
-			await createTestChapterAssessment(chapter.id, user.id);
+			const lo = await createTestLearningObjective(chapter.id);
+			const evl = await createTestEvaluation(user.id, lo.id, {
+				completedAt: new Date(),
+				knowledgeGap: null,
+			});
+			const q = await createTestQuestion(evl.id);
+			await createTestAnswer(q.id, user.id, {
+				isCorrect: true,
+				selectedOption: 0,
+			});
 
 			const { auth } = await import("../../../src/lib/auth");
 			const mockGetSession = vi.mocked(auth.api.getSession);
@@ -579,9 +561,9 @@ describe("Titles tRPC Router", () => {
 
 			const caller = titlesRouter.createCaller({});
 
-			await expect(
-				caller.getCheckoutUrl({ titleId: 1 }),
-			).rejects.toThrow("UNAUTHORIZED");
+			await expect(caller.getCheckoutUrl({ titleId: 1 })).rejects.toThrow(
+				"UNAUTHORIZED",
+			);
 		});
 
 		it("should return checkout URL for authenticated user", async () => {

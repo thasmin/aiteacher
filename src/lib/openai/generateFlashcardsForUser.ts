@@ -13,7 +13,7 @@ export default async function generateFlashcardsForUser(
 		.innerJoin("answers as a", "a.questionId", "q.id")
 		.where("lo.chapterId", "=", chapterId)
 		.where("e.userId", "=", userId)
-		.where("a.score", "<", 100)
+		.where("a.isCorrect", "=", false)
 		.select([
 			"q.text",
 			"q.type",
@@ -33,9 +33,9 @@ export default async function generateFlashcardsForUser(
 		chapterQuery.executeTakeFirst(),
 		titleQuery.executeTakeFirst(),
 	]);
+	if (!title) throw new Error("Title not found");
+	if (!chapter) throw new Error("Chapter not found");
 	if (wrongAnswers.length === 0) return;
-	if (!chapter) throw new Error("generateFlashcardsForUser: Chapter not found");
-	if (!title) throw new Error("generateFlashcardsForUser: Title not found");
 
 	const wrongAnswerDescription = wrongAnswers
 		.filter((wa) => wa.type === "multiple_choice")

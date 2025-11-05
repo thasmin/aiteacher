@@ -39,16 +39,15 @@ const ErrorBoundary = import.meta.env.PROD
 	? (Bugsnag.getPlugin("react")?.createErrorBoundary(React) ?? React.Fragment)
 	: React.Fragment;
 
-const getIncomingHeaders = createIsomorphicFn()
-	.client(() => ({}))
-	.server(() => getRequestHeaders());
-const getUrl = createIsomorphicFn()
-	.client(() => "/api/trpc")
-	.server(() => `http://localhost:${process.env.PORT}/api/trpc`);
-
 export function getRouter() {
 	// Call getUrl and getIncomingHeaders inside the function to avoid initialization errors
+	const getUrl = createIsomorphicFn()
+		.client(() => "/api/trpc")
+		.server(() => `http://localhost:${process.env.PORT}/api/trpc`);
 	const url = getUrl();
+	const getIncomingHeaders = createIsomorphicFn()
+		.client(() => ({}))
+		.server(() => getRequestHeaders());
 	const headers = getIncomingHeaders();
 
 	const trpcRouter = createTRPCClient<TRPCRouter>({

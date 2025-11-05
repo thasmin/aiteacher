@@ -8,6 +8,7 @@ import { type FeedbackUpdate, subscribeFeedbackUpdates } from "../lib/redis";
 import {
 	findActiveLessonsJob,
 	findJob,
+	queueEvaluationKnowledgeGapJob,
 	queueFeedbackJob,
 	queueLessonsJob,
 } from "../workers/pgBoss";
@@ -90,11 +91,11 @@ export const losRouter = createTRPCRouter({
 						.insertInto("evaluations")
 						.values({
 							loId: lo.id,
+							chapterId: lo.chapterId,
 							userId: session.userId,
 							lesson: loWithDefaults.defaultLesson,
-							knowledgeGap:
-								"Review the lesson content and test your understanding with the questions below.",
-							gradedAt: null,
+							knowledgeGap: null, // Will be set at completion time
+							completedAt: null,
 						})
 						.returning(["id", "lesson"])
 						.executeTakeFirstOrThrow();
@@ -131,7 +132,7 @@ export const losRouter = createTRPCRouter({
 						])
 						.where("a.id", "is", null)
 						.orderBy("q.type", "asc")
-						.orderBy("q.id")
+						.orderBy("q.num", "asc")
 						.where("q.evalId", "=", newEvaluation.id)
 						.execute();
 
@@ -141,7 +142,6 @@ export const losRouter = createTRPCRouter({
 						chapterId: lo.chapterId,
 						titleId: lo.titleId,
 						evalId: newEvaluation.id,
-						isPersonalized: false,
 					});
 
 					// Check if this is the first time user has started this title
@@ -163,7 +163,6 @@ export const losRouter = createTRPCRouter({
 					}
 
 					return {
-						isPersonalized: false,
 						lo: { ...lo, lesson: newEvaluation.lesson },
 						questions: data.map((d) => ({
 							id: d.questionId,
@@ -189,21 +188,10 @@ export const losRouter = createTRPCRouter({
 					])
 					.where("a.id", "is", null)
 					.orderBy("q.type", "asc")
-					.orderBy("q.id")
+					.orderBy("q.num", "asc")
 					.where("q.evalId", "=", evaluation.id)
 					.execute();
 				// find out whether these questions are the lo's default
-				const defaultQuestionText = await db
-					.selectFrom("questions")
-					.where("loId", "=", lo.id)
-					.orderBy("type", "asc")
-					.select("text")
-					.limit(1)
-					.executeTakeFirst()
-					.then((q) => q?.text);
-				const isPersonalized = !data.some(
-					(d) => d.questionText === defaultQuestionText,
-				);
 				if (evaluation.lesson !== null && data.length > 0) {
 					// Track lesson started
 					await trackAnalytics("lesson_started", session.userId, {
@@ -211,7 +199,6 @@ export const losRouter = createTRPCRouter({
 						chapterId: lo.chapterId,
 						titleId: lo.titleId,
 						evalId: evaluation.id,
-						isPersonalized,
 					});
 
 					// Check if this is the first time user has started this title
@@ -233,7 +220,6 @@ export const losRouter = createTRPCRouter({
 					}
 
 					return {
-						isPersonalized,
 						lo: { ...lo, lesson: evaluation.lesson },
 						questions: data.map((d) => ({
 							id: d.questionId,
@@ -285,7 +271,7 @@ export const losRouter = createTRPCRouter({
 					.limit(1)
 					.executeTakeFirstOrThrow()
 					.then((r) => r.lesson);
-				return { isPersonalized: true, lo: { ...lo, lesson }, questions: [] };
+				return { lo: { ...lo, lesson }, questions: [] };
 			},
 		),
 
@@ -306,7 +292,7 @@ export const losRouter = createTRPCRouter({
 					.selectFrom("learningObjectives as lo")
 					.innerJoin("chapters as c", "lo.chapterId", "c.id")
 					.innerJoin("titles as t", "c.titleId", "t.id")
-					.innerJoin("latestEvaluations as e", "lo.id", "e.loId")
+					.innerJoin("evaluations as e", "lo.id", "e.loId")
 					.select([
 						"lo.id as loId",
 						"lo.name",
@@ -318,6 +304,7 @@ export const losRouter = createTRPCRouter({
 					.where("c.slug", "=", chapterSlug)
 					.where("t.slug", "=", titleSlug)
 					.where("e.userId", "=", session.userId)
+					.where("e.completedAt", "is not", null)
 					.orderBy("e.id", "desc")
 					.limit(1)
 					.executeTakeFirst();
@@ -341,7 +328,7 @@ export const losRouter = createTRPCRouter({
 						"a.answerText",
 						"a.selectedOption",
 						"a.isCorrect",
-						"a.score",
+
 						"a.feedback",
 					])
 					.where("e.id", "=", evl.evalId)
@@ -368,7 +355,6 @@ export const losRouter = createTRPCRouter({
 							: (d.options?.[d.selectedOption ?? 0] ?? ""),
 					selectedOption: d.selectedOption,
 					isCorrect: d.isCorrect,
-					score: d.score,
 					feedback: d.feedback,
 				}));
 
@@ -412,10 +398,10 @@ export const losRouter = createTRPCRouter({
 					message: "Evaluation ID is missing",
 				});
 
-			// mark this evaluation as graded
+			// mark this evaluation as completed
 			await db
 				.updateTable("evaluations")
-				.set({ gradedAt: new Date() })
+				.set({ completedAt: new Date() })
 				.where("id", "=", evalId)
 				.execute();
 
@@ -468,6 +454,142 @@ export const losRouter = createTRPCRouter({
 				}),
 			);
 
+			// Generate knowledge gap from incorrect answers
+			await queueEvaluationKnowledgeGapJob(evalId, session.userId);
+
+			// Get chapter and title context
+			let context: { chapterId: number; titleId: number };
+			if (loId !== null) {
+				// For LO evaluations
+				context = await db
+					.selectFrom("learningObjectives as lo")
+					.innerJoin("chapters as c", "lo.chapterId", "c.id")
+					.select(["c.id as chapterId", "c.titleId"])
+					.where("lo.id", "=", loId)
+					.executeTakeFirstOrThrow();
+			} else {
+				// For chapter reviews
+				context = await db
+					.selectFrom("evaluations as e")
+					.innerJoin("chapters as c", "e.chapterId", "c.id")
+					.select(["c.id as chapterId", "c.titleId"])
+					.where("e.id", "=", evalId)
+					.executeTakeFirstOrThrow();
+			}
+
+			// Track lesson_completed for both LO evaluations and chapter reviews
+			await trackAnalytics("lesson_completed", session.userId, {
+				evalId,
+				loId: loId,
+				chapterId: context.chapterId,
+				titleId: context.titleId,
+			});
+
+			// Track chapter and title completion (only for LO evaluations, not chapter reviews)
+			if (loId !== null) {
+				// Check if all LOs in chapter are completed
+				const loStats = await db
+					.selectFrom("learningObjectives as lo")
+					.leftJoin("evaluations as e", (join) =>
+						join
+							.onRef("e.loId", "=", "lo.id")
+							.on("e.userId", "=", session.userId),
+					)
+					.select(({ fn }) => [
+						fn.countAll().as("totalLos"),
+						fn
+							.count("e.id")
+							.filterWhere("e.completedAt", "is not", null)
+							.as("completedLos"),
+					])
+					.where("lo.chapterId", "=", context.chapterId)
+					.where("lo.deleted", "=", false)
+					.executeTakeFirst();
+
+				const isChapterCompleted =
+					loStats &&
+					Number(loStats.totalLos) > 0 &&
+					Number(loStats.completedLos) === Number(loStats.totalLos);
+
+				if (isChapterCompleted) {
+					// Check if chapter_completed event was already tracked
+					const existingChapterEvent = await db
+						.selectFrom("analyticsEvents")
+						.select("id")
+						.where("userId", "=", session.userId)
+						.where("eventType", "=", "chapter_completed")
+						.where(
+							sql<boolean>`metadata @> ${JSON.stringify({ chapterId: context.chapterId })}::jsonb`,
+						)
+						.executeTakeFirst();
+
+					if (!existingChapterEvent) {
+						await trackAnalytics("chapter_completed", session.userId, {
+							chapterId: context.chapterId,
+							titleId: context.titleId,
+						});
+					}
+
+					// Check if title is completed
+					const titleStats = await db
+						.selectFrom("chapters as c")
+						.leftJoin("learningObjectives as lo", "c.id", "lo.chapterId")
+						.leftJoin("evaluations as e", (join) =>
+							join
+								.onRef("e.loId", "=", "lo.id")
+								.on("e.userId", "=", session.userId),
+						)
+						.select(({ fn }) => [
+							fn.countAll().as("totalChapters"),
+							fn
+								.count("e.id")
+								.filterWhere("e.completedAt", "is not", null)
+								.as("completedChapters"),
+						])
+						.where("c.titleId", "=", context.titleId)
+						.where("lo.deleted", "=", false)
+						.where("e.completedAt", "is not", null)
+						.groupBy("c.id")
+						.having(({ fn, eb }) =>
+							eb(
+								fn.count("lo.id"),
+								"=",
+								fn.count("e.id").filterWhere("e.completedAt", "is not", null),
+							),
+						)
+						.execute();
+
+					const totalChapters = await db
+						.selectFrom("chapters")
+						.select(({ fn }) => fn.countAll().as("count"))
+						.where("titleId", "=", context.titleId)
+						.executeTakeFirstOrThrow();
+
+					const isTitleCompleted =
+						Number(totalChapters.count) > 0 &&
+						titleStats.length === Number(totalChapters.count);
+
+					if (isTitleCompleted) {
+						// Check if title_completed event was already tracked
+						const existingTitleEvent = await db
+							.selectFrom("analyticsEvents")
+							.select("id")
+							.where("userId", "=", session.userId)
+							.where("eventType", "=", "title_completed")
+							.where(
+								sql<boolean>`metadata @> ${JSON.stringify({ titleId: context.titleId })}::jsonb`,
+							)
+							.executeTakeFirst();
+
+						if (!existingTitleEvent) {
+							await trackAnalytics("title_completed", session.userId, {
+								titleId: context.titleId,
+							});
+						}
+					}
+				}
+			}
+
 			// Start background processing for feedback
 			await queueFeedbackJob(
 				evalId,
@@ -476,6 +598,7 @@ export const losRouter = createTRPCRouter({
 			);
 
 			// if any multiple choice answers are incorrect, start a lessons job
+			// (only for LO evaluations, not chapter reviews)
 			const questions = await db
 				.selectFrom("questions")
 				.select(["id", "type", "correctOption"])
@@ -485,7 +608,7 @@ export const losRouter = createTRPCRouter({
 				const q = questions.find((q) => q.id === a.questionId);
 				return q?.type === "multiple_choice" && +a.answer !== q.correctOption;
 			});
-			if (hasIncorrectAnswers) {
+			if (hasIncorrectAnswers && loId !== null) {
 				queueLessonsJob(loId, session.userId);
 			}
 
@@ -509,7 +632,7 @@ export const losRouter = createTRPCRouter({
 					.selectFrom("learningObjectives as lo")
 					.innerJoin("chapters as c", "lo.chapterId", "c.id")
 					.innerJoin("titles as t", "c.titleId", "t.id")
-					.innerJoin("latestEvaluations as e", "lo.id", "e.loId")
+					.innerJoin("evaluations as e", "lo.id", "e.loId")
 					.select([
 						"lo.id as loId",
 						"lo.name",
@@ -541,7 +664,7 @@ export const losRouter = createTRPCRouter({
 						"q.correctOption",
 					])
 					.where("e.id", "=", evl.evalId)
-					.orderBy("q.id", "asc")
+					.orderBy("q.num", "asc")
 					.execute();
 
 				const lo = {
@@ -597,7 +720,7 @@ export const losRouter = createTRPCRouter({
 					"q.options",
 					"isComplete",
 					"isCorrect",
-					"score",
+
 					"feedback",
 					"answerText",
 					"selectedOption",
@@ -609,7 +732,7 @@ export const losRouter = createTRPCRouter({
 					questionId: answer.questionId,
 					isComplete: answer.isComplete,
 					isCorrect: answer.isCorrect,
-					score: answer.score,
+
 					feedback: answer.feedback,
 					answerText:
 						answer.type === "short_answer"
@@ -638,7 +761,7 @@ export const losRouter = createTRPCRouter({
 							id: data.answerId,
 							questionId: data.questionId,
 							isComplete: data.isComplete,
-							score: data.score,
+
 							feedback: data.feedback,
 						};
 						if (data.isComplete)
@@ -661,7 +784,6 @@ export interface StreamedAnswer {
 	questionId: number;
 	isComplete: boolean;
 	isCorrect: boolean;
-	score: number;
 	feedback: string;
 	answerText: string;
 }

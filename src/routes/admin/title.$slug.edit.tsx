@@ -243,7 +243,7 @@ function RouteComponent() {
 		trpc.titles.updatePrice.mutationOptions(),
 	);
 	const handleUpdatePrice = async () => {
-		const price = Number.parseInt(priceInput);
+		const price = Number.parseInt(priceInput, 10);
 		if (Number.isNaN(price) || price <= 0) {
 			toast.show("Please enter a valid price (in cents)", { type: "error" });
 			return;

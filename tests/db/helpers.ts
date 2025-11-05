@@ -158,18 +158,53 @@ export async function createTestEvaluation(
 	loId: number,
 	overrides: Partial<{
 		lesson: string;
-		knowledgeGap: string;
-		score: number | null;
-		gradedAt: Date;
+		knowledgeGap: string | null;
+		chapterId: number;
+		completedAt: Date | null;
+	}> = {},
+) {
+	// Get chapterId from the learning objective if not provided
+	const chapterId = await testDb
+		.selectFrom("learningObjectives")
+		.select("chapterId")
+		.where("id", "=", loId)
+		.executeTakeFirstOrThrow()
+		.then((r) => r.chapterId);
+
+	const defaultEval = {
+		userId,
+		loId,
+		chapterId,
+		lesson: overrides.lesson ?? "Test lesson content",
+		knowledgeGap: overrides.knowledgeGap ?? "Test knowledge gap content",
+		completedAt: overrides.completedAt ?? null,
+		...overrides,
+	};
+
+	const result = await testDb
+		.insertInto("evaluations")
+		.values(defaultEval)
+		.returningAll()
+		.executeTakeFirstOrThrow();
+
+	return result;
+}
+
+export async function createChapterReviewEvaluation(
+	userId: string,
+	chapterId: number,
+	overrides: Partial<{
+		lesson: string;
+		knowledgeGap: string | null;
+		completedAt: Date | null;
 	}> = {},
 ) {
 	const defaultEval = {
 		userId,
-		loId,
+		chapterId,
 		lesson: overrides.lesson ?? "Test lesson content",
 		knowledgeGap: overrides.knowledgeGap ?? "Test knowledge gap content",
-		score: 85,
-		gradedAt: new Date(),
+		completedAt: overrides.completedAt ?? null,
 		...overrides,
 	};
 
@@ -209,6 +244,46 @@ export async function createTestQuestion(
 	const result = await sql`
 		INSERT INTO questions (eval_id, text, type, options, correct_option, num)
 		VALUES (${question.evalId}, ${question.text}, ${question.type}, ${question.options ? JSON.stringify(question.options) : null}::jsonb, ${question.correctOption}, ${question.num})
+		RETURNING *
+	`.execute(testDb);
+	return result.rows[0] as {
+		id: number;
+		evalId: number;
+		text: string;
+		num: number;
+		type: "multiple_choice" | "short_answer";
+		options: string[] | null;
+		correctOption: number | null;
+	};
+}
+
+export async function createDefaultQuestion(
+	loId: number,
+	overrides: Partial<{
+		text: string;
+		type: "multiple_choice" | "short_answer";
+		options: string[];
+		correctOption: number;
+		num: number;
+	}> = {},
+) {
+	const uniqueId = getUniqueId();
+	const questionType = overrides.type || "multiple_choice";
+	const question = {
+		loId,
+		text: overrides.text || `Test question ${uniqueId}`,
+		type: questionType,
+		options:
+			questionType === "multiple_choice"
+				? overrides.options || ["A", "B", "C", "D"]
+				: null,
+		correctOption:
+			questionType === "multiple_choice" ? overrides.correctOption || 0 : null,
+		num: overrides.num || 1,
+	};
+	const result = await sql`
+		INSERT INTO questions (lo_id, text, type, options, correct_option, num)
+		VALUES (${question.loId}, ${question.text}, ${question.type}, ${question.options ? JSON.stringify(question.options) : null}::jsonb, ${question.correctOption}, ${question.num})
 		RETURNING *
 	`.execute(testDb);
 	return result.rows[0] as {
@@ -297,37 +372,10 @@ export async function createTestSession(
 	};
 }
 
-export async function createTestChapterAssessment(
-	chapterId: number,
-	userId: string,
-	overrides: Partial<{
-		answer: string;
-		score: number;
-	}> = {},
-) {
-	const uniqueId = getUniqueId();
-	const defaultAssessment = {
-		chapterId,
-		userId,
-		answer: overrides.answer ?? `Test chapter assessment answer ${uniqueId}`,
-		score: overrides.score ?? 75,
-		createdAt: new Date(),
-	};
-
-	const result = await testDb
-		.insertInto("chapterAssessments")
-		.values(defaultAssessment)
-		.returningAll()
-		.executeTakeFirstOrThrow();
-
-	return result;
-}
-
 export async function createTestAnswer(
 	questionId: number,
 	userId: string,
 	overrides: Partial<{
-		score: number | null;
 		feedback: string | null;
 		answerText: string;
 		selectedOption: number | null;
@@ -338,7 +386,6 @@ export async function createTestAnswer(
 	const defaultAnswer = {
 		questionId,
 		userId,
-		score: overrides.score ?? null,
 		answerText: overrides.answerText ?? null,
 		feedback: overrides.feedback ?? null,
 		isCorrect: overrides.isCorrect ?? null,
