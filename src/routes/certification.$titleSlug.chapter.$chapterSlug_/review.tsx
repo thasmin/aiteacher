@@ -5,6 +5,7 @@ import {
 	redirect,
 	useRouter,
 } from "@tanstack/react-router";
+import clsx from "clsx";
 import { marked } from "marked";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState } from "react";
@@ -244,7 +245,9 @@ function RouteComponent() {
 								disabled={
 									answers.filter((a) => a !== "").length !== questions.length
 								}
-								className="disabled:opacity-50"
+								className={clsx(
+									currentCardIndex === totalCards - 1 && "disabled:opacity-50",
+								)}
 							>
 								{currentCardIndex < totalCards - 1
 									? `${currentCardIndex + 1} of ${totalCards}`

@@ -221,26 +221,35 @@ function RouteComponent() {
 							Next up, learn about <strong>{data.loName}</strong>.
 						</p>
 					)}
-					<LOLink
-						titleSlug={slug}
-						chapterSlug={data.chapterSlug}
-						loSlug={data.loSlug}
-						hasAccess={data.hasAccess}
-						onShowPaywall={() => setShowPaywall(true)}
-						className="inline-flex items-center gap-2 px-6 py-3 bg-sky-dark hover:bg-sky text-white rounded-lg font-semibold transition-all hover:scale-105"
-					>
-						Continue Learning
-						<svg className="w-5 h-5 fill-none" viewBox="0 0 25 26">
-							<title>Arrow right</title>
-							<path
-								d="M14.1128 6.30966L20.5311 13.5381M20.5311 13.5381L13.6242 20.3011M20.5311 13.5381L4.54086 12.9797"
-								stroke="white"
-								strokeWidth="2"
-								strokeLinecap="round"
-								strokeLinejoin="round"
-							/>
-						</svg>
-					</LOLink>
+					<div className="flex flex-col sm:flex-row gap-3">
+						<LOLink
+							titleSlug={slug}
+							chapterSlug={data.chapterSlug}
+							loSlug={data.loSlug}
+							hasAccess={data.hasAccess}
+							onShowPaywall={() => setShowPaywall(true)}
+							className="inline-flex items-center gap-2 px-6 py-3 bg-sky-dark hover:bg-sky text-white rounded-lg font-semibold transition-all hover:scale-105"
+						>
+							Continue Learning
+							<svg className="w-5 h-5 fill-none" viewBox="0 0 25 26">
+								<title>Arrow right</title>
+								<path
+									d="M14.1128 6.30966L20.5311 13.5381M20.5311 13.5381L13.6242 20.3011M20.5311 13.5381L4.54086 12.9797"
+									stroke="white"
+									strokeWidth="2"
+									strokeLinecap="round"
+									strokeLinejoin="round"
+								/>
+							</svg>
+						</LOLink>
+						{data.common &&
+							data.chapterSlug !== data.common?.lastActivity.chapterSlug && (
+								<ReviewFlashcardsButton
+									titleSlug={slug}
+									chapterSlug={data.common.lastActivity.chapterSlug}
+								/>
+							)}
+					</div>
 				</>
 			);
 		}
