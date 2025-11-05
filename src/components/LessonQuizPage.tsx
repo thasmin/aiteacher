@@ -197,12 +197,14 @@ export default function LessonQuizPage(props: LessonQuizPageProps) {
 
 	const handleJumpToFirstUnanswered = () => {
 		if (!questions) return;
-		// Find first unanswered question (index in answers array)
-		const firstUnansweredIndex = answers.findIndex((a, i) => !a || a === "");
-		if (firstUnansweredIndex !== -1) {
-			// +1 because card 0 is the lesson
-			setCurrentCardIndex(firstUnansweredIndex + 1);
-			window.scrollTo({ top: 0, behavior: "smooth" });
+		// Find first unanswered question (check all question indices)
+		for (let i = 0; i < questions.length; i++) {
+			if (!answers[i] || answers[i] === "") {
+				// +1 because card 0 is the lesson
+				setCurrentCardIndex(i + 1);
+				window.scrollTo({ top: 0, behavior: "smooth" });
+				return;
+			}
 		}
 	};
 
@@ -383,7 +385,8 @@ export default function LessonQuizPage(props: LessonQuizPageProps) {
 
 						{/* Jump to first unanswered button - only show if there are unanswered questions */}
 						{questions &&
-							answers.some((a, i) => i < questions.length && (!a || a === "")) && (
+							questions.length > 0 &&
+							answers.filter((a) => a !== "").length < questions.length && (
 								<button
 									type="button"
 									onClick={handleJumpToFirstUnanswered}
