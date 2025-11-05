@@ -191,7 +191,9 @@ export default function LessonQuizPage(props: LessonQuizPageProps) {
 	};
 
 	// Error/not found states
-	const notFound = !isLoading && !lesson && !questions;
+	const notFound =
+		!isLoading &&
+		(isReviewMode ? !reviewQuery.data : !loQuery.data);
 	const notFoundMessage = isReviewMode
 		? "Chapter review not found"
 		: "Lesson not found";
