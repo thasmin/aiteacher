@@ -113,6 +113,26 @@ export const queueEvaluationKnowledgeGapJob = async (
 	});
 };
 
+export const queueChapterReviewJob = async (
+	chapterId: number,
+	userId: string,
+) => {
+	log(
+		`queueing chapter review job with data ${JSON.stringify({ chapterId, userId })}`,
+	);
+	return getBoss().then((boss) => {
+		return boss.send({
+			name: "llm-queue",
+			data: {
+				query: "chapterReview",
+				chapterId,
+				userId,
+				timestamp: Date.now(),
+			},
+		});
+	});
+};
+
 export const findJob = async (id: string) => {
 	return db
 		.selectFrom("pgboss.job as j")
@@ -173,5 +193,15 @@ export const findActiveFeedbackJob = async (
 	return findActiveJob({
 		query: "feedback",
 		...{ evalId, answerIds, userId },
+	});
+};
+
+export const findActiveChapterReviewJob = async (
+	chapterId: number,
+	userId: string,
+) => {
+	return findActiveJob({
+		query: "chapterReview",
+		...{ chapterId, userId },
 	});
 };

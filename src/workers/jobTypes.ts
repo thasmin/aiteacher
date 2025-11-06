@@ -31,6 +31,13 @@ export const EvaluationKnowledgeGapJobDataSchema = z.object({
 	timestamp: z.number(),
 });
 
+export const ChapterReviewJobDataSchema = z.object({
+	query: z.literal("chapterReview"),
+	chapterId: z.number(),
+	userId: z.string(),
+	timestamp: z.number(),
+});
+
 // Job type definitions using tagged unions
 export type LessonsJob = z.infer<typeof LessonsJobDataSchema>;
 export type FlashcardsJob = z.infer<typeof FlashcardsJobDataSchema>;
@@ -38,13 +45,15 @@ export type FeedbackJob = z.infer<typeof FeedbackJobDataSchema>;
 export type EvaluationKnowledgeGapJob = z.infer<
 	typeof EvaluationKnowledgeGapJobDataSchema
 >;
+export type ChapterReviewJob = z.infer<typeof ChapterReviewJobDataSchema>;
 
 // Tagged union of all job types
 export type QueueJob =
 	| LessonsJob
 	| FlashcardsJob
 	| FeedbackJob
-	| EvaluationKnowledgeGapJob;
+	| EvaluationKnowledgeGapJob
+	| ChapterReviewJob;
 
 // Type guards for runtime type checking
 export const isLessonsJob = (job: QueueJob): job is LessonsJob =>
@@ -56,6 +65,8 @@ export const isFeedbackJob = (job: QueueJob): job is FeedbackJob =>
 export const isEvaluationKnowledgeGapJob = (
 	job: QueueJob,
 ): job is EvaluationKnowledgeGapJob => job.query === "evaluationKnowledgeGap";
+export const isChapterReviewJob = (job: QueueJob): job is ChapterReviewJob =>
+	job.query === "chapterReview";
 
 // Schema for validating incoming jobs from pg-boss
 export const QueueJobSchema = z.object({
@@ -65,6 +76,7 @@ export const QueueJobSchema = z.object({
 		FlashcardsJobDataSchema,
 		FeedbackJobDataSchema,
 		EvaluationKnowledgeGapJobDataSchema,
+		ChapterReviewJobDataSchema,
 	]),
 });
 export type JobSchema = z.infer<typeof QueueJobSchema>["data"];
@@ -102,5 +114,13 @@ export const createEvaluationKnowledgeGapJob = (
 ): EvaluationKnowledgeGapJob => ({
 	...data,
 	query: "evaluationKnowledgeGap",
+	timestamp: Date.now(),
+});
+
+export const createChapterReviewJob = (
+	data: Omit<z.infer<typeof ChapterReviewJobDataSchema>, "query" | "timestamp">,
+): ChapterReviewJob => ({
+	...data,
+	query: "chapterReview",
 	timestamp: Date.now(),
 });
