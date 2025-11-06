@@ -206,9 +206,7 @@ function NextActionCard({ slug }: NextActionCardProps) {
 					chapterName: progressQuery.data.chapterName,
 					loSlug: progressQuery.data.loSlug,
 					loName: progressQuery.data.loName,
-					message: progressQuery.data.redo
-						? `Review "${progressQuery.data.loName}"`
-						: `Learn about "${progressQuery.data.loName}"`,
+					message: `Learn about "${progressQuery.data.loName}"`,
 				};
 			case "all-done":
 				return {
