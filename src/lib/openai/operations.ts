@@ -11,7 +11,7 @@ You're teaching a student preparing for an exam on {{titleName}}. They are study
 Please create a comprehensive lesson that addresses the student's knowledge gaps and helps them master the learning objective.
 The lesson should be directed towards the student and begin with a section outlining their knowledge gap.
 Avoid including next steps in the lesson.
-Format the lesson in markdown. Please use proper headings and subheadings.
+Format the lesson in markdown. It must have proper headings and subheadings.
 `,
 	parameters: z.object({
 		titleName: z.string(),
@@ -273,7 +273,7 @@ And here are specific incorrect answers that need addressing:
 
 Create a comprehensive review lesson that addresses all of these knowledge gaps.
 The lesson should be directed towards the student and begin with an overall summary of what they need to review.
-Format the lesson in markdown with proper headings and subheadings.
+Format the lesson in markdown. It must have proper headings and subheadings.
 The lesson should be practical and focused on helping them master the areas where they struggled.
 
 Then, create 8-10 multiple choice questions that specifically test the knowledge gaps identified above.
@@ -312,7 +312,7 @@ Your student aims to master the learning objective "{{loName}}", which is define
 
 First, create a comprehensive lesson that helps students master this learning objective.
 The lesson should be directed towards the student and cover all key concepts needed.
-Format the lesson in markdown. Please use proper headings and subheadings.
+Format the lesson in markdown. It must have proper headings and subheadings.
 The lesson should be self-contained and not assume prior personalized assessment.
 
 Then, create multiple choice questions to test the student's knowledge of the learning objective.
