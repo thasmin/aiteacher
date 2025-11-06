@@ -3,7 +3,7 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import * as z from "zod/v4";
 import LessonQuizPage from "../../components/LessonQuizPage";
-import { useTRPC } from "../../lib/trpc";
+import { useTRPC } from "../../trpc/react";
 
 export const Route = createFileRoute(
 	"/certification/$titleSlug/chapter/$chapterSlug_/review",
@@ -47,27 +47,29 @@ function RouteComponent() {
 	const [isProcessing, setIsProcessing] = useState(false);
 
 	// Check status
-	const statusQuery = useQuery({
-		...trpc.chapters.checkChapterReviewStatus.queryOptions({
-			titleSlug,
-			chapterSlug,
-		}),
-		refetchInterval: (query) => {
-			const data = query.state.data;
-			// Poll every 2 seconds if processing
-			return data?.status === "processing" ? 2000 : false;
-		},
-	});
+	const statusQuery = useQuery(
+		trpc.chapters.checkChapterReviewStatus.queryOptions(
+			{ titleSlug, chapterSlug },
+			{
+				refetchInterval: (query) => {
+					const data = query.state.data;
+					// Poll every 2 seconds if processing
+					return data?.status === "processing" ? 2000 : false;
+				},
+			},
+		),
+	);
 
 	// Try to get review questions
-	const reviewQuery = useQuery({
-		...trpc.chapters.getReviewQuestions.queryOptions({
-			titleSlug,
-			chapterSlug,
-		}),
-		enabled: statusQuery.data?.status === "ready",
-		retry: false,
-	});
+	const reviewQuery = useQuery(
+		trpc.chapters.getReviewQuestions.queryOptions(
+			{ titleSlug, chapterSlug },
+			{
+				enabled: statusQuery.data?.status === "ready",
+				retry: false,
+			},
+		),
+	);
 
 	useEffect(() => {
 		if (statusQuery.data?.status === "processing") {
@@ -77,7 +79,7 @@ function RouteComponent() {
 			reviewQuery.refetch();
 			setIsProcessing(false);
 		}
-	}, [statusQuery.data?.status]);
+	}, [statusQuery.data?.status, isProcessing, reviewQuery]);
 
 	// Show loading screen while processing
 	if (statusQuery.data?.status === "processing" || !reviewQuery.data) {
