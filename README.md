@@ -116,11 +116,48 @@ The application uses OpenAI's GPT-4o-mini model for all LLM operations, leveragi
 - [`src/lib/openai/llm.ts`](src/lib/openai/llm.ts): Enhanced LLM streaming operations with structured JSON parsing using `incomplete-json-parser`
 - [`src/workers/llmQueueWorker.ts`](src/workers/llmQueueWorker.ts): Background processing for LLM tasks
 
+### Automatic Chapter Review Generation
+The application now features an intelligent chapter review system that automatically generates personalized review content when students complete all learning objectives in a chapter:
+
+**Key Features:**
+- **Automatic Triggering**: When a student completes the last learning objective in a chapter, the system automatically queues a chapter review generation job
+- **Background Processing**: Chapter reviews are generated asynchronously in a background worker to avoid blocking the user interface
+- **Job Status Management**: System checks for existing jobs before creating new ones to prevent duplicates
+- **Real-time UI Updates**: Review page polls for job completion every 2 seconds and automatically displays content when ready
+- **Intelligent Loading Screen**: Shows animated loading screen with progress message while review is being generated
+- **Graceful Handling**: Displays helpful message with link to `/todo` page if user accesses review before completing all objectives
+
+**Technical Implementation:**
+- [`src/workers/jobTypes.ts`](src/workers/jobTypes.ts): Added `ChapterReviewJobDataSchema` for type-safe job definitions
+- [`src/workers/pgBoss.ts`](src/workers/pgBoss.ts): Added `queueChapterReviewJob()` and `findActiveChapterReviewJob()` functions
+- [`src/workers/llmQueueWorker.ts`](src/workers/llmQueueWorker.ts): Implemented `queryChapterReview()` handler with comprehensive validation
+- [`src/trpc/chapters.ts`](src/trpc/chapters.ts): Added `checkChapterReviewStatus` endpoint for job status checking
+- [`src/routes/certification.$titleSlug.chapter.$chapterSlug_/review.tsx`](src/routes/certification.$titleSlug.chapter.$chapterSlug_/review.tsx): Enhanced with loading screens and status polling
+- [`src/routes/certification.$slug_.progress.tsx`](src/routes/certification.$slug_.progress.tsx): Updated button to navigate immediately instead of blocking
+
+**User Flow:**
+1. Student completes final learning objective in chapter
+2. Feedback job automatically queues chapter review generation
+3. Student sees "Start Chapter Review" button on progress page
+4. Clicking button immediately navigates to review page (no blocking)
+5. Review page shows loading screen while background job processes
+6. Status is polled every 2 seconds for job completion
+7. Once complete, review content automatically appears
+8. Student takes comprehensive review covering all chapter knowledge gaps
+
+**Benefits:**
+- **Better UX**: No blocking buttons or long waits for content generation
+- **Improved Performance**: Background processing keeps UI responsive
+- **Automatic Generation**: No manual trigger needed, happens automatically on completion
+- **Duplicate Prevention**: Smart job checking prevents creating redundant reviews
+- **Real-time Feedback**: Loading screen keeps users informed of progress
+
 ### Queue System
 - Uses pg-boss (PostgreSQL-based queue) for reliable background processing
 - Handles LLM requests asynchronously to improve user experience
 - Manages retries and error handling for LLM operations
 - Supports streaming feedback processing for real-time user experience
+- Automatic chapter review generation when all learning objectives are completed
 
 ### Real-time Streaming Feedback with Redis Pub/Sub
 The application uses Redis as a pub/sub server to enable real-time streaming feedback updates:
@@ -888,7 +925,7 @@ The application uses **pg-boss** (PostgreSQL-based job queue) for asynchronous L
 - **Concurrency**: 5 parallel workers processing jobs
 
 #### Job Types
-The system now supports four types of background jobs:
+The system now supports five types of background jobs:
 
 1. **Lesson Generation Jobs** (`query: "lessons"`):
    - Created when students complete chapter assessments for learning objectives that require study
@@ -905,12 +942,20 @@ The system now supports four types of background jobs:
    - Handle multiple answer IDs simultaneously for efficient batch processing
    - Include `evalId`, `answerIds`, `userId`, and `timestamp`
    - Automatically trigger evaluation completion and knowledge gap generation
+   - Queue flashcard and chapter review generation when chapter is completed
 
-4. **Knowledge Gap Jobs** (`query: "evaluation-knowledge-gap"`):
+4. **Knowledge Gap Jobs** (`query: "evaluationKnowledgeGap"`):
    - Generate knowledge gap summaries based on incorrect answers
    - Identify specific areas where students need additional focus
    - Include `evalId`, `userId`, and `timestamp`
    - Update evaluations with targeted knowledge gap descriptions
+
+5. **Chapter Review Generation Jobs** (`query: "chapterReview"`):
+   - Automatically queued when all learning objectives in a chapter are completed
+   - Generate personalized chapter review lessons based on aggregated knowledge gaps
+   - Include `chapterId`, `userId`, and `timestamp`
+   - Process in background to avoid blocking user experience
+   - Create review evaluations with comprehensive questions targeting weak areas
 
 #### Job Processing Flow
 1. **Job Creation**: Jobs are added to the `llm-queue` with appropriate context (learning objective, chapter, or evaluation)
@@ -920,9 +965,19 @@ The system now supports four types of background jobs:
    - `feedback`: Process answer feedback with real-time streaming:
      1. Call [`getAnswerFeedback()`](src/lib/openai/getAnswerFeedback.ts) for streaming feedback (parallel for all answers)
      2. Mark evaluation as complete with `completedAt` timestamp
-     3. Queue flashcard generation if chapter is complete
-     4. Queue knowledge gap job for background analysis
-   - `evaluation-knowledge-gap`: Call knowledge gap analysis to identify specific learning needs
+     3. Check if all learning objectives in chapter are completed
+     4. Queue flashcard generation if chapter is complete
+     5. Queue chapter review generation if chapter is complete
+     6. Queue knowledge gap job for background analysis
+   - `evaluationKnowledgeGap`: Call knowledge gap analysis to identify specific learning needs
+   - `chapterReview`: Generate comprehensive chapter review:
+     1. Validate all learning objectives are completed
+     2. Check for existing unfinished reviews to avoid duplicates
+     3. Aggregate knowledge gaps from all learning objective evaluations
+     4. Collect all incorrect answers from the chapter
+     5. Call [`operations.parse.chapterReviewContent()`](src/lib/openai/operations.ts) to generate review lesson
+     6. Create chapter review evaluation with `loId: null`
+     7. Generate 8-10 multiple choice questions targeting identified gaps
 3. **Content Generation**: LLM generates personalized content and stores it in appropriate database tables
 4. **Job Completion**: Workers mark jobs as completed, making content available for immediate access
 
@@ -958,11 +1013,35 @@ The application uses a knowledge gap-based approach that focuses on identifying 
 5. **Content Generation**: System generates targeted flashcards and chapter reviews based on gaps
 
 #### **Chapter Review System**
-When all learning objectives in a chapter are completed:
-- **Aggregated Analysis**: [`chapters.generateChapterReview`](src/trpc/chapters.ts) collects all knowledge gaps and incorrect answers from the chapter
+The application features an automatic chapter review system that generates personalized review content when students complete all learning objectives in a chapter:
+
+**Automatic Generation:**
+- **Trigger**: When feedback job detects all learning objectives are completed, it automatically queues a chapter review generation job
+- **Background Processing**: Chapter review is generated asynchronously to avoid blocking the user experience
+- **Job Queue**: Uses [`queueChapterReviewJob()`](src/workers/pgBoss.ts) to add review generation to the LLM queue
+- **Worker Processing**: [`queryChapterReview()`](src/workers/llmQueueWorker.ts) handler processes the job in background
+
+**Content Generation:**
+- **Aggregated Analysis**: Collects all knowledge gaps and incorrect answers from the entire chapter
 - **Targeted Lesson**: Generates comprehensive review lesson addressing all identified weak areas
 - **Consolidated Questions**: Creates 8-10 multiple choice questions testing specific knowledge gaps
 - **Reusable Structure**: Chapter reviews use the same evaluation structure with `lo_id IS NULL`
+- **LLM Operation**: Uses [`operations.parse.chapterReviewContent()`](src/lib/openai/operations.ts) for structured content generation
+
+**User Experience:**
+- **Progress Page**: Shows "Start Chapter Review" button when all learning objectives are completed
+- **Job Status Checking**: [`chapters.checkChapterReviewStatus`](src/trpc/chapters.ts) endpoint checks for existing jobs and queues new ones if needed
+- **Immediate Navigation**: Button navigates to review page immediately without blocking
+- **Loading Screen**: Review page displays animated loading screen while job processes in background
+- **Real-time Polling**: Status is checked every 2 seconds until review is ready
+- **Automatic Display**: Once generation completes, review content appears automatically
+- **Not Ready State**: If accessed before completion, shows message with button to `/todo` page to complete remaining objectives
+
+**Benefits:**
+- **Non-blocking UX**: Users aren't stuck waiting on a loading button
+- **Better Performance**: Background processing improves perceived speed
+- **Duplicate Prevention**: Checks for existing jobs before creating new ones
+- **Graceful Degradation**: Handles edge cases like incomplete objectives or processing failures
 
 #### **Benefits**
 - **Reduced Anxiety**: No pass/fail pressure, focus shifts to learning and improvement
