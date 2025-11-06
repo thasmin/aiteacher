@@ -288,6 +288,23 @@ const queryChapterReview = async (job: ChapterReviewJob) => {
 			return;
 		}
 
+		// Validate that all learning objectives in the chapter are completed
+		const allCompleted = await checkAllLearningObjectivesCompleted(
+			chapterId,
+			userId,
+		);
+
+		if (!allCompleted) {
+			log(
+				"Not all learning objectives completed for chapterId",
+				chapterId,
+				"userId",
+				userId,
+				"- skipping chapter review generation",
+			);
+			return;
+		}
+
 		// Get all completed LO evaluations with their knowledge gaps
 		const completedEvaluations = await db
 			.selectFrom("evaluations as e")
