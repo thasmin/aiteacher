@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
 	createFileRoute,
 	Navigate,
@@ -64,18 +64,21 @@ const ChapterReviewButton: React.FC<{
 	titleSlug: string;
 	chapterSlug: string;
 }> = ({ titleSlug, chapterSlug }) => {
+	const queryClient = useQueryClient();
 	const trpc = useTRPC();
 	const router = useRouter();
-	const [isNavigating, setIsNavigating] = React.useState(false);
+	const [isNavigating, setIsNavigating] = useState(false);
 
 	const handleClick = async () => {
 		setIsNavigating(true);
 		try {
 			// Check status and queue job if needed
-			await trpc.chapters.checkChapterReviewStatus.query({
-				titleSlug,
-				chapterSlug,
-			});
+			await queryClient.fetchQuery(
+				trpc.chapters.checkChapterReviewStatus.queryOptions({
+					titleSlug,
+					chapterSlug,
+				}),
+			);
 			// Navigate immediately - the review page will handle loading
 			router.navigate({
 				to: "/certification/$titleSlug/chapter/$chapterSlug/review",
