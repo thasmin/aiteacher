@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute, redirect } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import * as z from "zod/v4";
 import LessonQuizPage from "../../components/LessonQuizPage";
@@ -133,10 +133,26 @@ function RouteComponent() {
 					<h2 className="text-2xl font-bold text-gray-900 mb-3">
 						Chapter Review Not Available
 					</h2>
-					<p className="text-gray-600">
+					<p className="text-gray-600 mb-6">
 						Please complete all learning objectives in this chapter before
 						accessing the chapter review.
 					</p>
+					<Link
+						to="/todo"
+						className="inline-flex items-center gap-2 px-6 py-3 bg-sage-dark hover:bg-sage text-white rounded-lg font-semibold transition-colors"
+					>
+						View Learning Objectives
+						<svg className="w-5 h-5 fill-none" viewBox="0 0 25 26">
+							<title>Arrow right</title>
+							<path
+								d="M14.1128 6.30966L20.5311 13.5381M20.5311 13.5381L13.6242 20.3011M20.5311 13.5381L4.54086 12.9797"
+								stroke="white"
+								strokeWidth="2"
+								strokeLinecap="round"
+								strokeLinejoin="round"
+							/>
+						</svg>
+					</Link>
 				</div>
 			</div>
 		);
