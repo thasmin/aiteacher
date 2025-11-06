@@ -66,30 +66,35 @@ const ChapterReviewButton: React.FC<{
 }> = ({ titleSlug, chapterSlug }) => {
 	const trpc = useTRPC();
 	const router = useRouter();
-	const generateReviewMutation = useMutation(
-		trpc.chapters.generateChapterReview.mutationOptions({
-			onSuccess: () => {
-				router.navigate({
-					to: "/certification/$titleSlug/chapter/$chapterSlug/review",
-					params: { titleSlug, chapterSlug },
-				});
-			},
-		}),
-	);
+	const [isNavigating, setIsNavigating] = React.useState(false);
+
+	const handleClick = async () => {
+		setIsNavigating(true);
+		try {
+			// Check status and queue job if needed
+			await trpc.chapters.checkChapterReviewStatus.query({
+				titleSlug,
+				chapterSlug,
+			});
+			// Navigate immediately - the review page will handle loading
+			router.navigate({
+				to: "/certification/$titleSlug/chapter/$chapterSlug/review",
+				params: { titleSlug, chapterSlug },
+			});
+		} catch (error) {
+			console.error("Error checking chapter review status:", error);
+			setIsNavigating(false);
+		}
+	};
 
 	return (
 		<button
 			type="button"
-			onClick={() =>
-				generateReviewMutation.mutate({
-					titleSlug,
-					chapterSlug,
-				})
-			}
-			disabled={generateReviewMutation.isPending}
+			onClick={handleClick}
+			disabled={isNavigating}
 			className="px-6 py-3 bg-sage-dark hover:bg-sage text-white rounded-lg font-semibold disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
 		>
-			{generateReviewMutation.isPending ? (
+			{isNavigating ? (
 				<>
 					<svg className="animate-spin h-5 w-5" fill="none" viewBox="0 0 24 24">
 						<circle
@@ -106,7 +111,7 @@ const ChapterReviewButton: React.FC<{
 							d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"
 						/>
 					</svg>
-					Generating Review...
+					Loading...
 				</>
 			) : (
 				<>

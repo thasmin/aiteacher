@@ -195,3 +195,13 @@ export const findActiveFeedbackJob = async (
 		...{ evalId, answerIds, userId },
 	});
 };
+
+export const findActiveChapterReviewJob = async (
+	chapterId: number,
+	userId: string,
+) => {
+	return findActiveJob({
+		query: "chapterReview",
+		...{ chapterId, userId },
+	});
+};

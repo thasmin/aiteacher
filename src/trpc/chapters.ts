@@ -12,6 +12,10 @@ import {
 	type ChapterCompletionUpdate,
 	subscribeChapterCompletionUpdates,
 } from "../lib/redis";
+import {
+	findActiveChapterReviewJob,
+	queueChapterReviewJob,
+} from "../workers/pgBoss";
 import { adminProcedure, authedProcedure } from "./common";
 import { createTRPCRouter } from "./init";
 
@@ -212,6 +216,60 @@ export const chaptersRouter = createTRPCRouter({
 		.mutation(async ({ input: { titleSlug } }) => {
 			return await generateFlashcardsForTitle(titleSlug);
 		}),
+
+	checkChapterReviewStatus: authedProcedure
+		.input(z.object({ titleSlug: z.string(), chapterSlug: z.string() }))
+		.query(
+			async ({ ctx: { session }, input: { titleSlug, chapterSlug } }) => {
+				// Get chapter info
+				const chapter = await db
+					.selectFrom("chapters as c")
+					.innerJoin("titles as t", "c.titleId", "t.id")
+					.select(["c.id", "c.name as chapterName", "t.name as titleName"])
+					.where("t.slug", "=", titleSlug)
+					.where("c.slug", "=", chapterSlug)
+					.executeTakeFirstOrThrow();
+
+				// Check for unfinished chapter review evaluation
+				const unfinishedReview = await db
+					.selectFrom("evaluations as e")
+					.where("e.chapterId", "=", chapter.id)
+					.where("e.loId", "is", null) // chapter review
+					.where("e.userId", "=", session.userId)
+					.where("e.completedAt", "is", null) // not completed
+					.select("id")
+					.executeTakeFirst();
+
+				if (unfinishedReview) {
+					return { status: "ready" as const, reviewEvalId: unfinishedReview.id };
+				}
+
+				// Check for active job
+				const activeJob = await findActiveChapterReviewJob(
+					chapter.id,
+					session.userId,
+				);
+
+				if (activeJob) {
+					return { status: "processing" as const, jobId: activeJob.id };
+				}
+
+				// Check if all learning objectives are completed
+				const allCompleted = await checkAllLearningObjectivesCompleted(
+					chapter.id,
+					session.userId,
+				);
+
+				if (!allCompleted) {
+					return { status: "not-ready" as const };
+				}
+
+				// Queue a new job
+				const jobId = await queueChapterReviewJob(chapter.id, session.userId);
+
+				return { status: "processing" as const, jobId };
+			},
+		),
 
 	generateChapterReview: authedProcedure
 		.input(z.object({ titleSlug: z.string(), chapterSlug: z.string() }))
