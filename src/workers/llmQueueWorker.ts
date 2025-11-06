@@ -1,3 +1,4 @@
+import { sql } from "kysely";
 import { runMigrations } from "../../postgres/migrations";
 import {
 	log,
@@ -12,9 +13,12 @@ import generateQuestions from "../lib/openai/getQuestion";
 import operations from "../lib/openai/operations";
 import { checkAllLearningObjectivesCompleted } from "../trpc/chapters";
 import {
+	type ChapterReviewJob,
+	createChapterReviewJob,
 	createFlashcardsJob,
 	type FeedbackJob,
 	type FlashcardsJob,
+	isChapterReviewJob,
 	isEvaluationKnowledgeGapJob,
 	isFeedbackJob,
 	isFlashcardsJob,
@@ -119,7 +123,19 @@ const queryFeedback = async (job: FeedbackJob) => {
 						evaluation.chapterId,
 					);
 
-					// TODO: create chapter review lesson
+					// Queue chapter review lesson generation
+					const chapterReviewJob = createChapterReviewJob({
+						chapterId: evaluation.chapterId,
+						userId: userId,
+					});
+					await boss.send({
+						name: "llm-queue",
+						data: chapterReviewJob,
+					});
+					log(
+						"Queued chapter review generation for chapterId",
+						evaluation.chapterId,
+					);
 				}
 			}
 		} catch (error) {
@@ -214,6 +230,188 @@ const handleEvaluationKnowledgeGapJob = async (job: {
 	log("Completed knowledge gap processing for evalId", evalId);
 };
 
+const queryChapterReview = async (job: ChapterReviewJob) => {
+	const { chapterId, userId, timestamp } = job;
+
+	log("Processing chapter review for chapterId", chapterId, "userId", userId);
+
+	try {
+		// Check for newer evaluations to skip stale jobs
+		const newerEvals = await db
+			.selectFrom("evaluations as e")
+			.innerJoin("learningObjectives as lo", "e.loId", "lo.id")
+			.where("lo.chapterId", "=", chapterId)
+			.where("e.userId", "=", userId)
+			.where("e.completedAt", ">", new Date(timestamp))
+			.select("e.id")
+			.execute();
+
+		if (newerEvals.length > 0) {
+			log(
+				"Skipping chapter review for chapterId",
+				chapterId,
+				"userId",
+				userId,
+				"due to newer evaluations",
+			);
+			return;
+		}
+
+		// Get chapter and title info
+		const chapter = await db
+			.selectFrom("chapters as c")
+			.innerJoin("titles as t", "c.titleId", "t.id")
+			.select(["c.id", "c.name as chapterName", "t.name as titleName"])
+			.where("c.id", "=", chapterId)
+			.executeTakeFirstOrThrow();
+
+		// Check for existing unfinished chapter review evaluations
+		const unfinishedReviewId = await db
+			.selectFrom("evaluations as e")
+			.where("e.chapterId", "=", chapter.id)
+			.where("e.loId", "is", null) // chapter review
+			.where("e.userId", "=", userId)
+			.where("e.completedAt", "is", null) // not completed
+			.select("id")
+			.executeTakeFirst()
+			.then((evl) => evl?.id);
+
+		if (unfinishedReviewId) {
+			log(
+				"Unfinished chapter review already exists for chapterId",
+				chapterId,
+				"userId",
+				userId,
+				"evalId",
+				unfinishedReviewId,
+			);
+			return;
+		}
+
+		// Get all completed LO evaluations with their knowledge gaps
+		const completedEvaluations = await db
+			.selectFrom("evaluations as e")
+			.innerJoin("learningObjectives as lo", "e.loId", "lo.id")
+			.select(["e.id as evalId", "lo.name as loName", "e.knowledgeGap"])
+			.where("lo.chapterId", "=", chapter.id)
+			.where("e.userId", "=", userId)
+			.where("e.completedAt", "is not", null)
+			.execute();
+
+		if (completedEvaluations.length === 0) {
+			log(
+				"No completed learning objectives found for chapterId",
+				chapterId,
+				"userId",
+				userId,
+			);
+			return;
+		}
+
+		// Collect LO knowledge gaps
+		const loKnowledgeGaps = completedEvaluations
+			.map(
+				(e) =>
+					`${e.loName}: ${e.knowledgeGap || "No specific gaps identified"}`,
+			)
+			.join("\n\n");
+
+		// Collect all incorrect answers from all evaluations
+		const incorrectAnswers = await db
+			.selectFrom("questions as q")
+			.innerJoin("answers as a", "q.id", "a.questionId")
+			.select([
+				"q.text as questionText",
+				"q.type",
+				"a.answerText",
+				"a.isCorrect",
+			])
+			.where(
+				"q.evalId",
+				"in",
+				completedEvaluations.map((e) => e.evalId),
+			)
+			.where("a.isCorrect", "=", false)
+			.execute();
+
+		const incorrectAnswersText = incorrectAnswers
+			.map((a) => {
+				if (a.type === "multiple_choice") {
+					return `Question: ${a.questionText}\nStudent answered incorrectly`;
+				}
+				return `Question: ${a.questionText}\nStudent's answer: ${a.answerText}`;
+			})
+			.join("\n\n");
+
+		log("Generating chapter review content for chapterId", chapterId);
+
+		// Generate chapter review lesson and questions
+		const reviewContent = await operations.parse.chapterReviewContent({
+			titleName: chapter.titleName,
+			chapterName: chapter.chapterName,
+			loKnowledgeGaps,
+			incorrectAnswers:
+				incorrectAnswersText || "No incorrect answers recorded",
+		});
+
+		log("Creating chapter review evaluation for chapterId", chapterId);
+
+		// Create chapter review evaluation (lo_id = NULL, chapter_id set)
+		const reviewEvaluation = await db
+			.insertInto("evaluations")
+			.values({
+				chapterId: chapter.id,
+				loId: null, // NULL for chapter reviews
+				userId: userId,
+				lesson: reviewContent.lesson,
+				knowledgeGap: reviewContent.overallGap,
+				completedAt: null, // Not completed yet
+			})
+			.returning("id")
+			.executeTakeFirstOrThrow();
+
+		log(
+			"Creating questions for chapter review evalId",
+			reviewEvaluation.id,
+		);
+
+		// Create questions for the review
+		await Promise.all(
+			reviewContent.multipleChoiceQuestions.map((q, index) =>
+				db
+					.insertInto("questions")
+					.values({
+						evalId: reviewEvaluation.id,
+						loId: null,
+						text: q.text,
+						type: "multiple_choice",
+						options: sql`(${JSON.stringify(q.options)})::jsonb`,
+						correctOption: q.correctOption,
+						num: index + 1,
+					})
+					.execute(),
+			),
+		);
+
+		log(
+			"Completed chapter review generation for chapterId",
+			chapterId,
+			"evalId",
+			reviewEvaluation.id,
+		);
+	} catch (error) {
+		logError(
+			`Error generating chapter review for chapterId ${chapterId}:`,
+			error,
+		);
+		notifyBugsnag(
+			`Error generating chapter review for chapterId ${chapterId}:`,
+			error,
+		);
+		throw error;
+	}
+};
+
 export async function handleJob(job: unknown): Promise<void> {
 	try {
 		// Parse and validate the job data using our schema
@@ -231,6 +429,9 @@ export async function handleJob(job: unknown): Promise<void> {
 		}
 		if (isEvaluationKnowledgeGapJob(parsedJob.data)) {
 			return await handleEvaluationKnowledgeGapJob(parsedJob.data);
+		}
+		if (isChapterReviewJob(parsedJob.data)) {
+			return await queryChapterReview(parsedJob.data);
 		}
 	} catch (error) {
 		logError("Error with job query:", error);
