@@ -116,7 +116,7 @@ function RouteComponent() {
 								</div>
 								<div className="p-1 grow">
 									{q.text}
-									{!q.isCorrect && q.type === "multiple_choice" && (
+									{!q.isCorrect && (
 										<ol className="list-decimal ml-5">
 											{q.options?.map((o, i) => (
 												<li key={i}>
