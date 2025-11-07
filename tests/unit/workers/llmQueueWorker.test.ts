@@ -2,7 +2,6 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	createFeedbackJob,
 	createFlashcardsJob,
-	createLessonsJob,
 } from "../../../src/workers/jobTypes";
 import {
 	createTestChapter,
@@ -244,22 +243,6 @@ describe("LLM Queue Worker - Flashcard Jobs", () => {
 				chapter.id,
 				user.id,
 			);
-		});
-
-		it("should handle lessons jobs with new types", async () => {
-			const user = await createTestUser();
-			const title = await createTestTitle();
-			const chapter = await createTestChapter(title.id);
-			const lo = await createTestLearningObjective(chapter.id);
-
-			const job = createLessonsJob({
-				loId: lo.id,
-				userId: user.id,
-			});
-
-			await handleJob({ name: "llm-queue", data: job });
-
-			expect(mockGenerateQuestions).toHaveBeenCalledWith(lo.id, user.id);
 		});
 
 		it("should route feedback jobs correctly with new types", async () => {

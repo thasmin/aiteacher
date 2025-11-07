@@ -6,9 +6,7 @@ vi.mock("../../../src/workers/pgBoss", () => ({
 		.fn()
 		.mockResolvedValue({ send: vi.fn().mockResolvedValue("job-id") }),
 	queueFeedbackJob: vi.fn().mockResolvedValue("job-id"),
-	queueLessonsJob: vi.fn().mockResolvedValue("job-id"),
 	queueEvaluationKnowledgeGapJob: vi.fn().mockResolvedValue("job-id"),
-	findActiveLessonsJob: vi.fn().mockResolvedValue(null),
 }));
 
 // Mock analytics
@@ -31,7 +29,7 @@ import { testDb } from "../../db/test-db";
 import { mockSession } from "./utils";
 
 // Get the mocked functions
-const { queueFeedbackJob, queueLessonsJob } = (await vi.importMock(
+const { queueFeedbackJob } = (await vi.importMock(
 	"../../../src/workers/pgBoss",
 )) as any;
 
@@ -87,66 +85,6 @@ describe("Answer Submission with Streaming", () => {
 				expect.arrayContaining([expect.any(Number)]),
 				user.id,
 			);
-		});
-
-		it("should queue lessons job when multiple choice answers are incorrect", async () => {
-			const user = await createTestUser();
-			const session = await createTestSession(user);
-			const title = await createTestTitle();
-			const chapter = await createTestChapter(title.id);
-
-			const { auth } = await import("../../../src/lib/auth");
-			const mockGetSession = vi.mocked(auth.api.getSession);
-			mockGetSession.mockResolvedValue(mockSession(session, user));
-
-			const lo1 = await createTestLearningObjective(chapter.id, { num: 1 });
-			const currentEval = await createTestEvaluation(user.id, lo1.id, {
-				lesson: "Test lesson",
-			});
-			const question = await createTestQuestion(currentEval.id, {
-				type: "multiple_choice",
-				correctOption: 1,
-			});
-
-			const caller = losRouter.createCaller({});
-			await caller.submitAnswersForStreaming([
-				{
-					questionId: question.id,
-					answer: "0", // incorrect answer (correct is 1)
-				},
-			]);
-
-			expect(queueLessonsJob).toHaveBeenCalledWith(lo1.id, user.id);
-		});
-
-		it("should not queue lessons job when multiple choice answers are correct", async () => {
-			const user = await createTestUser();
-			const session = await createTestSession(user);
-			const title = await createTestTitle();
-			const chapter = await createTestChapter(title.id);
-
-			const { auth } = await import("../../../src/lib/auth");
-			const mockGetSession = vi.mocked(auth.api.getSession);
-			mockGetSession.mockResolvedValue(mockSession(session, user));
-
-			const lo1 = await createTestLearningObjective(chapter.id, { num: 1 });
-			const currentEval = await createTestEvaluation(user.id, lo1.id, {
-				lesson: "Test lesson",
-			});
-			const question = await createTestQuestion(currentEval.id, {
-				type: "multiple_choice",
-				correctOption: 1,
-			});
-
-			const caller = losRouter.createCaller({});
-			await caller.submitAnswersForStreaming([
-				{
-					questionId: question.id,
-					answer: "1", // correct answer
-				},
-			]);
-
-			expect(queueLessonsJob).not.toHaveBeenCalled();
 		});
 
 		it("should create answer records with isComplete false for multiple choice questions", async () => {

@@ -19,16 +19,6 @@ export const getBoss = async (): Promise<PgBoss> => {
 	return boss;
 };
 
-export const queueLessonsJob = async (loId: number, userId: string) => {
-	log(`queueing lessons job with data ${JSON.stringify({ loId, userId })}`);
-	return getBoss().then((boss) => {
-		return boss.send({
-			name: "llm-queue",
-			data: { query: "lessons", loId, userId, timestamp: Date.now() },
-		});
-	});
-};
-
 export const queueFlashcardsJob = async (
 	chapterId: number,
 	titleId: number,
@@ -168,10 +158,6 @@ const findActiveJob = async (args: Omit<JobSchema, "timestamp">) => {
 	});
 	if (!existingJob) return null;
 	return { id: existingJob.id, state: existingJob.state };
-};
-
-export const findActiveLessonsJob = async (loId: number, userId: string) => {
-	return findActiveJob({ query: "lessons", ...{ loId, userId } });
 };
 
 export const findActiveFlashcardsJob = async (

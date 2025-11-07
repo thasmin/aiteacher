@@ -1,19 +1,48 @@
 import { TRPCError } from "@trpc/server";
 import { sql } from "kysely";
 import * as z from "zod/v4";
-import { log } from "../../postgres/utils";
+import { notifyBugsnag } from "../../postgres/utils";
 import { trackAnalytics } from "../lib/analytics";
 import db from "../lib/db/db";
 import { type FeedbackUpdate, subscribeFeedbackUpdates } from "../lib/redis";
 import {
-	findActiveLessonsJob,
-	findJob,
 	queueEvaluationKnowledgeGapJob,
 	queueFeedbackJob,
-	queueLessonsJob,
 } from "../workers/pgBoss";
 import { authedProcedure } from "./common";
 import { createTRPCRouter } from "./init";
+
+const trackLessonStarted = async (
+	userId: string,
+	lo: { id: number; chapterId: number; titleId: number },
+	evaluationId: number,
+) => {
+	// Track lesson started
+	await trackAnalytics("lesson_started", userId, {
+		loId: lo.id,
+		chapterId: lo.chapterId,
+		titleId: lo.titleId,
+		evalId: evaluationId,
+	});
+
+	// Check if this is the first time user has started this title
+	const previousTitleActivity = await db
+		.selectFrom("evaluations as e")
+		.innerJoin("learningObjectives as lo", "e.loId", "lo.id")
+		.innerJoin("chapters as c", "lo.chapterId", "c.id")
+		.select("e.id")
+		.where("c.titleId", "=", lo.titleId)
+		.where("e.userId", "=", userId)
+		.where("e.id", "!=", evaluationId)
+		.limit(1)
+		.execute();
+
+	if (previousTitleActivity.length === 0) {
+		await trackAnalytics("title_started", userId, {
+			titleId: lo.titleId,
+		});
+	}
+};
 
 export const losRouter = createTRPCRouter({
 	questions: authedProcedure
@@ -61,217 +90,107 @@ export const losRouter = createTRPCRouter({
 					.orderBy("e.createdAt", "desc")
 					.limit(1)
 					.executeTakeFirst();
-				if (!evaluation) {
-					// Check if learning objective has default content
-					const loWithDefaults = await db
-						.selectFrom("learningObjectives")
-						.where("id", "=", lo.id)
-						.select(["defaultLesson"])
-						.executeTakeFirstOrThrow();
-
-					const defaultQuestions = await db
-						.selectFrom("questions")
-						.where("loId", "=", lo.id)
-						.orderBy("type", "asc")
-						.selectAll()
-						.execute();
-
-					if (
-						loWithDefaults.defaultLesson === "" ||
-						defaultQuestions.length === 0
-					) {
-						throw new TRPCError({
-							code: "NOT_FOUND",
-							message: "No default content found",
-						});
-					}
-
-					// Create evaluation from default content
-					const newEvaluation = await db
-						.insertInto("evaluations")
-						.values({
-							loId: lo.id,
-							chapterId: lo.chapterId,
-							userId: session.userId,
-							lesson: loWithDefaults.defaultLesson,
-							knowledgeGap: null, // Will be set at completion time
-							completedAt: null,
-						})
-						.returning(["id", "lesson"])
-						.executeTakeFirstOrThrow();
-
-					// Copy default questions to the new evaluation
-					await Promise.all(
-						defaultQuestions.map((q) =>
-							db
-								.insertInto("questions")
-								.values({
-									evalId: newEvaluation.id,
-									loId: null, // Clear loId since it's now linked to evaluation
-									text: q.text,
-									type: q.type,
-									options: q.options
-										? sql`(${JSON.stringify(q.options)})::jsonb`
-										: null,
-									correctOption: q.correctOption,
-								})
-								.execute(),
-						),
-					);
-
-					const data = await db
+				if (evaluation) {
+					const questions = await db
 						.selectFrom("questions as q")
-						.leftJoin("answers as a", "q.id", "a.questionId")
 						.select([
 							"q.id as questionId",
 							"q.text as questionText",
 							"q.type",
 							"q.options",
 							"q.correctOption",
-							"a.id as answerId",
 						])
-						.where("a.id", "is", null)
 						.orderBy("q.type", "asc")
 						.orderBy("q.num", "asc")
-						.where("q.evalId", "=", newEvaluation.id)
+						.where("q.evalId", "=", evaluation.id)
 						.execute();
 
-					// Track lesson started
-					await trackAnalytics("lesson_started", session.userId, {
-						loId: lo.id,
-						chapterId: lo.chapterId,
-						titleId: lo.titleId,
-						evalId: newEvaluation.id,
-					});
-
-					// Check if this is the first time user has started this title
-					const previousTitleActivity = await db
-						.selectFrom("evaluations as e")
-						.innerJoin("learningObjectives as lo2", "e.loId", "lo2.id")
-						.innerJoin("chapters as c2", "lo2.chapterId", "c2.id")
-						.select("e.id")
-						.where("c2.titleId", "=", lo.titleId)
-						.where("e.userId", "=", session.userId)
-						.where("e.id", "!=", newEvaluation.id)
-						.limit(1)
-						.execute();
-
-					if (previousTitleActivity.length === 0) {
-						await trackAnalytics("title_started", session.userId, {
-							titleId: lo.titleId,
-						});
+					if (questions.length === 0) {
+						notifyBugsnag(
+							`Evaluation ${evaluation.id} for LO ${lo.id} has no questions`,
+						);
 					}
-
-					return {
-						lo: { ...lo, lesson: newEvaluation.lesson },
-						questions: data.map((d) => ({
-							id: d.questionId,
-							text: d.questionText,
-							type: d.type,
-							options: d.options,
-							correctOption: d.correctOption,
-						})),
-					};
-				}
-
-				// if the latest evaluation has unanswered questions, return them
-				const data = await db
-					.selectFrom("questions as q")
-					.leftJoin("answers as a", "q.id", "a.questionId")
-					.select([
-						"q.id as questionId",
-						"q.text as questionText",
-						"q.type",
-						"q.options",
-						"q.correctOption",
-						"a.id as answerId",
-					])
-					.where("a.id", "is", null)
-					.orderBy("q.type", "asc")
-					.orderBy("q.num", "asc")
-					.where("q.evalId", "=", evaluation.id)
-					.execute();
-				// find out whether these questions are the lo's default
-				if (evaluation.lesson !== null && data.length > 0) {
-					// Track lesson started
-					await trackAnalytics("lesson_started", session.userId, {
-						loId: lo.id,
-						chapterId: lo.chapterId,
-						titleId: lo.titleId,
-						evalId: evaluation.id,
-					});
-
-					// Check if this is the first time user has started this title
-					const previousTitleActivity = await db
-						.selectFrom("evaluations as e")
-						.innerJoin("learningObjectives as lo2", "e.loId", "lo2.id")
-						.innerJoin("chapters as c2", "lo2.chapterId", "c2.id")
-						.select("e.id")
-						.where("c2.titleId", "=", lo.titleId)
-						.where("e.userId", "=", session.userId)
-						.where("e.id", "!=", evaluation.id)
-						.limit(1)
-						.execute();
-
-					if (previousTitleActivity.length === 0) {
-						await trackAnalytics("title_started", session.userId, {
-							titleId: lo.titleId,
-						});
-					}
-
+					await trackLessonStarted(session.userId, lo, evaluation.id);
 					return {
 						lo: { ...lo, lesson: evaluation.lesson },
-						questions: data.map((d) => ({
-							id: d.questionId,
-							text: d.questionText,
-							type: d.type,
-							options: d.options,
-							correctOption: d.correctOption,
+						questions: questions.map((q) => ({
+							id: q.questionId,
+							text: q.questionText,
+							type: q.type,
+							options: q.options,
+							correctOption: q.correctOption,
 						})),
 					};
 				}
 
-				// make sure there is a job
-				let activeJobId = await findActiveLessonsJob(
-					lo.id,
-					session.userId,
-				).then((j) => j?.id ?? null);
-				if (!activeJobId) {
-					log(
-						`queueing lesson generation for loId ${lo.id} user ${session.userId} because they were requested and missing and there was no job`,
-					);
-					activeJobId = await queueLessonsJob(lo.id, session.userId);
-				}
-				if (activeJobId === null)
-					throw new TRPCError({
-						code: "INTERNAL_SERVER_ERROR",
-						message: "Failed to create lesson generation job",
-					});
-				const POLL_INTERVAL_MS = 500;
-				const MAX_WAIT_MS = 30000; // 30 seconds
-				const startTime = Date.now();
-				while (
-					(await findJob(activeJobId).then((j) => j?.state)) === "active"
-				) {
-					if (Date.now() - startTime > MAX_WAIT_MS) {
-						throw new TRPCError({
-							code: "INTERNAL_SERVER_ERROR",
-							message:
-								"Timed out waiting for lesson generation job to complete",
-						});
-					}
-					await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
-				}
-				const lesson = await db
-					.selectFrom("evaluations as e")
-					.select(["lesson"])
+				// Check if learning objective has default content
+				const loWithDefaults = await db
+					.selectFrom("learningObjectives")
+					.where("id", "=", lo.id)
+					.select(["defaultLesson"])
+					.executeTakeFirstOrThrow();
+
+				const defaultQuestions = await db
+					.selectFrom("questions")
 					.where("loId", "=", lo.id)
-					.where("userId", "=", session.userId)
-					.orderBy("createdAt", "desc")
-					.limit(1)
-					.executeTakeFirstOrThrow()
-					.then((r) => r.lesson);
-				return { lo: { ...lo, lesson }, questions: [] };
+					.orderBy("type", "asc")
+					.selectAll()
+					.execute();
+
+				if (
+					loWithDefaults.defaultLesson === "" ||
+					defaultQuestions.length === 0
+				) {
+					throw new TRPCError({
+						code: "NOT_FOUND",
+						message: "No default content found",
+					});
+				}
+
+				// Create evaluation from default content
+				const newEvaluation = await db
+					.insertInto("evaluations")
+					.values({
+						loId: lo.id,
+						chapterId: lo.chapterId,
+						userId: session.userId,
+						lesson: loWithDefaults.defaultLesson,
+						knowledgeGap: null, // Will be set at completion time
+						completedAt: null,
+					})
+					.returning(["id", "lesson"])
+					.executeTakeFirstOrThrow();
+
+				// Copy default questions to the new evaluation
+				await Promise.all(
+					defaultQuestions.map((q) =>
+						db
+							.insertInto("questions")
+							.values({
+								evalId: newEvaluation.id,
+								loId: null, // Clear loId since it's now linked to evaluation
+								text: q.text,
+								type: q.type,
+								options: q.options
+									? sql`(${JSON.stringify(q.options)})::jsonb`
+									: null,
+								correctOption: q.correctOption,
+							})
+							.execute(),
+					),
+				);
+
+				await trackLessonStarted(session.userId, lo, newEvaluation.id);
+				return {
+					lo: { ...lo, lesson: newEvaluation.lesson },
+					questions: defaultQuestions.map((d) => ({
+						id: d.id,
+						text: d.text,
+						type: d.type,
+						options: d.options,
+						correctOption: d.correctOption,
+					})),
+				};
 			},
 		),
 
@@ -590,21 +509,6 @@ export const losRouter = createTRPCRouter({
 				answerIds.filter((a) => a !== undefined),
 				session.userId,
 			);
-
-			// if any multiple choice answers are incorrect, start a lessons job
-			// (only for LO evaluations, not chapter reviews)
-			const questions = await db
-				.selectFrom("questions")
-				.select(["id", "type", "correctOption"])
-				.where("evalId", "=", evalId)
-				.execute();
-			const hasIncorrectAnswers = answers.some((a) => {
-				const q = questions.find((q) => q.id === a.questionId);
-				return q?.type === "multiple_choice" && +a.answer !== q.correctOption;
-			});
-			if (hasIncorrectAnswers && loId !== null) {
-				queueLessonsJob(loId, session.userId);
-			}
 
 			return { evalId, answerIds };
 		}),

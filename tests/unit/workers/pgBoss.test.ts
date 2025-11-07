@@ -43,10 +43,8 @@ vi.mock("../../../src/lib/db/db", () => ({
 // Import the real implementation after mocking dependencies
 const {
 	getBoss,
-	queueLessonsJob,
 	queueFlashcardsJob,
 	queueFeedbackJob,
-	findActiveLessonsJob,
 	findActiveFlashcardsJob,
 	findActiveFeedbackJob,
 } = await import("../../../src/workers/pgBoss");
@@ -99,46 +97,6 @@ describe("PgBoss Functions - Improved Tests", () => {
 	});
 
 	describe("Queue Functions - Real Implementation Logic", () => {
-		describe("queueLessonsJob", () => {
-			it("should call getBoss and send with correct structure", async () => {
-				const loId = 123;
-				const userId = "user-123";
-				const before = Date.now();
-
-				const result = await queueLessonsJob(loId, userId);
-
-				const after = Date.now();
-				expect(result).toBe("job-id-123");
-				expect(mockSend).toHaveBeenCalledWith({
-					name: "llm-queue",
-					data: {
-						query: "lessons",
-						loId,
-						userId,
-						timestamp: expect.any(Number),
-					},
-				});
-
-				const callArgs = mockSend.mock.calls[0][0];
-				expect(callArgs.data.timestamp).toBeGreaterThanOrEqual(before);
-				expect(callArgs.data.timestamp).toBeLessThanOrEqual(after);
-			});
-
-			it("should handle different parameter types correctly", async () => {
-				await queueLessonsJob(999, "different-user");
-
-				expect(mockSend).toHaveBeenCalledWith({
-					name: "llm-queue",
-					data: {
-						query: "lessons",
-						loId: 999,
-						userId: "different-user",
-						timestamp: expect.any(Number),
-					},
-				});
-			});
-		});
-
 		describe("queueFlashcardsJob", () => {
 			it("should call getBoss and send with correct structure", async () => {
 				const chapterId = 456;
@@ -216,126 +174,6 @@ describe("PgBoss Functions - Improved Tests", () => {
 	});
 
 	describe("FindActive Functions - Real Implementation Logic", () => {
-		describe("findActiveLessonsJob", () => {
-			it("should return null when no active jobs exist", async () => {
-				const result = await findActiveLessonsJob(123, "user-123");
-				expect(result).toBeNull();
-			});
-
-			it("should query database with correct parameters", async () => {
-				await findActiveLessonsJob(123, "user-123");
-
-				expect(mockDb.selectFrom).toHaveBeenCalledWith("pgboss.job as j");
-				expect(mockDb.selectFrom().select).toHaveBeenCalledWith([
-					"id",
-					"data",
-					"state",
-				]);
-				expect(mockDb.selectFrom().select().where).toHaveBeenCalledWith(
-					"j.name",
-					"=",
-					"llm-queue",
-				);
-				expect(mockDb.selectFrom().select().where().where).toHaveBeenCalledWith(
-					"j.state",
-					"in",
-					["active", "created", "retry"],
-				);
-			});
-
-			it("should find active lessons job with correct matching logic", async () => {
-				// Add a mock job that should match
-				mockJobs.push({
-					id: "test-job-1",
-					data: {
-						query: "lessons",
-						loId: 123,
-						userId: "user-123",
-						timestamp: Date.now(),
-					},
-					state: "active",
-				});
-
-				const result = await findActiveLessonsJob(123, "user-123");
-				expect(result).toStrictEqual({ id: "test-job-1", state: "active" });
-			});
-
-			it("should find created lessons job", async () => {
-				mockJobs.push({
-					id: "test-job-2",
-					data: {
-						query: "lessons",
-						loId: 456,
-						userId: "user-456",
-						timestamp: Date.now(),
-					},
-					state: "created",
-				});
-
-				const result = await findActiveLessonsJob(456, "user-456");
-				expect(result).toStrictEqual({ id: "test-job-2", state: "created" });
-			});
-
-			it("should find retry lessons job", async () => {
-				mockJobs.push({
-					id: "test-job-3",
-					data: {
-						query: "lessons",
-						loId: 789,
-						userId: "user-789",
-						timestamp: Date.now(),
-					},
-					state: "retry",
-				});
-
-				const result = await findActiveLessonsJob(789, "user-789");
-				expect(result).toStrictEqual({ id: "test-job-3", state: "retry" });
-			});
-
-			it("should not find jobs with different parameters", async () => {
-				mockJobs.push({
-					id: "test-job-4",
-					data: {
-						query: "lessons",
-						loId: 123,
-						userId: "different-user",
-						timestamp: Date.now(),
-					},
-					state: "active",
-				});
-
-				const result = await findActiveLessonsJob(123, "user-123");
-				expect(result).toBeNull();
-			});
-
-			it("should not find jobs with different query types", async () => {
-				mockJobs.push({
-					id: "test-job-5",
-					data: {
-						query: "flashcards", // Different query type
-						loId: 123,
-						userId: "user-123",
-						timestamp: Date.now(),
-					},
-					state: "active",
-				});
-
-				const result = await findActiveLessonsJob(123, "user-123");
-				expect(result).toBeNull();
-			});
-
-			it("should handle jobs with null data", async () => {
-				mockJobs.push({
-					id: "test-job-6",
-					data: null,
-					state: "active",
-				});
-
-				const result = await findActiveLessonsJob(123, "user-123");
-				expect(result).toBeNull();
-			});
-		});
-
 		describe("findActiveFlashcardsJob", () => {
 			it("should return null when no active jobs exist", async () => {
 				const result = await findActiveFlashcardsJob(456, 789, "user-456");
@@ -523,9 +361,9 @@ describe("PgBoss Functions - Improved Tests", () => {
 				.where()
 				.execute.mockRejectedValueOnce(dbError);
 
-			await expect(findActiveLessonsJob(123, "user-123")).rejects.toThrow(
-				"Database connection failed",
-			);
+			await expect(
+				findActiveFlashcardsJob(123, 456, "user-123"),
+			).rejects.toThrow("Database connection failed");
 		});
 
 		it("should handle PgBoss connection errors", async () => {
@@ -539,9 +377,9 @@ describe("PgBoss Functions - Improved Tests", () => {
 		it("should handle job sending errors", async () => {
 			mockSend.mockRejectedValueOnce(new Error("Job sending failed"));
 
-			await expect(queueLessonsJob(123, "user-123")).rejects.toThrow(
-				"Job sending failed",
-			);
+			await expect(
+				queueFlashcardsJob(123, 456, "user-123"),
+			).rejects.toThrow("Job sending failed");
 		});
 
 		it("should handle malformed job data in database", async () => {
@@ -552,7 +390,7 @@ describe("PgBoss Functions - Improved Tests", () => {
 			});
 
 			// Should not crash, should return null
-			const result = await findActiveLessonsJob(123, "user-123");
+			const result = await findActiveFlashcardsJob(123, 456, "user-123");
 			expect(result).toBeNull();
 		});
 	});
@@ -560,7 +398,7 @@ describe("PgBoss Functions - Improved Tests", () => {
 	describe("Data Integrity Tests", () => {
 		it("should maintain consistent timestamp format", async () => {
 			const before = Date.now();
-			await queueLessonsJob(123, "user-123");
+			await queueFlashcardsJob(123, 456, "user-123");
 			const after = Date.now();
 
 			const callArgs = mockSend.mock.calls[0][0];
@@ -571,11 +409,6 @@ describe("PgBoss Functions - Improved Tests", () => {
 
 		it("should preserve all required fields through queue operations", async () => {
 			const testCases = [
-				{
-					name: "lessons",
-					fn: () => queueLessonsJob(123, "user-123"),
-					expectedData: { loId: 123, userId: "user-123" },
-				},
 				{
 					name: "flashcards",
 					fn: () => queueFlashcardsJob(456, 789, "user-456"),
@@ -614,7 +447,6 @@ describe("PgBoss API Contract Tests (For Reference)", () => {
 
 	it("should maintain consistent job structure across all queue functions", async () => {
 		const functions = [
-			{ fn: () => queueLessonsJob(123, "user"), query: "lessons" },
 			{ fn: () => queueFlashcardsJob(1, 2, "user"), query: "flashcards" },
 			{ fn: () => queueFeedbackJob(1, [1], "user"), query: "feedback" },
 		];

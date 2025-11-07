@@ -9,7 +9,6 @@ import {
 import db from "../lib/db/db";
 import generateFlashcardsForUser from "../lib/openai/generateFlashcardsForUser";
 import getAnswerFeedback from "../lib/openai/getAnswerFeedback";
-import generateQuestions from "../lib/openai/getQuestion";
 import operations from "../lib/openai/operations";
 import { checkAllLearningObjectivesCompleted } from "../trpc/chapters";
 import {
@@ -22,36 +21,9 @@ import {
 	isEvaluationKnowledgeGapJob,
 	isFeedbackJob,
 	isFlashcardsJob,
-	isLessonsJob,
-	type LessonsJob,
 	QueueJobSchema,
 } from "./jobTypes";
 import { getBoss } from "./pgBoss";
-
-const queryLessons = async (job: LessonsJob) => {
-	const { loId, userId } = job;
-	const { timestamp } = job;
-	const newerEvals = await db
-		.selectFrom("evaluations")
-		.where("loId", "=", loId)
-		.where("userId", "=", userId)
-		.where("createdAt", ">", new Date(timestamp))
-		.select("id")
-		.execute();
-	if (newerEvals.length > 0) {
-		log(
-			"Skipping question generation for loId",
-			loId,
-			"userId",
-			userId,
-			"due to newer evaluations",
-		);
-		return;
-	}
-	log("retrieving questions for loId", loId, "userId", userId);
-	await generateQuestions(loId, userId);
-	log("retrieved questions for loId", loId, "userId", userId);
-};
 
 const queryFlashcards = async (job: FlashcardsJob) => {
 	const { chapterId, titleId, userId } = job;
@@ -358,8 +330,7 @@ const queryChapterReview = async (job: ChapterReviewJob) => {
 			titleName: chapter.titleName,
 			chapterName: chapter.chapterName,
 			loKnowledgeGaps,
-			incorrectAnswers:
-				incorrectAnswersText || "No incorrect answers recorded",
+			incorrectAnswers: incorrectAnswersText || "No incorrect answers recorded",
 		});
 
 		log("Creating chapter review evaluation for chapterId", chapterId);
@@ -378,10 +349,7 @@ const queryChapterReview = async (job: ChapterReviewJob) => {
 			.returning("id")
 			.executeTakeFirstOrThrow();
 
-		log(
-			"Creating questions for chapter review evalId",
-			reviewEvaluation.id,
-		);
+		log("Creating questions for chapter review evalId", reviewEvaluation.id);
 
 		// Create questions for the review
 		await Promise.all(
@@ -426,9 +394,6 @@ export async function handleJob(job: unknown): Promise<void> {
 		const parsedJob = QueueJobSchema.parse(job);
 
 		// Use type guards for type-safe handling
-		if (isLessonsJob(parsedJob.data)) {
-			return await queryLessons(parsedJob.data);
-		}
 		if (isFlashcardsJob(parsedJob.data)) {
 			return await queryFlashcards(parsedJob.data);
 		}

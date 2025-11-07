@@ -37,20 +37,6 @@ const mockGetBoss = vi.fn().mockResolvedValue({
 // Mock the queue functions to actually call getBoss and send
 vi.mock("../../../src/workers/pgBoss", () => ({
 	getBoss: mockGetBoss,
-	queueLessonsJob: vi
-		.fn()
-		.mockImplementation(async (loId: number, userId: string) => {
-			const boss = await mockGetBoss();
-			return boss.send({
-				name: "llm-queue",
-				data: {
-					query: "lessons",
-					loId,
-					userId,
-					timestamp: Date.now(),
-				},
-			});
-		}),
 	queueFlashcardsJob: vi
 		.fn()
 		.mockImplementation(
@@ -102,7 +88,7 @@ vi.mock("../../../src/workers/pgBoss", () => ({
 }));
 
 // Import the functions we want to test
-const { queueLessonsJob, queueFlashcardsJob, queueFeedbackJob } = await import(
+const { queueFlashcardsJob, queueFeedbackJob } = await import(
 	"../../../src/workers/pgBoss"
 );
 
@@ -119,34 +105,6 @@ describe("Queue Integration Tests", () => {
 	});
 
 	describe("End-to-End Job Processing", () => {
-		it("should queue and process lessons job correctly", async () => {
-			const user = await createTestUser();
-			const title = await createTestTitle();
-			const chapter = await createTestChapter(title.id);
-			const lo = await createTestLearningObjective(chapter.id);
-
-			// Step 1: Queue the job
-			await queueLessonsJob(lo.id, user.id);
-
-			// Verify the job was queued with correct structure
-			expect(mockSend).toHaveBeenCalledWith({
-				name: "llm-queue",
-				data: {
-					query: "lessons",
-					loId: lo.id,
-					userId: user.id,
-					timestamp: expect.any(Number),
-				},
-			});
-
-			// Step 2: Extract the queued job and process it
-			const queuedJob = mockSend.mock.calls[0][0];
-			await handleJob(queuedJob);
-
-			// Verify the job was processed correctly
-			expect(mockGenerateQuestions).toHaveBeenCalledWith(lo.id, user.id);
-		});
-
 		it("should queue and process flashcards job correctly", async () => {
 			const user = await createTestUser();
 			const title = await createTestTitle();
@@ -222,11 +180,6 @@ describe("Queue Integration Tests", () => {
 			const evaluation = await createTestEvaluation(user.id, lo.id);
 
 			const testCases = [
-				{
-					name: "lessons",
-					queueFn: () => queueLessonsJob(lo.id, user.id),
-					expectedData: { loId: lo.id, userId: user.id },
-				},
 				{
 					name: "flashcards",
 					queueFn: () => queueFlashcardsJob(chapter.id, title.id, user.id),
@@ -318,10 +271,9 @@ describe("Queue Integration Tests", () => {
 			const user = await createTestUser();
 			const title = await createTestTitle();
 			const chapter = await createTestChapter(title.id);
-			const lo = await createTestLearningObjective(chapter.id);
 
 			const before = Date.now();
-			await queueLessonsJob(lo.id, user.id);
+			await queueFlashcardsJob(chapter.id, title.id, user.id);
 			const after = Date.now();
 
 			const queuedJob = mockSend.mock.calls[0][0];
