@@ -112,26 +112,19 @@ CREATE TABLE questions(
   text text NOT NULL,
   num INTEGER,
   type text NOT NULL,
-  options jsonb NULL,
-  correct_option INTEGER NULL,
-  CONSTRAINT valid_multiple_choice CHECK (
-    (type = 'multiple_choice' AND options IS NOT NULL AND correct_option IS NOT NULL) OR
-    (type = 'short_answer' AND (options IS NULL AND correct_option IS NULL))
-  )
+  options jsonb NOT NULL,
+  correct_option INTEGER NOT NULL,
+  CONSTRAINT valid_multiple_choice CHECK (type = 'multiple_choice')
 );
 CREATE TABLE answers(
   id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   question_id integer NOT NULL REFERENCES questions(id),
   user_id text NOT NULL REFERENCES users(id),
   answer_text text NULL,
-  selected_option INTEGER NULL,
-  is_correct BOOLEAN NULL,
+  selected_option INTEGER NOT NULL,
+  is_correct BOOLEAN NOT NULL,
   score integer,
-  feedback text,
-  CONSTRAINT valid_answer CHECK (
-    (answer_text IS NOT NULL AND selected_option IS NULL AND is_correct IS NULL) OR
-    (answer_text IS NULL AND selected_option IS NOT NULL AND is_correct IS NOT NULL)
-  )
+  feedback text
 );
 
 CREATE TABLE flashcards(

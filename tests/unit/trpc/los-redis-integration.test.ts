@@ -185,17 +185,10 @@ describe("Redis Integration with tRPC", () => {
 				type: "multiple_choice",
 				options: ["A", "B", "C", "D"],
 			});
-			const question2 = await createTestQuestion(evaluation.id, {
-				type: "short_answer",
-			});
 			const answer1 = await createTestAnswer(question1.id, user.id, {
 				selectedOption: 0,
 				isCorrect: true,
 				isComplete: true,
-			});
-			const answer2 = await createTestAnswer(question2.id, user.id, {
-				answerText: "My short answer",
-				isComplete: false,
 			});
 
 			// Query answers for the evaluation
@@ -216,10 +209,9 @@ describe("Redis Integration with tRPC", () => {
 				])
 				.execute();
 
-			expect(answers).toHaveLength(2);
+			expect(answers).toHaveLength(1);
 
 			const mcAnswer = answers.find((a) => a.questionId === question1.id);
-			const saAnswer = answers.find((a) => a.questionId === question2.id);
 
 			expect(mcAnswer).toEqual({
 				answerId: answer1.id,
@@ -231,18 +223,6 @@ describe("Redis Integration with tRPC", () => {
 				feedback: null,
 				answerText: null,
 				selectedOption: 0,
-			});
-
-			expect(saAnswer).toEqual({
-				answerId: answer2.id,
-				questionId: question2.id,
-				type: "short_answer",
-				options: null,
-				isComplete: false,
-				isCorrect: null,
-				feedback: null,
-				answerText: "My short answer",
-				selectedOption: null,
 			});
 		});
 

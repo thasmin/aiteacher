@@ -46,14 +46,10 @@ export default async function getAnswerFeedback(
 
 	let score: number | null = null;
 	let feedback: string | null = null;
-	let answerText = data.answerText;
-	if (
-		data.questionType === "multiple_choice" &&
-		data.options &&
-		data.selectedOption
-	) {
-		answerText = `Option ${data.selectedOption + 1}: ${data.options[data.selectedOption]}`;
-	}
+	const answerText =
+		data.options && data.selectedOption !== null
+			? `Option ${data.selectedOption + 1}: ${data.options[data.selectedOption]}`
+			: "";
 
 	const parameters = {
 		titleName: data.titleName,
@@ -63,107 +59,77 @@ export default async function getAnswerFeedback(
 			: "Your student is reviewing topics that they previously answered a question incorrectly on.",
 		questionText: data.questionText,
 		options: data.options?.join("\n") ?? "",
-		answerText:
-			data.questionType === "multiple_choice"
-				? (data.options?.[data.selectedOption ?? 0] ?? "")
-				: (data.answerText ?? ""),
+		answerText: data.options?.[data.selectedOption ?? 0] ?? "",
 	};
-	if (data.questionType === "multiple_choice" && data.isCorrect !== null) {
-		score = data.isCorrect ? 100 : 0;
-		let streamedFeedback = "";
-
-		if (!data.isCorrect) {
-			try {
-				await operations.stream.multipleChoiceFeedback(parameters, {
-					onDelta: (delta) => {
-						streamedFeedback += delta;
-						publishFeedbackUpdate(`feedback:${data.evalId}`, {
-							evalId: data.evalId,
-							userId: data.userId,
-							answerId: data.answerId,
-							questionId: data.questionId,
-							feedback: streamedFeedback,
-							score: score,
-							isComplete: false,
-							isCorrect: data.isCorrect,
-						});
-					},
-					onComplete: (fullText) => {
-						db.updateTable("answers")
-							.set({
-								feedback: fullText,
-								isComplete: true,
-							})
-							.where("id", "=", answerId)
-							.execute()
-							.then(() => {
-								publishFeedbackUpdate(`feedback:${data.evalId}`, {
-									evalId: data.evalId,
-									userId: data.userId,
-									answerId: data.answerId,
-									questionId: data.questionId,
-									feedback: fullText,
-									score: score,
-									isComplete: true,
-									isCorrect: data.isCorrect,
-								});
-							})
-							.catch((e) =>
-								notifyBugsnag(
-									`get-mc-question-feedback output_text.done error streaming for ${answerId}:`,
-									e,
-								),
-							);
-					},
-					onError: (error) => {
-						notifyBugsnag(
-							`get-mc-question-feedback error for ${answerId}:`,
-							error,
-						);
-					},
-				});
-			} catch (error) {
-				notifyBugsnag(`get-mc-question-feedback error for ${answerId}:`, error);
-				throw error;
-			}
-		}
-
-		feedback = streamedFeedback;
-	} else if (data.questionType === "short_answer" && data.answerText) {
-		try {
-			const content = await operations.parse.shortAnswerFeedback(parameters);
-
-			score = content.score;
-			feedback = content.feedback;
-
-			publishFeedbackUpdate(`feedback:${data.evalId}`, {
-				evalId: data.evalId,
-				userId: data.userId,
-				answerId: data.answerId,
-				questionId: data.questionId,
-				feedback: content.feedback,
-				score: content.score,
-				isComplete: true,
-				isCorrect: data.isCorrect,
-			});
-
-			await db
-				.updateTable("answers")
-				.set({ feedback, isComplete: true })
-				.where("id", "=", answerId)
-				.execute();
-		} catch (error) {
-			notifyBugsnag(`get-short-answer-feedback error for ${answerId}:`, error);
-			throw error;
-		}
-	} else {
+	if (data.questionType !== "multiple_choice" || data.isCorrect === null) {
 		notifyBugsnag(
-			"getAnswerFeedback: Unable to determine question type or missing answer text",
+			"getAnswerFeedback: Question must be multiple choice with isCorrect set",
 		);
 		throw new Error(
-			"getAnswerFeedback: Unable to determine question type or missing answer text",
+			"getAnswerFeedback: Question must be multiple choice with isCorrect set",
 		);
 	}
+
+	score = data.isCorrect ? 100 : 0;
+	let streamedFeedback = "";
+
+	if (!data.isCorrect) {
+		try {
+			await operations.stream.multipleChoiceFeedback(parameters, {
+				onDelta: (delta) => {
+					streamedFeedback += delta;
+					publishFeedbackUpdate(`feedback:${data.evalId}`, {
+						evalId: data.evalId,
+						userId: data.userId,
+						answerId: data.answerId,
+						questionId: data.questionId,
+						feedback: streamedFeedback,
+						score: score,
+						isComplete: false,
+						isCorrect: data.isCorrect,
+					});
+				},
+				onComplete: (fullText) => {
+					db.updateTable("answers")
+						.set({
+							feedback: fullText,
+							isComplete: true,
+						})
+						.where("id", "=", answerId)
+						.execute()
+						.then(() => {
+							publishFeedbackUpdate(`feedback:${data.evalId}`, {
+								evalId: data.evalId,
+								userId: data.userId,
+								answerId: data.answerId,
+								questionId: data.questionId,
+								feedback: fullText,
+								score: score,
+								isComplete: true,
+								isCorrect: data.isCorrect,
+							});
+						})
+						.catch((e) =>
+							notifyBugsnag(
+								`get-mc-question-feedback output_text.done error streaming for ${answerId}:`,
+								e,
+							),
+						);
+				},
+				onError: (error) => {
+					notifyBugsnag(
+						`get-mc-question-feedback error for ${answerId}:`,
+						error,
+					);
+				},
+			});
+		} catch (error) {
+			notifyBugsnag(`get-mc-question-feedback error for ${answerId}:`, error);
+			throw error;
+		}
+	}
+
+	feedback = streamedFeedback;
 
 	await db
 		.updateTable("answers")

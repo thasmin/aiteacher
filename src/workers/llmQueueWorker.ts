@@ -195,16 +195,7 @@ const handleEvaluationKnowledgeGapJob = async (job: {
 		)
 	) {
 		const answerDescription = (qd: (typeof questionsWithAnswers)[0]) => {
-			const output: string[] = [
-				`The student was asked a ${qd.type.replace("_", " ")} question "${qd.questionText}" and`,
-			];
-			if (qd.type === "multiple_choice")
-				output.push(
-					qd.isCorrect ? "answered correctly" : "answered incorrectly",
-				);
-			else if (qd.type === "short_answer")
-				output.push(`gave the answer "${qd.answerText}"`);
-			return output.join(" ");
+			return `The student was asked a multiple choice question "${qd.questionText}" and ${qd.isCorrect ? "answered correctly" : "answered incorrectly"}`;
 		};
 		const answerDescriptions = questionsWithAnswers
 			.map(answerDescription)

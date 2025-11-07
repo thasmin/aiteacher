@@ -13,15 +13,11 @@ import { testDb } from "../../../db/test-db";
 
 // Mock operations instead of OpenAI directly
 const mockMultipleChoiceFeedbackOp = vi.fn();
-const mockShortAnswerFeedbackOp = vi.fn();
 
 vi.mock("../../../../src/lib/openai/operations", () => ({
 	default: {
 		stream: {
 			multipleChoiceFeedback: mockMultipleChoiceFeedbackOp,
-		},
-		parse: {
-			shortAnswerFeedback: mockShortAnswerFeedbackOp,
 		},
 	},
 }));
@@ -41,10 +37,8 @@ interface TestScenario {
 }
 
 async function createTestScenario(options: {
-	questionType: "multiple_choice" | "short_answer";
 	isCorrect?: boolean;
 	selectedOption?: number;
-	answerText?: string;
 	questionOptions?: string[];
 	correctOption?: number;
 }): Promise<TestScenario> {
@@ -55,28 +49,21 @@ async function createTestScenario(options: {
 	const evaluation = await createTestEvaluation(user.id, lo.id);
 
 	const question = await createTestQuestion(evaluation.id, {
-		type: options.questionType,
-		...(options.questionType === "multiple_choice" && {
-			options: options.questionOptions || [
-				"Option A",
-				"Option B",
-				"Option C",
-				"Option D",
-			],
-			correctOption: options.correctOption ?? 2,
-		}),
+		type: "multiple_choice",
+		options: options.questionOptions || [
+			"Option A",
+			"Option B",
+			"Option C",
+			"Option D",
+		],
+		correctOption: options.correctOption ?? 2,
 	});
 
 	const answer = await createTestAnswer(question.id, user.id, {
-		...(options.questionType === "multiple_choice" && {
-			selectedOption:
-				options.selectedOption ??
-				(options.isCorrect ? options.correctOption : 0),
-			isCorrect: options.isCorrect ?? false,
-		}),
-		...(options.questionType === "short_answer" && {
-			answerText: options.answerText || "Test answer",
-		}),
+		selectedOption:
+			options.selectedOption ??
+			(options.isCorrect ? options.correctOption : 0),
+		isCorrect: options.isCorrect ?? false,
 	});
 
 	return { user, title, chapter, lo, evaluation, question, answer };
@@ -85,18 +72,10 @@ async function createTestScenario(options: {
 // Parameterized Test Helpers
 function createMultipleChoiceScenario(isCorrect: boolean) {
 	return createTestScenario({
-		questionType: "multiple_choice",
 		isCorrect,
 		selectedOption: isCorrect ? 2 : 0,
 		correctOption: 2,
 		questionOptions: ["Option A", "Option B", "Option C", "Option D"],
-	});
-}
-
-function createShortAnswerScenario(answerText = "Test answer") {
-	return createTestScenario({
-		questionType: "short_answer",
-		answerText,
 	});
 }
 
@@ -212,64 +191,6 @@ describe("getAnswerFeedback with Redis Streaming", () => {
 		});
 	});
 
-	describe("Short Answer Questions", () => {
-		it("should stream feedback updates for short answer questions", async () => {
-			const { user, evaluation, question, answer } =
-				await createShortAnswerScenario("This is a test answer");
-
-			// Mock parse response for short answer
-			mockShortAnswerFeedbackOp.mockResolvedValue({
-				score: 85,
-				feedback: "Good answer, but could be improved by adding more details.",
-			});
-
-			await getAnswerFeedback(answer.id);
-
-			// Wait for async operations
-			await new Promise((resolve) => setTimeout(resolve, 50));
-
-			// Verify the short answer operation was called
-			expect(mockShortAnswerFeedbackOp).toHaveBeenCalled();
-
-			// Verify Redis publishing during streaming
-			expect(mockPublishFeedbackUpdate).toHaveBeenCalledWith(
-				`feedback:${evaluation.id}`,
-				expect.objectContaining({
-					evalId: evaluation.id,
-					userId: user.id,
-					answerId: answer.id,
-					questionId: question.id,
-					feedback:
-						"Good answer, but could be improved by adding more details.",
-					score: 85,
-					isComplete: true,
-					isCorrect: null,
-				}),
-			);
-		});
-
-		it("should handle partial JSON parsing during streaming", async () => {
-			const { evaluation, answer } = await createShortAnswerScenario(
-				"This is a test answer",
-			);
-
-			mockShortAnswerFeedbackOp.mockResolvedValue({
-				score: 75,
-				feedback: "Partial feedback text",
-			});
-
-			await getAnswerFeedback(answer.id);
-
-			expect(mockPublishFeedbackUpdate).toHaveBeenCalledWith(
-				`feedback:${evaluation.id}`,
-				expect.objectContaining({
-					feedback: "Partial feedback text",
-					isComplete: true,
-				}),
-			);
-		});
-	});
-
 	describe("Error Handling", () => {
 		it("should handle Redis publishing errors during streaming", async () => {
 			const { answer } = await createMultipleChoiceScenario(false);
@@ -296,27 +217,20 @@ describe("getAnswerFeedback with Redis Streaming", () => {
 		});
 
 		it("should handle OpenAI streaming errors", async () => {
-			const { answer } = await createShortAnswerScenario(
-				"This is a test answer",
-			);
+			const { answer } = await createMultipleChoiceScenario(false);
 
 			const streamingError = new Error("OpenAI streaming failed");
-			mockShortAnswerFeedbackOp.mockRejectedValue(streamingError);
+			mockMultipleChoiceFeedbackOp.mockImplementation((_params, handlers) => {
+				handlers.onError(streamingError);
+			});
 
-			await expect(getAnswerFeedback(answer.id)).rejects.toThrow();
+			// Should not throw but should notify bugsnag
+			await expect(getAnswerFeedback(answer.id)).resolves.not.toThrow();
 
 			expect(mockNotifyBugsnag).toHaveBeenCalledWith(
-				`get-short-answer-feedback error for ${answer.id}:`,
+				`get-mc-question-feedback error for ${answer.id}:`,
 				streamingError,
 			);
-		});
-
-		it("should handle invalid JSON response format", async () => {
-			const { answer } = await createShortAnswerScenario();
-
-			mockShortAnswerFeedbackOp.mockResolvedValue(null);
-
-			await expect(getAnswerFeedback(answer.id)).rejects.toThrow();
 		});
 	});
 

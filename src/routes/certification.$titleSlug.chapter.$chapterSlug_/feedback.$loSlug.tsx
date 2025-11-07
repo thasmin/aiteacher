@@ -127,7 +127,7 @@ function RouteComponent() {
 						>
 							{q.answerText}
 						</div>
-						{q.type === "multiple_choice" && q.isCorrect && (
+						{q.isCorrect && (
 							<div
 								data-testid={`feedback-question-${index}-correct`}
 								className="bg-[#F4FEF5] rounded-lg px-2.5 py-1.5 text-[#2EC442] flex gap-2 items-center"
@@ -153,7 +153,7 @@ function RouteComponent() {
 								<div className="text-sm font-semibold">Correct!</div>
 							</div>
 						)}
-						{q.type === "multiple_choice" && !q.isCorrect && (
+						{!q.isCorrect && (
 							<>
 								<div
 									data-testid={`feedback-question-${index}-incorrect`}
@@ -203,14 +203,6 @@ function RouteComponent() {
 									</div>
 								</div>
 							</>
-						)}
-						{q.type === "short_answer" && (
-							<div
-								className="prose"
-								data-testid={`feedback-question-${index}-short-answer`}
-							>
-								{q.feedback}
-							</div>
 						)}
 					</li>
 				))}

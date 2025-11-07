@@ -40,8 +40,7 @@ const loadUserProgress = createServerFn({ method: "GET" })
 				"q.options",
 				"q.correctOption",
 				"a.id as answerId",
-				"a.answerText",
-				"a.score",
+				"a.isCorrect",
 				"a.feedback",
 			])
 			.where("e.userId", "=", userId)
@@ -113,16 +112,11 @@ function RouteComponent() {
 						.map((q) => (
 							<div key={q.questionId} className="flex border rounded">
 								<div className="p-1 border-r w-20 shrink-0">
-									{q.score && q.type === "multiple_choice" && (
-										<div>{q.score === 100 ? "Correct" : "Incorrect"}</div>
-									)}
-									{q.score && q.type === "short_answer" && (
-										<div>Score: {q.score}</div>
-									)}
+									<div>{q.isCorrect ? "Correct" : "Incorrect"}</div>
 								</div>
 								<div className="p-1 grow">
 									{q.text}
-									{!q.score && q.type === "multiple_choice" && (
+									{!q.isCorrect && (
 										<ol className="list-decimal ml-5">
 											{q.options?.map((o, i) => (
 												<li key={i}>

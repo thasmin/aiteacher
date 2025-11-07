@@ -168,17 +168,10 @@ describe("LOs Router", () => {
 				.where("id", "=", lo.id)
 				.execute();
 
-			await testDb
-				.insertInto("questions")
-				.values({
-					loId: lo.id,
-					text: "Test question?",
-					type: "short_answer",
-					options: null,
-					correctOption: null,
-					num: 1,
-				})
-				.execute();
+			await createDefaultQuestion(lo.id, {
+				text: "Test question?",
+				type: "multiple_choice",
+			});
 
 			const { auth } = await import("../../../src/lib/auth");
 			const session = await createTestSession(user);
@@ -234,17 +227,10 @@ describe("LOs Router", () => {
 				.where("id", "=", lo2.id)
 				.execute();
 
-			await testDb
-				.insertInto("questions")
-				.values({
-					loId: lo2.id,
-					text: "Test question?",
-					type: "short_answer",
-					options: null,
-					correctOption: null,
-					num: 1,
-				})
-				.execute();
+			await createDefaultQuestion(lo2.id, {
+				text: "Test question?",
+				type: "multiple_choice",
+			});
 
 			const { auth } = await import("../../../src/lib/auth");
 			const session = await createTestSession(user);
@@ -287,7 +273,6 @@ describe("LOs Router", () => {
 
 			await createTestQuestion(evaluation.id, {
 				text: "Question 1",
-				type: "short_answer",
 			});
 
 			const { auth } = await import("../../../src/lib/auth");
@@ -440,7 +425,6 @@ describe("LOs Router", () => {
 
 			const question1 = await createTestQuestion(evaluation.id, {
 				text: "Question 1",
-				type: "short_answer",
 			});
 
 			const question2 = await createTestQuestion(evaluation.id, {
@@ -461,7 +445,7 @@ describe("LOs Router", () => {
 			const caller = losRouter.createCaller(ctx);
 
 			const result = await caller.submitAnswersForStreaming([
-				{ questionId: question1.id, answer: "My answer" },
+				{ questionId: question1.id, answer: "0" },
 				{ questionId: question2.id, answer: "1" },
 			]);
 
@@ -702,7 +686,6 @@ describe("LOs Router", () => {
 
 			await createTestQuestion(evaluation.id, {
 				text: "Question 1",
-				type: "short_answer",
 			});
 
 			const { auth } = await import("../../../src/lib/auth");

@@ -66,33 +66,6 @@ Here are some similar questions that you can use as a model for the questions yo
 	}),
 };
 
-const shortAnswerFeedbackConfig = {
-	name: "short-answer-feedback",
-	config: DEFAULT_LLM_CONFIG,
-	template: `
-A student is preparing for a certification test on {{titleName}}.
-They are studying a chapter titled {{chapterName}}.
-{{loDetails}}
-They were asked the question "{{questionText}}"
-They answered "{{answerText}}"
-Please grade their answer using an integer score between 1 and 100, give them feedback,
-and give them some next steps to improve their understanding of the learning objective.
-It is important that the next steps are distinct and actionable. Giving only one next step is acceptable.
-Assume the student has read the chapter and knows the content.
-`,
-	parameters: z.object({
-		titleName: z.string(),
-		chapterName: z.string(),
-		loDetails: z.string(),
-		questionText: z.string(),
-		answerText: z.string(),
-	}),
-	responseSchema: z.object({
-		score: z.number().min(0).max(100),
-		feedback: z.string(),
-	}),
-};
-
 const multipleChoiceFeedbackConfig = {
 	name: "multiple-choice-feedback",
 	config: DEFAULT_LLM_CONFIG,
@@ -346,7 +319,6 @@ export default {
 		chapterReviewContent: llmParse(chapterReviewContentConfig),
 		lesson: llmParse(lessonConfig),
 		questions: llmParse(questionsConfig),
-		shortAnswerFeedback: llmParse(shortAnswerFeedbackConfig),
 		multipleChoiceFeedback: llmParse(multipleChoiceFeedbackConfig),
 		los: llmParse(losConfig),
 		title: llmParse(titleConfig),
