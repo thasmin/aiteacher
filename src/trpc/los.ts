@@ -181,15 +181,22 @@ export const losRouter = createTRPCRouter({
 				);
 
 				await trackLessonStarted(session.userId, lo, newEvaluation.id);
+				// Fetch the questions just inserted for this evaluation
+				const evaluationQuestions = await db
+					.selectFrom("questions")
+					.select([
+						"id",
+						"text",
+						"type",
+						"options",
+						"correctOption",
+					])
+					.where("evalId", "=", newEvaluation.id)
+					.execute();
+
 				return {
 					lo: { ...lo, lesson: newEvaluation.lesson },
-					questions: defaultQuestions.map((d) => ({
-						id: d.id,
-						text: d.text,
-						type: d.type,
-						options: d.options,
-						correctOption: d.correctOption,
-					})),
+					questions: evaluationQuestions,
 				};
 			},
 		),
