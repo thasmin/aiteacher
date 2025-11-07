@@ -21,10 +21,7 @@ vi.mock("../../../src/lib/analytics", () => ({
 
 // Mock pgBoss
 vi.mock("../../../src/workers/pgBoss", () => ({
-	findActiveLessonsJob: vi.fn(),
-	findJob: vi.fn(),
 	queueFeedbackJob: vi.fn(),
-	queueLessonsJob: vi.fn(),
 	queueEvaluationKnowledgeGapJob: vi.fn(),
 }));
 
@@ -39,9 +36,6 @@ vi.mock("../../../postgres/utils", () => ({
 describe("LOs Router", () => {
 	let mockTrackAnalytics: any;
 	let mockQueueFeedbackJob: any;
-	let mockQueueLessonsJob: any;
-	let mockFindActiveLessonsJob: any;
-	let mockFindJob: any;
 
 	beforeAll(async () => {
 		await setupTestDatabase();
@@ -51,9 +45,6 @@ describe("LOs Router", () => {
 
 		const pgBossModule = await import("../../../src/workers/pgBoss");
 		mockQueueFeedbackJob = vi.mocked(pgBossModule.queueFeedbackJob);
-		mockQueueLessonsJob = vi.mocked(pgBossModule.queueLessonsJob);
-		mockFindActiveLessonsJob = vi.mocked(pgBossModule.findActiveLessonsJob);
-		mockFindJob = vi.mocked(pgBossModule.findJob);
 	});
 
 	beforeEach(async () => {
@@ -293,51 +284,6 @@ describe("LOs Router", () => {
 			expect(result.questions).toHaveLength(1);
 			expect(result.questions[0].text).toBe("Question 1");
 		});
-
-		it("should poll for lesson generation when evaluation exists without lesson", async () => {
-			const { losRouter } = await import("../../../src/trpc/los");
-			const user = await createTestUser();
-			const title = await createTestTitle();
-			const chapter = await createTestChapter(title.id);
-			const lo = await createTestLearningObjective(chapter.id);
-
-			// Create evaluation without lesson (being generated)
-			const evaluation = await createTestEvaluation(user.id, lo.id);
-
-			// Mock job polling - job exists and completes
-			mockFindActiveLessonsJob.mockResolvedValue({ id: "job-123" });
-			mockFindJob
-				.mockResolvedValueOnce({ state: "active" }) // First poll: still active
-				.mockResolvedValueOnce({ state: "completed" }); // Second poll: completed
-
-			const { auth } = await import("../../../src/lib/auth");
-			const session = await createTestSession(user);
-			const mockGetSession = vi.mocked(auth.api.getSession);
-			mockGetSession.mockResolvedValue(mockSession(session, user));
-
-			const ctx = { session: { userId: user.id } };
-			const caller = losRouter.createCaller(ctx);
-
-			// Update evaluation with lesson after "job completes"
-			setTimeout(async () => {
-				await testDb
-					.updateTable("evaluations")
-					.set({ lesson: "Generated lesson content" })
-					.where("id", "=", evaluation.id)
-					.execute();
-			}, 100);
-
-			const result = await caller.questions({
-				titleSlug: title.slug,
-				chapterSlug: chapter.slug,
-				loSlug: lo.slug,
-			});
-
-			expect(result.lo.lesson).toBe("Generated lesson content");
-			expect(result.questions).toHaveLength(0);
-			expect(mockFindActiveLessonsJob).toHaveBeenCalledWith(lo.id, user.id);
-			expect(mockFindJob).toHaveBeenCalledWith("job-123");
-		});
 	});
 
 	describe("answers - Answer Retrieval", () => {
@@ -509,79 +455,6 @@ describe("LOs Router", () => {
 			expect(answer?.isCorrect).toBe(true);
 			expect(answer?.isComplete).toBe(true);
 			expect(answer?.selectedOption).toBe(1);
-		});
-
-		it("should queue lessons job when answers are incorrect", async () => {
-			const { losRouter } = await import("../../../src/trpc/los");
-			const user = await createTestUser();
-			const title = await createTestTitle();
-			const chapter = await createTestChapter(title.id);
-			const lo = await createTestLearningObjective(chapter.id);
-
-			const evaluation = await createTestEvaluation(user.id, lo.id, {
-				lesson: "Test lesson",
-			});
-
-			const question = await createTestQuestion(evaluation.id, {
-				text: "Test question",
-				type: "multiple_choice",
-				options: ["A", "B", "C"],
-				correctOption: 1,
-			});
-
-			mockQueueFeedbackJob.mockResolvedValue("job-id");
-			mockQueueLessonsJob.mockResolvedValue("lessons-job-id");
-
-			const { auth } = await import("../../../src/lib/auth");
-			const session = await createTestSession(user);
-			const mockGetSession = vi.mocked(auth.api.getSession);
-			mockGetSession.mockResolvedValue(mockSession(session, user));
-
-			const ctx = { session: { userId: user.id } };
-			const caller = losRouter.createCaller(ctx);
-
-			// Submit incorrect answer
-			await caller.submitAnswersForStreaming([
-				{ questionId: question.id, answer: "0" },
-			]);
-
-			expect(mockQueueLessonsJob).toHaveBeenCalledWith(lo.id, user.id);
-		});
-
-		it("should not queue lessons job when all answers are correct", async () => {
-			const { losRouter } = await import("../../../src/trpc/los");
-			const user = await createTestUser();
-			const title = await createTestTitle();
-			const chapter = await createTestChapter(title.id);
-			const lo = await createTestLearningObjective(chapter.id);
-
-			const evaluation = await createTestEvaluation(user.id, lo.id, {
-				lesson: "Test lesson",
-			});
-
-			const question = await createTestQuestion(evaluation.id, {
-				text: "Test question",
-				type: "multiple_choice",
-				options: ["A", "B", "C"],
-				correctOption: 1,
-			});
-
-			mockQueueFeedbackJob.mockResolvedValue("job-id");
-
-			const { auth } = await import("../../../src/lib/auth");
-			const session = await createTestSession(user);
-			const mockGetSession = vi.mocked(auth.api.getSession);
-			mockGetSession.mockResolvedValue(mockSession(session, user));
-
-			const ctx = { session: { userId: user.id } };
-			const caller = losRouter.createCaller(ctx);
-
-			// Submit correct answer
-			await caller.submitAnswersForStreaming([
-				{ questionId: question.id, answer: "1" },
-			]);
-
-			expect(mockQueueLessonsJob).not.toHaveBeenCalled();
 		});
 
 		it("should throw BAD_REQUEST when questions are from different evaluations", async () => {

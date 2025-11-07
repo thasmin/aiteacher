@@ -11,7 +11,6 @@
 		"migrate": "bun run --bun postgres/run-migrations.ts",
 		"create-migration": "bun run --bun postgres/create-migration.ts",
 		"llm-queue-worker": "bun run --bun src/workers/llmQueueWorker.ts",
-		"publish-test-lesson-jobs": "bun run --bun src/workers/publishLessonQueueJobs.ts",
 		"test": "vitest",
 		"e2e": "playwright test",
 		"knip": "knip",

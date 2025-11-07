@@ -1,13 +1,5 @@
 import * as z from "zod/v4";
 
-// Individual job data schemas
-export const LessonsJobDataSchema = z.object({
-	query: z.literal("lessons"),
-	loId: z.number(),
-	userId: z.string(),
-	timestamp: z.number(),
-});
-
 export const FlashcardsJobDataSchema = z.object({
 	query: z.literal("flashcards"),
 	chapterId: z.number(),
@@ -39,7 +31,6 @@ export const ChapterReviewJobDataSchema = z.object({
 });
 
 // Job type definitions using tagged unions
-export type LessonsJob = z.infer<typeof LessonsJobDataSchema>;
 export type FlashcardsJob = z.infer<typeof FlashcardsJobDataSchema>;
 export type FeedbackJob = z.infer<typeof FeedbackJobDataSchema>;
 export type EvaluationKnowledgeGapJob = z.infer<
@@ -49,15 +40,12 @@ export type ChapterReviewJob = z.infer<typeof ChapterReviewJobDataSchema>;
 
 // Tagged union of all job types
 export type QueueJob =
-	| LessonsJob
 	| FlashcardsJob
 	| FeedbackJob
 	| EvaluationKnowledgeGapJob
 	| ChapterReviewJob;
 
 // Type guards for runtime type checking
-export const isLessonsJob = (job: QueueJob): job is LessonsJob =>
-	job.query === "lessons";
 export const isFlashcardsJob = (job: QueueJob): job is FlashcardsJob =>
 	job.query === "flashcards";
 export const isFeedbackJob = (job: QueueJob): job is FeedbackJob =>
@@ -72,7 +60,6 @@ export const isChapterReviewJob = (job: QueueJob): job is ChapterReviewJob =>
 export const QueueJobSchema = z.object({
 	name: z.string(),
 	data: z.discriminatedUnion("query", [
-		LessonsJobDataSchema,
 		FlashcardsJobDataSchema,
 		FeedbackJobDataSchema,
 		EvaluationKnowledgeGapJobDataSchema,
@@ -80,15 +67,6 @@ export const QueueJobSchema = z.object({
 	]),
 });
 export type JobSchema = z.infer<typeof QueueJobSchema>["data"];
-
-// Job creation helpers with proper typing
-export const createLessonsJob = (
-	data: Omit<z.infer<typeof LessonsJobDataSchema>, "query" | "timestamp">,
-): LessonsJob => ({
-	...data,
-	query: "lessons",
-	timestamp: Date.now(),
-});
 
 export const createFlashcardsJob = (
 	data: Omit<z.infer<typeof FlashcardsJobDataSchema>, "query" | "timestamp">,
