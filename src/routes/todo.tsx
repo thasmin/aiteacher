@@ -1,9 +1,10 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
 	ClientOnly,
 	createFileRoute,
 	Link,
 	redirect,
+	useRouter,
 } from "@tanstack/react-router";
 import clsx from "clsx";
 import dayjs from "dayjs";
@@ -108,6 +109,69 @@ const PctCircle: React.FC<PctCircleProps> = ({
 	);
 };
 
+const ChapterReviewButton: React.FC<{
+	titleSlug: string;
+	chapterSlug: string;
+}> = ({ titleSlug, chapterSlug }) => {
+	const queryClient = useQueryClient();
+	const trpc = useTRPC();
+	const router = useRouter();
+	const [isNavigating, setIsNavigating] = useState(false);
+
+	const handleClick = async () => {
+		setIsNavigating(true);
+		try {
+			// Check status and queue job if needed
+			await queryClient.fetchQuery(
+				trpc.chapters.checkChapterReviewStatus.queryOptions({
+					titleSlug,
+					chapterSlug,
+				}),
+			);
+			// Navigate immediately - the review page will handle loading
+			router.navigate({
+				to: "/certification/$titleSlug/chapter/$chapterSlug/review",
+				params: { titleSlug, chapterSlug },
+			});
+		} catch (error) {
+			console.error("Error checking chapter review status:", error);
+			setIsNavigating(false);
+		}
+	};
+
+	return (
+		<button
+			type="button"
+			onClick={handleClick}
+			disabled={isNavigating}
+			className="border-golden border-2 text-golden rounded-3xl p-2 text-sm font-semibold mx-1 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1"
+		>
+			{isNavigating ? (
+				<>
+					<svg className="animate-spin h-4 w-4" fill="none" viewBox="0 0 24 24">
+						<circle
+							className="opacity-25"
+							cx="12"
+							cy="12"
+							r="10"
+							stroke="currentColor"
+							strokeWidth="4"
+						/>
+						<path
+							className="opacity-75"
+							fill="currentColor"
+							d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"
+						/>
+					</svg>
+					Loading...
+				</>
+			) : (
+				"Chapter Review"
+			)}
+		</button>
+	);
+};
+
 interface TodoChapterProps {
 	status: "completed" | "in-progress" | "not-started" | "next-up";
 	nextLoId?: number;
@@ -124,6 +188,9 @@ interface TodoChapterProps {
 			completedAt: Date | null;
 			knowledgeGap: string | null;
 		}[];
+		hasLoIncorrectAnswers: boolean;
+		hasChapterReviews: boolean;
+		mostRecentReviewIncorrectCount: number;
 	};
 }
 const TodoChapter: React.FC<TodoChapterProps> = ({
@@ -138,6 +205,13 @@ const TodoChapter: React.FC<TodoChapterProps> = ({
 		"not-started": "text-gray-light",
 		"next-up": "text-sky-dark",
 	};
+
+	// Determine if chapter review button should be shown
+	const allLosCompleted = chapter.los.every((lo) => lo.completedAt !== null);
+	const shouldShowChapterReview =
+		allLosCompleted &&
+		((!chapter.hasChapterReviews && chapter.hasLoIncorrectAnswers) ||
+			chapter.mostRecentReviewIncorrectCount > 1);
 
 	return (
 		<>
@@ -160,16 +234,24 @@ const TodoChapter: React.FC<TodoChapterProps> = ({
 					</div>
 				</div>
 				{status === "completed" && (
-					<Link
-						to="/certification/$titleSlug/chapter/$chapterSlug/flashcards"
-						params={{
-							titleSlug,
-							chapterSlug: chapter.slug,
-						}}
-						className="border-sage border-2 text-sage rounded-3xl p-2 text-sm font-semibold mx-1"
-					>
-						Review
-					</Link>
+					<>
+						{shouldShowChapterReview && (
+							<ChapterReviewButton
+								titleSlug={titleSlug}
+								chapterSlug={chapter.slug}
+							/>
+						)}
+						<Link
+							to="/certification/$titleSlug/chapter/$chapterSlug/flashcards"
+							params={{
+								titleSlug,
+								chapterSlug: chapter.slug,
+							}}
+							className="border-sage border-2 text-sage rounded-3xl p-2 text-sm font-semibold mx-1"
+						>
+							Review
+						</Link>
+					</>
 				)}
 				{status === "next-up" && (
 					<Link

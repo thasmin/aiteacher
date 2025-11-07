@@ -88,16 +88,64 @@ export const sessionRouter = createTRPCRouter({
 				"lo.chapterId",
 				"lo.slug",
 				"lo.name",
+				"e.id as evalId",
 				"e.knowledgeGap",
 				"e.completedAt",
 			])
 			.orderBy("lo.num", "asc")
 			.execute();
 
-		const [chapters, loProgress] = await Promise.all([
-			chaptersQuery,
-			loProgressQuery,
-		]);
+		// Get chapters with LO evaluations that have incorrect answers
+		const loIncorrectAnswersQuery = db
+			.selectFrom("evaluations as e")
+			.innerJoin("learningObjectives as lo", "lo.id", "e.loId")
+			.innerJoin("chapters as c", "c.id", "lo.chapterId")
+			.innerJoin("latestTitles as t", "t.titleId", "c.titleId")
+			.innerJoin("questions as q", "q.evalId", "e.id")
+			.innerJoin("answers as a", (join) =>
+				join
+					.onRef("a.questionId", "=", "q.id")
+					.on("a.userId", "=", session.user.id),
+			)
+			.where("t.userId", "=", session.user.id)
+			.where("e.completedAt", "is not", null)
+			.where("a.isCorrect", "=", false)
+			.select(["c.id as chapterId"])
+			.groupBy("c.id")
+			.execute();
+
+		// Get chapter review evaluations and their incorrect answer counts
+		const chapterReviewsQuery = db
+			.selectFrom("evaluations as e")
+			.innerJoin("chapters as c", "c.id", "e.chapterId")
+			.innerJoin("latestTitles as t", "t.titleId", "c.titleId")
+			.leftJoin("questions as q", "q.evalId", "e.id")
+			.leftJoin("answers as a", (join) =>
+				join
+					.onRef("a.questionId", "=", "q.id")
+					.on("a.userId", "=", session.user.id)
+					.on("a.isCorrect", "=", false),
+			)
+			.where("t.userId", "=", session.user.id)
+			.where("e.loId", "is", null) // chapter reviews
+			.where("e.completedAt", "is not", null)
+			.select((eb) => [
+				"c.id as chapterId",
+				"e.id as evalId",
+				"e.completedAt",
+				eb.fn.count<string>("a.id").as("incorrectCount"),
+			])
+			.groupBy(["c.id", "e.id", "e.completedAt"])
+			.orderBy("e.completedAt", "desc")
+			.execute();
+
+		const [chapters, loProgress, loIncorrectAnswers, chapterReviews] =
+			await Promise.all([
+				chaptersQuery,
+				loProgressQuery,
+				loIncorrectAnswersQuery,
+				chapterReviewsQuery,
+			]);
 		if (chapters.length === 0) return { status: "no-chapters" } as const;
 
 		const title = {
@@ -109,13 +157,28 @@ export const sessionRouter = createTRPCRouter({
 		return {
 			status: "ok",
 			title,
-			chapters: chapters.map((chapter) => ({
-				id: chapter.chapterId,
-				slug: chapter.chapterSlug,
-				name: chapter.chapterName,
-				num: chapter.chapterNum,
-				los: loProgress.filter((lo) => lo.chapterId === chapter.chapterId),
-			})),
+			chapters: chapters.map((chapter) => {
+				const hasLoIncorrectAnswers = loIncorrectAnswers.some(
+					(lo) => lo.chapterId === chapter.chapterId,
+				);
+				const chapterReviewList = chapterReviews.filter(
+					(cr) => cr.chapterId === chapter.chapterId,
+				);
+				const mostRecentReview = chapterReviewList[0]; // already sorted by completedAt desc
+
+				return {
+					id: chapter.chapterId,
+					slug: chapter.chapterSlug,
+					name: chapter.chapterName,
+					num: chapter.chapterNum,
+					los: loProgress.filter((lo) => lo.chapterId === chapter.chapterId),
+					hasLoIncorrectAnswers,
+					hasChapterReviews: chapterReviewList.length > 0,
+					mostRecentReviewIncorrectCount: mostRecentReview
+						? +mostRecentReview.incorrectCount
+						: 0,
+				};
+			}),
 		} as const;
 	}),
 
