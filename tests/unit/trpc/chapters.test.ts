@@ -1,6 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { checkAllLearningObjectivesCompleted } from "../../../src/trpc/chapters";
 import {
+	createDefaultQuestion,
 	createTestChapter,
 	createTestEvaluation,
 	createTestFlashcard,
@@ -240,15 +241,10 @@ describe("Chapters Router", () => {
 				.execute();
 
 			// Create a default question for the LO
-			await testDb
-				.insertInto("questions")
-				.values({
-					loId: lo.id,
-					text: "Test question",
-					type: "short_answer",
-					num: 1,
-				})
-				.execute();
+			await createDefaultQuestion(lo.id, {
+				type: "multiple_choice",
+				text: "Test question",
+			});
 
 			const { auth } = await import("../../../src/lib/auth");
 			const session = await createTestSession(user);
@@ -284,15 +280,10 @@ describe("Chapters Router", () => {
 				.execute();
 
 			// Create a default question for the LO
-			await testDb
-				.insertInto("questions")
-				.values({
-					loId: lo.id,
-					text: "Test question",
-					type: "short_answer",
-					num: 1,
-				})
-				.execute();
+			await createDefaultQuestion(lo.id, {
+				type: "multiple_choice",
+				text: "Test question",
+			});
 
 			const { auth } = await import("../../../src/lib/auth");
 			const session = await createTestSession(user);
@@ -358,15 +349,10 @@ describe("Chapters Router", () => {
 				.execute();
 
 			// Create a default question for the LO
-			await testDb
-				.insertInto("questions")
-				.values({
-					loId: lo.id,
-					text: "Test question",
-					type: "short_answer",
-					num: 1,
-				})
-				.execute();
+			await createDefaultQuestion(lo.id, {
+				type: "multiple_choice",
+				text: "Test question",
+			});
 
 			const { auth } = await import("../../../src/lib/auth");
 			const session = await createTestSession(user);

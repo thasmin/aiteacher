@@ -102,17 +102,10 @@ describe("Chapter Review Evaluation Tests", () => {
 				type: "multiple_choice",
 				text: "Question about concept A",
 			});
-			const q2 = await createTestQuestion(eval2.id, {
-				type: "short_answer",
-				text: "Explain concept B",
-			});
 
 			await createTestAnswer(q1.id, user.id, {
 				selectedOption: 1,
 				isCorrect: false,
-			});
-			await createTestAnswer(q2.id, user.id, {
-				answerText: "Incomplete explanation",
 			});
 
 			// Call generateChapterReview
@@ -153,8 +146,6 @@ describe("Chapter Review Evaluation Tests", () => {
 			expect(questions[0].text).toBe("Review question 1");
 			expect(questions[0].correctOption).toBe(2);
 			expect(questions[0].loId).toBeNull(); // Review questions don't have loId
-			expect(questions[1].text).toBe("Review question 2");
-			expect(questions[1].correctOption).toBe(0);
 
 			// Verify AI was called with correct context
 			expect(mockOpenAI).toHaveBeenCalledWith(

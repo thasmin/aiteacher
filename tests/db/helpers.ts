@@ -221,29 +221,24 @@ export async function createTestQuestion(
 	evalId: number,
 	overrides: Partial<{
 		text: string;
-		type: "multiple_choice" | "short_answer";
+		type: "multiple_choice";
 		options: string[];
 		correctOption: number;
 		num: number;
 	}> = {},
 ) {
 	const uniqueId = getUniqueId();
-	const questionType = overrides.type || "multiple_choice";
 	const question = {
 		evalId,
 		text: overrides.text || `Test question ${uniqueId}`,
-		type: questionType,
-		options:
-			questionType === "multiple_choice"
-				? overrides.options || ["A", "B", "C", "D"]
-				: null,
-		correctOption:
-			questionType === "multiple_choice" ? overrides.correctOption || 0 : null,
+		type: "multiple_choice" as const,
+		options: overrides.options || ["A", "B", "C", "D"],
+		correctOption: overrides.correctOption ?? 0,
 		num: overrides.num || 1,
 	};
 	const result = await sql`
 		INSERT INTO questions (eval_id, text, type, options, correct_option, num)
-		VALUES (${question.evalId}, ${question.text}, ${question.type}, ${question.options ? JSON.stringify(question.options) : null}::jsonb, ${question.correctOption}, ${question.num})
+		VALUES (${question.evalId}, ${question.text}, ${question.type}, ${JSON.stringify(question.options)}::jsonb, ${question.correctOption}, ${question.num})
 		RETURNING *
 	`.execute(testDb);
 	return result.rows[0] as {
@@ -251,9 +246,9 @@ export async function createTestQuestion(
 		evalId: number;
 		text: string;
 		num: number;
-		type: "multiple_choice" | "short_answer";
-		options: string[] | null;
-		correctOption: number | null;
+		type: "multiple_choice";
+		options: string[];
+		correctOption: number;
 	};
 }
 
@@ -261,29 +256,24 @@ export async function createDefaultQuestion(
 	loId: number,
 	overrides: Partial<{
 		text: string;
-		type: "multiple_choice" | "short_answer";
+		type: "multiple_choice";
 		options: string[];
 		correctOption: number;
 		num: number;
 	}> = {},
 ) {
 	const uniqueId = getUniqueId();
-	const questionType = overrides.type || "multiple_choice";
 	const question = {
 		loId,
 		text: overrides.text || `Test question ${uniqueId}`,
-		type: questionType,
-		options:
-			questionType === "multiple_choice"
-				? overrides.options || ["A", "B", "C", "D"]
-				: null,
-		correctOption:
-			questionType === "multiple_choice" ? overrides.correctOption || 0 : null,
+		type: "multiple_choice" as const,
+		options: overrides.options || ["A", "B", "C", "D"],
+		correctOption: overrides.correctOption ?? 0,
 		num: overrides.num || 1,
 	};
 	const result = await sql`
 		INSERT INTO questions (lo_id, text, type, options, correct_option, num)
-		VALUES (${question.loId}, ${question.text}, ${question.type}, ${question.options ? JSON.stringify(question.options) : null}::jsonb, ${question.correctOption}, ${question.num})
+		VALUES (${question.loId}, ${question.text}, ${question.type}, ${JSON.stringify(question.options)}::jsonb, ${question.correctOption}, ${question.num})
 		RETURNING *
 	`.execute(testDb);
 	return result.rows[0] as {
@@ -291,9 +281,9 @@ export async function createDefaultQuestion(
 		evalId: number;
 		text: string;
 		num: number;
-		type: "multiple_choice" | "short_answer";
-		options: string[] | null;
-		correctOption: number | null;
+		type: "multiple_choice";
+		options: string[];
+		correctOption: number;
 	};
 }
 
@@ -378,8 +368,8 @@ export async function createTestAnswer(
 	overrides: Partial<{
 		feedback: string | null;
 		answerText: string;
-		selectedOption: number | null;
-		isCorrect: boolean | null;
+		selectedOption: number;
+		isCorrect: boolean;
 		isComplete: boolean;
 	}> = {},
 ) {
@@ -388,8 +378,8 @@ export async function createTestAnswer(
 		userId,
 		answerText: overrides.answerText ?? null,
 		feedback: overrides.feedback ?? null,
-		isCorrect: overrides.isCorrect ?? null,
-		selectedOption: overrides.selectedOption ?? null,
+		isCorrect: overrides.isCorrect ?? false,
+		selectedOption: overrides.selectedOption ?? 0,
 		isComplete: overrides.isComplete ?? true,
 	};
 

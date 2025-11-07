@@ -274,7 +274,6 @@ describe("generateFlashcardsForUser", () => {
 		await createTestAnswer(question.id, user.id, {
 			selectedOption: 1,
 			isCorrect: false,
-			score: 60,
 		});
 
 		await expect(
@@ -316,7 +315,6 @@ describe("generateFlashcardsForUser", () => {
 		await createTestAnswer(question.id, user.id, {
 			selectedOption: 0, // Wrong answer
 			isCorrect: false,
-			score: 50,
 		});
 
 		await generateFlashcardsForUser(title.id, chapter.id, user.id);
@@ -380,7 +378,6 @@ describe("generateFlashcardsForUser", () => {
 		await createTestAnswer(question.id, user.id, {
 			selectedOption: 1,
 			isCorrect: false,
-			score: 60,
 		});
 
 		await generateFlashcardsForUser(title.id, chapter.id, user.id);
@@ -423,17 +420,6 @@ describe("generateFlashcardsForUser", () => {
 		await createTestAnswer(mcQuestion.id, user.id, {
 			selectedOption: 0,
 			isCorrect: false,
-			score: 50,
-		});
-
-		// Create short answer question with wrong answer
-		const saQuestion = await createTestQuestion(evaluation.id, {
-			text: "SA Question?",
-			type: "short_answer",
-		});
-		await createTestAnswer(saQuestion.id, user.id, {
-			answerText: "Wrong answer",
-			score: 50,
 		});
 
 		await generateFlashcardsForUser(title.id, chapter.id, user.id);
@@ -441,7 +427,6 @@ describe("generateFlashcardsForUser", () => {
 		// Verify only MC question is in description
 		const call = mockPersonalizedFlashcards.mock.calls[0][0];
 		expect(call.wrongAnswerDescription).toContain("MC Question?");
-		expect(call.wrongAnswerDescription).not.toContain("SA Question?");
 	});
 
 	it("should format wrong answer description with correct and selected options", async () => {
@@ -467,7 +452,6 @@ describe("generateFlashcardsForUser", () => {
 		await createTestAnswer(question.id, user.id, {
 			selectedOption: 2,
 			isCorrect: false,
-			score: 50,
 		});
 
 		await generateFlashcardsForUser(title.id, chapter.id, user.id);
@@ -508,7 +492,6 @@ describe("generateFlashcardsForUser", () => {
 		await createTestAnswer(question.id, user.id, {
 			selectedOption: 1,
 			isCorrect: false,
-			score: 60,
 		});
 
 		await generateFlashcardsForUser(title.id, chapter.id, user.id);
@@ -551,7 +534,6 @@ describe("generateFlashcardsForUser", () => {
 		await createTestAnswer(question.id, user.id, {
 			selectedOption: 1,
 			isCorrect: false,
-			score: 60,
 		});
 
 		await expect(
@@ -570,7 +552,7 @@ describe("generateFlashcardsForUser", () => {
 		expect(flashcards[0].front).toBe("Keep this");
 	});
 
-	it("should only include answers with score < 100", async () => {
+	it("should only include incorrect answers", async () => {
 		const mockPersonalizedFlashcards = vi.mocked(
 			mockOperations.default.parse.personalizedFlashcards,
 		);
@@ -595,7 +577,6 @@ describe("generateFlashcardsForUser", () => {
 		await createTestAnswer(q1.id, user.id, {
 			selectedOption: 1,
 			isCorrect: false,
-			score: 80,
 		});
 
 		// Correct answer (score = 100)
@@ -608,7 +589,6 @@ describe("generateFlashcardsForUser", () => {
 		await createTestAnswer(q2.id, user.id, {
 			selectedOption: 1,
 			isCorrect: true,
-			score: 100,
 		});
 
 		await generateFlashcardsForUser(title.id, chapter.id, user.id);

@@ -127,7 +127,7 @@ export interface Questions {
 	num: number | null;
 	options: string[] | null;
 	text: string;
-	type: "short_answer" | "multiple_choice";
+	type: "multiple_choice";
 }
 
 export interface Sessions {

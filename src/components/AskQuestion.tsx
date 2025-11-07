@@ -1,7 +1,7 @@
 interface Question {
 	id: number;
 	text: string;
-	type: "short_answer" | "multiple_choice";
+	type: "multiple_choice";
 	options: string[] | null;
 }
 
@@ -25,7 +25,7 @@ export default function AskQuestion({
 				</h3>
 				<div className="text-2xl font-semibold">{question.text}</div>
 			</div>
-			{question.type === "multiple_choice" && question.options ? (
+			{question.options && (
 				<div className="flex flex-col mt-2 gap-2">
 					{question.options.map((option, optionIndex) => (
 						<label
@@ -42,23 +42,6 @@ export default function AskQuestion({
 							<span className="font-semibold">{option}</span>
 						</label>
 					))}
-				</div>
-			) : (
-				<div className="flex flex-col gap-2 mt-2">
-					<label htmlFor="answer" className="font-medium block">
-						{question.text}
-					</label>
-					<textarea
-						className="rounded border"
-						id="answer"
-						name="answer"
-						data-testid={`question-${index}-answer`}
-						rows={6}
-						cols={60}
-						value={answer}
-						onChange={(e) => onAnswer(e.target.value)}
-						placeholder="Type your answer here..."
-					/>
 				</div>
 			)}
 		</div>

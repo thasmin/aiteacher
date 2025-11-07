@@ -349,10 +349,7 @@ export const losRouter = createTRPCRouter({
 					options: d.options,
 					correctOption: d.correctOption,
 					answerId: d.answerId,
-					answerText:
-						d.type === "short_answer"
-							? d.answerText
-							: (d.options?.[d.selectedOption ?? 0] ?? ""),
+					answerText: d.options?.[d.selectedOption ?? 0] ?? "",
 					selectedOption: d.selectedOption,
 					isCorrect: d.isCorrect,
 					feedback: d.feedback,
@@ -435,10 +432,7 @@ export const losRouter = createTRPCRouter({
 						.values({
 							questionId: answer.questionId,
 							userId: session.userId,
-							answerText:
-								question.type === "short_answer" ? answer.answer : null,
-							selectedOption:
-								question.type === "multiple_choice" ? +answer.answer : null,
+							selectedOption: +answer.answer,
 							isCorrect,
 							isComplete: isCorrect === true,
 						})
@@ -734,10 +728,7 @@ export const losRouter = createTRPCRouter({
 					isCorrect: answer.isCorrect,
 
 					feedback: answer.feedback,
-					answerText:
-						answer.type === "short_answer"
-							? answer.answerText
-							: (answer.options?.[answer.selectedOption ?? 0] ?? ""),
+					answerText: answer.options?.[answer.selectedOption ?? 0] ?? "",
 				};
 
 			let incompleteQuestionIds = answers

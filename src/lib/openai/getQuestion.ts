@@ -8,7 +8,7 @@ import operations from "./operations";
 interface Question {
 	id: number;
 	text: string;
-	type: "short_answer" | "multiple_choice";
+	type: "multiple_choice";
 	options: string[] | null;
 }
 
@@ -123,9 +123,7 @@ export default async function generateQuestions(
 		scoreMessage = [
 			"The student previously answered questions for this learning objective.",
 			...questions.map((q) => {
-				if (q.type === "multiple_choice")
-					return `Question: ${q.text}\nAnswer: ${q.answerText}\nOptions: ${q.options?.join(", ")}\nCorrect answer: ${q.options?.[q.correctOption ?? 0]}`;
-				return `Question: ${q.text}\nAnswer: ${q.answerText}`;
+				return `Question: ${q.text}\nAnswer: ${q.answerText}\nOptions: ${q.options?.join(", ")}\nCorrect answer: ${q.options?.[q.correctOption ?? 0]}`;
 			}),
 		].join("\n");
 	} else {
