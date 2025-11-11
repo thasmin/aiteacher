@@ -249,7 +249,7 @@ const TodoChapter: React.FC<TodoChapterProps> = ({
 							}}
 							className="border-sage border-2 text-sage rounded-3xl p-2 text-sm font-semibold mx-1"
 						>
-							Review
+							Flashcards
 						</Link>
 					</>
 				)}
