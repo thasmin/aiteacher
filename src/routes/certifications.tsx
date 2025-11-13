@@ -20,7 +20,7 @@ function RouteComponent() {
 
 	return (
 		<Layout title="Certifications" icons="titles">
-			<div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6 md:gap-12 mb-10 mx-1">
+			<div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6 md:gap-12 mb-10 px-4 sm:px-6 md:px-1">
 				{titlesQuery.isLoading && (
 					<div className="w-full text-center text-gray-500">Loading...</div>
 				)}
@@ -31,7 +31,7 @@ function RouteComponent() {
 						params={{ slug: title.slug }}
 						viewTransition
 						preload="intent"
-						className="grid rounded-[1.5rem] p-2.5 shadow-lg w-[180px] md:w-[210px] h-[240px] md:h-[300px] isolate hover:shadow-2xl transition-all duration-500 hover:rotate-2"
+						className="grid rounded-[1.5rem] p-2.5 shadow-lg w-full max-w-[240px] sm:max-w-none sm:w-auto md:w-[210px] h-[240px] md:h-[300px] mx-auto isolate hover:shadow-2xl transition-all duration-500 hover:rotate-2"
 						style={{
 							background: title.color,
 							viewTransitionName: `folder-title-${title.id}`,
@@ -42,11 +42,11 @@ function RouteComponent() {
 								className="h-full"
 								style={{ background: `${title.color}20` }}
 							>
-								<div className="h-full flex flex-col justify-end p-4 gap-2 z-20">
+								<div className="h-full flex flex-col justify-end p-3 sm:p-4 gap-2 z-20">
 									<p className="text-xs text-gray-500">
 										{title.tags.join(", ")}
 									</p>
-									<p className="font-bold">{title.name}</p>
+									<p className="font-bold text-sm sm:text-base">{title.name}</p>
 								</div>
 								{title.chapters.map((chapter, index) => (
 									<div
