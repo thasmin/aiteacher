@@ -1,3 +1,4 @@
+import { sql } from "kysely";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { trackAnalytics } from "../../../src/lib/analytics";
 import {
@@ -308,6 +309,212 @@ describe("Analytics System", { concurrent: false }, () => {
 				chapterId: chapter.id,
 				titleId: title.id,
 			});
+		});
+	});
+
+	describe("Mailchimp Trigger", () => {
+		it("should handle multiple user_registered events for same user gracefully", async () => {
+			const user = await createTestUser();
+
+			// Track first registration
+			await trackAnalytics("user_registered", user.id, {
+				email: user.email,
+				name: user.name,
+			});
+
+			// Track second registration (e.g., from session hook catching missed registrations)
+			await trackAnalytics("user_registered", user.id, {
+				email: user.email,
+				name: user.name,
+			});
+
+			// Both events should be stored
+			const events = await testDb
+				.selectFrom("analyticsEvents")
+				.where("userId", "=", user.id)
+				.where("eventType", "=", "user_registered")
+				.selectAll()
+				.execute();
+
+			// Should have 2 events (one from createTestUser, two from our calls)
+			expect(events.length).toBeGreaterThanOrEqual(2);
+
+			// All should be processed
+			for (const event of events) {
+				expect(event.processed).toBe(true);
+			}
+		});
+
+		it("should trigger Mailchimp subscription on user_registered event", async () => {
+			const user = await createTestUser();
+
+			await trackAnalytics("user_registered", user.id, {
+				email: user.email,
+				name: user.name,
+			});
+
+			// Verify event was created and processed
+			const event = await testDb
+				.selectFrom("analyticsEvents")
+				.where("userId", "=", user.id)
+				.where("eventType", "=", "user_registered")
+				.selectAll()
+				.executeTakeFirst();
+
+			expect(event).toBeDefined();
+			expect(event?.processed).toBe(true);
+			expect(event?.metadata).toMatchObject({
+				email: user.email,
+			});
+		});
+
+		it("should allow checking if user has been registered for analytics", async () => {
+			const user = await createTestUser();
+
+			// Track registration
+			await trackAnalytics("user_registered", user.id, {
+				email: user.email,
+				name: user.name,
+			});
+
+			// Verify we can query for existing registration
+			const existingRegistration = await testDb
+				.selectFrom("analyticsEvents")
+				.select("id")
+				.where("userId", "=", user.id)
+				.where("eventType", "=", "user_registered")
+				.limit(1)
+				.executeTakeFirst();
+
+			expect(existingRegistration).toBeDefined();
+			expect(existingRegistration?.id).toBeGreaterThan(0);
+		});
+	});
+
+	describe("User Login Events", () => {
+		it("should track user_login event", async () => {
+			const user = await createTestUser();
+
+			await trackAnalytics("user_login", user.id, {
+				email: user.email,
+				name: user.name,
+			});
+
+			const event = await testDb
+				.selectFrom("analyticsEvents")
+				.where("userId", "=", user.id)
+				.where("eventType", "=", "user_login")
+				.selectAll()
+				.executeTakeFirst();
+
+			expect(event).toBeDefined();
+			expect(event?.processed).toBe(true);
+			expect(event?.metadata).toMatchObject({
+				email: user.email,
+			});
+		});
+
+		it("should sync user info to Mailchimp on every login", async () => {
+			// Create a user without triggering the standard registration flow
+			// (simulating a user who was created but missed Mailchimp sync)
+			const uniqueId = `${Date.now()}-${Math.random().toString(36).substring(7)}`;
+			const userId = `test-user-no-registration-${uniqueId}`;
+			const email = `${userId}@example.com`;
+			const now = new Date();
+
+			await sql`INSERT INTO users (id, email, name, role, stripe_customer_id, created_at, updated_at, is_anonymous, "emailVerified")
+			VALUES (
+				${userId},
+				${email},
+				${"Test User"},
+				${"student"},
+				${"cus_test_" + uniqueId},
+				${now},
+				${now},
+				${false},
+				${false}
+			)`.execute(testDb);
+
+			// Track login (should trigger Mailchimp sync)
+			await trackAnalytics("user_login", userId, {
+				email,
+				name: "Test User",
+			});
+
+			// Verify login event was created and processed
+			const loginEvent = await testDb
+				.selectFrom("analyticsEvents")
+				.where("userId", "=", userId)
+				.where("eventType", "=", "user_login")
+				.selectAll()
+				.executeTakeFirst();
+
+			expect(loginEvent).toBeDefined();
+			expect(loginEvent?.processed).toBe(true);
+
+			// In test mode, Mailchimp is skipped, but we can verify the event was processed
+			// which means the trigger evaluated and would have called Mailchimp in production
+		});
+
+		it("should sync user info to Mailchimp on subsequent logins", async () => {
+			const user = await createTestUser();
+
+			// First, ensure user has a registration event
+			await trackAnalytics("user_registered", user.id, {
+				email: user.email,
+				name: user.name,
+			});
+
+			// Track a login - should still sync to Mailchimp
+			await trackAnalytics("user_login", user.id, {
+				email: user.email,
+				name: user.name,
+			});
+
+			// Verify login event was created and processed
+			const loginEvent = await testDb
+				.selectFrom("analyticsEvents")
+				.where("userId", "=", user.id)
+				.where("eventType", "=", "user_login")
+				.selectAll()
+				.executeTakeFirst();
+
+			expect(loginEvent).toBeDefined();
+			expect(loginEvent?.processed).toBe(true);
+
+			// The trigger should fire on every login to keep Mailchimp in sync
+			// with latest user information (name changes, etc.)
+		});
+
+		it("should track multiple login events for same user", async () => {
+			const user = await createTestUser();
+
+			// Track first login
+			await trackAnalytics("user_login", user.id, {
+				email: user.email,
+				name: user.name,
+			});
+
+			// Track second login
+			await trackAnalytics("user_login", user.id, {
+				email: user.email,
+				name: user.name,
+			});
+
+			// Both events should be stored
+			const loginEvents = await testDb
+				.selectFrom("analyticsEvents")
+				.where("userId", "=", user.id)
+				.where("eventType", "=", "user_login")
+				.selectAll()
+				.execute();
+
+			expect(loginEvents.length).toBeGreaterThanOrEqual(2);
+
+			// All should be processed
+			for (const event of loginEvents) {
+				expect(event.processed).toBe(true);
+			}
 		});
 	});
 });

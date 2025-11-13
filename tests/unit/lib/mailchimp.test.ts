@@ -6,6 +6,7 @@ vi.mock("../../../postgres/utils", () => ({
 	log: vi.fn(),
 	logError: vi.fn(),
 	notifyBugsnag: vi.fn(),
+	mailchimpLog: vi.fn(),
 }));
 
 vi.mock("@mailchimp/mailchimp_marketing", () => ({
