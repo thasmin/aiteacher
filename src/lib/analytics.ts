@@ -31,9 +31,6 @@ interface AnalyticsTrigger {
 	name: string;
 	eventType: AnalyticsEventType;
 	actionType: "subscribe_to_mailchimp";
-	conditions?: {
-		first_time?: boolean;
-	};
 	config: {
 		tags?: string[];
 		audience?: string;
@@ -123,16 +120,8 @@ async function processEvent(eventId: number): Promise<void> {
 
 	for (const trigger of matchingTriggers) {
 		try {
-			mailchimpLog(`[Analytics] Evaluating trigger: ${trigger.name}`);
-			const shouldTrigger = await evaluateConditions(trigger.conditions, event);
-
-			mailchimpLog(
-				`[Analytics] Trigger ${trigger.name} should execute: ${shouldTrigger}`,
-			);
-
-			if (shouldTrigger) {
-				await executeAction(event, trigger.actionType, trigger.config);
-			}
+			mailchimpLog(`[Analytics] Executing trigger: ${trigger.name}`);
+			await executeAction(event, trigger.actionType, trigger.config);
 		} catch (error) {
 			console.error(
 				`[Analytics] Error processing trigger ${trigger.name}:`,
@@ -152,57 +141,6 @@ async function processEvent(eventId: number): Promise<void> {
 		.execute();
 
 	mailchimpLog(`[Analytics] Event ${eventId} marked as processed`);
-}
-
-async function evaluateConditions(
-	conditions: AnalyticsTrigger["conditions"],
-	event: {
-		eventType: string;
-		userId: string;
-		metadata: unknown;
-	},
-): Promise<boolean> {
-	if (!conditions) return true;
-
-	if (conditions.first_time === true) {
-		const metadata = event.metadata as AnalyticsEventMetadata;
-
-		// For user_login events, check if user has ever been registered
-		if (event.eventType === "user_login") {
-			const existingRegistration = await db
-				.selectFrom("analyticsEvents")
-				.select("id")
-				.where("userId", "=", event.userId)
-				.where("eventType", "=", "user_registered")
-				.limit(1)
-				.executeTakeFirst();
-
-			// Only trigger if no registration event exists (first time)
-			return !existingRegistration;
-		}
-
-		// For chapter_completed events, check if it's the first chapter completion
-		if (event.eventType === "chapter_completed" && metadata.chapterId) {
-			const previousCompletions = await db
-				.selectFrom("evaluations")
-				.innerJoin(
-					"learningObjectives",
-					"evaluations.loId",
-					"learningObjectives.id",
-				)
-				.innerJoin("chapters", "learningObjectives.chapterId", "chapters.id")
-				.select("evaluations.id")
-				.where("evaluations.userId", "=", event.userId)
-				.where("evaluations.completedAt", "is not", null)
-				.where("chapters.id", "!=", metadata.chapterId)
-				.limit(1)
-				.execute();
-
-			return previousCompletions.length === 0;
-		}
-	}
-
-	return true;
 }
 
 async function executeAction(
