@@ -31,31 +31,17 @@ function RouteComponent() {
 						params={{ slug: title.slug }}
 						viewTransition
 						preload="intent"
-						className="grid rounded-[1.5rem] p-2.5 shadow-lg w-full max-w-[240px] sm:max-w-none sm:w-auto md:w-[210px] h-[240px] md:h-[300px] mx-auto isolate hover:shadow-2xl transition-all duration-500 hover:rotate-2"
+						className="rounded-3xl border border-[#EAEAEA] shadow-lg w-full max-w-[240px] sm:max-w-none sm:w-auto md:w-[210px] h-[240px] md:h-[300px] mx-auto hover:shadow-xl transition-all duration-300 hover:scale-105"
 						style={{
-							background: title.color,
 							viewTransitionName: `folder-title-${title.id}`,
+							background: `${title.color}50`,
 						}}
 					>
-						<div className="rounded-2xl border border-gray-200 bg-white">
-							<div
-								className="h-full"
-								style={{ background: `${title.color}20` }}
-							>
-								<div className="h-full flex flex-col justify-end p-3 sm:p-4 gap-2 z-20">
-									<p className="text-xs text-gray-500">
-										{title.tags.join(", ")}
-									</p>
-									<p className="font-bold text-sm sm:text-base">{title.name}</p>
-								</div>
-								{title.chapters.map((chapter, index) => (
-									<div
-										key={index}
-										className="col-start-1 row-start-1 rounded-2xl transition-all z-0"
-										style={{ viewTransitionName: `chapter-${chapter.id}` }}
-									/>
-								))}
-							</div>
+						<div className="h-full rounded-3xl p-4 flex flex-col justify-end gap-2">
+							<p className="text-xs text-gray-600 uppercase tracking-wide font-medium">
+								{title.tags.join(", ")}
+							</p>
+							<p className="font-bold text-sm sm:text-base text-gray-900">{title.name}</p>
 						</div>
 					</Link>
 				))}
