@@ -38,6 +38,7 @@ const Layout = ({
 							to={backTo as string}
 							viewTransition
 							className="rounded-xl bg-[#FDFDFD] p-2 flex items-center justify-center"
+							aria-label="Go back"
 						>
 							<svg className="w-6 h-6 fill-none" viewBox="0 0 25 24">
 								<path
@@ -50,7 +51,10 @@ const Layout = ({
 					)}
 					{!backTo && (
 						<DropdownMenu.Root>
-							<DropdownMenu.Trigger className="px-4 py-3 bg-white rounded-lg flex items-center shadow-slight">
+							<DropdownMenu.Trigger
+								className="px-4 py-3 bg-white rounded-lg flex items-center shadow-slight"
+								aria-label="Navigation menu"
+							>
 								{icons === "todo" && <div>TO-DO</div>}
 								{icons === "titles" && <div>CERTIFICATIONS</div>}
 								{icons === "account" && <div>ACCOUNT</div>}
