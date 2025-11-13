@@ -41,7 +41,9 @@ function RouteComponent() {
 							<p className="text-xs text-gray-600 uppercase tracking-wide font-medium">
 								{title.tags.join(", ")}
 							</p>
-							<p className="font-bold text-sm sm:text-base text-gray-900">{title.name}</p>
+							<p className="font-bold text-sm sm:text-base text-gray-900">
+								{title.name}
+							</p>
 						</div>
 					</Link>
 				))}
