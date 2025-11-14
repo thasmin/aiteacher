@@ -162,6 +162,20 @@ export default function LessonQuizPage(props: LessonQuizPageProps) {
 	const handleCheckAnswers = async () => {
 		if (!questions) return;
 		window.sessionStorage.removeItem(storageKey);
+
+		// Track answer submission
+		trackEvent.mutate({
+			eventType: "answers_submitted",
+			metadata: {
+				titleSlug,
+				chapterSlug,
+				loSlug: loSlug ?? null,
+				isReview: isReviewMode,
+				questionCount: questions.length,
+				answeredCount: answers.filter((a) => a !== "").length,
+			},
+		});
+
 		answerMutation.mutate(
 			answers.map((answer, index) => ({
 				questionId: questions[index].id,
@@ -173,14 +187,98 @@ export default function LessonQuizPage(props: LessonQuizPageProps) {
 	const [currentCardIndex, setCurrentCardIndex] = useState(0);
 	const totalCards = questions ? questions.length + 1 : 1; // +1 for the lesson card
 
+	// Analytics tracking mutation
+	const trackEvent = useMutation(trpc.analytics.trackEvent.mutationOptions());
+
+	// Track when lesson is viewed
+	useEffect(() => {
+		if (currentCardIndex === 0 && lesson && lesson.length > 0) {
+			trackEvent.mutate({
+				eventType: "lesson_viewed",
+				metadata: {
+					titleSlug,
+					chapterSlug,
+					loSlug: loSlug ?? null,
+					isReview: isReviewMode,
+				},
+			});
+		}
+	}, [currentCardIndex, lesson, titleSlug, chapterSlug, loSlug, isReviewMode]);
+
+	// Track lesson scrolling
+	useEffect(() => {
+		if (currentCardIndex !== 0) return; // Only track on lesson card
+
+		let scrollTimeout: NodeJS.Timeout;
+		const handleScroll = () => {
+			clearTimeout(scrollTimeout);
+			scrollTimeout = setTimeout(() => {
+				const scrollPercentage =
+					(window.scrollY /
+						(document.documentElement.scrollHeight - window.innerHeight)) *
+					100;
+
+				if (scrollPercentage > 25) {
+					// Only track if scrolled more than 25%
+					trackEvent.mutate({
+						eventType: "lesson_scrolled",
+						metadata: {
+							titleSlug,
+							chapterSlug,
+							loSlug: loSlug ?? null,
+							isReview: isReviewMode,
+							scrollPercentage: Math.round(scrollPercentage),
+						},
+					});
+				}
+			}, 1000); // Debounce for 1 second
+		};
+
+		window.addEventListener("scroll", handleScroll);
+		return () => {
+			window.removeEventListener("scroll", handleScroll);
+			clearTimeout(scrollTimeout);
+		};
+	}, [currentCardIndex, titleSlug, chapterSlug, loSlug, isReviewMode]);
+
 	const handlePrevCard = () => {
-		setCurrentCardIndex((prev) => Math.max(0, prev - 1));
+		const newIndex = Math.max(0, currentCardIndex - 1);
+		setCurrentCardIndex(newIndex);
 		window.scrollTo({ top: 0, behavior: "smooth" });
+
+		// Track navigation
+		trackEvent.mutate({
+			eventType: "question_navigated",
+			metadata: {
+				titleSlug,
+				chapterSlug,
+				loSlug: loSlug ?? null,
+				isReview: isReviewMode,
+				direction: "previous",
+				fromCard: currentCardIndex,
+				toCard: newIndex,
+			},
+		});
 	};
 
 	const handleNextCard = () => {
-		setCurrentCardIndex((prev) => Math.min(totalCards - 1, prev + 1));
+		const newIndex = Math.min(totalCards - 1, currentCardIndex + 1);
+		setCurrentCardIndex(newIndex);
 		window.scrollTo({ top: 0, behavior: "smooth" });
+
+		// Track navigation
+		trackEvent.mutate({
+			eventType: "question_navigated",
+			metadata: {
+				titleSlug,
+				chapterSlug,
+				loSlug: loSlug ?? null,
+				isReview: isReviewMode,
+				direction: "next",
+				fromCard: currentCardIndex,
+				toCard: newIndex,
+			},
+		});
 	};
 
 	const handleAnswer = (index: number, answer: string) => {
@@ -188,6 +286,19 @@ export default function LessonQuizPage(props: LessonQuizPageProps) {
 		update[index] = answer;
 		setAnswers(update);
 		window.sessionStorage.setItem(storageKey, JSON.stringify(update));
+
+		// Track answer selection
+		trackEvent.mutate({
+			eventType: "answer_selected",
+			metadata: {
+				titleSlug,
+				chapterSlug,
+				loSlug: loSlug ?? null,
+				isReview: isReviewMode,
+				questionIndex: index,
+				questionId: questions?.[index]?.id,
+			},
+		});
 	};
 
 	const handleJumpToLesson = () => {

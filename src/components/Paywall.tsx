@@ -1,6 +1,7 @@
 // biome-ignore-all lint/suspicious/noConsole: allow logging TODO to console
 import * as Dialog from "@radix-ui/react-dialog";
 import { useMutation } from "@tanstack/react-query";
+import { useEffect } from "react";
 import { CheckIcon } from "../lib/icons";
 import { useTRPC } from "../trpc/react";
 import { useToast } from "./ToastContext";
@@ -20,11 +21,41 @@ const Paywall: React.FC<Props> = ({ show, onClose, title }) => {
 	const trpc = useTRPC();
 	const toast = useToast();
 
+	// Analytics tracking mutation
+	const trackEvent = useMutation(trpc.analytics.trackEvent.mutationOptions());
+
+	// Track when paywall is displayed
+	useEffect(() => {
+		if (show && title) {
+			trackEvent.mutate({
+				eventType: "paywall_displayed",
+				metadata: {
+					titleId: title.id,
+					titleSlug: title.slug,
+					titleName: title.name,
+					price: title.price,
+				},
+			});
+		}
+	}, [show, title?.id]);
+
 	const createPurchaseUrl = useMutation(
 		trpc.billing.titleCheckoutUrl.mutationOptions(),
 	);
 	const handlePurchase = async () => {
 		if (!title) return;
+
+		// Track purchase button click
+		trackEvent.mutate({
+			eventType: "paywall_purchase_clicked",
+			metadata: {
+				titleId: title.id,
+				titleSlug: title.slug,
+				titleName: title.name,
+				price: title.price,
+			},
+		});
+
 		toast.show("Redirecting to checkout...", { type: "loading" });
 		const checkoutUrl = await createPurchaseUrl.mutateAsync({
 			titleId: title.id,
@@ -39,6 +70,17 @@ const Paywall: React.FC<Props> = ({ show, onClose, title }) => {
 	);
 	const handleSubscribe = async () => {
 		if (!title) return;
+
+		// Track subscribe button click
+		trackEvent.mutate({
+			eventType: "paywall_subscribe_clicked",
+			metadata: {
+				titleId: title.id,
+				titleSlug: title.slug,
+				titleName: title.name,
+			},
+		});
+
 		toast.show("Redirecting to checkout...", { type: "loading" });
 		const checkoutUrl = await createSubscriptionUrl.mutateAsync({
 			returnToTitleSlug: title.slug,
