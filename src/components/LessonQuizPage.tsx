@@ -161,6 +161,9 @@ export default function LessonQuizPage(props: LessonQuizPageProps) {
 		}),
 	});
 
+	// Analytics tracking
+	const analytics = useAnalyticsEvent();
+
 	const handleCheckAnswers = async () => {
 		if (!questions) return;
 		window.sessionStorage.removeItem(storageKey);
@@ -188,9 +191,6 @@ export default function LessonQuizPage(props: LessonQuizPageProps) {
 
 	const [currentCardIndex, setCurrentCardIndex] = useState(0);
 	const totalCards = questions ? questions.length + 1 : 1; // +1 for the lesson card
-
-	// Analytics tracking
-	const analytics = useAnalyticsEvent();
 
 	// Track when lesson is viewed (only once when lesson first loads)
 	const trackLessonViewed = useEffectEvent(() => {

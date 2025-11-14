@@ -1,3 +1,4 @@
+import { useRouter } from "@tanstack/react-router";
 import { useEffect, useEffectEvent } from "react";
 import { useAnalyticsEvent } from "./useAnalyticsEvent";
 
@@ -45,14 +46,16 @@ interface UseScrollTrackingOptions {
  * ```
  */
 export function useScrollTracking(options: UseScrollTrackingOptions = {}) {
+	const router = useRouter();
 	const { metadata = {}, enabled = true, debounceMs = 1000 } = options;
 
 	const analytics = useAnalyticsEvent();
 	const trackAnalytics = useEffectEvent((scrollPercentage: number) => {
 		analytics.track({
-			eventType: "lesson_scrolled",
+			eventType: "page_scrolled",
 			metadata: {
 				...metadata,
+				page: router.state.location.pathname,
 				scrollPercentage: Math.round(scrollPercentage),
 			},
 		});

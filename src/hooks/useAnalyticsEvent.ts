@@ -5,7 +5,7 @@ import { useTRPC } from "../trpc/react";
 
 type AnalyticsEventType =
 	| "lesson_viewed"
-	| "lesson_scrolled"
+	| "page_scrolled"
 	| "answer_selected"
 	| "question_navigated"
 	| "answers_submitted"

@@ -10,7 +10,7 @@ export const analyticsRouter = createTRPCRouter({
 			z.object({
 				eventType: z.enum([
 					"lesson_viewed",
-					"lesson_scrolled",
+					"page_scrolled",
 					"answer_selected",
 					"question_navigated",
 					"answers_submitted",
