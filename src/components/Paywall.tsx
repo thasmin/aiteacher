@@ -1,7 +1,7 @@
 // biome-ignore-all lint/suspicious/noConsole: allow logging TODO to console
 import * as Dialog from "@radix-ui/react-dialog";
 import { useMutation } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useEffect, useEffectEvent } from "react";
 import { useAnalyticsEvent } from "../hooks/useAnalyticsEvent";
 import { CheckIcon } from "../lib/icons";
 import { useTRPC } from "../trpc/react";
@@ -25,9 +25,9 @@ const Paywall: React.FC<Props> = ({ show, onClose, title }) => {
 	// Analytics tracking
 	const analytics = useAnalyticsEvent();
 
-	// Track when paywall is displayed
-	useEffect(() => {
-		if (show && title) {
+	// Track when paywall is displayed (only when show changes to true)
+	const trackPaywallDisplayed = useEffectEvent(() => {
+		if (title) {
 			analytics.track({
 				eventType: "paywall_displayed",
 				metadata: {
@@ -38,7 +38,11 @@ const Paywall: React.FC<Props> = ({ show, onClose, title }) => {
 				},
 			});
 		}
-	}, [show, title?.id, analytics.track]);
+	});
+
+	useEffect(() => {
+		if (show) trackPaywallDisplayed();
+	}, [show]);
 
 	const createPurchaseUrl = useMutation(
 		trpc.billing.titleCheckoutUrl.mutationOptions(),

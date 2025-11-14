@@ -2,7 +2,7 @@ import Bugsnag from "@bugsnag/js";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useSubscription } from "@trpc/tanstack-react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import * as z from "zod/v4";
 import Layout from "../../components/Layout";
 import LoadingModal from "../../components/LoadingModal";
@@ -64,8 +64,8 @@ function RouteComponent() {
 		enabled: !!feedbackQuery.data?.evalId,
 	});
 
-	// Track feedback viewing
-	useEffect(() => {
+	// Track feedback viewing (only once when data first loads)
+	const trackFeedbackViewed = useEffectEvent(() => {
 		if (feedbackQuery.data) {
 			analytics.track({
 				eventType: "feedback_viewed",
@@ -78,7 +78,15 @@ function RouteComponent() {
 				},
 			});
 		}
-	}, [titleSlug, chapterSlug, analytics.track, feedbackQuery.data]);
+	});
+
+	const hasTrackedFeedbackRef = useRef(false);
+	useEffect(() => {
+		if (feedbackQuery.data && !hasTrackedFeedbackRef.current) {
+			hasTrackedFeedbackRef.current = true;
+			trackFeedbackViewed();
+		}
+	}, [feedbackQuery.data]);
 
 	if (!feedbackQuery.data)
 		return (

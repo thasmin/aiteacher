@@ -428,7 +428,7 @@ describe("Analytics System", { concurrent: false }, () => {
 				${email},
 				${"Test User"},
 				${"student"},
-				${"cus_test_" + uniqueId},
+				${`cus_test_${uniqueId}`},
 				${now},
 				${now},
 				${false},
