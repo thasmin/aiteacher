@@ -6,6 +6,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState } from "react";
 import * as z from "zod/v4";
 import { notifyBugsnag } from "../../postgres/utils";
+import { useAnalyticsEvent } from "../hooks/useAnalyticsEvent";
 import { useTRPC } from "../trpc/react";
 import AskQuestion from "./AskQuestion";
 import GradingModal from "./GradingModal";
@@ -164,7 +165,7 @@ export default function LessonQuizPage(props: LessonQuizPageProps) {
 		window.sessionStorage.removeItem(storageKey);
 
 		// Track answer submission
-		trackEvent.mutate({
+		analytics.track({
 			eventType: "answers_submitted",
 			metadata: {
 				titleSlug,
@@ -187,13 +188,13 @@ export default function LessonQuizPage(props: LessonQuizPageProps) {
 	const [currentCardIndex, setCurrentCardIndex] = useState(0);
 	const totalCards = questions ? questions.length + 1 : 1; // +1 for the lesson card
 
-	// Analytics tracking mutation
-	const trackEvent = useMutation(trpc.analytics.trackEvent.mutationOptions());
+	// Analytics tracking
+	const analytics = useAnalyticsEvent();
 
 	// Track when lesson is viewed
 	useEffect(() => {
 		if (currentCardIndex === 0 && lesson && lesson.length > 0) {
-			trackEvent.mutate({
+			analytics.track({
 				eventType: "lesson_viewed",
 				metadata: {
 					titleSlug,
@@ -203,7 +204,15 @@ export default function LessonQuizPage(props: LessonQuizPageProps) {
 				},
 			});
 		}
-	}, [currentCardIndex, lesson, titleSlug, chapterSlug, loSlug, isReviewMode]);
+	}, [
+		currentCardIndex,
+		lesson,
+		titleSlug,
+		chapterSlug,
+		loSlug,
+		isReviewMode,
+		analytics.track,
+	]);
 
 	// Track lesson scrolling
 	useEffect(() => {
@@ -220,7 +229,7 @@ export default function LessonQuizPage(props: LessonQuizPageProps) {
 
 				if (scrollPercentage > 25) {
 					// Only track if scrolled more than 25%
-					trackEvent.mutate({
+					analytics.track({
 						eventType: "lesson_scrolled",
 						metadata: {
 							titleSlug,
@@ -239,7 +248,14 @@ export default function LessonQuizPage(props: LessonQuizPageProps) {
 			window.removeEventListener("scroll", handleScroll);
 			clearTimeout(scrollTimeout);
 		};
-	}, [currentCardIndex, titleSlug, chapterSlug, loSlug, isReviewMode]);
+	}, [
+		currentCardIndex,
+		titleSlug,
+		chapterSlug,
+		loSlug,
+		isReviewMode,
+		analytics.track,
+	]);
 
 	const handlePrevCard = () => {
 		const newIndex = Math.max(0, currentCardIndex - 1);
@@ -247,7 +263,7 @@ export default function LessonQuizPage(props: LessonQuizPageProps) {
 		window.scrollTo({ top: 0, behavior: "smooth" });
 
 		// Track navigation
-		trackEvent.mutate({
+		analytics.track({
 			eventType: "question_navigated",
 			metadata: {
 				titleSlug,
@@ -267,7 +283,7 @@ export default function LessonQuizPage(props: LessonQuizPageProps) {
 		window.scrollTo({ top: 0, behavior: "smooth" });
 
 		// Track navigation
-		trackEvent.mutate({
+		analytics.track({
 			eventType: "question_navigated",
 			metadata: {
 				titleSlug,
@@ -288,7 +304,7 @@ export default function LessonQuizPage(props: LessonQuizPageProps) {
 		window.sessionStorage.setItem(storageKey, JSON.stringify(update));
 
 		// Track answer selection
-		trackEvent.mutate({
+		analytics.track({
 			eventType: "answer_selected",
 			metadata: {
 				titleSlug,

@@ -1,11 +1,12 @@
 import Bugsnag from "@bugsnag/js";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useSubscription } from "@trpc/tanstack-react-query";
 import { useEffect, useState } from "react";
 import * as z from "zod/v4";
 import Layout from "../../components/Layout";
 import LoadingModal from "../../components/LoadingModal";
+import { useAnalyticsEvent } from "../../hooks/useAnalyticsEvent";
 import type { StreamedAnswer } from "../../trpc/los";
 import { useTRPC } from "../../trpc/react";
 
@@ -39,8 +40,8 @@ function RouteComponent() {
 		trpc.chapters.getReviewFeedback.queryOptions({ titleSlug, chapterSlug }),
 	);
 
-	// Analytics tracking mutation
-	const trackEvent = useMutation(trpc.analytics.trackEvent.mutationOptions());
+	// Analytics tracking
+	const analytics = useAnalyticsEvent();
 
 	const [answers, setAnswers] = useState<StreamedAnswer[]>([]);
 	useSubscription({
@@ -66,7 +67,7 @@ function RouteComponent() {
 	// Track feedback viewing
 	useEffect(() => {
 		if (feedbackQuery.data) {
-			trackEvent.mutate({
+			analytics.track({
 				eventType: "feedback_viewed",
 				metadata: {
 					titleSlug,
@@ -77,7 +78,7 @@ function RouteComponent() {
 				},
 			});
 		}
-	}, [feedbackQuery.data?.evalId, titleSlug, chapterSlug]);
+	}, [titleSlug, chapterSlug, analytics.track, feedbackQuery.data]);
 
 	if (!feedbackQuery.data)
 		return (

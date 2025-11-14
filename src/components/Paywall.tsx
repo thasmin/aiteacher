@@ -2,6 +2,7 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { useMutation } from "@tanstack/react-query";
 import { useEffect } from "react";
+import { useAnalyticsEvent } from "../hooks/useAnalyticsEvent";
 import { CheckIcon } from "../lib/icons";
 import { useTRPC } from "../trpc/react";
 import { useToast } from "./ToastContext";
@@ -21,13 +22,13 @@ const Paywall: React.FC<Props> = ({ show, onClose, title }) => {
 	const trpc = useTRPC();
 	const toast = useToast();
 
-	// Analytics tracking mutation
-	const trackEvent = useMutation(trpc.analytics.trackEvent.mutationOptions());
+	// Analytics tracking
+	const analytics = useAnalyticsEvent();
 
 	// Track when paywall is displayed
 	useEffect(() => {
 		if (show && title) {
-			trackEvent.mutate({
+			analytics.track({
 				eventType: "paywall_displayed",
 				metadata: {
 					titleId: title.id,
@@ -37,7 +38,7 @@ const Paywall: React.FC<Props> = ({ show, onClose, title }) => {
 				},
 			});
 		}
-	}, [show, title?.id]);
+	}, [show, title?.id, analytics.track]);
 
 	const createPurchaseUrl = useMutation(
 		trpc.billing.titleCheckoutUrl.mutationOptions(),
@@ -46,7 +47,7 @@ const Paywall: React.FC<Props> = ({ show, onClose, title }) => {
 		if (!title) return;
 
 		// Track purchase button click
-		trackEvent.mutate({
+		analytics.track({
 			eventType: "paywall_purchase_clicked",
 			metadata: {
 				titleId: title.id,
@@ -72,7 +73,7 @@ const Paywall: React.FC<Props> = ({ show, onClose, title }) => {
 		if (!title) return;
 
 		// Track subscribe button click
-		trackEvent.mutate({
+		analytics.track({
 			eventType: "paywall_subscribe_clicked",
 			metadata: {
 				titleId: title.id,
