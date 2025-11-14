@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useEffectEvent } from "react";
 import { useAnalyticsEvent } from "./useAnalyticsEvent";
 
 interface UseScrollTrackingOptions {
@@ -12,11 +12,6 @@ interface UseScrollTrackingOptions {
 	 */
 	enabled?: boolean;
 	/**
-	 * Minimum scroll percentage to trigger tracking (0-100)
-	 * @default 25
-	 */
-	threshold?: number;
-	/**
 	 * Debounce delay in milliseconds
 	 * @default 1000
 	 */
@@ -24,21 +19,21 @@ interface UseScrollTrackingOptions {
 }
 
 /**
- * Hook for tracking page scroll events with configurable options.
+ * Hook for tracking page scroll events at 25% intervals (25%, 50%, 75%, 100%).
+ * Each milestone is tracked only once per page load.
  *
  * @param options Configuration options for scroll tracking
  *
  * @example
  * ```tsx
- * // Basic usage
+ * // Basic usage - tracks at 25%, 50%, 75%, 100%
  * useScrollTracking({
  *   metadata: { page: 'index' }
  * });
  *
- * // With custom threshold
+ * // With custom debounce
  * useScrollTracking({
  *   metadata: { titleSlug: 'aws-basics' },
- *   threshold: 50, // Track after 50% scroll
  *   debounceMs: 2000 // Wait 2 seconds
  * });
  *
@@ -50,40 +45,43 @@ interface UseScrollTrackingOptions {
  * ```
  */
 export function useScrollTracking(options: UseScrollTrackingOptions = {}) {
-	const {
-		metadata = {},
-		enabled = true,
-		threshold = 25,
-		debounceMs = 1000,
-	} = options;
+	const { metadata = {}, enabled = true, debounceMs = 1000 } = options;
 
 	const analytics = useAnalyticsEvent();
+	const trackAnalytics = useEffectEvent((scrollPercentage: number) => {
+		analytics.track({
+			eventType: "lesson_scrolled",
+			metadata: {
+				...metadata,
+				scrollPercentage: Math.round(scrollPercentage),
+			},
+		});
+	});
 
 	useEffect(() => {
 		if (!enabled) return;
 
 		let scrollTimeout: NodeJS.Timeout;
-		let hasTracked = false; // Track only once per page load
+		const trackedMilestones = new Set<number>(); // Track which milestones have been hit
+		const milestones = [25, 50, 75, 100];
 
 		const handleScroll = () => {
 			clearTimeout(scrollTimeout);
 			scrollTimeout = setTimeout(() => {
-				if (hasTracked) return; // Already tracked this session
+				const scrollableHeight =
+					document.documentElement.scrollHeight - window.innerHeight;
+				if (scrollableHeight <= 0) return;
+				const scrollPercentage = (window.scrollY / scrollableHeight) * 100;
 
-				const scrollPercentage =
-					(window.scrollY /
-						(document.documentElement.scrollHeight - window.innerHeight)) *
-					100;
-
-				if (scrollPercentage >= threshold) {
-					hasTracked = true;
-					analytics.track({
-						eventType: "lesson_scrolled",
-						metadata: {
-							...metadata,
-							scrollPercentage: Math.round(scrollPercentage),
-						},
-					});
+				// Track all new milestones that have been reached
+				for (const milestone of milestones) {
+					if (
+						scrollPercentage >= milestone &&
+						!trackedMilestones.has(milestone)
+					) {
+						trackedMilestones.add(milestone);
+						trackAnalytics(milestone);
+					}
 				}
 			}, debounceMs);
 		};
@@ -93,5 +91,5 @@ export function useScrollTracking(options: UseScrollTrackingOptions = {}) {
 			window.removeEventListener("scroll", handleScroll);
 			clearTimeout(scrollTimeout);
 		};
-	}, [enabled, threshold, debounceMs, metadata, analytics.track]);
+	}, [enabled, debounceMs]);
 }

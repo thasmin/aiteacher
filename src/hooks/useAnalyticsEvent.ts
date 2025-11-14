@@ -66,7 +66,7 @@ export function useAnalyticsEvent() {
 				console.error("LogRocket tracking error:", error);
 			}
 		},
-		[mutation.mutate],
+		[mutation],
 	);
 
 	return {
