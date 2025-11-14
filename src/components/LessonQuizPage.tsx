@@ -3,7 +3,7 @@ import { Link, useRouter } from "@tanstack/react-router";
 import clsx from "clsx";
 import { marked } from "marked";
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import * as z from "zod/v4";
 import { notifyBugsnag } from "../../postgres/utils";
 import { useAnalyticsEvent } from "../hooks/useAnalyticsEvent";
@@ -192,28 +192,31 @@ export default function LessonQuizPage(props: LessonQuizPageProps) {
 	// Analytics tracking
 	const analytics = useAnalyticsEvent();
 
-	// Track when lesson is viewed
+	// Track when lesson is viewed (only once when lesson first loads)
+	const trackLessonViewed = useEffectEvent(() => {
+		analytics.track({
+			eventType: "lesson_viewed",
+			metadata: {
+				titleSlug,
+				chapterSlug,
+				loSlug: loSlug ?? null,
+				isReview: isReviewMode,
+			},
+		});
+	});
+
+	const hasTrackedLessonRef = useRef(false);
 	useEffect(() => {
-		if (currentCardIndex === 0 && lesson && lesson.length > 0) {
-			analytics.track({
-				eventType: "lesson_viewed",
-				metadata: {
-					titleSlug,
-					chapterSlug,
-					loSlug: loSlug ?? null,
-					isReview: isReviewMode,
-				},
-			});
+		if (
+			currentCardIndex === 0 &&
+			lesson &&
+			lesson.length > 0 &&
+			!hasTrackedLessonRef.current
+		) {
+			hasTrackedLessonRef.current = true;
+			trackLessonViewed();
 		}
-	}, [
-		currentCardIndex,
-		lesson,
-		titleSlug,
-		chapterSlug,
-		loSlug,
-		isReviewMode,
-		analytics.track,
-	]);
+	}, [currentCardIndex, lesson]);
 
 	// Track lesson scrolling
 	useScrollTracking({
