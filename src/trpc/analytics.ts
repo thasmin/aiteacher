@@ -1,9 +1,36 @@
 import * as z from "zod/v4";
+import { trackAnalytics } from "../lib/analytics";
 import db from "../lib/db/db";
-import { adminProcedure } from "./common";
+import { adminProcedure, authedProcedure } from "./common";
 import { createTRPCRouter } from "./init";
 
 export const analyticsRouter = createTRPCRouter({
+	trackEvent: authedProcedure
+		.input(
+			z.object({
+				eventType: z.enum([
+					"lesson_viewed",
+					"page_scrolled",
+					"answer_selected",
+					"question_navigated",
+					"answers_submitted",
+					"feedback_viewed",
+					"paywall_displayed",
+					"paywall_subscribe_clicked",
+					"paywall_purchase_clicked",
+				]),
+				metadata: z.record(z.string(), z.unknown()).optional(),
+			}),
+		)
+		.mutation(async ({ ctx, input }) => {
+			await trackAnalytics(
+				input.eventType,
+				ctx.session.userId,
+				input.metadata ?? {},
+			);
+			return { success: true };
+		}),
+
 	getEvents: adminProcedure
 		.input(
 			z.object({

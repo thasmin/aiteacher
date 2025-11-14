@@ -3,9 +3,11 @@ import { Link, useRouter } from "@tanstack/react-router";
 import clsx from "clsx";
 import { marked } from "marked";
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import * as z from "zod/v4";
 import { notifyBugsnag } from "../../postgres/utils";
+import { useAnalyticsEvent } from "../hooks/useAnalyticsEvent";
+import { useScrollTracking } from "../hooks/useScrollTracking";
 import { useTRPC } from "../trpc/react";
 import AskQuestion from "./AskQuestion";
 import GradingModal from "./GradingModal";
@@ -159,9 +161,26 @@ export default function LessonQuizPage(props: LessonQuizPageProps) {
 		}),
 	});
 
+	// Analytics tracking
+	const analytics = useAnalyticsEvent();
+
 	const handleCheckAnswers = async () => {
 		if (!questions) return;
 		window.sessionStorage.removeItem(storageKey);
+
+		// Track answer submission
+		analytics.track({
+			eventType: "answers_submitted",
+			metadata: {
+				titleSlug,
+				chapterSlug,
+				loSlug: loSlug ?? null,
+				isReview: isReviewMode,
+				questionCount: questions.length,
+				answeredCount: answers.filter((a) => a !== "").length,
+			},
+		});
+
 		answerMutation.mutate(
 			answers.map((answer, index) => ({
 				questionId: questions[index].id,
@@ -173,14 +192,81 @@ export default function LessonQuizPage(props: LessonQuizPageProps) {
 	const [currentCardIndex, setCurrentCardIndex] = useState(0);
 	const totalCards = questions ? questions.length + 1 : 1; // +1 for the lesson card
 
+	// Track when lesson is viewed (only once when lesson first loads)
+	const trackLessonViewed = useEffectEvent(() => {
+		analytics.track({
+			eventType: "lesson_viewed",
+			metadata: {
+				titleSlug,
+				chapterSlug,
+				loSlug: loSlug ?? null,
+				isReview: isReviewMode,
+			},
+		});
+	});
+
+	const hasTrackedLessonRef = useRef(false);
+	useEffect(() => {
+		if (
+			currentCardIndex === 0 &&
+			lesson &&
+			lesson.length > 0 &&
+			!hasTrackedLessonRef.current
+		) {
+			hasTrackedLessonRef.current = true;
+			trackLessonViewed();
+		}
+	}, [currentCardIndex, lesson]);
+
+	// Track lesson scrolling
+	useScrollTracking({
+		enabled: currentCardIndex === 0, // Only track on lesson card
+		metadata: {
+			titleSlug,
+			chapterSlug,
+			loSlug: loSlug ?? null,
+			isReview: isReviewMode,
+		},
+	});
+
 	const handlePrevCard = () => {
-		setCurrentCardIndex((prev) => Math.max(0, prev - 1));
+		const newIndex = Math.max(0, currentCardIndex - 1);
+		setCurrentCardIndex(newIndex);
 		window.scrollTo({ top: 0, behavior: "smooth" });
+
+		// Track navigation
+		analytics.track({
+			eventType: "question_navigated",
+			metadata: {
+				titleSlug,
+				chapterSlug,
+				loSlug: loSlug ?? null,
+				isReview: isReviewMode,
+				direction: "previous",
+				fromCard: currentCardIndex,
+				toCard: newIndex,
+			},
+		});
 	};
 
 	const handleNextCard = () => {
-		setCurrentCardIndex((prev) => Math.min(totalCards - 1, prev + 1));
+		const newIndex = Math.min(totalCards - 1, currentCardIndex + 1);
+		setCurrentCardIndex(newIndex);
 		window.scrollTo({ top: 0, behavior: "smooth" });
+
+		// Track navigation
+		analytics.track({
+			eventType: "question_navigated",
+			metadata: {
+				titleSlug,
+				chapterSlug,
+				loSlug: loSlug ?? null,
+				isReview: isReviewMode,
+				direction: "next",
+				fromCard: currentCardIndex,
+				toCard: newIndex,
+			},
+		});
 	};
 
 	const handleAnswer = (index: number, answer: string) => {
@@ -188,6 +274,19 @@ export default function LessonQuizPage(props: LessonQuizPageProps) {
 		update[index] = answer;
 		setAnswers(update);
 		window.sessionStorage.setItem(storageKey, JSON.stringify(update));
+
+		// Track answer selection
+		analytics.track({
+			eventType: "answer_selected",
+			metadata: {
+				titleSlug,
+				chapterSlug,
+				loSlug: loSlug ?? null,
+				isReview: isReviewMode,
+				questionIndex: index,
+				questionId: questions?.[index]?.id,
+			},
+		});
 	};
 
 	const handleJumpToLesson = () => {

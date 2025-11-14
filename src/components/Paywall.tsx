@@ -1,6 +1,8 @@
 // biome-ignore-all lint/suspicious/noConsole: allow logging TODO to console
 import * as Dialog from "@radix-ui/react-dialog";
 import { useMutation } from "@tanstack/react-query";
+import { useEffect, useEffectEvent } from "react";
+import { useAnalyticsEvent } from "../hooks/useAnalyticsEvent";
 import { CheckIcon } from "../lib/icons";
 import { useTRPC } from "../trpc/react";
 import { useToast } from "./ToastContext";
@@ -20,11 +22,45 @@ const Paywall: React.FC<Props> = ({ show, onClose, title }) => {
 	const trpc = useTRPC();
 	const toast = useToast();
 
+	// Analytics tracking
+	const analytics = useAnalyticsEvent();
+
+	// Track when paywall is displayed (only when show changes to true)
+	const trackPaywallDisplayed = useEffectEvent(() => {
+		if (title) {
+			analytics.track({
+				eventType: "paywall_displayed",
+				metadata: {
+					titleId: title.id,
+					titleSlug: title.slug,
+					titleName: title.name,
+					price: title.price,
+				},
+			});
+		}
+	});
+
+	useEffect(() => {
+		if (show) trackPaywallDisplayed();
+	}, [show]);
+
 	const createPurchaseUrl = useMutation(
 		trpc.billing.titleCheckoutUrl.mutationOptions(),
 	);
 	const handlePurchase = async () => {
 		if (!title) return;
+
+		// Track purchase button click
+		analytics.track({
+			eventType: "paywall_purchase_clicked",
+			metadata: {
+				titleId: title.id,
+				titleSlug: title.slug,
+				titleName: title.name,
+				price: title.price,
+			},
+		});
+
 		toast.show("Redirecting to checkout...", { type: "loading" });
 		const checkoutUrl = await createPurchaseUrl.mutateAsync({
 			titleId: title.id,
@@ -39,6 +75,17 @@ const Paywall: React.FC<Props> = ({ show, onClose, title }) => {
 	);
 	const handleSubscribe = async () => {
 		if (!title) return;
+
+		// Track subscribe button click
+		analytics.track({
+			eventType: "paywall_subscribe_clicked",
+			metadata: {
+				titleId: title.id,
+				titleSlug: title.slug,
+				titleName: title.name,
+			},
+		});
+
 		toast.show("Redirecting to checkout...", { type: "loading" });
 		const checkoutUrl = await createSubscriptionUrl.mutateAsync({
 			returnToTitleSlug: title.slug,

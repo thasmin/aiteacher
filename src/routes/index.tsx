@@ -6,6 +6,7 @@ import * as z from "zod/v4";
 import PageFooter from "../components/PageFooter";
 import PageHeader from "../components/PageHeader";
 import { useToast } from "../components/ToastContext";
+import { useScrollTracking } from "../hooks/useScrollTracking";
 import { getSession } from "../lib/auth";
 import { authClient } from "../lib/authClient";
 import db from "../lib/db/db";
@@ -211,6 +212,14 @@ function HomeAlt() {
 
 	const updateEmailMutation = useMutation({
 		mutationFn: useServerFn(updateEmailFn),
+	});
+
+	// Track page scrolling
+	useScrollTracking({
+		metadata: {
+			page: "index",
+			hasSession: !!session,
+		},
 	});
 
 	const handleStartLearning = async () => {

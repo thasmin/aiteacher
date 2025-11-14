@@ -2,8 +2,8 @@ import dayjs from "dayjs";
 import { sql } from "kysely";
 import * as z from "zod/v4";
 import db from "../lib/db/db";
-import operations from "../lib/openai/operations";
 import { subscribeToMailchimp } from "../lib/mailchimp";
+import operations from "../lib/openai/operations";
 import { adminProcedure } from "./common";
 import { createTRPCRouter } from "./init";
 

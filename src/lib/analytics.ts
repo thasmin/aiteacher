@@ -13,7 +13,16 @@ type AnalyticsEventType =
 	| "flashcards_viewed"
 	| "flashcards_reviewed"
 	| "user_registered"
-	| "user_login";
+	| "user_login"
+	| "lesson_viewed"
+	| "page_scrolled"
+	| "answer_selected"
+	| "question_navigated"
+	| "answers_submitted"
+	| "feedback_viewed"
+	| "paywall_displayed"
+	| "paywall_subscribe_clicked"
+	| "paywall_purchase_clicked";
 
 interface AnalyticsEventMetadata {
 	chapterId?: number;

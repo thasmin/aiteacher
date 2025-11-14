@@ -2,10 +2,11 @@ import Bugsnag from "@bugsnag/js";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useSubscription } from "@trpc/tanstack-react-query";
-import { useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import * as z from "zod/v4";
 import Layout from "../../components/Layout";
 import LoadingModal from "../../components/LoadingModal";
+import { useAnalyticsEvent } from "../../hooks/useAnalyticsEvent";
 import type { StreamedAnswer } from "../../trpc/los";
 import { useTRPC } from "../../trpc/react";
 
@@ -50,6 +51,9 @@ function RouteComponent() {
 		trpc.los.getFeedbackStatus.queryOptions({ titleSlug, chapterSlug, loSlug }),
 	);
 
+	// Analytics tracking
+	const analytics = useAnalyticsEvent();
+
 	const [answers, setAnswers] = useState<StreamedAnswer[]>([]);
 	useSubscription({
 		...trpc.los.feedbackSubscription.subscriptionOptions(
@@ -70,6 +74,30 @@ function RouteComponent() {
 		),
 		enabled: !!feedbackQuery.data?.evalId,
 	});
+
+	// Track feedback viewing (only once when data first loads)
+	const trackFeedbackViewed = useEffectEvent(() => {
+		if (feedbackQuery.data) {
+			analytics.track({
+				eventType: "feedback_viewed",
+				metadata: {
+					titleSlug,
+					chapterSlug,
+					loSlug,
+					evalId: feedbackQuery.data.evalId,
+					questionCount: feedbackQuery.data.questions.length,
+				},
+			});
+		}
+	});
+
+	const hasTrackedFeedbackRef = useRef(false);
+	useEffect(() => {
+		if (feedbackQuery.data && !hasTrackedFeedbackRef.current) {
+			hasTrackedFeedbackRef.current = true;
+			trackFeedbackViewed();
+		}
+	}, [feedbackQuery.data]);
 
 	if (!feedbackQuery.data)
 		return (
