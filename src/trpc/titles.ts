@@ -463,7 +463,7 @@ export const titlesRouter = createTRPCRouter({
 	bySlug: publicProcedure
 		.input(z.object({ slug: z.string() }))
 		.query(async ({ input: { slug } }) => {
-			const title = getTitle(slug);
+			const title = await getTitle(slug);
 			if (!title) throw new TRPCError({ code: "NOT_FOUND" });
 			return title;
 		}),
