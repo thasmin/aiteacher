@@ -1,4 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
+import LogRocket from "logrocket";
 import { useCallback } from "react";
 import { useTRPC } from "../trpc/react";
 
@@ -13,7 +14,10 @@ type AnalyticsEventType =
 	| "paywall_subscribe_clicked"
 	| "paywall_purchase_clicked";
 
-type AnalyticsMetadata = Record<string, unknown>;
+type AnalyticsMetadata = Record<
+	string,
+	string | number | boolean | null | undefined
+>;
 
 interface TrackEventOptions {
 	eventType: AnalyticsEventType;
@@ -45,11 +49,22 @@ export function useAnalyticsEvent() {
 	const mutation = useMutation(trpc.analytics.trackEvent.mutationOptions());
 
 	/**
-	 * Stable track function that can be safely used in useEffect dependencies
+	 * Stable track function that can be safely used in useEffect dependencies.
+	 * Sends events to both our analytics backend and LogRocket for session replay.
 	 */
 	const track = useCallback(
 		(options: TrackEventOptions) => {
+			// Send to our analytics backend
 			mutation.mutate(options);
+
+			// Also send to LogRocket so events appear in the session timeline
+			try {
+				LogRocket.track(options.eventType, options.metadata);
+			} catch (error) {
+				// Silently fail if LogRocket is not initialized or errors
+				// This ensures tracking still works in dev/test environments
+				console.error("LogRocket tracking error:", error);
+			}
 		},
 		[mutation.mutate],
 	);
