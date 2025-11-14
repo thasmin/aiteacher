@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import * as z from "zod/v4";
 import { notifyBugsnag } from "../../postgres/utils";
 import { useAnalyticsEvent } from "../hooks/useAnalyticsEvent";
+import { useScrollTracking } from "../hooks/useScrollTracking";
 import { useTRPC } from "../trpc/react";
 import AskQuestion from "./AskQuestion";
 import GradingModal from "./GradingModal";
@@ -215,47 +216,15 @@ export default function LessonQuizPage(props: LessonQuizPageProps) {
 	]);
 
 	// Track lesson scrolling
-	useEffect(() => {
-		if (currentCardIndex !== 0) return; // Only track on lesson card
-
-		let scrollTimeout: NodeJS.Timeout;
-		const handleScroll = () => {
-			clearTimeout(scrollTimeout);
-			scrollTimeout = setTimeout(() => {
-				const scrollPercentage =
-					(window.scrollY /
-						(document.documentElement.scrollHeight - window.innerHeight)) *
-					100;
-
-				if (scrollPercentage > 25) {
-					// Only track if scrolled more than 25%
-					analytics.track({
-						eventType: "lesson_scrolled",
-						metadata: {
-							titleSlug,
-							chapterSlug,
-							loSlug: loSlug ?? null,
-							isReview: isReviewMode,
-							scrollPercentage: Math.round(scrollPercentage),
-						},
-					});
-				}
-			}, 1000); // Debounce for 1 second
-		};
-
-		window.addEventListener("scroll", handleScroll);
-		return () => {
-			window.removeEventListener("scroll", handleScroll);
-			clearTimeout(scrollTimeout);
-		};
-	}, [
-		currentCardIndex,
-		titleSlug,
-		chapterSlug,
-		loSlug,
-		isReviewMode,
-		analytics.track,
-	]);
+	useScrollTracking({
+		enabled: currentCardIndex === 0, // Only track on lesson card
+		metadata: {
+			titleSlug,
+			chapterSlug,
+			loSlug: loSlug ?? null,
+			isReview: isReviewMode,
+		},
+	});
 
 	const handlePrevCard = () => {
 		const newIndex = Math.max(0, currentCardIndex - 1);
