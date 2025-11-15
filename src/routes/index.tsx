@@ -10,6 +10,7 @@ import { useScrollTracking } from "../hooks/useScrollTracking";
 import { getSession } from "../lib/auth";
 import { authClient } from "../lib/authClient";
 import db from "../lib/db/db";
+import { getErrorMessage } from "../lib/errors";
 
 const loadChapters = createServerFn({ method: "GET" }).handler(async () => {
 	const session = await getSession();
@@ -248,7 +249,7 @@ function HomeAlt() {
 			});
 		} catch (error) {
 			authClient.signOut();
-			toast.show(error.message ?? "Failed to start learning", {
+			toast.show(getErrorMessage(error) ?? "Failed to start learning", {
 				type: "error",
 			});
 			setIsStarting(false);

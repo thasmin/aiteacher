@@ -13,6 +13,7 @@ import Layout from "../components/Layout";
 import { useToast } from "../components/ToastContext";
 import { authClient } from "../lib/authClient";
 import { useTRPC } from "../trpc/react";
+import { toError } from "../lib/errors";
 
 export const Route = createFileRoute("/account")({
 	component: RouteComponent,
@@ -42,7 +43,7 @@ function RouteComponent() {
 		try {
 			window.location.href = await createSubscriptionUrl.mutateAsync({});
 		} catch (e) {
-			notifyBugsnag("Error fetching subscription URL:", e);
+			notifyBugsnag("Error fetching subscription URL:", toError(e));
 			toast.show("Failed to open subscription page. Please try again later.", {
 				type: "error",
 			});
@@ -56,7 +57,7 @@ function RouteComponent() {
 			);
 			window.open(url, "_blank");
 		} catch (e) {
-			notifyBugsnag("Error fetching billing portal URL:", e);
+			notifyBugsnag("Error fetching billing portal URL:", toError(e));
 			toast.show("Failed to open billing portal. Please try again later.", {
 				type: "error",
 			});

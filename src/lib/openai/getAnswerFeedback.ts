@@ -1,5 +1,6 @@
 import { notifyBugsnag } from "../../../postgres/utils";
 import db from "../db/db";
+import { toError } from "../errors";
 import { publishFeedbackUpdate } from "../redis";
 import operations from "./operations";
 
@@ -124,7 +125,10 @@ export default async function getAnswerFeedback(
 				},
 			});
 		} catch (error) {
-			notifyBugsnag(`get-mc-question-feedback error for ${answerId}:`, error);
+			notifyBugsnag(
+				`get-mc-question-feedback error for ${answerId}:`,
+				toError(error),
+			);
 			throw error;
 		}
 	}

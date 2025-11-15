@@ -5,6 +5,7 @@ import {
 	mailchimpLog,
 	notifyBugsnag,
 } from "../../postgres/utils";
+import { toError } from "./errors";
 
 // Validate Mailchimp environment variables (skip warnings in test mode)
 if (process.env.NODE_ENV !== "test") {
@@ -91,7 +92,7 @@ export async function subscribeToMailchimp(
 		log(`Successfully subscribed ${email} to Mailchimp audience`);
 	} catch (error) {
 		console.error(`[Mailchimp] Error subscribing ${options.email}:`, error);
-		notifyBugsnag("Error subscribing user to Mailchimp", error);
+		notifyBugsnag("Error subscribing user to Mailchimp", toError(error));
 		// Don't throw - we don't want to fail user registration if Mailchimp fails
 	}
 }
@@ -124,6 +125,6 @@ async function addTagsToSubscriber(
 		log(`Successfully added tags to ${email} in Mailchimp`);
 	} catch (error) {
 		console.error(`[Mailchimp] Error adding tags to ${email}:`, error);
-		notifyBugsnag("Error adding tags to Mailchimp subscriber", error);
+		notifyBugsnag("Error adding tags to Mailchimp subscriber", toError(error));
 	}
 }

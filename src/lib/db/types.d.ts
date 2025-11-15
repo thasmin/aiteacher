@@ -186,7 +186,7 @@ export interface Users {
 	id: string;
 	image: string | null;
 	name: string;
-	role: string;
+	role: "student" | "admin";
 	stripeCustomerId: string;
 	updatedAt: Timestamp;
 	isAnonymous: boolean;

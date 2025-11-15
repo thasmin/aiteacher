@@ -1,5 +1,6 @@
 import type Stripe from "stripe";
 import { notifyBugsnag } from "../../../postgres/utils";
+import { toError } from "../errors";
 import db from "./db";
 
 export interface SubscriptionData {
@@ -58,7 +59,7 @@ export const saveSubscription = async (data: SubscriptionData) => {
 
 		return result.id;
 	} catch (error) {
-		notifyBugsnag("Error saving subscription data:", error);
+		notifyBugsnag("Error saving subscription data:", toError(error));
 		throw error;
 	}
 };
@@ -89,7 +90,7 @@ export const getUserSubscription = async (userId: string) => {
 
 		return subscription;
 	} catch (error) {
-		notifyBugsnag("Error getting user subscription:", error);
+		notifyBugsnag("Error getting user subscription:", toError(error));
 		throw error;
 	}
 };

@@ -9,6 +9,7 @@ import { notifyBugsnag } from "../../postgres/utils";
 import { useAnalyticsEvent } from "../hooks/useAnalyticsEvent";
 import { useScrollTracking } from "../hooks/useScrollTracking";
 import { useTRPC } from "../trpc/react";
+import { toError } from "../lib/errors";
 import AskQuestion from "./AskQuestion";
 import GradingModal from "./GradingModal";
 import Layout from "./Layout";
@@ -121,7 +122,7 @@ export default function LessonQuizPage(props: LessonQuizPageProps) {
 		} catch (error) {
 			notifyBugsnag(
 				`Error parsing answers from session storage: ${window.sessionStorage.getItem(storageKey)}`,
-				error,
+				toError(error),
 			);
 		}
 	}, [storageKey]);

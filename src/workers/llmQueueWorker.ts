@@ -7,6 +7,7 @@ import {
 	startBugsnag,
 } from "../../postgres/utils";
 import db from "../lib/db/db";
+import { toError } from "../lib/errors";
 import generateFlashcardsForUser from "../lib/openai/generateFlashcardsForUser";
 import getAnswerFeedback from "../lib/openai/getAnswerFeedback";
 import operations from "../lib/openai/operations";
@@ -111,14 +112,16 @@ const queryFeedback = async (job: FeedbackJob) => {
 				}
 			}
 		} catch (error) {
-			logError("Error queueing flashcard generation:", error);
+			logError("Error queueing flashcard generation:", toError(error));
 			// Don't throw - this shouldn't block the main feedback flow
 		}
 
 		log("Completed all feedback processing for evalId", evalId);
 	} catch (error) {
-		logError(`Error processing feedback for evalId ${evalId}:`, error);
-		notifyBugsnag(`Error processing feedback for evalId ${evalId}:`, error);
+		notifyBugsnag(
+			`Error processing feedback for evalId ${evalId}:`,
+			toError(error),
+		);
 		throw error;
 	}
 };
@@ -376,13 +379,9 @@ const queryChapterReview = async (job: ChapterReviewJob) => {
 			reviewEvaluation.id,
 		);
 	} catch (error) {
-		logError(
-			`Error generating chapter review for chapterId ${chapterId}:`,
-			error,
-		);
 		notifyBugsnag(
 			`Error generating chapter review for chapterId ${chapterId}:`,
-			error,
+			toError(error),
 		);
 		throw error;
 	}
@@ -407,8 +406,10 @@ export async function handleJob(job: unknown): Promise<void> {
 			return await queryChapterReview(parsedJob.data);
 		}
 	} catch (error) {
-		logError("Error with job query:", error);
-		notifyBugsnag(`Error with job query: ${JSON.stringify(job)}`, error);
+		notifyBugsnag(
+			`Error with job query: ${JSON.stringify(job)}`,
+			toError(error),
+		);
 		throw error;
 	}
 }
@@ -427,7 +428,7 @@ async function startWorker() {
 	try {
 		await runMigrations();
 	} catch (error) {
-		notifyBugsnag("Migrations failed, worker cannot start:", error);
+		notifyBugsnag("Migrations failed, worker cannot start:", toError(error));
 		process.exit(1);
 	}
 
@@ -454,7 +455,7 @@ if (import.meta.main) {
 		await startWorker();
 		process.exit(0);
 	} catch (error) {
-		logError("Fatal error:", error);
+		logError("Fatal error:", toError(error));
 		process.exit(1);
 	}
 }

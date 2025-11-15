@@ -1,4 +1,4 @@
-export const mockSession = (session, user) => ({
+export const mockSession = (session: any, user: any) => ({
 	session: {
 		id: session.id,
 		userId: user.id,

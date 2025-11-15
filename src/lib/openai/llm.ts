@@ -3,6 +3,7 @@ import type { ParsedResponse } from "openai/resources/responses/responses.mjs";
 import * as z from "zod/v4";
 import { notifyBugsnag } from "../../../postgres/utils";
 import { openai, zodTextFormat } from "./common";
+import { toError } from "../errors";
 
 type DeepPartial<T> = T extends object
 	? {
@@ -176,8 +177,8 @@ export function llmStream<
 				})
 				.finalResponse();
 		} catch (error) {
-			notifyBugsnag(`${name} streaming error:`, error);
-			handlers.onError?.(error);
+			notifyBugsnag(`${name} streaming error:`, toError(error));
+			handlers.onError?.(toError(error));
 			throw error;
 		}
 	};

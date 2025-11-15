@@ -12,6 +12,7 @@ import { useToast } from "../components/ToastContext";
 import { getSession } from "../lib/auth";
 import { authClient } from "../lib/authClient";
 import db from "../lib/db/db";
+import { getErrorMessage } from "../lib/errors";
 import { useTRPC } from "../trpc/react";
 
 const updateEmailFn = createServerFn({ method: "POST" })
@@ -106,7 +107,7 @@ function AnonymousStartCard({ slug }: AnonymousStartCardProps) {
 			});
 		} catch (error) {
 			authClient.signOut();
-			toast.show(error.message ?? "Failed to start learning", {
+			toast.show(getErrorMessage(error) || "Failed to start learning", {
 				type: "error",
 			});
 		} finally {

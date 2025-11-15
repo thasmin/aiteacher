@@ -7,6 +7,7 @@ import {
 	getUserTitlePurchase,
 	hasUserPurchasedTitle,
 } from "./db/titlePurchase";
+import { toError } from "./errors";
 import {
 	getTitleCheckoutUrl,
 	getTitlePriceInfo,
@@ -33,7 +34,7 @@ export const syncSubscription = createServerFn({ method: "POST" }).handler(
 			await syncUserSubscriptions(user.id, user.stripeCustomerId);
 			return { success: true };
 		} catch (error) {
-			notifyBugsnag("Error syncing subscription:", error);
+			notifyBugsnag("Error syncing subscription:", toError(error));
 			return {
 				success: false,
 				error:
@@ -56,7 +57,7 @@ export const checkTitlePurchase = createServerFn({ method: "GET" })
 			const purchased = await hasUserPurchasedTitle(user.id, titleId);
 			return { purchased, subscription: false };
 		} catch (error) {
-			notifyBugsnag("Error checking title purchase:", error);
+			notifyBugsnag("Error checking title purchase:", toError(error));
 			return {
 				purchased: false,
 				error:
@@ -91,7 +92,7 @@ export const getTitlePurchaseDetails = createServerFn({ method: "GET" })
 					: null,
 			};
 		} catch (error) {
-			notifyBugsnag("Error getting title purchase details:", error);
+			notifyBugsnag("Error getting title purchase details:", toError(error));
 			return {
 				error:
 					error instanceof Error ? error.message : "Unknown error occurred",
@@ -130,7 +131,7 @@ export const createTitleCheckoutUrl = createServerFn({ method: "POST" })
 
 			return { success: true, url };
 		} catch (error) {
-			notifyBugsnag("Error creating title checkout URL:", error);
+			notifyBugsnag("Error creating title checkout URL:", toError(error));
 			return {
 				success: false,
 				error:

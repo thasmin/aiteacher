@@ -145,7 +145,7 @@ const findActiveJob = async (args: Omit<JobSchema, "timestamp">) => {
 
 		// Deep comparison of data objects
 		return Object.entries(args).every(([k, v]) => {
-			const jobValue = jobData[k];
+			const jobValue = jobData[k as keyof QueueJob];
 			// Handle array comparison for answerIds
 			if (Array.isArray(v) && Array.isArray(jobValue)) {
 				return (

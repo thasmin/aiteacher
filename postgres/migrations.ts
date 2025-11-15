@@ -2,6 +2,7 @@ import { sql } from "kysely";
 import fs from "node:fs";
 import path from "node:path";
 import db from "../src/lib/db/db";
+import { toError } from "../src/lib/errors";
 import { log, logError } from "./utils";
 
 /**
@@ -45,7 +46,7 @@ async function createMigrationsTable() {
 		    )`.execute(db);
 		log("Migrations table ready.");
 	} catch (error) {
-		logError(`Error creating migrations table: ${error.message}`);
+		logError("Error creating migrations table", toError(error));
 		throw error;
 	}
 }
@@ -60,7 +61,7 @@ async function getSqlFiles(): Promise<string[]> {
 			.map((file) => path.join(directoryPath, file))
 			.sort();
 	} catch (error) {
-		logError(`Error reading SQL files: ${error.message}`);
+		logError("Error reading SQL files", toError(error));
 		throw error;
 	}
 }
@@ -69,7 +70,7 @@ async function getExecutedMigrations() {
 	try {
 		return await db.selectFrom("migrations").select(["filename"]).execute();
 	} catch (error) {
-		logError(`Error fetching executed migrations: ${error.message}`);
+		logError("Error fetching executed migrations", toError(error));
 		throw error;
 	}
 }
@@ -85,7 +86,7 @@ async function runMigration(filePath: string) {
 		});
 		log(`Migration ${filename} completed successfully.`);
 	} catch (error) {
-		logError(`Error running migration ${filename}: ${error.message}`);
+		logError(`Error running migration ${filename}`, toError(error));
 		throw error;
 	}
 }

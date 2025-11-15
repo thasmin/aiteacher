@@ -2,6 +2,7 @@ import { exec } from "node:child_process";
 import { promisify } from "node:util";
 import { test as teardown } from "@playwright/test";
 import { log, logError } from "../postgres/utils";
+import { toError } from "../src/lib/errors";
 
 const execAsync = promisify(exec);
 
@@ -49,6 +50,6 @@ teardown("cleanup database", async () => {
 
 		log("✓ Global teardown complete");
 	} catch (error) {
-		logError("Error during teardown:", error);
+		logError("Error during teardown:", toError(error));
 	}
 });
