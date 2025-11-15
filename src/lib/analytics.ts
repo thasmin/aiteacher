@@ -2,6 +2,7 @@ import { sql } from "kysely";
 import { mailchimpLog, notifyBugsnag } from "../../postgres/utils";
 import db from "./db/db";
 import { subscribeToMailchimp } from "./mailchimp";
+import { toError } from "./errors";
 
 type AnalyticsEventType =
 	| "chapter_completed"
@@ -101,7 +102,7 @@ export async function trackAnalytics(
 		if (process.env.NODE_ENV === "test" || process.env.VITEST) {
 			throw error;
 		}
-		notifyBugsnag("Error tracking analytics event", error);
+		notifyBugsnag("Error tracking analytics event", toError(error));
 	}
 }
 
@@ -138,7 +139,7 @@ async function processEvent(eventId: number): Promise<void> {
 			);
 			notifyBugsnag(
 				`Error processing trigger ${trigger.name} for event ${eventId}`,
-				error,
+				toError(error),
 			);
 		}
 	}

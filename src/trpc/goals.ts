@@ -1,5 +1,6 @@
 import { TRPCError } from "@trpc/server";
 import * as z from "zod/v4";
+import { toError } from "../lib/errors";
 import { notifyBugsnag } from "../../postgres/utils";
 import db from "../lib/db/db";
 import { authedProcedure } from "./common";
@@ -18,7 +19,7 @@ export const goalsRouter = createTRPCRouter({
 					.executeTakeFirst()
 					.then((r) => r ?? null);
 			} catch (error) {
-				notifyBugsnag("Error fetching goal", error);
+				notifyBugsnag("Error fetching goal", toError(error));
 				throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
 			}
 		}),
@@ -51,7 +52,7 @@ export const goalsRouter = createTRPCRouter({
 					.execute();
 				return { success: true, updated: false };
 			} catch (error) {
-				notifyBugsnag("Error setting goal", error);
+				notifyBugsnag("Error setting goal", toError(error));
 				throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
 			}
 		}),
@@ -67,7 +68,7 @@ export const goalsRouter = createTRPCRouter({
 					.execute();
 				return { success: true };
 			} catch (error) {
-				notifyBugsnag("Error deleting goal", error);
+				notifyBugsnag("Error deleting goal", toError(error));
 				throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
 			}
 		}),

@@ -184,13 +184,7 @@ export const losRouter = createTRPCRouter({
 				// Fetch the questions just inserted for this evaluation
 				const evaluationQuestions = await db
 					.selectFrom("questions")
-					.select([
-						"id",
-						"text",
-						"type",
-						"options",
-						"correctOption",
-					])
+					.select(["id", "text", "type", "options", "correctOption"])
 					.where("evalId", "=", newEvaluation.id)
 					.execute();
 
@@ -635,8 +629,8 @@ export const losRouter = createTRPCRouter({
 				yield {
 					id: answer.answerId,
 					questionId: answer.questionId,
-					isComplete: answer.isComplete,
-					isCorrect: answer.isCorrect,
+					isComplete: answer.isComplete ?? false,
+					isCorrect: answer.isCorrect ?? false,
 
 					feedback: answer.feedback,
 					answerText: answer.options?.[answer.selectedOption ?? 0] ?? "",
@@ -685,7 +679,7 @@ export interface StreamedAnswer {
 	id: number;
 	questionId: number;
 	isComplete: boolean;
-	isCorrect: boolean;
-	feedback: string;
-	answerText: string;
+	isCorrect?: boolean;
+	feedback: string | null;
+	answerText?: string;
 }

@@ -1,6 +1,7 @@
 // Import the mocked function
 import { getRequestHeaders } from "@tanstack/react-start/server";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { toError } from "../../../src/lib/errors";
 import { feedbackRouter } from "../../../src/trpc/feedback";
 import { createTestSession, createTestUser } from "../../db/helpers";
 import { setupTestDatabase } from "../../db/setup-test-db";
@@ -132,8 +133,13 @@ describe("Feedback tRPC Router", () => {
 			const caller2 = feedbackRouter.createCaller({});
 
 			// User2 should be allowed
-			const result = await caller2.sendFeedback({ message: "Feedback from user2" });
-			expect(result).toEqual({ success: true, message: "Feedback sent successfully!" });
+			const result = await caller2.sendFeedback({
+				message: "Feedback from user2",
+			});
+			expect(result).toEqual({
+				success: true,
+				message: "Feedback sent successfully!",
+			});
 		});
 
 		it("should allow feedback after rate limit window expires", async () => {
@@ -157,8 +163,13 @@ describe("Feedback tRPC Router", () => {
 				.execute();
 
 			// Should be allowed now
-			const result = await caller.sendFeedback({ message: "Second feedback after timeout" });
-			expect(result).toEqual({ success: true, message: "Feedback sent successfully!" });
+			const result = await caller.sendFeedback({
+				message: "Second feedback after timeout",
+			});
+			expect(result).toEqual({
+				success: true,
+				message: "Feedback sent successfully!",
+			});
 		});
 
 		it("should calculate remaining seconds correctly", async () => {
@@ -186,10 +197,11 @@ describe("Feedback tRPC Router", () => {
 				await caller.sendFeedback({ message: "Second feedback" });
 				expect.fail("Should have thrown rate limit error");
 			} catch (error) {
-				expect(error.message).toMatch(/Please wait \d+ seconds/);
+				const errorInstance = toError(error);
+				expect(errorInstance.message).toMatch(/Please wait \d+ seconds/);
 				// Should be around 30 seconds, but allow some variance for test timing
-				const match = error.message.match(/Please wait (\d+) seconds/);
-				const remainingSeconds = Number.parseInt(match?.[1] || "0");
+				const match = errorInstance.message.match(/Please wait (\d+) seconds/);
+				const remainingSeconds = Number.parseInt(match?.[1] || "0", 10);
 				expect(remainingSeconds).toBeGreaterThanOrEqual(25);
 				expect(remainingSeconds).toBeLessThanOrEqual(35);
 			}

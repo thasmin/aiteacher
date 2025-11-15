@@ -5,6 +5,7 @@ import { Resend } from "resend";
 import * as z from "zod/v4";
 import { notifyBugsnag } from "../../postgres/utils";
 import db from "../lib/db/db";
+import { toError } from "../lib/errors";
 import { authedProcedure } from "./common";
 import { createTRPCRouter } from "./init";
 
@@ -29,7 +30,10 @@ export const feedbackRouter = createTRPCRouter({
 				});
 			}
 
-			const headers = getRequestHeaders();
+			const headers = getRequestHeaders() as unknown as Record<
+				string,
+				string | undefined
+			>;
 			const ipAddress =
 				headers["x-forwarded-for"] || headers["x-real-ip"] || "unknown";
 			const userAgent = headers["user-agent"] || "unknown";
@@ -127,7 +131,7 @@ Timestamp: ${new Date().toISOString()}`,
 
 				return { success: true, message: "Feedback sent successfully!" };
 			} catch (error) {
-				notifyBugsnag("Feedback email error", error);
+				notifyBugsnag("Feedback email error", toError(error));
 				throw new Error("Failed to send feedback. Please try again.");
 			}
 		}),

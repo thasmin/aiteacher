@@ -13,13 +13,6 @@ export const Route = createFileRoute("/admin/users")({
 	},
 });
 
-interface User {
-	id: string;
-	name: string;
-	email: string;
-	role: "student" | "admin";
-}
-
 function AdminUsersPage() {
 	const trpc = useTRPC();
 	const [editingUserId, setEditingUserId] = useState("");
@@ -41,7 +34,7 @@ function AdminUsersPage() {
 		}),
 	);
 
-	const handleEditRole = (user: User) => {
+	const handleEditRole = (user: { id: string; role: "student" | "admin" }) => {
 		setEditingUserId(user.id);
 		setSelectedRole(user.role);
 	};
@@ -94,7 +87,7 @@ function AdminUsersPage() {
 						</tr>
 					</thead>
 					<tbody>
-						{users?.map((user: User) => (
+						{users?.map((user) => (
 							<tr key={user.id} className="border-b">
 								<td className="p-2">{user.name}</td>
 								<td className="p-2">{user.email}</td>

@@ -1,5 +1,6 @@
 import { RedisClient } from "bun";
 import { logError, notifyBugsnag } from "../../postgres/utils";
+import { toError } from "./errors";
 
 export interface FeedbackUpdate {
 	answerId: number;
@@ -49,7 +50,7 @@ export const publishFeedbackUpdate = async (
 		const redis = getPublisher();
 		await redis.publish(channel, JSON.stringify(data));
 	} catch (error) {
-		notifyBugsnag("Failed to publish feedback update", error);
+		notifyBugsnag("Failed to publish feedback update", toError(error));
 		throw error;
 	}
 };
@@ -66,12 +67,15 @@ export const subscribeFeedbackUpdates = async (
 			try {
 				callback(JSON.parse(message));
 			} catch (error) {
-				notifyBugsnag("Failed to parse feedback update message", error);
+				notifyBugsnag(
+					"Failed to parse feedback update message",
+					toError(error),
+				);
 			}
 		});
 		return subscriber;
 	} catch (error) {
-		notifyBugsnag("Failed to subscribe to feedback updates:", error);
+		notifyBugsnag("Failed to subscribe to feedback updates:", toError(error));
 		throw error;
 	}
 };
@@ -89,7 +93,10 @@ export const publishChapterCompletionUpdate = async (
 			JSON.stringify(data),
 		);
 	} catch (error) {
-		notifyBugsnag("Failed to publish chapter completion update", error);
+		notifyBugsnag(
+			"Failed to publish chapter completion update",
+			toError(error),
+		);
 		throw error;
 	}
 };
@@ -111,14 +118,17 @@ export const subscribeChapterCompletionUpdates = async (
 				} catch (error) {
 					notifyBugsnag(
 						"Failed to parse chapter completion update message",
-						error,
+						toError(error),
 					);
 				}
 			},
 		);
 		return subscriber;
 	} catch (error) {
-		notifyBugsnag("Failed to subscribe to chapter completion updates:", error);
+		notifyBugsnag(
+			"Failed to subscribe to chapter completion updates:",
+			toError(error),
+		);
 		throw error;
 	}
 };

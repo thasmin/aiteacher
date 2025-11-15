@@ -10,6 +10,7 @@ import {
 } from "../lib/stripe";
 import { authedProcedure } from "./common";
 import { createTRPCRouter } from "./init";
+import { toError } from "../lib/errors";
 
 /**
  * Sanitizes error messages before returning to client
@@ -81,7 +82,7 @@ async function getOrCreateStripeCustomer(
 
 		return newCustomer.id;
 	} catch (error) {
-		notifyBugsnag("Error creating/fetching Stripe customer:", error);
+		notifyBugsnag("Error creating/fetching Stripe customer:", toError(error));
 		throw new TRPCError({
 			code: "INTERNAL_SERVER_ERROR",
 			message:
@@ -97,7 +98,7 @@ export const billingRouter = createTRPCRouter({
 		try {
 			return await isUserSubscribed(session.userId);
 		} catch (error) {
-			notifyBugsnag("Error checking subscription status:", error);
+			notifyBugsnag("Error checking subscription status:", toError(error));
 			// Return unsubscribed state on error rather than throwing
 			// This prevents billing features from being unavailable due to temporary issues
 			return { isSubscribed: false };
@@ -161,7 +162,10 @@ export const billingRouter = createTRPCRouter({
 					throw error;
 				}
 
-				notifyBugsnag("Error creating subscription checkout URL:", error);
+				notifyBugsnag(
+					"Error creating subscription checkout URL:",
+					toError(error),
+				);
 				throw new TRPCError({
 					code: "INTERNAL_SERVER_ERROR",
 					message: sanitizeErrorMessage(error),
@@ -231,7 +235,7 @@ export const billingRouter = createTRPCRouter({
 				throw error;
 			}
 
-			notifyBugsnag("Error creating billing portal URL:", error);
+			notifyBugsnag("Error creating billing portal URL:", toError(error));
 
 			// Differentiate between network/timeout errors and other errors
 			const errorMessage = error instanceof Error ? error.message : "";
@@ -320,7 +324,7 @@ export const billingRouter = createTRPCRouter({
 
 				notifyBugsnag(
 					`Error creating title checkout URL for title ${titleId}:`,
-					error,
+					toError(error),
 				);
 				throw new TRPCError({
 					code: "INTERNAL_SERVER_ERROR",

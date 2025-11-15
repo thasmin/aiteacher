@@ -1,5 +1,5 @@
 import Stripe from "stripe";
-import { logError, notifyBugsnag } from "../../postgres/utils";
+import { notifyBugsnag } from "../../postgres/utils";
 import db from "./db/db";
 import {
 	getUserSubscription,
@@ -7,6 +7,7 @@ import {
 	type SubscriptionData,
 } from "./db/subscription";
 import { saveTitlePurchase } from "./db/titlePurchase";
+import { toError } from "./errors";
 
 let fullAccessProductCache: {
 	productId: string;
@@ -67,7 +68,7 @@ export const isUserSubscribed = async (userId: string) => {
 				: undefined,
 		};
 	} catch (error) {
-		notifyBugsnag("Error checking subscription status", error);
+		notifyBugsnag("Error checking subscription status", toError(error));
 		return { isSubscribed: false };
 	}
 };
@@ -109,7 +110,7 @@ export const syncUserSubscriptions = async (
 			await saveSubscription(subscriptionData);
 		}
 	} catch (error) {
-		notifyBugsnag("Error syncing subscriptions", error);
+		notifyBugsnag("Error syncing subscriptions", toError(error));
 	}
 };
 
@@ -156,8 +157,10 @@ export const getTitleCheckoutUrl = async (userId: string, titleId: number) => {
 				.search({ query: `email:"${user.email}"` })
 				.then((data) => data.data[0]?.id);
 		} catch (error) {
-			logError("Error searching for customer:", error);
-			return notifyBugsnag("Failed to search for Stripe customer", error);
+			return notifyBugsnag(
+				"Failed to search for Stripe customer",
+				toError(error),
+			);
 		}
 	}
 	if (!customerId) {
@@ -166,8 +169,7 @@ export const getTitleCheckoutUrl = async (userId: string, titleId: number) => {
 				.create({ email: user.email })
 				.then((c) => c?.id);
 		} catch (error) {
-			logError("Error creating customer:", error);
-			return notifyBugsnag("Failed to create Stripe customer", error);
+			return notifyBugsnag("Failed to create Stripe customer", toError(error));
 		}
 	}
 	if (!customerId) return notifyBugsnag("Failed to create Stripe customer");
@@ -350,8 +352,10 @@ export const getFullAccessSubscriptionProduct = async (): Promise<{
 			priceId: price.id,
 		};
 	} catch (error) {
-		notifyBugsnag("Error fetching Full Access subscription product", error);
-		return null;
+		return notifyBugsnag(
+			"Error fetching Full Access subscription product",
+			toError(error),
+		);
 	}
 };
 
@@ -381,8 +385,10 @@ export const getSubscriptionCheckoutUrl = async (
 				.search({ query: `email:"${user.email}"` })
 				.then((data) => data.data[0]?.id);
 		} catch (error) {
-			logError("Error searching for customer:", error);
-			return notifyBugsnag("Failed to search for Stripe customer", error);
+			return notifyBugsnag(
+				"Failed to search for Stripe customer",
+				toError(error),
+			);
 		}
 	}
 	if (!customerId) {
@@ -391,8 +397,7 @@ export const getSubscriptionCheckoutUrl = async (
 				.create({ email: user.email })
 				.then((c) => c?.id);
 		} catch (error) {
-			logError("Error creating customer:", error);
-			return notifyBugsnag("Failed to create Stripe customer", error);
+			return notifyBugsnag("Failed to create Stripe customer", toError(error));
 		}
 	}
 	if (!customerId) return notifyBugsnag("Failed to create Stripe customer");
@@ -424,7 +429,9 @@ export const getSubscriptionCheckoutUrl = async (
 		});
 		return session.url;
 	} catch (error) {
-		notifyBugsnag("Error creating subscription checkout session", error);
-		return null;
+		return notifyBugsnag(
+			"Error creating subscription checkout session",
+			toError(error),
+		);
 	}
 };

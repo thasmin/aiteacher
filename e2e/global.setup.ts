@@ -2,6 +2,7 @@ import { test as setup } from "@playwright/test";
 import { exec } from "node:child_process";
 import { promisify } from "node:util";
 import { log, logError } from "../postgres/utils";
+import { toError } from "../src/lib/errors";
 
 const execAsync = promisify(exec);
 
@@ -44,7 +45,7 @@ async function seedDatabase(): Promise<void> {
 		if (stdout) log(stdout);
 		if (stderr) logError(stderr);
 	} catch (error) {
-		logError("Failed to seed database:", error);
+		logError("Failed to seed database:", toError(error));
 		throw error;
 	}
 }

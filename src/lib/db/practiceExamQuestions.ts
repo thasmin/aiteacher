@@ -1,6 +1,7 @@
 import { sql } from "kysely";
 import OpenAI from "openai";
 import { notifyBugsnag } from "../../../postgres/utils";
+import { toError } from "../errors";
 import db from "./db";
 
 // Lazy initialization of OpenAI client
@@ -36,7 +37,7 @@ async function generateEmbedding(text: string): Promise<number[]> {
 
 		return response.data[0].embedding;
 	} catch (error) {
-		notifyBugsnag("Error generating embedding:", error);
+		notifyBugsnag("Error generating embedding:", toError(error));
 		throw new Error("Failed to generate embedding");
 	}
 }

@@ -3,6 +3,7 @@ import { notifyBugsnag } from "../../../postgres/utils";
 import { trackAnalytics } from "../analytics";
 import db from "../db/db";
 import { searchSimilarQuestions } from "../db/practiceExamQuestions";
+import { toError } from "../errors";
 import operations from "./operations";
 
 interface Question {
@@ -198,7 +199,10 @@ export default async function generateQuestions(
 			].join("\n\n");
 		}
 	} catch (error) {
-		notifyBugsnag("Could not fetch similar practice questions:", error);
+		notifyBugsnag(
+			"Could not fetch similar practice questions:",
+			toError(error),
+		);
 		// Continue without examples if there's an error
 	}
 

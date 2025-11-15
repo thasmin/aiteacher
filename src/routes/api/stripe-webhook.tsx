@@ -6,6 +6,7 @@ import {
 	getStripeClient,
 	handleTitlePurchaseWebhookEvent,
 } from "../../lib/stripe";
+import { toError } from "../../lib/errors";
 
 export const Route = createFileRoute("/api/stripe-webhook")({
 	server: {
@@ -39,7 +40,10 @@ export const Route = createFileRoute("/api/stripe-webhook")({
 							process.env.STRIPE_WEBHOOK_SECRET || "",
 						);
 					} catch (error) {
-						notifyBugsnag("Webhook signature verification failed", error);
+						notifyBugsnag(
+							"Webhook signature verification failed",
+							toError(error),
+						);
 						return json(
 							{ error: "Webhook signature verification failed" },
 							{ status: 400 },
@@ -56,7 +60,7 @@ export const Route = createFileRoute("/api/stripe-webhook")({
 
 					return json({ received: true });
 				} catch (error) {
-					notifyBugsnag("Error handling webhook:", error);
+					notifyBugsnag("Error handling webhook:", toError(error));
 					return json(
 						{
 							error: `Error handling webhook: ${error instanceof Error ? error.message : "Unknown error"}`,
