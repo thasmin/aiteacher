@@ -11,9 +11,11 @@ import TitlePopupContent from "../components/TitlePopupContent";
 import { useToast } from "../components/ToastContext";
 import { getSession } from "../lib/auth";
 import { authClient } from "../lib/authClient";
+import { trackAnalytics } from "../lib/analytics";
 import db from "../lib/db/db";
 import { getErrorMessage } from "../lib/errors";
 import { useTRPC } from "../trpc/react";
+import { mailchimpLog } from "../../postgres/utils";
 
 const updateEmailFn = createServerFn({ method: "POST" })
 	.inputValidator(z.string())
@@ -30,14 +32,21 @@ const updateEmailFn = createServerFn({ method: "POST" })
 			.executeTakeFirst();
 		if (dupeEmail)
 			throw new Error("That email address is already taken. Please login.");
-		const userId = await db
+		const updatedUser = await db
 			.updateTable("users")
 			.set({ name: "", email, isAnonymous: false })
 			.where("id", "=", session.userId)
 			.where("isAnonymous", "=", true)
 			.returning("id")
 			.executeTakeFirst();
-		if (!userId) throw new Error("Failed to update user.");
+		if (!updatedUser) throw new Error("Failed to update user.");
+		mailchimpLog(
+			`[CertificationPage] User ${updatedUser.id} converted from anonymous, tracking user_registered event`,
+		);
+		await trackAnalytics("user_registered", updatedUser.id, {
+			email,
+			name: "",
+		});
 	});
 
 export const Route = createFileRoute("/certification/$slug")({

@@ -9,8 +9,10 @@ import { useToast } from "../components/ToastContext";
 import { useScrollTracking } from "../hooks/useScrollTracking";
 import { getSession } from "../lib/auth";
 import { authClient } from "../lib/authClient";
+import { trackAnalytics } from "../lib/analytics";
 import db from "../lib/db/db";
 import { getErrorMessage } from "../lib/errors";
+import { mailchimpLog } from "../../postgres/utils";
 
 const loadChapters = createServerFn({ method: "GET" }).handler(async () => {
 	const session = await getSession();
@@ -53,14 +55,21 @@ const updateEmailFn = createServerFn({ method: "POST" })
 			.executeTakeFirst();
 		if (dupeEmail)
 			throw new Error("That email address is already taken. Please login.");
-		const userId = await db
+		const updatedUser = await db
 			.updateTable("users")
 			.set({ name: "", email, isAnonymous: false })
 			.where("id", "=", session.userId)
 			.where("isAnonymous", "=", true)
 			.returning("id")
 			.executeTakeFirst();
-		if (!userId) throw new Error("Failed to update user.");
+		if (!updatedUser) throw new Error("Failed to update user.");
+		mailchimpLog(
+			`[MainPage] User ${updatedUser.id} converted from anonymous, tracking user_registered event`,
+		);
+		await trackAnalytics("user_registered", updatedUser.id, {
+			email,
+			name: "",
+		});
 	});
 
 export const Route = createFileRoute("/")({
