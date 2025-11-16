@@ -227,7 +227,13 @@ const queryChapterReview = async (job: ChapterReviewJob) => {
 		const chapter = await db
 			.selectFrom("chapters as c")
 			.innerJoin("titles as t", "c.titleId", "t.id")
-			.select(["c.id", "c.name as chapterName", "t.name as titleName"])
+			.select([
+				"c.id",
+				"c.name as chapterName",
+				"c.slug as chapterSlug",
+				"t.name as titleName",
+				"t.slug as titleSlug",
+			])
 			.where("c.id", "=", chapterId)
 			.executeTakeFirstOrThrow();
 
@@ -326,6 +332,40 @@ const queryChapterReview = async (job: ChapterReviewJob) => {
 			})
 			.join("\n\n");
 
+		// Collect lesson click analytics to understand where student needed help
+		const lessonClickEvents = await db
+			.selectFrom("analyticsEvents")
+			.select(["metadata"])
+			.where("userId", "=", userId)
+			.where("eventType", "=", "lesson_clicked")
+			.where(
+				sql`metadata->>'titleSlug'`,
+				"=",
+				chapter.titleSlug,
+			)
+			.where(
+				sql`metadata->>'chapterSlug'`,
+				"=",
+				chapter.chapterSlug,
+			)
+			.execute();
+
+		// Extract and aggregate lesson click patterns
+		const lessonClickPatterns = lessonClickEvents
+			.map((event) => {
+				const metadata = event.metadata as {
+					loSlug?: string | null;
+					fromQuestion?: number;
+					isReview?: boolean;
+				};
+				const loSlug = metadata.loSlug || "Unknown lesson";
+				const questionNum = metadata.fromQuestion !== undefined
+					? metadata.fromQuestion + 1
+					: "unknown";
+				return `Learning objective "${loSlug}": Student clicked back to lesson while on question ${questionNum}`;
+			})
+			.join("\n");
+
 		log("Generating chapter review content for chapterId", chapterId);
 
 		// Generate chapter review lesson and questions
@@ -334,6 +374,7 @@ const queryChapterReview = async (job: ChapterReviewJob) => {
 			chapterName: chapter.chapterName,
 			loKnowledgeGaps,
 			incorrectAnswers: incorrectAnswersText || "No incorrect answers recorded",
+			lessonClickPatterns: lessonClickPatterns || "No lesson click patterns recorded",
 		});
 
 		log("Creating chapter review evaluation for chapterId", chapterId);

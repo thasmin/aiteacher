@@ -349,6 +349,40 @@ export const chaptersRouter = createTRPCRouter({
 					})
 					.join("\n\n");
 
+				// Collect lesson click analytics to understand where student needed help
+				const lessonClickEvents = await db
+					.selectFrom("analyticsEvents")
+					.select(["metadata"])
+					.where("userId", "=", session.userId)
+					.where("eventType", "=", "lesson_clicked")
+					.where(
+						sql`metadata->>'titleSlug'`,
+						"=",
+						titleSlug,
+					)
+					.where(
+						sql`metadata->>'chapterSlug'`,
+						"=",
+						chapterSlug,
+					)
+					.execute();
+
+				// Extract and aggregate lesson click patterns
+				const lessonClickPatterns = lessonClickEvents
+					.map((event) => {
+						const metadata = event.metadata as {
+							loSlug?: string | null;
+							fromQuestion?: number;
+							isReview?: boolean;
+						};
+						const loSlug = metadata.loSlug || "Unknown lesson";
+						const questionNum = metadata.fromQuestion !== undefined
+							? metadata.fromQuestion + 1
+							: "unknown";
+						return `Learning objective "${loSlug}": Student clicked back to lesson while on question ${questionNum}`;
+					})
+					.join("\n");
+
 				// Generate chapter review lesson and questions
 				const reviewContent = await operations.parse.chapterReviewContent({
 					titleName: chapter.titleName,
@@ -356,6 +390,7 @@ export const chaptersRouter = createTRPCRouter({
 					loKnowledgeGaps,
 					incorrectAnswers:
 						incorrectAnswersText || "No incorrect answers recorded",
+					lessonClickPatterns: lessonClickPatterns || "No lesson click patterns recorded",
 				});
 
 				// Create chapter review evaluation (lo_id = NULL, chapter_id set)

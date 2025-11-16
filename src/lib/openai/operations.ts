@@ -241,10 +241,15 @@ However, they made some mistakes and need a custom review lesson.
 Here are the learning objectives they studied and their knowledge gaps:
 {{loKnowledgeGaps}}
 
-And here are specific incorrect answers that need addressing:
+And here are specific incorrect answers that need addressing (MOST IMPORTANT):
 {{incorrectAnswers}}
 
+Additionally, here are questions where the student clicked back to the lesson for help (these suggest areas of uncertainty, but are less critical than incorrect answers):
+{{lessonClickPatterns}}
+
 Create a comprehensive review lesson that addresses all of these knowledge gaps.
+Prioritize addressing the incorrect answers above all else, as these are confirmed knowledge gaps.
+The lesson click patterns provide additional context about areas where the student was uncertain or needed review.
 The lesson should be directed towards the student and begin with an overall summary of what they need to review.
 Format the lesson in markdown. It must have proper headings and subheadings.
 The lesson should be practical and focused on helping them master the areas where they struggled.
@@ -261,6 +266,7 @@ Incorrect options should be plausible but clearly wrong to someone who has maste
 		chapterName: z.string(),
 		loKnowledgeGaps: z.string(),
 		incorrectAnswers: z.string(),
+		lessonClickPatterns: z.string(),
 	}),
 	responseSchema: z.object({
 		overallGap: z.string(),
