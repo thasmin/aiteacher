@@ -291,6 +291,18 @@ export default function LessonQuizPage(props: LessonQuizPageProps) {
 	};
 
 	const handleJumpToLesson = () => {
+		// Track lesson button click
+		analytics.track({
+			eventType: "lesson_clicked",
+			metadata: {
+				titleSlug,
+				chapterSlug,
+				loSlug: loSlug ?? null,
+				isReview: isReviewMode,
+				fromQuestion: currentCardIndex - 1, // The question index they were on
+			},
+		});
+
 		setCurrentCardIndex(0);
 		window.scrollTo({ top: 0, behavior: "smooth" });
 	};

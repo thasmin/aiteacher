@@ -15,6 +15,7 @@ export const analyticsRouter = createTRPCRouter({
 					"question_navigated",
 					"answers_submitted",
 					"feedback_viewed",
+					"lesson_clicked",
 					"paywall_displayed",
 					"paywall_subscribe_clicked",
 					"paywall_purchase_clicked",
