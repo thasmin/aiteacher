@@ -1,6 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	createChapterReviewEvaluation,
+	createTestAnalyticsEvent,
 	createTestAnswer,
 	createTestChapter,
 	createTestEvaluation,
@@ -521,6 +522,202 @@ describe("Chapter Review Evaluation Tests", () => {
 			expect(newReview.userId).toBe(user.id);
 			expect(newReview.lesson).toBe("First review lesson");
 			expect(newReview.completedAt).toBeNull();
+		});
+
+		it("should include lesson click analytics in AI context", async () => {
+			const { openai } = await import("../../../src/lib/openai/common");
+			const mockOpenAI = vi.mocked(openai.responses.parse);
+			mockOpenAI.mockResolvedValue({
+				output_parsed: {
+					lesson: "Review lesson with lesson click context",
+					overallGap: "Gaps identified from clicks and answers",
+					multipleChoiceQuestions: [
+						{
+							text: "Question based on lesson clicks",
+							options: ["A", "B", "C", "D"],
+							correctOption: 1,
+						},
+					],
+				},
+			} as any);
+
+			const user = await createTestUser();
+			const title = await createTestTitle({ slug: "test-title" });
+			const { auth } = await import("../../../src/lib/auth");
+			const session = await createTestSession(user);
+			const mockGetSession = vi.mocked(auth.api.getSession);
+			mockGetSession.mockResolvedValue(mockSession(session, user));
+			const chapter = await createTestChapter(title.id);
+
+			// Create 2 learning objectives
+			const lo1 = await createTestLearningObjective(chapter.id, {
+				name: "IAM Users",
+				slug: "iam-users",
+			});
+			const lo2 = await createTestLearningObjective(chapter.id, {
+				name: "IAM Policies",
+				slug: "iam-policies",
+			});
+
+			// Complete evaluations for both LOs
+			const eval1 = await createTestEvaluation(user.id, lo1.id, {
+				knowledgeGap: "Needs work on user permissions",
+				completedAt: new Date(),
+			});
+			const eval2 = await createTestEvaluation(user.id, lo2.id, {
+				knowledgeGap: "Needs work on policy syntax",
+				completedAt: new Date(),
+			});
+
+			// Add incorrect answers
+			const q1 = await createTestQuestion(eval1.id, {
+				type: "multiple_choice",
+				text: "Question about IAM users",
+			});
+			await createTestAnswer(q1.id, user.id, {
+				selectedOption: 1,
+				isCorrect: false,
+			});
+
+			// Create lesson click analytics events
+			await createTestAnalyticsEvent(user.id, {
+				eventType: "lesson_clicked",
+				metadata: {
+					titleSlug: title.slug,
+					chapterSlug: chapter.slug,
+					loSlug: lo1.slug,
+					isReview: false,
+					fromQuestion: 2, // Question 3 (zero-indexed)
+				},
+				processed: false,
+			});
+
+			await createTestAnalyticsEvent(user.id, {
+				eventType: "lesson_clicked",
+				metadata: {
+					titleSlug: title.slug,
+					chapterSlug: chapter.slug,
+					loSlug: lo2.slug,
+					isReview: false,
+					fromQuestion: 0, // Question 1 (zero-indexed)
+				},
+				processed: false,
+			});
+
+			// Create a lesson click event from a different chapter (should not be included)
+			const otherChapter = await createTestChapter(title.id, {
+				slug: "other-chapter",
+			});
+			await createTestAnalyticsEvent(user.id, {
+				eventType: "lesson_clicked",
+				metadata: {
+					titleSlug: title.slug,
+					chapterSlug: otherChapter.slug,
+					loSlug: "other-lo",
+					isReview: false,
+					fromQuestion: 1,
+				},
+				processed: false,
+			});
+
+			const { chaptersRouter } = await import("../../../src/trpc/chapters");
+			const caller = chaptersRouter.createCaller({
+				session: { userId: user.id },
+			});
+
+			await caller.generateChapterReview({
+				titleSlug: title.slug,
+				chapterSlug: chapter.slug,
+			});
+
+			// Verify AI was called with lesson click patterns
+			expect(mockOpenAI).toHaveBeenCalledWith(
+				expect.objectContaining({
+					input: expect.stringMatching(
+						/Learning objective "iam-users": Student clicked back to lesson while on question 3/,
+					),
+				}),
+			);
+
+			expect(mockOpenAI).toHaveBeenCalledWith(
+				expect.objectContaining({
+					input: expect.stringMatching(
+						/Learning objective "iam-policies": Student clicked back to lesson while on question 1/,
+					),
+				}),
+			);
+
+			// Verify lesson clicks from other chapter were not included
+			const callArgs = mockOpenAI.mock.calls[0][0];
+			expect(callArgs?.input).not.toContain("other-chapter");
+			expect(callArgs?.input).not.toContain("other-lo");
+
+			// Verify AI was also called with incorrect answers (most important)
+			expect(mockOpenAI).toHaveBeenCalledWith(
+				expect.objectContaining({
+					input: expect.stringContaining("Question about IAM users"),
+				}),
+			);
+
+			// Verify both knowledge gaps and lesson clicks are in the same call
+			expect(mockOpenAI).toHaveBeenCalledWith(
+				expect.objectContaining({
+					input: expect.stringMatching(/Needs work on user permissions/),
+				}),
+			);
+		});
+
+		it("should handle chapter review generation when no lesson clicks exist", async () => {
+			const { openai } = await import("../../../src/lib/openai/common");
+			const mockOpenAI = vi.mocked(openai.responses.parse);
+			mockOpenAI.mockResolvedValue({
+				output_parsed: {
+					lesson: "Review without lesson clicks",
+					overallGap: "Knowledge gaps",
+					multipleChoiceQuestions: [
+						{
+							text: "Review question",
+							options: ["A", "B"],
+							correctOption: 0,
+						},
+					],
+				},
+			} as any);
+
+			const user = await createTestUser();
+			const title = await createTestTitle({ slug: "test-title" });
+			const { auth } = await import("../../../src/lib/auth");
+			const session = await createTestSession(user);
+			const mockGetSession = vi.mocked(auth.api.getSession);
+			mockGetSession.mockResolvedValue(mockSession(session, user));
+			const chapter = await createTestChapter(title.id);
+
+			const lo = await createTestLearningObjective(chapter.id);
+			await createTestEvaluation(user.id, lo.id, {
+				knowledgeGap: "Some gap",
+				completedAt: new Date(),
+			});
+
+			// No lesson click events created
+
+			const { chaptersRouter } = await import("../../../src/trpc/chapters");
+			const caller = chaptersRouter.createCaller({
+				session: { userId: user.id },
+			});
+
+			await caller.generateChapterReview({
+				titleSlug: title.slug,
+				chapterSlug: chapter.slug,
+			});
+
+			// Verify AI was called with placeholder text for lesson clicks
+			expect(mockOpenAI).toHaveBeenCalledWith(
+				expect.objectContaining({
+					input: expect.stringContaining(
+						"No lesson click patterns recorded",
+					),
+				}),
+			);
 		});
 	});
 
