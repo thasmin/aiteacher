@@ -9,13 +9,27 @@ if (!connectionString) {
 	throw new Error("POSTGRES_URL environment variable is required for pg-boss");
 }
 
+// Singleton instance to avoid creating multiple connection pools
+let bossInstance: PgBoss | null = null;
+
 export const getBoss = async (): Promise<PgBoss> => {
-	const boss = new PgBoss({ connectionString });
+	if (bossInstance) {
+		return bossInstance;
+	}
+
+	const boss = new PgBoss({
+		connectionString,
+		max: 10, // Maximum number of connections in the pool for pg-boss
+		application_name: "pg-boss",
+	});
+
 	boss.on("error", (error) => {
 		logError("PgBoss error:", error);
 		Bugsnag.notify(error);
 	});
+
 	await boss.start();
+	bossInstance = boss;
 	return boss;
 };
 
