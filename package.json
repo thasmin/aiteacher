@@ -43,6 +43,7 @@
 		"incomplete-json-parser": "^1.1.4",
 		"kysely": "^0.28.8",
 		"logrocket": "^10.1.0",
+		"loops": "^6.0.1",
 		"marked": "^16.4.1",
 		"motion": "^12.23.24",
 		"openai": "^6.7.0",

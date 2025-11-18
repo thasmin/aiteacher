@@ -2,6 +2,7 @@ import { sql } from "kysely";
 import { mailchimpLog, notifyBugsnag } from "../../postgres/utils";
 import db from "./db/db";
 import { subscribeToMailchimp } from "./mailchimp";
+import { subscribeToLoops } from "./loops";
 import { toError } from "./errors";
 
 type AnalyticsEventType =
@@ -198,4 +199,11 @@ async function subscribeUserToMailchimp(
 
 	// Subscribe user to Mailchimp with tags
 	await subscribeToMailchimp({ email: user.email, name: user.name, tags });
+
+	mailchimpLog(
+		`[Analytics] Calling subscribeToLoops for ${user.email}`,
+	);
+
+	// Subscribe user to Loops
+	await subscribeToLoops({ email: user.email, name: user.name });
 }
