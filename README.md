@@ -172,7 +172,7 @@ The application uses Redis as a pub/sub server to enable real-time streaming fee
 
 ## User Feedback System
 
-The application includes a floating feedback button that allows users to send feedback, suggestions, and bug reports via email. The system features a modal interface with message validation, user-based rate limiting (1 per minute), and sends formatted emails to `dan@knowledgegap.guide` using Resend.
+The application includes a floating feedback button that allows users to send feedback, suggestions, and bug reports via email. The system features a modal interface with message validation, user-based rate limiting (1 per minute), and sends formatted emails to `dan@knowledgegap.guide` using Loops transactional emails.
 
 ## Admin Functionality
 
@@ -212,29 +212,31 @@ The system uses code-based triggers that respond to specific analytics events an
 - Can execute multiple action types per event
 - Automatically process events asynchronously
 
-**Current Trigger:**
-- `subscribe_new_user_to_mailchimp`: Automatically subscribes new users to Mailchimp audience with "Knowledge Gap Guide" tag when they register
+**Current Triggers:**
+- `subscribe_new_user_to_loops`: Automatically subscribes new users to Loops mailing list when they register
+- `sync_user_on_login_to_loops`: Keeps user information synchronized in Loops on every login
 
-### Mailchimp Integration
-Integrates with Mailchimp to manage email subscriber lists and track user engagement:
+### Loops Integration
+Integrates with Loops to manage email subscribers and send transactional emails:
 
 **Implementation:**
-- [`src/lib/mailchimp.ts`](src/lib/mailchimp.ts): Mailchimp client and subscription logic
-- Uses Bun's `CryptoHasher` for secure MD5 email hashing (Mailchimp requirement)
-- Supports custom tags for tracking subscription source and campaigns
-- Graceful error handling - failures don't interrupt user registration
+- [`src/lib/loops.ts`](src/lib/loops.ts): Loops client for both subscriptions and transactional emails
+- **Email Subscriptions**: Automatically subscribes users on registration and syncs on login
+- **Transactional Emails**: Sends magic links, OTPs, and feedback notifications
+- Graceful error handling - subscription failures don't interrupt user registration
 
 **Features:**
-- **Production-only Subscriptions**: Users only added to Mailchimp when `NODE_ENV=production`
-- **Environment Validation**: Console warnings if required environment variables are missing
-- **Subscriber Management**: Adds users with name fields (first/last name splitting)
-- **Tag Support**: Automatically tags subscribers with campaign source
+- **Subscriber Management**: Automatically adds and updates users in Loops audience
+- **Transactional Email Support**: Template-based emails for authentication and notifications
+- **Production-only Subscriptions**: Users only added to Loops when not in test mode
+- **Environment Validation**: Throws errors if required environment variables are missing
 
 **Environment Variables:**
 ```
-MAILCHIMP_API_KEY        - API key for Mailchimp authentication
-MAILCHIMP_SERVER_PREFIX  - Mailchimp server prefix (e.g., "us1", defaults to "us1")
-MAILCHIMP_AUDIENCE_ID    - Target Mailchimp audience/list ID
+LOOPS_API_KEY                    - API key for Loops authentication
+LOOPS_MAGIC_LINK_TEMPLATE_ID     - Template ID for magic link emails
+LOOPS_OTP_TEMPLATE_ID            - Template ID for OTP emails
+LOOPS_FEEDBACK_TEMPLATE_ID       - Template ID for feedback notifications
 ```
 
 ### Admin Analytics Interface
@@ -242,7 +244,7 @@ Admins can view and manage user analytics through the admin panel:
 
 **User Management Page:**
 - View all registered users in a searchable table
-- **Subscribe to Mailchimp**: Manual button to add any user to Mailchimp (useful for batch operations)
+- **User Progress**: View detailed learning progress for each user
 - **Analytics Link**: View complete analytics event history for a specific user
 
 **Analytics Events Page** (`/admin/users/{userId}/analytics`):
@@ -261,13 +263,13 @@ Admins can view and manage user analytics through the admin panel:
 2. `trackAnalytics()` records event to `analyticsEvents` table
 3. `processEvent()` queues asynchronous event processing
 4. Background worker evaluates analytics triggers
-5. Matching triggers execute configured actions (e.g., Mailchimp subscription)
+5. Matching triggers execute configured actions (e.g., Loops subscription)
 
 **Example: New User Registration**
 1. User completes registration
 2. Analytics event recorded: `{ eventType: "user_registered", userId: "...", email: "...", name: "..." }`
-3. Trigger evaluated: `subscribe_new_user_to_mailchimp` matches
-4. Action executed: User subscribed to Mailchimp (only in production)
+3. Trigger evaluated: `subscribe_new_user_to_loops` matches
+4. Action executed: User subscribed to Loops mailing list
 5. Event marked as processed
 
 ## Development Workflow

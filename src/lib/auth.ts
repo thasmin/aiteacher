@@ -4,24 +4,12 @@ import { betterAuth } from "better-auth";
 import { anonymous, emailOTP, magicLink } from "better-auth/plugins";
 import { reactStartCookies } from "better-auth/react-start";
 import dayjs from "dayjs";
-import { Resend } from "resend";
-import {
-	log,
-	logError,
-	mailchimpLog,
-	notifyBugsnag,
-} from "../../postgres/utils";
+import { log, logError, notifyBugsnag } from "../../postgres/utils";
 import { trackAnalytics } from "./analytics";
 import db, { dialect } from "./db/db";
-import {
-	generateMagicLinkEmail,
-	generateMagicLinkEmailText,
-	generateOtpEmail,
-	generateOtpEmailText,
-} from "./emailTemplates";
+import { toError } from "./errors";
+import { sendLoopsTransactionalEmail } from "./loops";
 import { getStripeClient, syncUserSubscriptions } from "./stripe";
-
-const resend = new Resend(process.env.RESEND_API_KEY || "re_test_dummy_key");
 
 /**
  * Check if an email has exceeded the rate limit for magic link/OTP requests
@@ -218,26 +206,31 @@ export const auth = betterAuth({
 					return;
 				}
 
-				const sendResult = await resend.emails.send({
-					from: '"Knowledge Gap Guide" <hello@transactional.knowledgegap.guide>',
-					to: email,
-					subject: "Your Knowledge Gap Guide Sign-in Link",
-					text: generateMagicLinkEmailText(url),
-					html: generateMagicLinkEmail(url),
-				});
-				if (sendResult.error) {
+				try {
+					const templateId = process.env.LOOPS_MAGIC_LINK_TEMPLATE_ID;
+					if (!templateId) {
+						throw new Error(
+							"LOOPS_MAGIC_LINK_TEMPLATE_ID environment variable is not set",
+						);
+					}
+
+					await sendLoopsTransactionalEmail({
+						email,
+						transactionalId: templateId,
+						dataVariables: { magicLink: url },
+					});
+
+					await db
+						.insertInto("magicLinkRequests")
+						.values({ email, ipAddress: ipAddress.toString() })
+						.execute();
+				} catch (error) {
 					logError(
-						`Error sending magic link to ${email}: ${JSON.stringify(sendResult.error)}`,
+						`Error sending magic link to ${email}: ${JSON.stringify(error)}`,
 					);
-					notifyBugsnag(
-						`Error sending magic link to ${email}: ${JSON.stringify(sendResult.error)}`,
-					);
+					notifyBugsnag(`Error sending magic link to ${email}`, toError(error));
 					return;
 				}
-				await db
-					.insertInto("magicLinkRequests")
-					.values({ email, ipAddress: ipAddress.toString() })
-					.execute();
 			},
 		}),
 		emailOTP({
@@ -261,26 +254,29 @@ export const auth = betterAuth({
 					return;
 				}
 
-				const sendResult = await resend.emails.send({
-					from: '"Knowledge Gap Guide" <hello@transactional.knowledgegap.guide>',
-					to: email,
-					subject: "Your Knowledge Gap Guide Sign-in Code",
-					text: generateOtpEmailText(otp),
-					html: generateOtpEmail(otp),
-				});
-				if (sendResult.error) {
-					logError(
-						`Error sending magic link to ${email}: ${JSON.stringify(sendResult.error)}`,
-					);
-					notifyBugsnag(
-						`Error sending magic link to ${email}: ${JSON.stringify(sendResult.error)}`,
-					);
+				try {
+					const templateId = process.env.LOOPS_OTP_TEMPLATE_ID;
+					if (!templateId) {
+						throw new Error(
+							"LOOPS_OTP_TEMPLATE_ID environment variable is not set",
+						);
+					}
+
+					await sendLoopsTransactionalEmail({
+						email,
+						transactionalId: templateId,
+						dataVariables: { otpCode: otp },
+					});
+
+					await db
+						.insertInto("magicLinkRequests")
+						.values({ email, ipAddress: ipAddress.toString() })
+						.execute();
+				} catch (error) {
+					logError(`Error sending OTP to ${email}: ${JSON.stringify(error)}`);
+					notifyBugsnag(`Error sending OTP to ${email}`, toError(error));
 					return;
 				}
-				await db
-					.insertInto("magicLinkRequests")
-					.values({ email, ipAddress: ipAddress.toString() })
-					.execute();
 			},
 		}),
 		reactStartCookies(),
@@ -296,11 +292,6 @@ export const auth = betterAuth({
 		user: {
 			create: {
 				after: async (user) => {
-					mailchimpLog(
-						`[Auth] User created hook triggered for user ${user.id} (${user.email})`,
-					);
-					mailchimpLog(`[Auth] Is anonymous: ${user.isAnonymous}`);
-
 					if (user.isAnonymous) return;
 					const stripe = getStripeClient();
 					if (!stripe) return;
@@ -315,9 +306,6 @@ export const auth = betterAuth({
 						.execute();
 
 					// Track user registration
-					mailchimpLog(
-						"[Auth] Calling trackAnalytics for user_registered event",
-					);
 					await trackAnalytics("user_registered", user.id, {
 						email: user.email,
 						name: user.name,
@@ -328,10 +316,6 @@ export const auth = betterAuth({
 		session: {
 			create: {
 				after: async (session) => {
-					mailchimpLog(
-						`[Auth] Session created hook triggered for user ${session.userId}`,
-					);
-
 					// Get user info
 					const user = await db
 						.selectFrom("users")
@@ -348,10 +332,8 @@ export const auth = betterAuth({
 
 					// Track user login for non-anonymous users
 					if (!user.isAnonymous) {
-						mailchimpLog(`[Auth] Tracking user_login for ${session.userId}`);
-
-						// Track login event which will sync user info to Mailchimp
-						// This ensures Mailchimp has the latest user information
+						// Track login event which will sync user info to Loops
+						// This ensures Loops has the latest user information
 						await trackAnalytics("user_login", session.userId, {
 							email: user.email,
 							name: user.name,

@@ -1,8 +1,8 @@
 import { sql } from "kysely";
-import { mailchimpLog, notifyBugsnag } from "../../postgres/utils";
+import { notifyBugsnag } from "../../postgres/utils";
 import db from "./db/db";
-import { subscribeToMailchimp } from "./mailchimp";
 import { toError } from "./errors";
+import { subscribeToLoops } from "./loops";
 
 type AnalyticsEventType =
 	| "chapter_completed"
@@ -40,7 +40,7 @@ interface AnalyticsEventMetadata {
 interface AnalyticsTrigger {
 	name: string;
 	eventType: AnalyticsEventType;
-	actionType: "subscribe_to_mailchimp";
+	actionType: "subscribe_to_mailing_list";
 	config: {
 		tags?: string[];
 		audience?: string;
@@ -50,17 +50,17 @@ interface AnalyticsTrigger {
 // Define triggers in code
 const ANALYTICS_TRIGGERS: AnalyticsTrigger[] = [
 	{
-		name: "subscribe_new_user_to_mailchimp",
+		name: "subscribe_new_user_to_loops",
 		eventType: "user_registered",
-		actionType: "subscribe_to_mailchimp",
+		actionType: "subscribe_to_mailing_list",
 		config: {
 			tags: ["Knowledge Gap Guide"],
 		},
 	},
 	{
-		name: "sync_user_on_login_to_mailchimp",
+		name: "sync_user_on_login_to_loops",
 		eventType: "user_login",
-		actionType: "subscribe_to_mailchimp",
+		actionType: "subscribe_to_mailing_list",
 		config: {
 			tags: ["Knowledge Gap Guide"],
 		},
@@ -73,10 +73,6 @@ export async function trackAnalytics(
 	metadata: AnalyticsEventMetadata = {},
 ): Promise<void> {
 	try {
-		mailchimpLog(
-			`[Analytics] Tracking event: ${eventType} for user ${userId}`,
-			metadata,
-		);
 		const event = await db
 			.insertInto("analyticsEvents")
 			.values({
@@ -86,8 +82,6 @@ export async function trackAnalytics(
 			})
 			.returning("id")
 			.executeTakeFirstOrThrow();
-
-		mailchimpLog(`[Analytics] Event created with ID: ${event.id}`);
 
 		// In test environment, await processing and propagate errors for debugging
 		if (process.env.NODE_ENV === "test" || process.env.VITEST) {
@@ -107,31 +101,20 @@ export async function trackAnalytics(
 }
 
 async function processEvent(eventId: number): Promise<void> {
-	mailchimpLog(`[Analytics] Processing event ${eventId}`);
 	const event = await db
 		.selectFrom("analyticsEvents")
 		.selectAll()
 		.where("id", "=", eventId)
 		.executeTakeFirstOrThrow();
 
-	mailchimpLog(
-		`[Analytics] Event type: ${event.eventType}, User: ${event.userId}`,
-	);
-
 	// Get triggers that match this event type
 	const matchingTriggers = ANALYTICS_TRIGGERS.filter(
 		(t) => t.eventType === event.eventType,
 	);
 
-	mailchimpLog(
-		`[Analytics] Found ${matchingTriggers.length} matching triggers:`,
-		matchingTriggers.map((t) => t.name),
-	);
-
 	for (const trigger of matchingTriggers) {
 		try {
-			mailchimpLog(`[Analytics] Executing trigger: ${trigger.name}`);
-			await executeAction(event, trigger.actionType, trigger.config);
+			await executeAction(event, trigger.actionType);
 		} catch (error) {
 			console.error(
 				`[Analytics] Error processing trigger ${trigger.name}:`,
@@ -149,8 +132,6 @@ async function processEvent(eventId: number): Promise<void> {
 		.set({ processed: true })
 		.where("id", "=", eventId)
 		.execute();
-
-	mailchimpLog(`[Analytics] Event ${eventId} marked as processed`);
 }
 
 async function executeAction(
@@ -160,24 +141,17 @@ async function executeAction(
 		metadata: unknown;
 	},
 	actionType: AnalyticsTrigger["actionType"],
-	config: AnalyticsTrigger["config"],
 ): Promise<void> {
-	if (actionType === "subscribe_to_mailchimp") {
-		await subscribeUserToMailchimp(event, config);
+	if (actionType === "subscribe_to_mailing_list") {
+		await subscribeUser(event);
 	}
 }
 
-async function subscribeUserToMailchimp(
-	event: {
-		eventType: string;
-		userId: string;
-		metadata: unknown;
-	},
-	config: AnalyticsTrigger["config"],
-): Promise<void> {
-	mailchimpLog(
-		`[Analytics] Attempting to subscribe user ${event.userId} to Mailchimp`,
-	);
+async function subscribeUser(event: {
+	eventType: string;
+	userId: string;
+	metadata: unknown;
+}): Promise<void> {
 	const user = await db
 		.selectFrom("users")
 		.select(["email", "name"])
@@ -189,13 +163,10 @@ async function subscribeUserToMailchimp(
 		throw new Error("User email not found");
 	}
 
-	const tags = config.tags || [];
-
-	mailchimpLog(
-		`[Analytics] Calling subscribeToMailchimp for ${user.email} with tags:`,
-		tags,
-	);
-
-	// Subscribe user to Mailchimp with tags
-	await subscribeToMailchimp({ email: user.email, name: user.name, tags });
+	// Subscribe user to Loops
+	await subscribeToLoops({
+		userId: event.userId,
+		email: user.email,
+		name: user.name,
+	});
 }

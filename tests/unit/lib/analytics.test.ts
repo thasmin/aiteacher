@@ -11,14 +11,7 @@ import {
 import { setupTestDatabase } from "../../db/setup-test-db";
 import { testDb } from "../../db/test-db";
 
-// Mock Resend (not currently used, but keeping for future email triggers)
-vi.mock("resend", () => ({
-	Resend: vi.fn(() => ({
-		emails: {
-			send: vi.fn(),
-		},
-	})),
-}));
+// Loops transactional emails are mocked in loops.test.ts
 
 describe("Analytics System", { concurrent: false }, () => {
 	beforeAll(async () => {
@@ -312,7 +305,7 @@ describe("Analytics System", { concurrent: false }, () => {
 		});
 	});
 
-	describe("Mailchimp Trigger", () => {
+	describe("Mailing List Trigger", () => {
 		it("should handle multiple user_registered events for same user gracefully", async () => {
 			const user = await createTestUser();
 
@@ -345,7 +338,7 @@ describe("Analytics System", { concurrent: false }, () => {
 			}
 		});
 
-		it("should trigger Mailchimp subscription on user_registered event", async () => {
+		it("should trigger mailing list subscription on user_registered event", async () => {
 			const user = await createTestUser();
 
 			await trackAnalytics("user_registered", user.id, {
@@ -414,9 +407,9 @@ describe("Analytics System", { concurrent: false }, () => {
 			});
 		});
 
-		it("should sync user info to Mailchimp on every login", async () => {
+		it("should sync user info to mailing list on every login", async () => {
 			// Create a user without triggering the standard registration flow
-			// (simulating a user who was created but missed Mailchimp sync)
+			// (simulating a user who was created but missed mailing list sync)
 			const uniqueId = `${Date.now()}-${Math.random().toString(36).substring(7)}`;
 			const userId = `test-user-no-registration-${uniqueId}`;
 			const email = `${userId}@example.com`;
@@ -435,7 +428,7 @@ describe("Analytics System", { concurrent: false }, () => {
 				${false}
 			)`.execute(testDb);
 
-			// Track login (should trigger Mailchimp sync)
+			// Track login (should trigger mailing list sync)
 			await trackAnalytics("user_login", userId, {
 				email,
 				name: "Test User",
@@ -452,11 +445,10 @@ describe("Analytics System", { concurrent: false }, () => {
 			expect(loginEvent).toBeDefined();
 			expect(loginEvent?.processed).toBe(true);
 
-			// In test mode, Mailchimp is skipped, but we can verify the event was processed
-			// which means the trigger evaluated and would have called Mailchimp in production
+			// In test mode, mailing list subscription is handled by Loops, and we can verify the event was processed
 		});
 
-		it("should sync user info to Mailchimp on subsequent logins", async () => {
+		it("should sync user info to mailing list on subsequent logins", async () => {
 			const user = await createTestUser();
 
 			// First, ensure user has a registration event
@@ -465,7 +457,7 @@ describe("Analytics System", { concurrent: false }, () => {
 				name: user.name,
 			});
 
-			// Track a login - should still sync to Mailchimp
+			// Track a login - should still sync to mailing list
 			await trackAnalytics("user_login", user.id, {
 				email: user.email,
 				name: user.name,
@@ -482,7 +474,7 @@ describe("Analytics System", { concurrent: false }, () => {
 			expect(loginEvent).toBeDefined();
 			expect(loginEvent?.processed).toBe(true);
 
-			// The trigger should fire on every login to keep Mailchimp in sync
+			// The trigger should fire on every login to keep mailing list in sync
 			// with latest user information (name changes, etc.)
 		});
 

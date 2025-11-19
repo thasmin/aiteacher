@@ -9,13 +9,12 @@ import Layout from "../components/Layout";
 import Paywall from "../components/Paywall";
 import TitlePopupContent from "../components/TitlePopupContent";
 import { useToast } from "../components/ToastContext";
+import { trackAnalytics } from "../lib/analytics";
 import { getSession } from "../lib/auth";
 import { authClient } from "../lib/authClient";
-import { trackAnalytics } from "../lib/analytics";
 import db from "../lib/db/db";
 import { getErrorMessage } from "../lib/errors";
 import { useTRPC } from "../trpc/react";
-import { mailchimpLog } from "../../postgres/utils";
 
 const updateEmailFn = createServerFn({ method: "POST" })
 	.inputValidator(z.string())
@@ -40,9 +39,6 @@ const updateEmailFn = createServerFn({ method: "POST" })
 			.returning("id")
 			.executeTakeFirst();
 		if (!updatedUser) throw new Error("Failed to update user.");
-		mailchimpLog(
-			`[CertificationPage] User ${updatedUser.id} converted from anonymous, tracking user_registered event`,
-		);
 		await trackAnalytics("user_registered", updatedUser.id, {
 			email,
 			name: "",

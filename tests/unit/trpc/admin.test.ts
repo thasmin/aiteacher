@@ -22,10 +22,6 @@ vi.mock("../../../src/lib/openai/operations", () => ({
 	},
 }));
 
-vi.mock("../../../src/lib/mailchimp", () => ({
-	subscribeToMailchimp: vi.fn(),
-}));
-
 describe("Admin tRPC Router", () => {
 	beforeAll(async () => {
 		await setupTestDatabase();
@@ -628,73 +624,6 @@ describe("Admin tRPC Router", () => {
 
 			expect(result.questions).toHaveLength(0);
 			expect(Array.isArray(result.questions)).toBe(true);
-		});
-	});
-
-	describe("subscribeUserToMailchimp mutation", () => {
-		it("should require admin role", async () => {
-			const user = await createTestUser({ role: "student" });
-			const session = await createTestSession(user);
-
-			const { auth } = await import("../../../src/lib/auth");
-			const mockGetSession = vi.mocked(auth.api.getSession);
-			mockGetSession.mockResolvedValue(mockSession(session, user));
-
-			const caller = adminRouter.createCaller({});
-
-			await expect(
-				caller.subscribeUserToMailchimp({ userId: user.id }),
-			).rejects.toThrow(/Admin access required/);
-		});
-
-		it("should subscribe user to mailchimp", async () => {
-			const admin = await createTestUser({ role: "admin" });
-			const uniqueEmail = `student-${Date.now()}@example.com`;
-			const student = await createTestUser({
-				role: "student",
-				email: uniqueEmail,
-				name: "Test Student",
-			});
-			const session = await createTestSession(admin);
-
-			const { subscribeToMailchimp } = await import(
-				"../../../src/lib/mailchimp"
-			);
-			const mockSubscribe = vi.mocked(subscribeToMailchimp);
-			mockSubscribe.mockResolvedValue(undefined);
-
-			const { auth } = await import("../../../src/lib/auth");
-			const mockGetSession = vi.mocked(auth.api.getSession);
-			mockGetSession.mockResolvedValue(mockSession(session, admin));
-
-			const caller = adminRouter.createCaller({});
-			const result = await caller.subscribeUserToMailchimp({
-				userId: student.id,
-			});
-
-			expect(result).toEqual({ success: true });
-			expect(mockSubscribe).toHaveBeenCalledWith(
-				expect.objectContaining({
-					email: uniqueEmail,
-					name: "Test Student",
-					tags: ["Knowledge Gap Guide"],
-				}),
-			);
-		});
-
-		it("should throw error if user not found", async () => {
-			const admin = await createTestUser({ role: "admin" });
-			const session = await createTestSession(admin);
-
-			const { auth } = await import("../../../src/lib/auth");
-			const mockGetSession = vi.mocked(auth.api.getSession);
-			mockGetSession.mockResolvedValue(mockSession(session, admin));
-
-			const caller = adminRouter.createCaller({});
-
-			await expect(
-				caller.subscribeUserToMailchimp({ userId: "non-existent-user" }),
-			).rejects.toThrow("User not found or has no email");
 		});
 	});
 

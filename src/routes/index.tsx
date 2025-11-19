@@ -7,12 +7,11 @@ import PageFooter from "../components/PageFooter";
 import PageHeader from "../components/PageHeader";
 import { useToast } from "../components/ToastContext";
 import { useScrollTracking } from "../hooks/useScrollTracking";
+import { trackAnalytics } from "../lib/analytics";
 import { getSession } from "../lib/auth";
 import { authClient } from "../lib/authClient";
-import { trackAnalytics } from "../lib/analytics";
 import db from "../lib/db/db";
 import { getErrorMessage } from "../lib/errors";
-import { mailchimpLog } from "../../postgres/utils";
 
 const loadChapters = createServerFn({ method: "GET" }).handler(async () => {
 	const session = await getSession();
@@ -63,9 +62,6 @@ const updateEmailFn = createServerFn({ method: "POST" })
 			.returning("id")
 			.executeTakeFirst();
 		if (!updatedUser) throw new Error("Failed to update user.");
-		mailchimpLog(
-			`[MainPage] User ${updatedUser.id} converted from anonymous, tracking user_registered event`,
-		);
 		await trackAnalytics("user_registered", updatedUser.id, {
 			email,
 			name: "",

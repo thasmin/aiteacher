@@ -6,8 +6,6 @@ export function log(message: string, ...params: unknown[]) {
 	console.log(`[${new Date().toISOString()}] ${message}`, ...params);
 }
 
-export const mailchimpLog = log;
-
 export function logError(message: string, error?: Error) {
 	console.error(`[${new Date().toISOString()}] ${message}`, error);
 }

@@ -8,6 +8,7 @@ import {
 } from "./db/subscription";
 import { saveTitlePurchase } from "./db/titlePurchase";
 import { toError } from "./errors";
+import { subscribeToLoops } from "./loops";
 
 let fullAccessProductCache: {
 	productId: string;
@@ -240,6 +241,26 @@ export const handleTitlePurchaseWebhookEvent = async (event: Stripe.Event) => {
 					})
 					.where("stripeCheckoutSessionId", "=", session.id)
 					.execute();
+
+				// Subscribe user to Loops mailing list on successful purchase
+				const customerId =
+					typeof session.customer === "string"
+						? session.customer
+						: session.customer?.id;
+				if (customerId) {
+					const user = await db
+						.selectFrom("users")
+						.select(["id", "email", "name"])
+						.where("stripeCustomerId", "=", customerId)
+						.executeTakeFirst();
+					if (user) {
+						await subscribeToLoops({
+							email: user.email,
+							name: user.name,
+							userId: user.id,
+						});
+					}
+				}
 			}
 			break;
 		}
@@ -269,13 +290,12 @@ export const handleTitlePurchaseWebhookEvent = async (event: Stripe.Event) => {
 			const customerId = subscription.customer;
 			if (!customerId || typeof customerId !== "string")
 				return notifyBugsnag("Invalid customer ID in subscription event");
-			const userId = await db
+			const user = await db
 				.selectFrom("users")
-				.select("id")
+				.select(["id", "email", "name"])
 				.where("stripeCustomerId", "=", customerId)
-				.executeTakeFirst()
-				.then((user) => user?.id);
-			if (!userId)
+				.executeTakeFirst();
+			if (!user)
 				return notifyBugsnag(
 					`No user found for Stripe customer ID: ${customerId}`,
 				);
@@ -284,7 +304,7 @@ export const handleTitlePurchaseWebhookEvent = async (event: Stripe.Event) => {
 				subscription.items.data[0]?.price.id ||
 				"unknown";
 			await saveSubscription({
-				userId,
+				userId: user.id,
 				stripeSubscriptionId: subscription.id,
 				planType,
 				status: subscription.status,
@@ -296,6 +316,13 @@ export const handleTitlePurchaseWebhookEvent = async (event: Stripe.Event) => {
 				),
 				cancellationDate: null,
 				paymentMethodId: subscription.default_payment_method as string,
+			});
+
+			// Subscribe user to Loops mailing list
+			await subscribeToLoops({
+				email: user.email,
+				name: user.name,
+				userId: user.id,
 			});
 			break;
 		}

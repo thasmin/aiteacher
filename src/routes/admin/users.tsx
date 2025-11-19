@@ -51,17 +51,6 @@ function AdminUsersPage() {
 		refetch();
 	};
 
-	const subscribeToMailchimpMutation = useMutation(
-		trpc.admin.subscribeUserToMailchimp.mutationOptions({
-			onSuccess: () => {
-				refetch();
-			},
-		}),
-	);
-	const handleSubscribeToMailchimp = async (userId: string) => {
-		await subscribeToMailchimpMutation.mutateAsync({ userId });
-	};
-
 	if (session?.role !== "admin") return null;
 
 	return (
@@ -149,16 +138,6 @@ function AdminUsersPage() {
 										>
 											Analytics
 										</Link>
-										<button
-											type="button"
-											className="border px-3 py-1 rounded text-sm hover:bg-gray-100"
-											onClick={() => handleSubscribeToMailchimp(user.id)}
-											disabled={subscribeToMailchimpMutation.isPending}
-										>
-											{subscribeToMailchimpMutation.isPending
-												? "Sending..."
-												: "Send to Mailchimp"}
-										</button>
 									</div>
 								</td>
 							</tr>
