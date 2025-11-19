@@ -28,7 +28,6 @@ This template requires the following data variables:
 | Variable Name | Type | Description | Example |
 |--------------|------|-------------|---------|
 | `magicLink` | string | The secure sign-in URL | `https://knowledgegap.guide/auth/verify?token=abc123...` |
-| `currentYear` | number | Current year for copyright footer | `2025` |
 
 ### Email Content Guidelines
 
@@ -37,7 +36,6 @@ The email should include:
 - A prominent button/link using the `{{magicLink}}` variable
 - Security notice: "This link will expire in 15 minutes"
 - Fallback instructions to copy/paste the URL
-- Footer with copyright year using `{{currentYear}}`
 
 ### Design Reference
 
@@ -66,7 +64,6 @@ See `src/lib/emailTemplates.ts` (`generateMagicLinkEmail` function) for the orig
 | Variable Name | Type | Description | Example |
 |--------------|------|-------------|---------|
 | `otpCode` | string | The 6-digit verification code | `123456` |
-| `currentYear` | number | Current year for copyright footer | `2025` |
 
 ### Email Content Guidelines
 
@@ -76,7 +73,6 @@ The email should include:
 - Security warnings:
   - "This code will expire in 5 minutes"
   - "Never share this code with anyone"
-- Footer with copyright year using `{{currentYear}}`
 
 ### Design Reference
 
@@ -112,7 +108,6 @@ See `src/lib/emailTemplates.ts` (`generateOtpEmail` function):
 | `ipAddress` | string | The user's IP address | `192.168.1.1` |
 | `userAgent` | string | The user's browser/device info | `Mozilla/5.0...` |
 | `timestamp` | string | ISO timestamp of when feedback was sent | `2025-01-18T10:30:00.000Z` |
-| `currentYear` | number | Current year for copyright footer | `2025` |
 
 ### Email Content Guidelines
 
