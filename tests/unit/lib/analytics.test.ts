@@ -11,14 +11,7 @@ import {
 import { setupTestDatabase } from "../../db/setup-test-db";
 import { testDb } from "../../db/test-db";
 
-// Mock Resend (not currently used, but keeping for future email triggers)
-vi.mock("resend", () => ({
-	Resend: vi.fn(() => ({
-		emails: {
-			send: vi.fn(),
-		},
-	})),
-}));
+// Loops transactional emails are mocked in loops.test.ts
 
 describe("Analytics System", { concurrent: false }, () => {
 	beforeAll(async () => {

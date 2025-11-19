@@ -13,6 +13,7 @@ const mockFindContact = vi.fn();
 const mockCreateContact = vi.fn();
 const mockUpdateContact = vi.fn();
 const mockSendEvent = vi.fn();
+const mockSendTransactionalEmail = vi.fn();
 
 vi.mock("loops", () => ({
 	LoopsClient: vi.fn(function (this: any) {
@@ -20,16 +21,23 @@ vi.mock("loops", () => ({
 		this.createContact = mockCreateContact;
 		this.updateContact = mockUpdateContact;
 		this.sendEvent = mockSendEvent;
+		this.sendTransactionalEmail = mockSendTransactionalEmail;
 	}),
 }));
 
 import { log, notifyBugsnag } from "../../../postgres/utils";
-import { subscribeToLoops } from "../../../src/lib/loops";
+import {
+	sendLoopsTransactionalEmail,
+	subscribeToLoops,
+} from "../../../src/lib/loops";
 
 describe("Loops Integration", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		process.env.LOOPS_API_KEY = "test_loops_api_key";
+		process.env.LOOPS_MAGIC_LINK_TEMPLATE_ID = "test_magic_link_template";
+		process.env.LOOPS_OTP_TEMPLATE_ID = "test_otp_template";
+		process.env.LOOPS_FEEDBACK_TEMPLATE_ID = "test_feedback_template";
 		process.env.NODE_ENV = "production";
 	});
 
@@ -342,6 +350,185 @@ describe("Loops Integration", () => {
 				expect(log).toHaveBeenCalledWith(
 					expect.stringContaining("Successfully subscribed existing@example.com"),
 				);
+			});
+		});
+	});
+
+	describe("sendLoopsTransactionalEmail", () => {
+		beforeEach(() => {
+			mockSendTransactionalEmail.mockResolvedValue({ success: true });
+		});
+
+		describe("test environment", () => {
+			it("should skip sending in test environment", async () => {
+				process.env.NODE_ENV = "test";
+
+				await sendLoopsTransactionalEmail({
+					email: "test@example.com",
+					transactionalId: "test_template",
+					dataVariables: { name: "Test User" },
+				});
+
+				expect(log).toHaveBeenCalledWith(
+					expect.stringContaining("Skipping transactional email"),
+				);
+				expect(mockSendTransactionalEmail).not.toHaveBeenCalled();
+			});
+		});
+
+		describe("successful sending", () => {
+			it("should send transactional email with basic data", async () => {
+				await sendLoopsTransactionalEmail({
+					email: "user@example.com",
+					transactionalId: "test_template_123",
+					dataVariables: {
+						name: "John Doe",
+						url: "https://example.com/verify",
+					},
+				});
+
+				expect(mockSendTransactionalEmail).toHaveBeenCalledWith({
+					email: "user@example.com",
+					transactionalId: "test_template_123",
+					dataVariables: {
+						name: "John Doe",
+						url: "https://example.com/verify",
+					},
+				});
+
+				expect(log).toHaveBeenCalledWith(
+					expect.stringContaining(
+						"Successfully sent transactional email (test_template_123)",
+					),
+				);
+			});
+
+			it("should send transactional email without data variables", async () => {
+				await sendLoopsTransactionalEmail({
+					email: "simple@example.com",
+					transactionalId: "simple_template",
+				});
+
+				expect(mockSendTransactionalEmail).toHaveBeenCalledWith({
+					email: "simple@example.com",
+					transactionalId: "simple_template",
+					dataVariables: undefined,
+				});
+			});
+
+			it("should lowercase email addresses", async () => {
+				await sendLoopsTransactionalEmail({
+					email: "MixedCase@Example.COM",
+					transactionalId: "test_template",
+				});
+
+				expect(mockSendTransactionalEmail).toHaveBeenCalledWith({
+					email: "mixedcase@example.com",
+					transactionalId: "test_template",
+					dataVariables: undefined,
+				});
+			});
+
+			it("should handle numeric data variables", async () => {
+				await sendLoopsTransactionalEmail({
+					email: "numbers@example.com",
+					transactionalId: "test_template",
+					dataVariables: {
+						count: 42,
+						year: 2025,
+						name: "Test",
+					},
+				});
+
+				expect(mockSendTransactionalEmail).toHaveBeenCalledWith({
+					email: "numbers@example.com",
+					transactionalId: "test_template",
+					dataVariables: {
+						count: 42,
+						year: 2025,
+						name: "Test",
+					},
+				});
+			});
+		});
+
+		describe("error handling", () => {
+			it("should handle missing LOOPS_API_KEY", async () => {
+				delete process.env.LOOPS_API_KEY;
+
+				await expect(
+					sendLoopsTransactionalEmail({
+						email: "test@example.com",
+						transactionalId: "test_template",
+					}),
+				).rejects.toThrow("LOOPS_API_KEY environment variable is not set");
+
+				expect(notifyBugsnag).toHaveBeenCalledWith(
+					"Error sending transactional email via Loops",
+					expect.any(Error),
+				);
+			});
+
+			it("should handle API errors and re-throw", async () => {
+				const apiError = new Error("Loops API error");
+				mockSendTransactionalEmail.mockRejectedValue(apiError);
+
+				await expect(
+					sendLoopsTransactionalEmail({
+						email: "error@example.com",
+						transactionalId: "test_template",
+					}),
+				).rejects.toThrow("Loops API error");
+
+				expect(notifyBugsnag).toHaveBeenCalledWith(
+					"Error sending transactional email via Loops",
+					apiError,
+				);
+			});
+
+			it("should log errors with email and template details", async () => {
+				const consoleErrorSpy = vi.spyOn(console, "error");
+				mockSendTransactionalEmail.mockRejectedValue(
+					new Error("Network error"),
+				);
+
+				await expect(
+					sendLoopsTransactionalEmail({
+						email: "failing@example.com",
+						transactionalId: "failing_template",
+					}),
+				).rejects.toThrow();
+
+				expect(consoleErrorSpy).toHaveBeenCalledWith(
+					expect.stringContaining("Error sending transactional email to"),
+					expect.any(Error),
+				);
+
+				consoleErrorSpy.mockRestore();
+			});
+		});
+
+		describe("environment handling", () => {
+			it("should send emails in development environment", async () => {
+				process.env.NODE_ENV = "development";
+
+				await sendLoopsTransactionalEmail({
+					email: "dev@example.com",
+					transactionalId: "dev_template",
+				});
+
+				expect(mockSendTransactionalEmail).toHaveBeenCalled();
+			});
+
+			it("should send emails in production environment", async () => {
+				process.env.NODE_ENV = "production";
+
+				await sendLoopsTransactionalEmail({
+					email: "prod@example.com",
+					transactionalId: "prod_template",
+				});
+
+				expect(mockSendTransactionalEmail).toHaveBeenCalled();
 			});
 		});
 	});

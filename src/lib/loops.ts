@@ -35,6 +35,63 @@ interface LoopsSubscribeOptions {
 	name?: string | null;
 }
 
+interface LoopsTransactionalEmailOptions {
+	email: string;
+	transactionalId: string;
+	dataVariables?: Record<string, string | number>;
+}
+
+/**
+ * Send a transactional email via Loops
+ * Sends in all environments (including test/development) unless explicitly disabled
+ */
+export async function sendLoopsTransactionalEmail(
+	options: LoopsTransactionalEmailOptions,
+): Promise<void> {
+	const { email, transactionalId, dataVariables } = options;
+
+	mailchimpLog(
+		`[Loops] sendLoopsTransactionalEmail called for ${email}, template: ${transactionalId}`,
+	);
+
+	// Skip sending emails in test mode
+	if (process.env.NODE_ENV === "test") {
+		const msg = `[Loops] Skipping transactional email to ${email} (test mode)`;
+		mailchimpLog(msg);
+		return log(msg);
+	}
+
+	try {
+		if (!process.env.LOOPS_API_KEY) {
+			throw new Error("LOOPS_API_KEY environment variable is not set");
+		}
+
+		const loopsClient = getLoopsClient();
+
+		mailchimpLog(
+			`[Loops] Sending transactional email to ${email} with template ${transactionalId}`,
+		);
+
+		await loopsClient.sendTransactionalEmail({
+			email: email.toLowerCase(),
+			transactionalId,
+			dataVariables,
+		});
+
+		log(
+			`Successfully sent transactional email (${transactionalId}) to ${email}`,
+		);
+	} catch (error) {
+		console.error(
+			`[Loops] Error sending transactional email to ${email}:`,
+			error,
+		);
+		notifyBugsnag("Error sending transactional email via Loops", toError(error));
+		// Re-throw so caller knows the email failed to send
+		throw error;
+	}
+}
+
 /**
  * Subscribe a user to Loops with optional name
  * Only subscribes in production environment

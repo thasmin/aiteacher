@@ -4,7 +4,6 @@ import { betterAuth } from "better-auth";
 import { anonymous, emailOTP, magicLink } from "better-auth/plugins";
 import { reactStartCookies } from "better-auth/react-start";
 import dayjs from "dayjs";
-import { Resend } from "resend";
 import {
 	log,
 	logError,
@@ -13,15 +12,9 @@ import {
 } from "../../postgres/utils";
 import { trackAnalytics } from "./analytics";
 import db, { dialect } from "./db/db";
-import {
-	generateMagicLinkEmail,
-	generateMagicLinkEmailText,
-	generateOtpEmail,
-	generateOtpEmailText,
-} from "./emailTemplates";
+import { toError } from "./errors";
+import { sendLoopsTransactionalEmail } from "./loops";
 import { getStripeClient, syncUserSubscriptions } from "./stripe";
-
-const resend = new Resend(process.env.RESEND_API_KEY || "re_test_dummy_key");
 
 /**
  * Check if an email has exceeded the rate limit for magic link/OTP requests
@@ -218,26 +211,31 @@ export const auth = betterAuth({
 					return;
 				}
 
-				const sendResult = await resend.emails.send({
-					from: '"Knowledge Gap Guide" <hello@transactional.knowledgegap.guide>',
-					to: email,
-					subject: "Your Knowledge Gap Guide Sign-in Link",
-					text: generateMagicLinkEmailText(url),
-					html: generateMagicLinkEmail(url),
-				});
-				if (sendResult.error) {
+				try {
+					const templateId = process.env.LOOPS_MAGIC_LINK_TEMPLATE_ID;
+					if (!templateId) {
+						throw new Error(
+							"LOOPS_MAGIC_LINK_TEMPLATE_ID environment variable is not set",
+						);
+					}
+
+					await sendLoopsTransactionalEmail({
+						email,
+						transactionalId: templateId,
+						dataVariables: { magicLink: url },
+					});
+
+					await db
+						.insertInto("magicLinkRequests")
+						.values({ email, ipAddress: ipAddress.toString() })
+						.execute();
+				} catch (error) {
 					logError(
-						`Error sending magic link to ${email}: ${JSON.stringify(sendResult.error)}`,
+						`Error sending magic link to ${email}: ${JSON.stringify(error)}`,
 					);
-					notifyBugsnag(
-						`Error sending magic link to ${email}: ${JSON.stringify(sendResult.error)}`,
-					);
+					notifyBugsnag(`Error sending magic link to ${email}`, toError(error));
 					return;
 				}
-				await db
-					.insertInto("magicLinkRequests")
-					.values({ email, ipAddress: ipAddress.toString() })
-					.execute();
 			},
 		}),
 		emailOTP({
@@ -261,26 +259,29 @@ export const auth = betterAuth({
 					return;
 				}
 
-				const sendResult = await resend.emails.send({
-					from: '"Knowledge Gap Guide" <hello@transactional.knowledgegap.guide>',
-					to: email,
-					subject: "Your Knowledge Gap Guide Sign-in Code",
-					text: generateOtpEmailText(otp),
-					html: generateOtpEmail(otp),
-				});
-				if (sendResult.error) {
-					logError(
-						`Error sending magic link to ${email}: ${JSON.stringify(sendResult.error)}`,
-					);
-					notifyBugsnag(
-						`Error sending magic link to ${email}: ${JSON.stringify(sendResult.error)}`,
-					);
+				try {
+					const templateId = process.env.LOOPS_OTP_TEMPLATE_ID;
+					if (!templateId) {
+						throw new Error(
+							"LOOPS_OTP_TEMPLATE_ID environment variable is not set",
+						);
+					}
+
+					await sendLoopsTransactionalEmail({
+						email,
+						transactionalId: templateId,
+						dataVariables: { otpCode: otp },
+					});
+
+					await db
+						.insertInto("magicLinkRequests")
+						.values({ email, ipAddress: ipAddress.toString() })
+						.execute();
+				} catch (error) {
+					logError(`Error sending OTP to ${email}: ${JSON.stringify(error)}`);
+					notifyBugsnag(`Error sending OTP to ${email}`, toError(error));
 					return;
 				}
-				await db
-					.insertInto("magicLinkRequests")
-					.values({ email, ipAddress: ipAddress.toString() })
-					.execute();
 			},
 		}),
 		reactStartCookies(),

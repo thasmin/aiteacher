@@ -172,7 +172,7 @@ The application uses Redis as a pub/sub server to enable real-time streaming fee
 
 ## User Feedback System
 
-The application includes a floating feedback button that allows users to send feedback, suggestions, and bug reports via email. The system features a modal interface with message validation, user-based rate limiting (1 per minute), and sends formatted emails to `dan@knowledgegap.guide` using Resend.
+The application includes a floating feedback button that allows users to send feedback, suggestions, and bug reports via email. The system features a modal interface with message validation, user-based rate limiting (1 per minute), and sends formatted emails to `dan@knowledgegap.guide` using Loops transactional emails.
 
 ## Admin Functionality
 

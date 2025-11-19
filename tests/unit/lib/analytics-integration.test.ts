@@ -27,15 +27,6 @@ vi.mock("../../../src/lib/openai/common", () => ({
 	}),
 }));
 
-// Mock Resend
-vi.mock("resend", () => ({
-	Resend: vi.fn().mockImplementation(() => ({
-		emails: {
-			send: vi.fn().mockResolvedValue({ data: { id: "test-email-id" } }),
-		},
-	})),
-}));
-
 // Mock pgBoss - but make queueEvaluationKnowledgeGapJob actually run the job synchronously
 vi.mock("../../../src/workers/pgBoss", () => ({
 	findActiveLessonsJob: vi.fn(),

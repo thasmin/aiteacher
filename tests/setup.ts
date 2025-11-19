@@ -64,16 +64,6 @@ vi.mock("pg-boss", () => {
 	};
 });
 
-vi.mock("resend", () => {
-	return {
-		Resend: class MockResend {
-			emails = {
-				send: vi.fn().mockResolvedValue({ data: { id: "test-message-id" } }),
-			};
-		},
-	};
-});
-
 vi.mock("bun", () => ({
 	RedisClient: vi.fn(),
 }));
