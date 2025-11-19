@@ -7,6 +7,19 @@ vi.mock("../../../postgres/utils", () => ({
 	notifyBugsnag: vi.fn(),
 }));
 
+// Mock database
+const mockDbSelect = vi.fn();
+const mockDbWhere = vi.fn();
+const mockDbExecuteTakeFirst = vi.fn();
+
+vi.mock("../../../src/lib/db/db", () => ({
+	default: {
+		selectFrom: vi.fn(() => ({
+			select: mockDbSelect,
+		})),
+	},
+}));
+
 // Mock Loops client
 const mockFindContact = vi.fn();
 const mockCreateContact = vi.fn();
@@ -33,6 +46,15 @@ import {
 describe("Loops Integration", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
+		// Reset database mocks to return no subscription/purchase by default
+		mockDbExecuteTakeFirst.mockResolvedValue(undefined);
+		// Chain the mock: select().where().where().executeTakeFirst()
+		const whereChain = {
+			where: mockDbWhere,
+			executeTakeFirst: mockDbExecuteTakeFirst,
+		};
+		mockDbWhere.mockReturnValue(whereChain);
+		mockDbSelect.mockReturnValue(whereChain);
 		process.env.LOOPS_API_KEY = "test_loops_api_key";
 		process.env.LOOPS_MAGIC_LINK_TEMPLATE_ID = "test_magic_link_template";
 		process.env.LOOPS_OTP_TEMPLATE_ID = "test_otp_template";
@@ -47,6 +69,7 @@ describe("Loops Integration", () => {
 			await subscribeToLoops({
 				email: "test@example.com",
 				name: "Test User",
+				userId: "test-user-id",
 			});
 
 			expect(log).toHaveBeenCalledWith(
@@ -64,6 +87,7 @@ describe("Loops Integration", () => {
 			await subscribeToLoops({
 				email: "test@example.com",
 				name: "Test User",
+				userId: "test-user-id",
 			});
 
 			expect(log).toHaveBeenCalledWith(
@@ -87,6 +111,7 @@ describe("Loops Integration", () => {
 				await subscribeToLoops({
 					email: "john.doe@example.com",
 					name: "John Doe",
+					userId: "test-user-id",
 				});
 
 				expect(mockFindContact).toHaveBeenCalledWith({
@@ -101,6 +126,7 @@ describe("Loops Integration", () => {
 					},
 				});
 
+				expect(mockSendEvent).toHaveBeenCalledTimes(1);
 				expect(mockSendEvent).toHaveBeenCalledWith({
 					email: "john.doe@example.com",
 					eventName: "trigger-welcome-loop",
@@ -113,6 +139,7 @@ describe("Loops Integration", () => {
 				await subscribeToLoops({
 					email: "jane@example.com",
 					name: "Jane",
+					userId: "test-user-id",
 				});
 
 				expect(mockCreateContact).toHaveBeenCalledWith({
@@ -122,6 +149,7 @@ describe("Loops Integration", () => {
 					},
 				});
 
+				expect(mockSendEvent).toHaveBeenCalledTimes(1);
 				expect(mockSendEvent).toHaveBeenCalledWith({
 					email: "jane@example.com",
 					eventName: "trigger-welcome-loop",
@@ -132,6 +160,7 @@ describe("Loops Integration", () => {
 				await subscribeToLoops({
 					email: "maria@example.com",
 					name: "Maria Guadalupe Garcia Lopez",
+					userId: "test-user-id",
 				});
 
 				expect(mockCreateContact).toHaveBeenCalledWith({
@@ -142,6 +171,7 @@ describe("Loops Integration", () => {
 					},
 				});
 
+				expect(mockSendEvent).toHaveBeenCalledTimes(1);
 				expect(mockSendEvent).toHaveBeenCalledWith({
 					email: "maria@example.com",
 					eventName: "trigger-welcome-loop",
@@ -151,6 +181,7 @@ describe("Loops Integration", () => {
 			it("should create new contact without name", async () => {
 				await subscribeToLoops({
 					email: "noname@example.com",
+					userId: "test-user-id",
 				});
 
 				expect(mockCreateContact).toHaveBeenCalledWith({
@@ -158,6 +189,7 @@ describe("Loops Integration", () => {
 					properties: {},
 				});
 
+				expect(mockSendEvent).toHaveBeenCalledTimes(1);
 				expect(mockSendEvent).toHaveBeenCalledWith({
 					email: "noname@example.com",
 					eventName: "trigger-welcome-loop",
@@ -168,6 +200,7 @@ describe("Loops Integration", () => {
 				await subscribeToLoops({
 					email: "MixedCase@Example.COM",
 					name: "Test",
+					userId: "test-user-id",
 				});
 
 				expect(mockFindContact).toHaveBeenCalledWith({
@@ -181,6 +214,7 @@ describe("Loops Integration", () => {
 					},
 				});
 
+				expect(mockSendEvent).toHaveBeenCalledTimes(1);
 				expect(mockSendEvent).toHaveBeenCalledWith({
 					email: "mixedcase@example.com",
 					eventName: "trigger-welcome-loop",
@@ -204,6 +238,7 @@ describe("Loops Integration", () => {
 				await subscribeToLoops({
 					email: "john.doe@example.com",
 					name: "John Doe",
+					userId: "test-user-id",
 				});
 
 				expect(mockFindContact).toHaveBeenCalledWith({
@@ -226,6 +261,7 @@ describe("Loops Integration", () => {
 				await subscribeToLoops({
 					email: "jane@example.com",
 					name: "Jane",
+					userId: "test-user-id",
 				});
 
 				expect(mockUpdateContact).toHaveBeenCalledWith({
@@ -242,10 +278,113 @@ describe("Loops Integration", () => {
 				await subscribeToLoops({
 					email: "existing@example.com",
 					name: "Existing User",
+					userId: "test-user-id",
 				});
 
 				expect(mockUpdateContact).toHaveBeenCalled();
 				expect(mockSendEvent).not.toHaveBeenCalled();
+			});
+		});
+
+		describe("paid customer subscription", () => {
+			beforeEach(() => {
+				// Contact doesn't exist
+				mockFindContact.mockResolvedValue([]);
+				mockCreateContact.mockResolvedValue({ success: true, id: "new_id" });
+				mockSendEvent.mockResolvedValue({ success: true });
+				// Mock database to return a purchase/subscription
+				mockDbExecuteTakeFirst.mockResolvedValue({ id: "test-id" });
+			});
+
+			it("should set hasSubscribed property when user has a purchase", async () => {
+				await subscribeToLoops({
+					email: "customer@example.com",
+					name: "Paying Customer",
+					userId: "paying-user-id",
+				});
+
+				expect(mockCreateContact).toHaveBeenCalledWith({
+					email: "customer@example.com",
+					properties: {
+						firstName: "Paying",
+						lastName: "Customer",
+						hasSubscribed: "true",
+					},
+				});
+			});
+
+			it("should send subscribed event when user has a purchase", async () => {
+				await subscribeToLoops({
+					email: "customer@example.com",
+					name: "Paying Customer",
+					userId: "paying-user-id",
+				});
+
+				expect(mockSendEvent).toHaveBeenCalledWith({
+					email: "customer@example.com",
+					eventName: "subscribed",
+				});
+			});
+
+			it("should send both subscribed and trigger-welcome-loop events for new paid customers", async () => {
+				await subscribeToLoops({
+					email: "newcustomer@example.com",
+					name: "New Customer",
+					userId: "paying-user-id",
+				});
+
+				expect(mockSendEvent).toHaveBeenCalledTimes(2);
+				expect(mockSendEvent).toHaveBeenCalledWith({
+					email: "newcustomer@example.com",
+					eventName: "subscribed",
+				});
+				expect(mockSendEvent).toHaveBeenCalledWith({
+					email: "newcustomer@example.com",
+					eventName: "trigger-welcome-loop",
+				});
+			});
+
+			it("should update existing customer with hasSubscribed when user has a purchase", async () => {
+				mockFindContact.mockResolvedValue([
+					{
+						id: "existing_id",
+						email: "existing@example.com",
+					},
+				]);
+				mockUpdateContact.mockResolvedValue({ success: true });
+
+				await subscribeToLoops({
+					email: "existing@example.com",
+					name: "Existing Customer",
+					userId: "paying-user-id",
+				});
+
+				expect(mockUpdateContact).toHaveBeenCalledWith({
+					email: "existing@example.com",
+					properties: {
+						firstName: "Existing",
+						lastName: "Customer",
+						hasSubscribed: "true",
+					},
+				});
+
+				expect(mockSendEvent).not.toHaveBeenCalled();
+			});
+
+			it("should handle paid customer without name", async () => {
+				await subscribeToLoops({
+					email: "noname@example.com",
+					userId: "paying-user-id",
+				});
+
+				expect(mockCreateContact).toHaveBeenCalledWith({
+					email: "noname@example.com",
+					properties: {
+						hasSubscribed: "true",
+					},
+				});
+
+				expect(mockSendEvent).toHaveBeenCalledTimes(2);
 			});
 		});
 
@@ -256,6 +395,7 @@ describe("Loops Integration", () => {
 				await subscribeToLoops({
 					email: "nokey@example.com",
 					name: "Test",
+					userId: "test-user-id",
 				});
 
 				expect(notifyBugsnag).toHaveBeenCalledWith(
@@ -274,6 +414,7 @@ describe("Loops Integration", () => {
 				await subscribeToLoops({
 					email: "error@example.com",
 					name: "Error User",
+					userId: "test-user-id",
 				});
 
 				expect(notifyBugsnag).toHaveBeenCalledWith(
@@ -290,6 +431,7 @@ describe("Loops Integration", () => {
 				await subscribeToLoops({
 					email: "error@example.com",
 					name: "Error User",
+					userId: "test-user-id",
 				});
 
 				expect(notifyBugsnag).toHaveBeenCalledWith(
@@ -309,6 +451,7 @@ describe("Loops Integration", () => {
 				await subscribeToLoops({
 					email: "error@example.com",
 					name: "Error User",
+					userId: "test-user-id",
 				});
 
 				expect(notifyBugsnag).toHaveBeenCalledWith(
@@ -324,6 +467,7 @@ describe("Loops Integration", () => {
 					subscribeToLoops({
 						email: "nothrow@example.com",
 						name: "No Throw User",
+						userId: "test-user-id",
 					}),
 				).resolves.not.toThrow();
 			});
@@ -338,6 +482,7 @@ describe("Loops Integration", () => {
 				await subscribeToLoops({
 					email: "success@example.com",
 					name: "Success User",
+					userId: "test-user-id",
 				});
 
 				expect(log).toHaveBeenCalledWith(
@@ -359,6 +504,7 @@ describe("Loops Integration", () => {
 				await subscribeToLoops({
 					email: "existing@example.com",
 					name: "Existing User",
+					userId: "test-user-id",
 				});
 
 				expect(log).toHaveBeenCalledWith(

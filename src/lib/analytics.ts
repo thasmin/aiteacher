@@ -164,5 +164,9 @@ async function subscribeUser(event: {
 	}
 
 	// Subscribe user to Loops
-	await subscribeToLoops({ email: user.email, name: user.name });
+	await subscribeToLoops({
+		userId: event.userId,
+		email: user.email,
+		name: user.name,
+	});
 }
