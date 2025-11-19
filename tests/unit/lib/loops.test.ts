@@ -441,10 +441,12 @@ describe("Loops Integration", () => {
 			});
 
 			it("should handle updateContact API errors without throwing", async () => {
-				mockFindContact.mockResolvedValue({
-					id: "existing_id",
-					email: "test@example.com",
-				});
+				mockFindContact.mockResolvedValue([
+					{
+						id: "existing_id",
+						email: "test@example.com",
+					},
+				]);
 				const apiError = new Error("updateContact API error");
 				mockUpdateContact.mockRejectedValue(apiError);
 

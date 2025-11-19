@@ -40,7 +40,7 @@ interface LoopsTransactionalEmailOptions {
 
 /**
  * Send a transactional email via Loops
- * Sends in all environments (including test/development) unless explicitly disabled
+ * Does not send emails in test mode
  */
 export async function sendLoopsTransactionalEmail(
 	options: LoopsTransactionalEmailOptions,
