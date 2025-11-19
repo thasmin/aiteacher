@@ -339,13 +339,12 @@ export async function createTestSession(
 		ipAddress: "127.0.0.1",
 		userAgent: "test-user-agent",
 		userId,
-		titleId: null,
 		...overrides,
 	};
 
 	const result = await sql`
-		INSERT INTO sessions (id, token, expires_at, created_at, updated_at, ip_address, user_agent, user_id, title_id)
-		VALUES (${defaultSession.id}, ${defaultSession.token}, ${defaultSession.expiresAt}, ${defaultSession.createdAt}, ${defaultSession.updatedAt}, ${defaultSession.ipAddress}, ${defaultSession.userAgent}, ${defaultSession.userId}, ${defaultSession.titleId})
+		INSERT INTO sessions (id, token, expires_at, created_at, updated_at, ip_address, user_agent, user_id)
+		VALUES (${defaultSession.id}, ${defaultSession.token}, ${defaultSession.expiresAt}, ${defaultSession.createdAt}, ${defaultSession.updatedAt}, ${defaultSession.ipAddress}, ${defaultSession.userAgent}, ${defaultSession.userId})
 		RETURNING *
 	`.execute(testDb);
 
@@ -358,7 +357,6 @@ export async function createTestSession(
 		ip_address: string;
 		user_agent: string;
 		user_id: string;
-		title_id: number | null;
 	};
 }
 

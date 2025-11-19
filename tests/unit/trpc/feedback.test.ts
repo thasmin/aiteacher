@@ -10,9 +10,17 @@ import { mockSession } from "./utils";
 
 const mockGetHeaders = vi.mocked(getRequestHeaders);
 
+// Mock Loops transactional email
+vi.mock("../../../src/lib/loops", () => ({
+	sendLoopsTransactionalEmail: vi.fn().mockResolvedValue(undefined),
+}));
+
 describe("Feedback tRPC Router", () => {
 	beforeAll(async () => {
 		await setupTestDatabase();
+
+		// Set environment variable for Loops template
+		process.env.LOOPS_FEEDBACK_TEMPLATE_ID = "test-template-id";
 	});
 
 	beforeEach(async () => {
