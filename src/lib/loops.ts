@@ -1,10 +1,5 @@
 import { LoopsClient } from "loops";
-import {
-	log,
-	logError,
-	mailchimpLog,
-	notifyBugsnag,
-} from "../../postgres/utils";
+import { log, logError, notifyBugsnag } from "../../postgres/utils";
 import { toError } from "./errors";
 
 // Validate Loops environment variables (skip warnings in test mode)
@@ -50,14 +45,9 @@ export async function sendLoopsTransactionalEmail(
 ): Promise<void> {
 	const { email, transactionalId, dataVariables } = options;
 
-	mailchimpLog(
-		`[Loops] sendLoopsTransactionalEmail called for ${email}, template: ${transactionalId}`,
-	);
-
 	// Skip sending emails in test mode
 	if (process.env.NODE_ENV === "test") {
 		const msg = `[Loops] Skipping transactional email to ${email} (test mode)`;
-		mailchimpLog(msg);
 		return log(msg);
 	}
 
@@ -67,10 +57,6 @@ export async function sendLoopsTransactionalEmail(
 		}
 
 		const loopsClient = getLoopsClient();
-
-		mailchimpLog(
-			`[Loops] Sending transactional email to ${email} with template ${transactionalId}`,
-		);
 
 		await loopsClient.sendTransactionalEmail({
 			email: email.toLowerCase(),
@@ -86,7 +72,10 @@ export async function sendLoopsTransactionalEmail(
 			`[Loops] Error sending transactional email to ${email}:`,
 			error,
 		);
-		notifyBugsnag("Error sending transactional email via Loops", toError(error));
+		notifyBugsnag(
+			"Error sending transactional email via Loops",
+			toError(error),
+		);
 		// Re-throw so caller knows the email failed to send
 		throw error;
 	}
@@ -99,13 +88,9 @@ export async function sendLoopsTransactionalEmail(
 export async function subscribeToLoops(
 	options: LoopsSubscribeOptions,
 ): Promise<void> {
-	mailchimpLog(`[Loops] subscribeToLoops called for ${options.email}`);
-	mailchimpLog(`[Loops] NODE_ENV: ${process.env.NODE_ENV}`);
-
 	// Only subscribe users in production
 	if (process.env.NODE_ENV !== "production") {
 		const msg = `[Loops] Skipping Loops sync for ${options.email} (not in production)`;
-		mailchimpLog(msg);
 		return log(msg);
 	}
 
@@ -115,8 +100,6 @@ export async function subscribeToLoops(
 		}
 
 		const { email, name } = options;
-
-		mailchimpLog(`[Loops] Calling Loops API to subscribe ${email}`);
 
 		// Add or update contact
 		const [firstName, ...lastNameParts] = (name || "").split(" ");
@@ -144,15 +127,12 @@ export async function subscribeToLoops(
 				email: email.toLowerCase(),
 				eventName: "trigger-welcome-loop",
 			});
-			mailchimpLog(`[Loops] Created new contact for ${email}`);
 		} else {
 			await loopsClient.updateContact({
 				email: email.toLowerCase(),
 				properties,
 			});
 		}
-
-		mailchimpLog(`[Loops] Successfully added/updated contact ${email}`);
 
 		log(`Successfully subscribed ${email} to Loops`);
 	} catch (error) {

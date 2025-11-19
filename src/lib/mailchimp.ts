@@ -1,10 +1,5 @@
 import mailchimp from "@mailchimp/mailchimp_marketing";
-import {
-	log,
-	logError,
-	mailchimpLog,
-	notifyBugsnag,
-} from "../../postgres/utils";
+import { log, logError, notifyBugsnag } from "../../postgres/utils";
 import { toError } from "./errors";
 
 // Validate Mailchimp environment variables (skip warnings in test mode)
@@ -48,16 +43,9 @@ function hashEmail(email: string) {
 export async function subscribeToMailchimp(
 	options: MailchimpSubscribeOptions,
 ): Promise<void> {
-	mailchimpLog(
-		`[Mailchimp] subscribeToMailchimp called for ${options.email} with tags:`,
-		options.tags,
-	);
-	mailchimpLog(`[Mailchimp] NODE_ENV: ${process.env.NODE_ENV}`);
-
 	// Only subscribe users in production
 	if (process.env.NODE_ENV !== "production") {
 		const msg = `[Mailchimp] Skipping Mailchimp sync for ${options.email} (not in production)`;
-		mailchimpLog(msg);
 		return log(msg);
 	}
 
@@ -68,10 +56,6 @@ export async function subscribeToMailchimp(
 
 		const audienceId = process.env.MAILCHIMP_AUDIENCE_ID;
 		const { email, name, tags = [] } = options;
-
-		mailchimpLog(
-			`[Mailchimp] Calling Mailchimp API to subscribe ${email} to audience ${audienceId}`,
-		);
 
 		// Add or update subscriber
 		const [firstName, ...lastNameParts] = (name || "").split(" ");
@@ -84,8 +68,6 @@ export async function subscribeToMailchimp(
 				LNAME: lastNameParts.join(" ") || "",
 			},
 		});
-
-		mailchimpLog(`[Mailchimp] Successfully added/updated subscriber ${email}`);
 
 		await addTagsToSubscriber(email, tags);
 
@@ -110,12 +92,6 @@ async function addTagsToSubscriber(
 		}
 
 		const audienceId = process.env.MAILCHIMP_AUDIENCE_ID;
-
-		if (tags.length === 0) {
-			mailchimpLog(`[Mailchimp] No tags to add for ${email}`);
-		} else {
-			mailchimpLog(`[Mailchimp] Adding tags to ${email}:`, tags);
-		}
 
 		// Add tags
 		await mailchimp.lists.updateListMemberTags(audienceId, hashEmail(email), {

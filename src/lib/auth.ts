@@ -4,12 +4,7 @@ import { betterAuth } from "better-auth";
 import { anonymous, emailOTP, magicLink } from "better-auth/plugins";
 import { reactStartCookies } from "better-auth/react-start";
 import dayjs from "dayjs";
-import {
-	log,
-	logError,
-	mailchimpLog,
-	notifyBugsnag,
-} from "../../postgres/utils";
+import { log, logError, notifyBugsnag } from "../../postgres/utils";
 import { trackAnalytics } from "./analytics";
 import db, { dialect } from "./db/db";
 import { toError } from "./errors";
@@ -297,11 +292,6 @@ export const auth = betterAuth({
 		user: {
 			create: {
 				after: async (user) => {
-					mailchimpLog(
-						`[Auth] User created hook triggered for user ${user.id} (${user.email})`,
-					);
-					mailchimpLog(`[Auth] Is anonymous: ${user.isAnonymous}`);
-
 					if (user.isAnonymous) return;
 					const stripe = getStripeClient();
 					if (!stripe) return;
@@ -316,9 +306,6 @@ export const auth = betterAuth({
 						.execute();
 
 					// Track user registration
-					mailchimpLog(
-						"[Auth] Calling trackAnalytics for user_registered event",
-					);
 					await trackAnalytics("user_registered", user.id, {
 						email: user.email,
 						name: user.name,
@@ -329,10 +316,6 @@ export const auth = betterAuth({
 		session: {
 			create: {
 				after: async (session) => {
-					mailchimpLog(
-						`[Auth] Session created hook triggered for user ${session.userId}`,
-					);
-
 					// Get user info
 					const user = await db
 						.selectFrom("users")
@@ -349,8 +332,6 @@ export const auth = betterAuth({
 
 					// Track user login for non-anonymous users
 					if (!user.isAnonymous) {
-						mailchimpLog(`[Auth] Tracking user_login for ${session.userId}`);
-
 						// Track login event which will sync user info to Mailchimp
 						// This ensures Mailchimp has the latest user information
 						await trackAnalytics("user_login", session.userId, {

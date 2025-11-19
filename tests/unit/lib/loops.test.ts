@@ -5,7 +5,6 @@ vi.mock("../../../postgres/utils", () => ({
 	log: vi.fn(),
 	logError: vi.fn(),
 	notifyBugsnag: vi.fn(),
-	mailchimpLog: vi.fn(),
 }));
 
 // Mock Loops client
@@ -192,7 +191,10 @@ describe("Loops Integration", () => {
 		describe("existing contact update", () => {
 			beforeEach(() => {
 				// Contact exists
-				mockFindContact.mockResolvedValue({ id: "existing_id", email: "test@example.com" });
+				mockFindContact.mockResolvedValue({
+					id: "existing_id",
+					email: "test@example.com",
+				});
 				mockUpdateContact.mockResolvedValue({ success: true });
 			});
 
@@ -295,7 +297,10 @@ describe("Loops Integration", () => {
 			});
 
 			it("should handle updateContact API errors without throwing", async () => {
-				mockFindContact.mockResolvedValue({ id: "existing_id", email: "test@example.com" });
+				mockFindContact.mockResolvedValue({
+					id: "existing_id",
+					email: "test@example.com",
+				});
 				const apiError = new Error("updateContact API error");
 				mockUpdateContact.mockRejectedValue(apiError);
 
@@ -334,12 +339,17 @@ describe("Loops Integration", () => {
 				});
 
 				expect(log).toHaveBeenCalledWith(
-					expect.stringContaining("Successfully subscribed success@example.com"),
+					expect.stringContaining(
+						"Successfully subscribed success@example.com",
+					),
 				);
 			});
 
 			it("should log success message for existing contacts", async () => {
-				mockFindContact.mockResolvedValue({ id: "existing_id", email: "test@example.com" });
+				mockFindContact.mockResolvedValue({
+					id: "existing_id",
+					email: "test@example.com",
+				});
 				mockUpdateContact.mockResolvedValue({ success: true });
 
 				await subscribeToLoops({
@@ -348,7 +358,9 @@ describe("Loops Integration", () => {
 				});
 
 				expect(log).toHaveBeenCalledWith(
-					expect.stringContaining("Successfully subscribed existing@example.com"),
+					expect.stringContaining(
+						"Successfully subscribed existing@example.com",
+					),
 				);
 			});
 		});
