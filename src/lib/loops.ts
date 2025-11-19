@@ -115,10 +115,10 @@ export async function subscribeToLoops(
 
 		const loopsClient = getLoopsClient();
 
-		const contact = await loopsClient.findContact({
+		const contacts = await loopsClient.findContact({
 			email: email.toLowerCase(),
 		});
-		if (!contact) {
+		if (contacts.length === 0) {
 			await loopsClient.createContact({
 				email: email.toLowerCase(),
 				properties,

@@ -78,7 +78,7 @@ describe("Loops Integration", () => {
 		describe("new contact creation", () => {
 			beforeEach(() => {
 				// Contact doesn't exist
-				mockFindContact.mockResolvedValue(null);
+				mockFindContact.mockResolvedValue([]);
 				mockCreateContact.mockResolvedValue({ success: true, id: "new_id" });
 				mockSendEvent.mockResolvedValue({ success: true });
 			});
@@ -191,10 +191,12 @@ describe("Loops Integration", () => {
 		describe("existing contact update", () => {
 			beforeEach(() => {
 				// Contact exists
-				mockFindContact.mockResolvedValue({
-					id: "existing_id",
-					email: "test@example.com",
-				});
+				mockFindContact.mockResolvedValue([
+					{
+						id: "existing_id",
+						email: "test@example.com",
+					},
+				]);
 				mockUpdateContact.mockResolvedValue({ success: true });
 			});
 
@@ -281,7 +283,7 @@ describe("Loops Integration", () => {
 			});
 
 			it("should handle createContact API errors without throwing", async () => {
-				mockFindContact.mockResolvedValue(null);
+				mockFindContact.mockResolvedValue([]);
 				const apiError = new Error("createContact API error");
 				mockCreateContact.mockRejectedValue(apiError);
 
@@ -329,7 +331,7 @@ describe("Loops Integration", () => {
 
 		describe("logging", () => {
 			it("should log success message for new contacts", async () => {
-				mockFindContact.mockResolvedValue(null);
+				mockFindContact.mockResolvedValue([]);
 				mockCreateContact.mockResolvedValue({ success: true, id: "new_id" });
 				mockSendEvent.mockResolvedValue({ success: true });
 
@@ -346,10 +348,12 @@ describe("Loops Integration", () => {
 			});
 
 			it("should log success message for existing contacts", async () => {
-				mockFindContact.mockResolvedValue({
-					id: "existing_id",
-					email: "test@example.com",
-				});
+				mockFindContact.mockResolvedValue([
+					{
+						id: "existing_id",
+						email: "test@example.com",
+					},
+				]);
 				mockUpdateContact.mockResolvedValue({ success: true });
 
 				await subscribeToLoops({
