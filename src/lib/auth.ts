@@ -332,8 +332,8 @@ export const auth = betterAuth({
 
 					// Track user login for non-anonymous users
 					if (!user.isAnonymous) {
-						// Track login event which will sync user info to Mailchimp
-						// This ensures Mailchimp has the latest user information
+						// Track login event which will sync user info to Loops
+						// This ensures Loops has the latest user information
 						await trackAnalytics("user_login", session.userId, {
 							email: user.email,
 							name: user.name,
