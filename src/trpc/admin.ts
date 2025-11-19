@@ -2,7 +2,6 @@ import dayjs from "dayjs";
 import { sql } from "kysely";
 import * as z from "zod/v4";
 import db from "../lib/db/db";
-import { subscribeToMailchimp } from "../lib/mailchimp";
 import operations from "../lib/openai/operations";
 import { adminProcedure } from "./common";
 import { createTRPCRouter } from "./init";
@@ -192,28 +191,6 @@ export const adminRouter = createTRPCRouter({
 				defaultLesson: loInfo.defaultLesson,
 				questions,
 			};
-		}),
-
-	subscribeUserToMailchimp: adminProcedure
-		.input(z.object({ userId: z.string() }))
-		.mutation(async ({ input: { userId } }) => {
-			const user = await db
-				.selectFrom("users")
-				.select(["email", "name"])
-				.where("id", "=", userId)
-				.executeTakeFirst();
-
-			if (!user?.email) {
-				throw new Error("User not found or has no email");
-			}
-
-			await subscribeToMailchimp({
-				email: user.email,
-				name: user.name,
-				tags: ["Knowledge Gap Guide"],
-			});
-
-			return { success: true };
 		}),
 
 	loadUserAnalytics: adminProcedure
