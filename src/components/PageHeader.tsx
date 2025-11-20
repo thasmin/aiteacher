@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { authClient } from "../lib/authClient";
 import { useTRPC } from "../trpc/react";
+import NavMenu from "./NavMenu";
 
 const PageHeader = () => {
 	const trpc = useTRPC();
@@ -11,7 +12,7 @@ const PageHeader = () => {
 	});
 
 	return (
-		<header className="max-w-6xl mx-auto flex flex-col md:flex-row gap-2 justify-between items-center py-4 md:py-8">
+		<header className="max-w-6xl mx-auto flex flex-row gap-2 justify-between items-center py-4 md:py-8 px-4 sm:px-0">
 			<div className="font-geist text-2xl tracking-tight">
 				<b>Knowledge Gap</b> Guide
 			</div>
@@ -26,6 +27,7 @@ const PageHeader = () => {
 						Login
 					</Link>
 				)}
+				{!session.isLoading && session.data && <NavMenu />}
 			</div>
 		</header>
 	);
