@@ -73,7 +73,7 @@ function RouteComponent() {
 	if (!session) return <Navigate to="/login" search={{ back: Route.path }} />;
 
 	return (
-		<Layout icons="account">
+		<Layout>
 			<DeleteAccountModal
 				show={showDeleteAccount}
 				onClose={() => setShowDeleteAccount(false)}

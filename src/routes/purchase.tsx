@@ -40,7 +40,7 @@ function RouteComponent() {
 	};
 
 	return (
-		<Layout title="Purchase Certifications" icons="titles">
+		<Layout title="Purchase Certifications">
 			<div className="max-w-5xl mx-auto mb-8">
 				<Link
 					to="/certifications"
