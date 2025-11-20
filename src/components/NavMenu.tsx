@@ -51,25 +51,31 @@ const NavMenu = () => {
 							side="bottom"
 							sideOffset={5}
 						>
-							<DropdownMenu.Item className="group focus:bg-[#F1F1F1] hover:bg-[#F1F1F1] rounded-lg">
-								<Link to="/todo" viewTransition>
-									<div className="text-gray-700 group-focus:text-black group-hover:text-black p-2">
-										TO-DO
-									</div>
+							<DropdownMenu.Item asChild>
+								<Link
+									to="/todo"
+									viewTransition
+									className="text-gray-700 focus:text-black focus:bg-[#F1F1F1] hover:text-black hover:bg-[#F1F1F1] p-2 block rounded-lg"
+								>
+									TO-DO
 								</Link>
 							</DropdownMenu.Item>
-							<DropdownMenu.Item className="group focus:bg-[#F1F1F1] hover:bg-[#F1F1F1] rounded-lg">
-								<Link to="/certifications" viewTransition>
-									<div className="text-gray-700 group-focus:text-black group-hover:text-black p-2">
-										CERTIFICATIONS
-									</div>
+							<DropdownMenu.Item asChild>
+								<Link
+									to="/certifications"
+									viewTransition
+									className="text-gray-700 focus:text-black focus:bg-[#F1F1F1] hover:text-black hover:bg-[#F1F1F1] p-2 block rounded-lg"
+								>
+									CERTIFICATIONS
 								</Link>
 							</DropdownMenu.Item>
-							<DropdownMenu.Item className="group focus:bg-[#F1F1F1] hover:bg-[#F1F1F1] rounded-lg">
-								<Link to="/account" viewTransition>
-									<div className="text-gray-700 group-focus:text-black group-hover:text-black p-2">
-										ACCOUNT
-									</div>
+							<DropdownMenu.Item asChild>
+								<Link
+									to="/account"
+									viewTransition
+									className="text-gray-700 focus:text-black focus:bg-[#F1F1F1] hover:text-black hover:bg-[#F1F1F1] p-2 block rounded-lg"
+								>
+									ACCOUNT
 								</Link>
 							</DropdownMenu.Item>
 						</DropdownMenu.Content>
