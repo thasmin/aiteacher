@@ -17,6 +17,8 @@ import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as LogoutRouteImport } from './routes/logout'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as CertificationsRouteImport } from './routes/certifications'
+import { Route as AwsCertifiedSolutionsArchitectRouteImport } from './routes/aws-certified-solutions-architect'
+import { Route as AwsCertifiedCloudPractitionerRouteImport } from './routes/aws-certified-cloud-practitioner'
 import { Route as AccountRouteImport } from './routes/account'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
@@ -79,6 +81,18 @@ const CertificationsRoute = CertificationsRouteImport.update({
   path: '/certifications',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AwsCertifiedSolutionsArchitectRoute =
+  AwsCertifiedSolutionsArchitectRouteImport.update({
+    id: '/aws-certified-solutions-architect',
+    path: '/aws-certified-solutions-architect',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const AwsCertifiedCloudPractitionerRoute =
+  AwsCertifiedCloudPractitionerRouteImport.update({
+    id: '/aws-certified-cloud-practitioner',
+    path: '/aws-certified-cloud-practitioner',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const AccountRoute = AccountRouteImport.update({
   id: '/account',
   path: '/account',
@@ -197,6 +211,8 @@ const CertificationTitleSlugChapterChapterSlugFeedbackLoSlugRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/account': typeof AccountRoute
+  '/aws-certified-cloud-practitioner': typeof AwsCertifiedCloudPractitionerRoute
+  '/aws-certified-solutions-architect': typeof AwsCertifiedSolutionsArchitectRoute
   '/certifications': typeof CertificationsRoute
   '/login': typeof LoginRoute
   '/logout': typeof LogoutRoute
@@ -228,6 +244,8 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/account': typeof AccountRoute
+  '/aws-certified-cloud-practitioner': typeof AwsCertifiedCloudPractitionerRoute
+  '/aws-certified-solutions-architect': typeof AwsCertifiedSolutionsArchitectRoute
   '/certifications': typeof CertificationsRoute
   '/login': typeof LoginRoute
   '/logout': typeof LogoutRoute
@@ -260,6 +278,8 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/account': typeof AccountRoute
+  '/aws-certified-cloud-practitioner': typeof AwsCertifiedCloudPractitionerRoute
+  '/aws-certified-solutions-architect': typeof AwsCertifiedSolutionsArchitectRoute
   '/certifications': typeof CertificationsRoute
   '/login': typeof LoginRoute
   '/logout': typeof LogoutRoute
@@ -293,6 +313,8 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/account'
+    | '/aws-certified-cloud-practitioner'
+    | '/aws-certified-solutions-architect'
     | '/certifications'
     | '/login'
     | '/logout'
@@ -324,6 +346,8 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/account'
+    | '/aws-certified-cloud-practitioner'
+    | '/aws-certified-solutions-architect'
     | '/certifications'
     | '/login'
     | '/logout'
@@ -355,6 +379,8 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/account'
+    | '/aws-certified-cloud-practitioner'
+    | '/aws-certified-solutions-architect'
     | '/certifications'
     | '/login'
     | '/logout'
@@ -387,6 +413,8 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AccountRoute: typeof AccountRoute
+  AwsCertifiedCloudPractitionerRoute: typeof AwsCertifiedCloudPractitionerRoute
+  AwsCertifiedSolutionsArchitectRoute: typeof AwsCertifiedSolutionsArchitectRoute
   CertificationsRoute: typeof CertificationsRoute
   LoginRoute: typeof LoginRoute
   LogoutRoute: typeof LogoutRoute
@@ -472,6 +500,20 @@ declare module '@tanstack/react-router' {
       path: '/certifications'
       fullPath: '/certifications'
       preLoaderRoute: typeof CertificationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/aws-certified-solutions-architect': {
+      id: '/aws-certified-solutions-architect'
+      path: '/aws-certified-solutions-architect'
+      fullPath: '/aws-certified-solutions-architect'
+      preLoaderRoute: typeof AwsCertifiedSolutionsArchitectRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/aws-certified-cloud-practitioner': {
+      id: '/aws-certified-cloud-practitioner'
+      path: '/aws-certified-cloud-practitioner'
+      fullPath: '/aws-certified-cloud-practitioner'
+      preLoaderRoute: typeof AwsCertifiedCloudPractitionerRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/account': {
@@ -627,6 +669,8 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AccountRoute: AccountRoute,
+  AwsCertifiedCloudPractitionerRoute: AwsCertifiedCloudPractitionerRoute,
+  AwsCertifiedSolutionsArchitectRoute: AwsCertifiedSolutionsArchitectRoute,
   CertificationsRoute: CertificationsRoute,
   LoginRoute: LoginRoute,
   LogoutRoute: LogoutRoute,
