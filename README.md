@@ -264,6 +264,7 @@ The application implements Facebook Conversions API for reliable, server-side ev
 **Environment Variables:**
 ```
 FB_CONVERSIONS_ACCESS_TOKEN      - Facebook Conversions API access token (get from Facebook Business Manager)
+FB_CONVERSIONS_PIXEL_ID          - Facebook Pixel ID (get from Facebook Events Manager)
 ```
 
 **Best Practices:**
@@ -832,6 +833,7 @@ Key environment variables required:
 - `OPENAI_API_KEY`: API key for OpenAI
 - `WEBSITE_URL`: Base URL of the website
 - `FB_CONVERSIONS_ACCESS_TOKEN`: Facebook Conversions API access token for server-side event tracking
+- `FB_CONVERSIONS_PIXEL_ID`: Facebook Pixel ID for server-side event tracking
 
 See `.env.local` for a complete list of environment variables.
 

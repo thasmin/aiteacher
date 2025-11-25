@@ -1,5 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+// Mock TanStack Start server functions
+vi.mock("@tanstack/react-start/server", () => ({
+	getRequestHeader: vi.fn(() => "Mozilla/5.0"),
+	getRequestIP: vi.fn(() => "192.168.1.1"),
+}));
+
+// Mock Bugsnag
+vi.mock("../../../postgres/utils", () => ({
+	notifyBugsnag: vi.fn(),
+	toError: vi.fn((error) => error),
+}));
+
 import { trackFbServerEvent } from "../../../src/lib/tracking";
+import { notifyBugsnag } from "../../../postgres/utils";
 
 // Mock the facebook-nodejs-business-sdk module
 const mockExecute = vi.fn();
@@ -34,17 +48,14 @@ const mockSetEmail = vi.fn().mockReturnThis();
 
 class MockUserData {
 	setEmail = mockSetEmail;
+	setClientIpAddress = vi.fn().mockReturnThis();
+	setClientUserAgent = vi.fn().mockReturnThis();
 }
 
 vi.mock("facebook-nodejs-business-sdk", () => ({
 	EventRequest: MockEventRequest,
 	ServerEvent: MockServerEvent,
 	UserData: MockUserData,
-}));
-
-// Mock Bugsnag
-vi.mock("../../../postgres/utils", () => ({
-	notifyBugsnag: vi.fn(),
 }));
 
 describe("trackFbServerEvent", () => {
@@ -57,6 +68,10 @@ describe("trackFbServerEvent", () => {
 		// Reset all mocks
 		vi.clearAllMocks();
 		mockExecute.mockResolvedValue({});
+
+		// Set default environment variables
+		process.env.FB_CONVERSIONS_ACCESS_TOKEN = "access-token";
+		process.env.FB_CONVERSIONS_PIXEL_ID = "pixel-id";
 	});
 
 	afterEach(() => {
@@ -253,10 +268,6 @@ describe("trackFbServerEvent", () => {
 			const error = new Error("API Error");
 			mockExecute.mockRejectedValueOnce(error);
 
-			const consoleErrorSpy = vi
-				.spyOn(console, "error")
-				.mockImplementation(() => {});
-
 			await expect(
 				trackFbServerEvent({
 					eventName: "CompleteRegistration",
@@ -264,12 +275,12 @@ describe("trackFbServerEvent", () => {
 				}),
 			).resolves.toBeUndefined();
 
-			expect(consoleErrorSpy).toHaveBeenCalledWith(
+			expect(notifyBugsnag).toHaveBeenCalledWith(
 				"Failed to send Facebook server event:",
-				error,
+				expect.objectContaining({
+					message: "API Error",
+				}),
 			);
-
-			consoleErrorSpy.mockRestore();
 		});
 
 		it("should not throw errors when tracking fails", async () => {

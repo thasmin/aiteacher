@@ -90,16 +90,12 @@ describe("Facebook Tracking Integration", () => {
 			await trackFbServerEvent({
 				eventName: "CompleteRegistration",
 				email: "user@example.com",
-				ipAddress: "192.168.1.1",
-				userAgent: "Mozilla/5.0",
 				eventSourceUrl: "https://knowledgegap.guide",
 			});
 
 			expect(mockTrackFbServerEvent).toHaveBeenCalledWith({
 				eventName: "CompleteRegistration",
 				email: "user@example.com",
-				ipAddress: "192.168.1.1",
-				userAgent: "Mozilla/5.0",
 				eventSourceUrl: "https://knowledgegap.guide",
 			});
 		});
@@ -227,8 +223,6 @@ describe("Facebook Tracking Integration", () => {
 	describe("Event Deduplication Support", () => {
 		it("should support event IDs for deduplication with client-side events", async () => {
 			const { trackFbServerEvent } = await import("../../../src/lib/tracking");
-
-			const eventId = `reg_user123_${Date.now()}`;
 
 			await trackFbServerEvent({
 				eventName: "CompleteRegistration",

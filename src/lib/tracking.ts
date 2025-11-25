@@ -1,4 +1,5 @@
 import { notifyBugsnag } from "../../postgres/utils";
+import { toError } from "./errors";
 
 export const facebookPixel = import.meta.env.PROD
 	? `
@@ -17,7 +18,7 @@ fbq('track', 'PageView');
 
 /**
  * Send server-side events to Facebook Conversions API
- * Requires FB_CONVERSIONS_ACCESS_TOKEN environment variable
+ * Requires FB_CONVERSIONS_ACCESS_TOKEN and FB_CONVERSIONS_PIXEL_ID environment variables
  */
 export async function trackFbServerEvent(options: {
 	eventName: string;
@@ -67,7 +68,7 @@ export async function trackFbServerEvent(options: {
 
 		await eventRequest.execute();
 	} catch (error) {
-		console.error("Failed to send Facebook server event:", error);
+		notifyBugsnag("Failed to send Facebook server event:", toError(error));
 	}
 }
 
