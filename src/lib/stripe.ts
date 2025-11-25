@@ -8,7 +8,7 @@ import {
 } from "./db/subscription";
 import { saveTitlePurchase } from "./db/titlePurchase";
 import { toError } from "./errors";
-import { subscribeToLoops } from "./loops";
+import { sendLoopsPurchaseEvent, subscribeToLoops } from "./loops";
 
 let fullAccessProductCache: {
 	productId: string;
@@ -259,6 +259,27 @@ export const handleTitlePurchaseWebhookEvent = async (event: Stripe.Event) => {
 							name: user.name,
 							userId: user.id,
 						});
+
+						// Send purchase event to Loops
+						const titleId = session.metadata?.titleId
+							? Number.parseInt(session.metadata.titleId)
+							: undefined;
+						const title = titleId
+							? await db
+									.selectFrom("titles")
+									.select("name")
+									.where("id", "=", titleId)
+									.executeTakeFirst()
+							: undefined;
+
+						await sendLoopsPurchaseEvent({
+							email: user.email,
+							purchaseType: "title",
+							titleId,
+							titleName: title?.name,
+							amountPaid: session.amount_total ?? undefined,
+							currency: session.currency ?? undefined,
+						});
 					}
 				}
 			}
@@ -323,6 +344,12 @@ export const handleTitlePurchaseWebhookEvent = async (event: Stripe.Event) => {
 				email: user.email,
 				name: user.name,
 				userId: user.id,
+			});
+
+			// Send purchase event to Loops
+			await sendLoopsPurchaseEvent({
+				email: user.email,
+				purchaseType: "subscription",
 			});
 			break;
 		}
