@@ -65,7 +65,15 @@ const updateEmailFn = createServerFn({ method: "POST" })
 		await trackAnalytics("user_registered", updatedUser.id, {
 			email,
 			name: "",
-		})
+		});
+
+		// Track registration with Facebook Conversions API
+		const { trackFbServerEvent } = await import("../lib/tracking");
+		await trackFbServerEvent({
+			eventName: "CompleteRegistration",
+			email,
+			eventSourceUrl: "https://knowledgegap.guide",
+		});
 	})
 
 export const Route = createFileRoute("/aws-certified-cloud-practitioner")({

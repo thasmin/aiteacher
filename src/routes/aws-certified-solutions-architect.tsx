@@ -65,8 +65,16 @@ const updateEmailFn = createServerFn({ method: "POST" })
 		await trackAnalytics("user_registered", updatedUser.id, {
 			email,
 			name: "",
-		})
-	})
+		});
+
+		// Track registration with Facebook Conversions API
+		const { trackFbServerEvent } = await import("../lib/tracking");
+		await trackFbServerEvent({
+			eventName: "CompleteRegistration",
+			email,
+			eventSourceUrl: "https://knowledgegap.guide",
+		});
+	});
 
 export const Route = createFileRoute("/aws-certified-solutions-architect")({
 	component: SolutionsArchitectLanding,
@@ -155,7 +163,7 @@ const ChapterTile: React.FC<ChapterTileProps> = ({
 			<div className="mt-4 font-semibold text-lg">{title}</div>
 			<div className="mt-2 text-sm text-[#373E43]">{description}</div>
 		</div>
-	)
+	);
 };
 
 interface EmailStartFormProps {
@@ -184,7 +192,7 @@ const EmailStartForm: React.FC<EmailStartFormProps> = ({
 			>
 				Continue Learning
 			</Link>
-		)
+		);
 	return (
 		<div className="bg-white rounded-full w-fit">
 			<input
@@ -206,7 +214,7 @@ const EmailStartForm: React.FC<EmailStartFormProps> = ({
 				{buttonText}
 			</button>
 		</div>
-	)
+	);
 };
 
 function SolutionsArchitectLanding() {
@@ -218,7 +226,7 @@ function SolutionsArchitectLanding() {
 
 	const updateEmailMutation = useMutation({
 		mutationFn: useServerFn(updateEmailFn),
-	})
+	});
 
 	// Track page scrolling
 	useScrollTracking({
@@ -226,7 +234,7 @@ function SolutionsArchitectLanding() {
 			page: "aws-certified-solutions-architect",
 			hasSession: !!session,
 		},
-	})
+	});
 
 	const handleStartLearning = async () => {
 		if (isStarting) return;
@@ -251,15 +259,15 @@ function SolutionsArchitectLanding() {
 					titleSlug: "aws-certified-solutions-architect",
 					chapterSlug: firstChapter.slug,
 				},
-			})
+			});
 		} catch (error) {
 			authClient.signOut();
 			toast.show(getErrorMessage(error) ?? "Failed to start learning", {
 				type: "error",
-			})
+			});
 			setIsStarting(false);
 		}
-	}
+	};
 
 	return (
 		<div
@@ -412,9 +420,9 @@ function SolutionsArchitectLanding() {
 				<div className="max-w-2xl p-12 md:p-0">
 					<div className="text-4xl">Ready to Get Started?</div>
 					<div className="mt-4 mb-8">
-						Take the first step toward your AWS Solutions Architect certification. Enter your email
-						below and we'll send you everything you need to begin — free, no
-						credit card required.
+						Take the first step toward your AWS Solutions Architect
+						certification. Enter your email below and we'll send you everything
+						you need to begin — free, no credit card required.
 					</div>
 					<EmailStartForm
 						email={email}
@@ -425,7 +433,8 @@ function SolutionsArchitectLanding() {
 						buttonText="Start chapter 1"
 					/>
 					<div className="mt-3 text-xs">
-						Take the first step toward your AWS Solutions Architect certification.
+						Take the first step toward your AWS Solutions Architect
+						certification.
 						<br />
 						Enter your email below and we'll send you everything you need to
 						begin — free, no credit card required.
@@ -453,7 +462,8 @@ function SolutionsArchitectLanding() {
 						</div>
 						<div className="text-sm">
 							Master the fundamentals of designing distributed systems on AWS.
-							Learn to build scalable, resilient, and cost-effective architectures.
+							Learn to build scalable, resilient, and cost-effective
+							architectures.
 						</div>
 						<div className="grow" />
 						<div className="rounded-3xl bg-white flex flex-col gap-1 p-4">
@@ -514,8 +524,8 @@ function SolutionsArchitectLanding() {
 							Specialize Your Expertise
 						</div>
 						<div className="text-sm">
-							Add specialty certifications in Security, Networking, or Data Analytics
-							to become a highly sought-after specialist.
+							Add specialty certifications in Security, Networking, or Data
+							Analytics to become a highly sought-after specialist.
 						</div>
 						<div className="grow" />
 						<div className="rounded-3xl bg-white flex flex-col gap-1 p-4">
@@ -723,5 +733,5 @@ function SolutionsArchitectLanding() {
 			</section>
 			<PageFooter />
 		</div>
-	)
+	);
 }

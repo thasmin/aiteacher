@@ -239,6 +239,39 @@ LOOPS_OTP_TEMPLATE_ID            - Template ID for OTP emails
 LOOPS_FEEDBACK_TEMPLATE_ID       - Template ID for feedback notifications
 ```
 
+### Facebook Conversions API (Server-Side Tracking)
+The application implements Facebook Conversions API for reliable, server-side event tracking that bypasses ad blockers and browser restrictions.
+
+**Implementation:**
+- [`src/lib/tracking.ts`](src/lib/tracking.ts): Facebook Pixel (client-side) and Conversions API (server-side) tracking
+- **Dual Tracking**: Uses both client-side Pixel and server-side Conversions API for optimal tracking
+- **Server-Side Events**: Automatically sent from the server during user registration
+- **Ad-Blocker Resistant**: Server events work even when client-side tracking is blocked
+
+**Tracked Events:**
+- `CompleteRegistration`: Sent server-side when a new user account is created via social login, email OTP, or magic link
+
+**Client-Side Implementation:**
+- Facebook Pixel ID: `1075861671324242`
+- Automatically tracks `PageView` events on all pages
+
+**Server-Side Implementation:**
+- Uses `facebook-nodejs-business-sdk` package
+- Automatically sends `CompleteRegistration` events in production
+- Includes user email for better attribution
+- Graceful error handling - failures don't interrupt registration
+
+**Environment Variables:**
+```
+FB_CONVERSIONS_ACCESS_TOKEN      - Facebook Conversions API access token (get from Facebook Business Manager)
+```
+
+**Best Practices:**
+- Both client and server tracking work together for comprehensive coverage
+- Server-side tracking provides more reliable data for ad optimization
+- Client-side tracking still fires for users who allow it
+- Follow Facebook's 2025 recommendation to use both Pixel + CAPI
+
 ### Admin Analytics Interface
 Admins can view and manage user analytics through the admin panel:
 
@@ -798,6 +831,7 @@ Key environment variables required:
 - `STRIPE_WEBHOOK_SECRET`: Secret for Stripe webhook verification
 - `OPENAI_API_KEY`: API key for OpenAI
 - `WEBSITE_URL`: Base URL of the website
+- `FB_CONVERSIONS_ACCESS_TOKEN`: Facebook Conversions API access token for server-side event tracking
 
 See `.env.local` for a complete list of environment variables.
 

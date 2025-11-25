@@ -1,3 +1,5 @@
+import { notifyBugsnag } from "../../postgres/utils";
+
 export const facebookPixel = import.meta.env.PROD
 	? `
 !function(f,b,e,v,n,t,s)
@@ -12,6 +14,57 @@ fbq('init', '1075861671324242');
 fbq('track', 'PageView');
 `
 	: "";
+
+/**
+ * Send server-side events to Facebook Conversions API
+ * Requires FB_CONVERSIONS_ACCESS_TOKEN environment variable
+ */
+export async function trackFbServerEvent(options: {
+	eventName: string;
+	email?: string;
+	userAgent?: string;
+	ipAddress?: string;
+	eventSourceUrl?: string;
+}): Promise<void> {
+	// Only run in production
+	if (process.env.NODE_ENV !== "production") return;
+
+	const accessToken = process.env.FB_CONVERSIONS_ACCESS_TOKEN;
+	const pixelId = "1075861671324242";
+
+	if (!accessToken) {
+		notifyBugsnag("FB_CONVERSIONS_ACCESS_TOKEN not set, skipping server event");
+		return;
+	}
+
+	try {
+		const { EventRequest, ServerEvent, UserData } = await import(
+			"facebook-nodejs-business-sdk"
+		);
+
+		const userData = new UserData();
+		if (options.email) userData.setEmail(options.email);
+		if (options.ipAddress) userData.setClientIpAddress(options.ipAddress);
+		if (options.userAgent) userData.setClientUserAgent(options.userAgent);
+
+		const serverEvent = new ServerEvent();
+		serverEvent.setEventName(options.eventName);
+		serverEvent.setEventTime(Math.floor(Date.now() / 1000));
+		serverEvent.setUserData(userData);
+		serverEvent.setActionSource("website");
+
+		if (options.eventSourceUrl) {
+			serverEvent.setEventSourceUrl(options.eventSourceUrl);
+		}
+
+		const eventRequest = new EventRequest(accessToken, pixelId);
+		eventRequest.setEvents([serverEvent]);
+
+		await eventRequest.execute();
+	} catch (error) {
+		console.error("Failed to send Facebook server event:", error);
+	}
+}
 
 export const gtmTag = import.meta.env.PROD
 	? {

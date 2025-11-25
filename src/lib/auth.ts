@@ -10,6 +10,7 @@ import db, { dialect } from "./db/db";
 import { toError } from "./errors";
 import { sendLoopsTransactionalEmail } from "./loops";
 import { getStripeClient, syncUserSubscriptions } from "./stripe";
+import { trackFbServerEvent } from "./tracking";
 
 /**
  * Check if an email has exceeded the rate limit for magic link/OTP requests
@@ -309,6 +310,13 @@ export const auth = betterAuth({
 					await trackAnalytics("user_registered", user.id, {
 						email: user.email,
 						name: user.name,
+					});
+
+					// Track registration with Facebook Conversions API
+					await trackFbServerEvent({
+						eventName: "CompleteRegistration",
+						email: user.email,
+						eventSourceUrl: "https://knowledgegap.guide",
 					});
 				},
 			},
