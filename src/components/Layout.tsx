@@ -12,12 +12,7 @@ interface Props {
 	hideFeedback?: boolean;
 	children: React.ReactNode;
 }
-const Layout = ({
-	title,
-	backTo,
-	hideFeedback,
-	children,
-}: Props) => {
+const Layout = ({ title, backTo, hideFeedback, children }: Props) => {
 	return (
 		<div className="bg-[url(/header-bg.svg)] bg-no-repeat bg-[length:100%_auto]">
 			<PageHeader />
