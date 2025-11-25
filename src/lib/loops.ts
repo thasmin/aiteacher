@@ -146,7 +146,10 @@ export async function sendLoopsPurchaseEvent(
 			`Successfully sent purchase event to Loops for ${email} (${purchaseType})`,
 		);
 	} catch (error) {
-		console.error(`[Loops] Error sending purchase event for ${email}:`, error);
+		console.error(
+			`[Loops] Error sending purchase event for ${options.email}:`,
+			error,
+		);
 		notifyBugsnag("Error sending purchase event to Loops", toError(error));
 		// Don't throw - we don't want to fail purchases if Loops fails
 	}
