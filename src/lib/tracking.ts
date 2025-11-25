@@ -22,18 +22,20 @@ fbq('track', 'PageView');
 export async function trackFbServerEvent(options: {
 	eventName: string;
 	email?: string;
-	userAgent?: string;
-	ipAddress?: string;
 	eventSourceUrl?: string;
 }): Promise<void> {
 	// Only run in production
 	if (process.env.NODE_ENV !== "production") return;
 
 	const accessToken = process.env.FB_CONVERSIONS_ACCESS_TOKEN;
-	const pixelId = "1075861671324242";
-
 	if (!accessToken) {
 		notifyBugsnag("FB_CONVERSIONS_ACCESS_TOKEN not set, skipping server event");
+		return;
+	}
+
+	const pixelId = process.env.FB_CONVERSIONS_PIXEL_ID;
+	if (!pixelId) {
+		notifyBugsnag("FB_CONVERSIONS_PIXEL_ID not set, skipping server event");
 		return;
 	}
 
@@ -41,11 +43,14 @@ export async function trackFbServerEvent(options: {
 		const { EventRequest, ServerEvent, UserData } = await import(
 			"facebook-nodejs-business-sdk"
 		);
+		const { getRequestHeader, getRequestIP } = await import(
+			"@tanstack/react-start/server"
+		);
 
 		const userData = new UserData();
 		if (options.email) userData.setEmail(options.email);
-		if (options.ipAddress) userData.setClientIpAddress(options.ipAddress);
-		if (options.userAgent) userData.setClientUserAgent(options.userAgent);
+		userData.setClientIpAddress(getRequestIP() || "");
+		userData.setClientUserAgent(getRequestHeader("user-agent") || "");
 
 		const serverEvent = new ServerEvent();
 		serverEvent.setEventName(options.eventName);

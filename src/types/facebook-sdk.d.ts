@@ -24,6 +24,7 @@ declare module "facebook-nodejs-business-sdk" {
 	export class EventRequest {
 		constructor(accessToken: string, pixelId: string);
 		setEvents(events: ServerEvent[]): this;
+		setTestEventCode(testEventCode: string): this;
 		execute(): Promise<unknown>;
 	}
 }

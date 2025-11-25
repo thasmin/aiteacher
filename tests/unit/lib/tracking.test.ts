@@ -31,13 +31,9 @@ class MockServerEvent {
 }
 
 const mockSetEmail = vi.fn().mockReturnThis();
-const mockSetClientIpAddress = vi.fn().mockReturnThis();
-const mockSetClientUserAgent = vi.fn().mockReturnThis();
 
 class MockUserData {
 	setEmail = mockSetEmail;
-	setClientIpAddress = mockSetClientIpAddress;
-	setClientUserAgent = mockSetClientUserAgent;
 }
 
 vi.mock("facebook-nodejs-business-sdk", () => ({
@@ -216,39 +212,6 @@ describe("trackFbServerEvent", () => {
 			});
 
 			expect(mockSetEmail).not.toHaveBeenCalled();
-		});
-
-		it("should set IP address when provided", async () => {
-			await trackFbServerEvent({
-				eventName: "CompleteRegistration",
-				email: "test@example.com",
-				ipAddress: "192.168.1.1",
-			});
-
-			expect(mockSetClientIpAddress).toHaveBeenCalledWith("192.168.1.1");
-		});
-
-		it("should set user agent when provided", async () => {
-			await trackFbServerEvent({
-				eventName: "CompleteRegistration",
-				email: "test@example.com",
-				userAgent: "Mozilla/5.0",
-			});
-
-			expect(mockSetClientUserAgent).toHaveBeenCalledWith("Mozilla/5.0");
-		});
-
-		it("should handle all user data fields together", async () => {
-			await trackFbServerEvent({
-				eventName: "CompleteRegistration",
-				email: "test@example.com",
-				ipAddress: "192.168.1.1",
-				userAgent: "Mozilla/5.0",
-			});
-
-			expect(mockSetEmail).toHaveBeenCalledWith("test@example.com");
-			expect(mockSetClientIpAddress).toHaveBeenCalledWith("192.168.1.1");
-			expect(mockSetClientUserAgent).toHaveBeenCalledWith("Mozilla/5.0");
 		});
 	});
 
