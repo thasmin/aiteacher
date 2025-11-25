@@ -65,8 +65,16 @@ const updateEmailFn = createServerFn({ method: "POST" })
 		await trackAnalytics("user_registered", updatedUser.id, {
 			email,
 			name: "",
-		})
-	})
+		});
+
+		// Track registration with Facebook Conversions API
+		const { trackFbServerEvent } = await import("../lib/tracking");
+		await trackFbServerEvent({
+			eventName: "CompleteRegistration",
+			email,
+			eventSourceUrl: "https://knowledgegap.guide",
+		});
+	});
 
 export const Route = createFileRoute("/aws-certified-cloud-practitioner")({
 	component: HomeAlt,
@@ -155,7 +163,7 @@ const ChapterTile: React.FC<ChapterTileProps> = ({
 			<div className="mt-4 font-semibold text-lg">{title}</div>
 			<div className="mt-2 text-sm text-[#373E43]">{description}</div>
 		</div>
-	)
+	);
 };
 
 interface EmailStartFormProps {
@@ -184,7 +192,7 @@ const EmailStartForm: React.FC<EmailStartFormProps> = ({
 			>
 				Continue Learning
 			</Link>
-		)
+		);
 	return (
 		<div className="bg-white rounded-full w-fit">
 			<input
@@ -206,7 +214,7 @@ const EmailStartForm: React.FC<EmailStartFormProps> = ({
 				{buttonText}
 			</button>
 		</div>
-	)
+	);
 };
 
 function HomeAlt() {
@@ -218,7 +226,7 @@ function HomeAlt() {
 
 	const updateEmailMutation = useMutation({
 		mutationFn: useServerFn(updateEmailFn),
-	})
+	});
 
 	// Track page scrolling
 	useScrollTracking({
@@ -226,7 +234,7 @@ function HomeAlt() {
 			page: "index",
 			hasSession: !!session,
 		},
-	})
+	});
 
 	const handleStartLearning = async () => {
 		if (isStarting) return;
@@ -251,15 +259,15 @@ function HomeAlt() {
 					titleSlug: "aws-certified-cloud-practitioner", // hardcoded for title with id=1
 					chapterSlug: firstChapter.slug,
 				},
-			})
+			});
 		} catch (error) {
 			authClient.signOut();
 			toast.show(getErrorMessage(error) ?? "Failed to start learning", {
 				type: "error",
-			})
+			});
 			setIsStarting(false);
 		}
-	}
+	};
 
 	return (
 		<div
@@ -724,5 +732,5 @@ function HomeAlt() {
 			</section>
 			<PageFooter />
 		</div>
-	)
+	);
 }

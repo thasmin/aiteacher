@@ -43,6 +43,14 @@ const updateEmailFn = createServerFn({ method: "POST" })
 			email,
 			name: "",
 		});
+
+		// Track registration with Facebook Conversions API
+		const { trackFbServerEvent } = await import("../lib/tracking");
+		await trackFbServerEvent({
+			eventName: "CompleteRegistration",
+			email,
+			eventSourceUrl: "https://knowledgegap.guide",
+		});
 	});
 
 export const Route = createFileRoute("/certification/$slug")({
@@ -309,10 +317,7 @@ function RouteComponent() {
 	]);
 
 	return (
-		<Layout
-			title={titleQuery.data?.name}
-			backTo="/certifications"
-		>
+		<Layout title={titleQuery.data?.name} backTo="/certifications">
 			<div className="flex flex-wrap gap-5 md:gap-7 isolate justify-center md:justify-start">
 				<div
 					className="rounded-3xl border border-[#EAEAEA] shadow-lg w-[180px] md:w-[210px] h-[240px] md:h-[300px]"
