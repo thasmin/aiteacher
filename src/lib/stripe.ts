@@ -262,7 +262,7 @@ export const handleTitlePurchaseWebhookEvent = async (event: Stripe.Event) => {
 
 						// Send purchase event to Loops
 						const titleId = session.metadata?.titleId
-							? Number.parseInt(session.metadata.titleId)
+							? Number.parseInt(session.metadata.titleId, 10)
 							: undefined;
 						const title = titleId
 							? await db
