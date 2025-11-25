@@ -38,6 +38,15 @@ interface LoopsTransactionalEmailOptions {
 	dataVariables?: Record<string, string | number>;
 }
 
+interface LoopsPurchaseEventOptions {
+	email: string;
+	purchaseType: "subscription" | "title";
+	titleId?: number;
+	titleName?: string;
+	amountPaid?: number;
+	currency?: string;
+}
+
 /**
  * Send a transactional email via Loops
  * Does not send emails in test mode
@@ -80,6 +89,69 @@ export async function sendLoopsTransactionalEmail(
 		);
 		// Re-throw so caller knows the email failed to send
 		throw error;
+	}
+}
+
+/**
+ * Send a purchase event to Loops
+ * Only sends events in production environment
+ * This allows Loops to trigger automation (e.g., removing users from email flows)
+ */
+export async function sendLoopsPurchaseEvent(
+	options: LoopsPurchaseEventOptions,
+): Promise<void> {
+	// Only send events in production
+	if (process.env.NODE_ENV !== "production") {
+		const msg = `[Loops] Skipping purchase event for ${options.email} (not in production)`;
+		return log(msg);
+	}
+
+	try {
+		if (!process.env.LOOPS_API_KEY) {
+			throw new Error("LOOPS_API_KEY environment variable is not set");
+		}
+
+		const { email, purchaseType, titleId, titleName, amountPaid, currency } =
+			options;
+
+		const loopsClient = getLoopsClient();
+
+		const eventProperties: Record<string, string | number> = {
+			purchaseType,
+		};
+
+		if (titleId !== undefined) {
+			eventProperties.titleId = titleId;
+		}
+
+		if (titleName) {
+			eventProperties.titleName = titleName;
+		}
+
+		if (amountPaid !== undefined) {
+			eventProperties.amountPaid = amountPaid;
+		}
+
+		if (currency) {
+			eventProperties.currency = currency;
+		}
+
+		await loopsClient.sendEvent({
+			email: email.toLowerCase(),
+			eventName: "purchase_completed",
+			eventProperties,
+		});
+
+		log(
+			`Successfully sent purchase event to Loops for ${email} (${purchaseType})`,
+		);
+	} catch (error) {
+		console.error(
+			`[Loops] Error sending purchase event for ${options.email}:`,
+			error,
+		);
+		notifyBugsnag("Error sending purchase event to Loops", toError(error));
+		// Don't throw - we don't want to fail purchases if Loops fails
 	}
 }
 

@@ -39,6 +39,7 @@ vi.mock("loops", () => ({
 
 import { log, notifyBugsnag } from "../../../postgres/utils";
 import {
+	sendLoopsPurchaseEvent,
 	sendLoopsTransactionalEmail,
 	subscribeToLoops,
 } from "../../../src/lib/loops";
@@ -693,6 +694,325 @@ describe("Loops Integration", () => {
 				});
 
 				expect(mockSendTransactionalEmail).toHaveBeenCalled();
+			});
+		});
+	});
+
+	describe("sendLoopsPurchaseEvent", () => {
+		beforeEach(() => {
+			mockSendEvent.mockResolvedValue({ success: true });
+		});
+
+		describe("non-production environment", () => {
+			it("should skip sending in development environment", async () => {
+				process.env.NODE_ENV = "development";
+
+				await sendLoopsPurchaseEvent({
+					email: "test@example.com",
+					purchaseType: "title",
+				});
+
+				expect(log).toHaveBeenCalledWith(
+					expect.stringContaining("Skipping purchase event"),
+				);
+				expect(mockSendEvent).not.toHaveBeenCalled();
+			});
+
+			it("should skip sending in test environment", async () => {
+				process.env.NODE_ENV = "test";
+
+				await sendLoopsPurchaseEvent({
+					email: "test@example.com",
+					purchaseType: "subscription",
+				});
+
+				expect(log).toHaveBeenCalledWith(
+					expect.stringContaining("Skipping purchase event"),
+				);
+				expect(mockSendEvent).not.toHaveBeenCalled();
+			});
+		});
+
+		describe("successful sending", () => {
+			it("should send purchase event for title with full details", async () => {
+				await sendLoopsPurchaseEvent({
+					email: "buyer@example.com",
+					purchaseType: "title",
+					titleId: 123,
+					titleName: "Advanced TypeScript Course",
+					amountPaid: 9900,
+					currency: "usd",
+				});
+
+				expect(mockSendEvent).toHaveBeenCalledWith({
+					email: "buyer@example.com",
+					eventName: "purchase_completed",
+					eventProperties: {
+						purchaseType: "title",
+						titleId: 123,
+						titleName: "Advanced TypeScript Course",
+						amountPaid: 9900,
+						currency: "usd",
+					},
+				});
+
+				expect(log).toHaveBeenCalledWith(
+					expect.stringContaining(
+						"Successfully sent purchase event to Loops for buyer@example.com (title)",
+					),
+				);
+			});
+
+			it("should send purchase event for subscription with minimal details", async () => {
+				await sendLoopsPurchaseEvent({
+					email: "subscriber@example.com",
+					purchaseType: "subscription",
+				});
+
+				expect(mockSendEvent).toHaveBeenCalledWith({
+					email: "subscriber@example.com",
+					eventName: "purchase_completed",
+					eventProperties: {
+						purchaseType: "subscription",
+					},
+				});
+
+				expect(log).toHaveBeenCalledWith(
+					expect.stringContaining(
+						"Successfully sent purchase event to Loops for subscriber@example.com (subscription)",
+					),
+				);
+			});
+
+			it("should send purchase event with partial details", async () => {
+				await sendLoopsPurchaseEvent({
+					email: "partial@example.com",
+					purchaseType: "title",
+					titleId: 456,
+					amountPaid: 4900,
+				});
+
+				expect(mockSendEvent).toHaveBeenCalledWith({
+					email: "partial@example.com",
+					eventName: "purchase_completed",
+					eventProperties: {
+						purchaseType: "title",
+						titleId: 456,
+						amountPaid: 4900,
+					},
+				});
+			});
+
+			it("should lowercase email addresses", async () => {
+				await sendLoopsPurchaseEvent({
+					email: "MixedCase@Example.COM",
+					purchaseType: "title",
+					titleId: 789,
+				});
+
+				expect(mockSendEvent).toHaveBeenCalledWith({
+					email: "mixedcase@example.com",
+					eventName: "purchase_completed",
+					eventProperties: {
+						purchaseType: "title",
+						titleId: 789,
+					},
+				});
+			});
+
+			it("should handle zero amount as valid", async () => {
+				await sendLoopsPurchaseEvent({
+					email: "free@example.com",
+					purchaseType: "title",
+					titleId: 1,
+					amountPaid: 0,
+					currency: "usd",
+				});
+
+				expect(mockSendEvent).toHaveBeenCalledWith({
+					email: "free@example.com",
+					eventName: "purchase_completed",
+					eventProperties: {
+						purchaseType: "title",
+						titleId: 1,
+						amountPaid: 0,
+						currency: "usd",
+					},
+				});
+			});
+
+			it("should include titleName when provided", async () => {
+				await sendLoopsPurchaseEvent({
+					email: "course@example.com",
+					purchaseType: "title",
+					titleName: "React Fundamentals",
+				});
+
+				expect(mockSendEvent).toHaveBeenCalledWith({
+					email: "course@example.com",
+					eventName: "purchase_completed",
+					eventProperties: {
+						purchaseType: "title",
+						titleName: "React Fundamentals",
+					},
+				});
+			});
+
+			it("should include currency when provided", async () => {
+				await sendLoopsPurchaseEvent({
+					email: "euro@example.com",
+					purchaseType: "title",
+					amountPaid: 8900,
+					currency: "eur",
+				});
+
+				expect(mockSendEvent).toHaveBeenCalledWith({
+					email: "euro@example.com",
+					eventName: "purchase_completed",
+					eventProperties: {
+						purchaseType: "title",
+						amountPaid: 8900,
+						currency: "eur",
+					},
+				});
+			});
+		});
+
+		describe("error handling", () => {
+			it("should handle missing LOOPS_API_KEY", async () => {
+				delete process.env.LOOPS_API_KEY;
+
+				await sendLoopsPurchaseEvent({
+					email: "nokey@example.com",
+					purchaseType: "title",
+				});
+
+				expect(notifyBugsnag).toHaveBeenCalledWith(
+					"Error sending purchase event to Loops",
+					expect.any(Error),
+				);
+				expect(mockSendEvent).not.toHaveBeenCalled();
+			});
+
+			it("should handle API errors without throwing", async () => {
+				const apiError = new Error("Loops API error");
+				mockSendEvent.mockRejectedValue(apiError);
+
+				await expect(
+					sendLoopsPurchaseEvent({
+						email: "error@example.com",
+						purchaseType: "subscription",
+					}),
+				).resolves.not.toThrow();
+
+				expect(notifyBugsnag).toHaveBeenCalledWith(
+					"Error sending purchase event to Loops",
+					apiError,
+				);
+			});
+
+			it("should log errors with email details", async () => {
+				const consoleErrorSpy = vi.spyOn(console, "error");
+				mockSendEvent.mockRejectedValue(new Error("Network error"));
+
+				await sendLoopsPurchaseEvent({
+					email: "failing@example.com",
+					purchaseType: "title",
+					titleId: 999,
+				});
+
+				expect(consoleErrorSpy).toHaveBeenCalledWith(
+					expect.stringContaining(
+						"Error sending purchase event for failing@example.com",
+					),
+					expect.any(Error),
+				);
+
+				consoleErrorSpy.mockRestore();
+			});
+
+			it("should not throw errors even when sendEvent fails", async () => {
+				mockSendEvent.mockRejectedValue(new Error("API failure"));
+
+				await expect(
+					sendLoopsPurchaseEvent({
+						email: "nothrow@example.com",
+						purchaseType: "title",
+					}),
+				).resolves.not.toThrow();
+			});
+		});
+
+		describe("event properties", () => {
+			it("should always include purchaseType in event properties", async () => {
+				await sendLoopsPurchaseEvent({
+					email: "basic@example.com",
+					purchaseType: "subscription",
+				});
+
+				expect(mockSendEvent).toHaveBeenCalledWith(
+					expect.objectContaining({
+						eventProperties: expect.objectContaining({
+							purchaseType: "subscription",
+						}),
+					}),
+				);
+			});
+
+			it("should only include defined optional properties", async () => {
+				await sendLoopsPurchaseEvent({
+					email: "minimal@example.com",
+					purchaseType: "title",
+					titleId: 100,
+				});
+
+				const call = mockSendEvent.mock.calls[0][0];
+				expect(call.eventProperties).toEqual({
+					purchaseType: "title",
+					titleId: 100,
+				});
+				expect(call.eventProperties).not.toHaveProperty("titleName");
+				expect(call.eventProperties).not.toHaveProperty("amountPaid");
+				expect(call.eventProperties).not.toHaveProperty("currency");
+			});
+
+			it("should handle all optional properties when all provided", async () => {
+				await sendLoopsPurchaseEvent({
+					email: "complete@example.com",
+					purchaseType: "title",
+					titleId: 200,
+					titleName: "Complete Course",
+					amountPaid: 19900,
+					currency: "gbp",
+				});
+
+				expect(mockSendEvent).toHaveBeenCalledWith({
+					email: "complete@example.com",
+					eventName: "purchase_completed",
+					eventProperties: {
+						purchaseType: "title",
+						titleId: 200,
+						titleName: "Complete Course",
+						amountPaid: 19900,
+						currency: "gbp",
+					},
+				});
+			});
+		});
+
+		describe("environment handling", () => {
+			it("should send events in production environment", async () => {
+				process.env.NODE_ENV = "production";
+
+				await sendLoopsPurchaseEvent({
+					email: "prod@example.com",
+					purchaseType: "title",
+				});
+
+				expect(mockSendEvent).toHaveBeenCalled();
+				expect(log).not.toHaveBeenCalledWith(
+					expect.stringContaining("Skipping purchase event"),
+				);
 			});
 		});
 	});
