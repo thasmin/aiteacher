@@ -45,7 +45,7 @@ const updateEmailFn = createServerFn({ method: "POST" })
 		});
 
 		// Track registration with Facebook Conversions API
-		const { trackFbServerEvent } = await import("../lib/tracking");
+		const { trackFbServerEvent } = await import("../lib/serverTracking");
 		await trackFbServerEvent({
 			eventName: "CompleteRegistration",
 			email,

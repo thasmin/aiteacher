@@ -9,8 +9,8 @@ import { trackAnalytics } from "./analytics";
 import db, { dialect } from "./db/db";
 import { toError } from "./errors";
 import { sendLoopsTransactionalEmail } from "./loops";
+import { trackFbServerEvent } from "./serverTracking";
 import { getStripeClient, syncUserSubscriptions } from "./stripe";
-import { trackFbServerEvent } from "./tracking";
 
 /**
  * Check if an email has exceeded the rate limit for magic link/OTP requests

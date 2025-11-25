@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // Mock the tracking module
 const mockTrackFbServerEvent = vi.fn();
-vi.mock("../../../src/lib/tracking", () => ({
+vi.mock("../../../src/lib/serverTracking", () => ({
 	trackFbServerEvent: mockTrackFbServerEvent,
 	facebookPixel: "",
 	gtmTag: {},
@@ -55,7 +55,9 @@ describe("Facebook Tracking Integration", () => {
 
 	describe("User Registration Tracking", () => {
 		it("should call trackFbServerEvent with correct parameters for CompleteRegistration", async () => {
-			const { trackFbServerEvent } = await import("../../../src/lib/tracking");
+			const { trackFbServerEvent } = await import(
+				"../../../src/lib/serverTracking"
+			);
 
 			await trackFbServerEvent({
 				eventName: "CompleteRegistration",
@@ -71,7 +73,9 @@ describe("Facebook Tracking Integration", () => {
 		});
 
 		it("should track registration with email only", async () => {
-			const { trackFbServerEvent } = await import("../../../src/lib/tracking");
+			const { trackFbServerEvent } = await import(
+				"../../../src/lib/serverTracking"
+			);
 
 			await trackFbServerEvent({
 				eventName: "CompleteRegistration",
@@ -85,7 +89,9 @@ describe("Facebook Tracking Integration", () => {
 		});
 
 		it("should include optional user data when provided", async () => {
-			const { trackFbServerEvent } = await import("../../../src/lib/tracking");
+			const { trackFbServerEvent } = await import(
+				"../../../src/lib/serverTracking"
+			);
 
 			await trackFbServerEvent({
 				eventName: "CompleteRegistration",
@@ -103,7 +109,9 @@ describe("Facebook Tracking Integration", () => {
 
 	describe("Error Resilience", () => {
 		it("should not break registration flow when tracking fails", async () => {
-			const { trackFbServerEvent } = await import("../../../src/lib/tracking");
+			const { trackFbServerEvent } = await import(
+				"../../../src/lib/serverTracking"
+			);
 
 			// Mock should resolve successfully even if implementation has errors
 			// The actual function catches errors internally
@@ -120,7 +128,9 @@ describe("Facebook Tracking Integration", () => {
 		});
 
 		it("should handle network errors gracefully", async () => {
-			const { trackFbServerEvent } = await import("../../../src/lib/tracking");
+			const { trackFbServerEvent } = await import(
+				"../../../src/lib/serverTracking"
+			);
 
 			// Mock should resolve successfully
 			mockTrackFbServerEvent.mockResolvedValueOnce(undefined);
@@ -139,7 +149,9 @@ describe("Facebook Tracking Integration", () => {
 	describe("Production Environment Checks", () => {
 		it("should skip tracking in development", async () => {
 			process.env.NODE_ENV = "development";
-			const { trackFbServerEvent } = await import("../../../src/lib/tracking");
+			const { trackFbServerEvent } = await import(
+				"../../../src/lib/serverTracking"
+			);
 
 			await trackFbServerEvent({
 				eventName: "CompleteRegistration",
@@ -153,7 +165,9 @@ describe("Facebook Tracking Integration", () => {
 
 		it("should track in production", async () => {
 			process.env.NODE_ENV = "production";
-			const { trackFbServerEvent } = await import("../../../src/lib/tracking");
+			const { trackFbServerEvent } = await import(
+				"../../../src/lib/serverTracking"
+			);
 
 			await trackFbServerEvent({
 				eventName: "CompleteRegistration",
@@ -166,7 +180,9 @@ describe("Facebook Tracking Integration", () => {
 
 	describe("Multiple Registration Methods", () => {
 		it("should track social login registration", async () => {
-			const { trackFbServerEvent } = await import("../../../src/lib/tracking");
+			const { trackFbServerEvent } = await import(
+				"../../../src/lib/serverTracking"
+			);
 
 			// Simulate social login (Google/Facebook)
 			await trackFbServerEvent({
@@ -184,7 +200,9 @@ describe("Facebook Tracking Integration", () => {
 		});
 
 		it("should track email OTP registration", async () => {
-			const { trackFbServerEvent } = await import("../../../src/lib/tracking");
+			const { trackFbServerEvent } = await import(
+				"../../../src/lib/serverTracking"
+			);
 
 			// Simulate email OTP registration
 			await trackFbServerEvent({
@@ -202,7 +220,9 @@ describe("Facebook Tracking Integration", () => {
 		});
 
 		it("should track anonymous to registered conversion", async () => {
-			const { trackFbServerEvent } = await import("../../../src/lib/tracking");
+			const { trackFbServerEvent } = await import(
+				"../../../src/lib/serverTracking"
+			);
 
 			// Simulate anonymous user providing email on landing page
 			await trackFbServerEvent({
@@ -222,7 +242,9 @@ describe("Facebook Tracking Integration", () => {
 
 	describe("Event Deduplication Support", () => {
 		it("should support event IDs for deduplication with client-side events", async () => {
-			const { trackFbServerEvent } = await import("../../../src/lib/tracking");
+			const { trackFbServerEvent } = await import(
+				"../../../src/lib/serverTracking"
+			);
 
 			await trackFbServerEvent({
 				eventName: "CompleteRegistration",

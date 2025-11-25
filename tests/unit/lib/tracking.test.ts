@@ -12,51 +12,51 @@ vi.mock("../../../postgres/utils", () => ({
 	toError: vi.fn((error) => error),
 }));
 
-import { trackFbServerEvent } from "../../../src/lib/tracking";
-import { notifyBugsnag } from "../../../postgres/utils";
-
 // Mock the facebook-nodejs-business-sdk module
 const mockExecute = vi.fn();
 const mockSetEvents = vi.fn().mockReturnThis();
-
-class MockEventRequest {
-	constructor(
-		public accessToken: string,
-		public pixelId: string,
-	) {}
-	setEvents = mockSetEvents;
-	execute = mockExecute;
-}
-
 const mockSetEventName = vi.fn().mockReturnThis();
 const mockSetEventTime = vi.fn().mockReturnThis();
 const mockSetUserData = vi.fn().mockReturnThis();
 const mockSetActionSource = vi.fn().mockReturnThis();
 const mockSetEventSourceUrl = vi.fn().mockReturnThis();
 const mockSetEventId = vi.fn().mockReturnThis();
-
-class MockServerEvent {
-	setEventName = mockSetEventName;
-	setEventTime = mockSetEventTime;
-	setUserData = mockSetUserData;
-	setActionSource = mockSetActionSource;
-	setEventSourceUrl = mockSetEventSourceUrl;
-	setEventId = mockSetEventId;
-}
-
 const mockSetEmail = vi.fn().mockReturnThis();
 
-class MockUserData {
-	setEmail = mockSetEmail;
-	setClientIpAddress = vi.fn().mockReturnThis();
-	setClientUserAgent = vi.fn().mockReturnThis();
-}
+vi.mock("facebook-nodejs-business-sdk", () => {
+	class MockEventRequest {
+		constructor(
+			public accessToken: string,
+			public pixelId: string,
+		) {}
+		setEvents = mockSetEvents;
+		execute = mockExecute;
+	}
 
-vi.mock("facebook-nodejs-business-sdk", () => ({
-	EventRequest: MockEventRequest,
-	ServerEvent: MockServerEvent,
-	UserData: MockUserData,
-}));
+	class MockServerEvent {
+		setEventName = mockSetEventName;
+		setEventTime = mockSetEventTime;
+		setUserData = mockSetUserData;
+		setActionSource = mockSetActionSource;
+		setEventSourceUrl = mockSetEventSourceUrl;
+		setEventId = mockSetEventId;
+	}
+
+	class MockUserData {
+		setEmail = mockSetEmail;
+		setClientIpAddress = vi.fn().mockReturnThis();
+		setClientUserAgent = vi.fn().mockReturnThis();
+	}
+
+	return {
+		EventRequest: MockEventRequest,
+		ServerEvent: MockServerEvent,
+		UserData: MockUserData,
+	};
+});
+
+import { notifyBugsnag } from "../../../postgres/utils";
+import { trackFbServerEvent } from "../../../src/lib/serverTracking";
 
 describe("trackFbServerEvent", () => {
 	let originalEnv: NodeJS.ProcessEnv;
