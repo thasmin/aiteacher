@@ -88,7 +88,6 @@ export async function createTestChapter(
 		slug: string;
 		description: string;
 		num: number;
-		question: string;
 	}> = {},
 ) {
 	const uniqueId = getUniqueId();
@@ -98,7 +97,6 @@ export async function createTestChapter(
 		slug: `test-chapter-${uniqueId}`,
 		description: "Test chapter description",
 		num: 1,
-		question: "What is this chapter about?",
 		...overrides,
 	};
 

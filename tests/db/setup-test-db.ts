@@ -51,7 +51,6 @@ async function executeMigration(migration: Migration) {
 		);
 		await sql`COMMIT`.execute(testDb);
 	} catch (error) {
-		// biome-ignore lint/suspicious/noConsole: useful when running tests
 		console.error(`Error executing migration ${migration.filename}:`, error);
 		await sql`ROLLBACK`.execute(testDb);
 		throw error;
