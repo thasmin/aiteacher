@@ -66,8 +66,8 @@ const generateSqlScript = createServerFn({ method: "GET" })
 			.execute();
 		for (const chapter of chapters) {
 			sql.push(
-				`INSERT INTO chapters (title_id, num, name, slug, description, question)
-  SELECT id, '${chapter.num}', '${chapter.name}', '${chapter.slug}', '${chapter.description.replaceAll("'", "''")}', '${chapter.question.replaceAll("'", "''")}' FROM titles WHERE slug = '${slug}';`,
+				`INSERT INTO chapters (title_id, num, name, slug, description)
+  SELECT id, '${chapter.num}', '${chapter.name}', '${chapter.slug}', '${chapter.description.replaceAll("'", "''")}' FROM titles WHERE slug = '${slug}';`,
 			);
 		}
 		const los = await db

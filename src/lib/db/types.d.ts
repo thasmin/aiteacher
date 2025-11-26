@@ -54,7 +54,6 @@ export interface Chapters {
 	slug: string;
 	description: string;
 	num: number;
-	question: string;
 	titleId: number;
 }
 

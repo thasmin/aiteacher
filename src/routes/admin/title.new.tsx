@@ -19,7 +19,6 @@ const saveTitle = createServerFn({ method: "POST" })
 				z.object({
 					title: z.string(),
 					description: z.string(),
-					assessmentQuestion: z.string(),
 					learningObjectives: z.array(
 						z.object({
 							name: z.string(),
@@ -80,7 +79,6 @@ const saveTitle = createServerFn({ method: "POST" })
 							name: chapter.title,
 							slug: chapter.title.toLowerCase().replace(/\s/g, "-"),
 							description: chapter.description,
-							question: chapter.assessmentQuestion,
 							num: index + 1,
 						})
 						.returning("id")
@@ -171,10 +169,6 @@ function RouteComponent() {
 									<h4 className="font-semibold text-xl">{chapter.title}</h4>
 									<p>
 										<strong>Description:</strong> {chapter.description}
-									</p>
-									<p>
-										<strong>Assessment Question:</strong>{" "}
-										{chapter.assessmentQuestion}
 									</p>
 									<h5 className="font-semibold">Learning Objectives:</h5>
 									<table className="ml-3 border-collapse border border-gray-300">
