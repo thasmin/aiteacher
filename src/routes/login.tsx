@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import {
 	createFileRoute,
 	Link,
@@ -10,6 +11,7 @@ import Layout from "../components/Layout";
 import { useToast } from "../components/ToastContext";
 import { authClient } from "../lib/authClient";
 import useMagicLinkRateLimiter from "../lib/hooks/useMagicLinkRateLimiter";
+import { useTRPC } from "../trpc/react";
 
 export const Route = createFileRoute("/login")({
 	component: RouteComponent,
@@ -71,6 +73,8 @@ const GuestIcon = () => (
 function RouteComponent() {
 	const router = useRouter();
 	const toast = useToast();
+	const queryClient = useQueryClient();
+	const trpc = useTRPC();
 	const { session } = Route.useLoaderData();
 
 	const [email, setEmail] = useState("");
@@ -144,6 +148,10 @@ function RouteComponent() {
 		} else {
 			toast.show("Successfully signed in!", {
 				type: "success",
+			});
+			// Invalidate session query to refresh PageHeader
+			await queryClient.invalidateQueries({
+				queryKey: trpc.session.getSession.queryKey(),
 			});
 			router.navigate({ to: callbackURL });
 		}
@@ -340,9 +348,13 @@ function RouteComponent() {
 										type="button"
 										className="flex items-center justify-center w-full py-2.5 px-4 rounded-lg bg-gray-100 text-gray-700 font-medium transition-colors hover:bg-gray-200 focus:outline-none focus:ring-2 focus:ring-gray-300 focus:ring-opacity-50"
 										onClick={() =>
-											authClient.signIn
-												.anonymous()
-												.then(() => router.navigate({ to: "/certifications" }))
+											authClient.signIn.anonymous().then(async () => {
+												// Invalidate session query to refresh PageHeader
+												await queryClient.invalidateQueries({
+													queryKey: trpc.session.getSession.queryKey(),
+												});
+												router.navigate({ to: "/certifications" });
+											})
 										}
 									>
 										<GuestIcon />
