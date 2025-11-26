@@ -56,7 +56,6 @@ export const chaptersRouter = createTRPCRouter({
 					"c.slug as chapterSlug",
 					"c.num as chapterNum",
 					"c.name as chapterName",
-					"c.question",
 				])
 				.where("t.slug", "=", titleSlug)
 				.where("c.slug", "=", chapterSlug)

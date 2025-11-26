@@ -60,7 +60,6 @@ async function seedE2EDatabase() {
 				slug: "introduction-to-cloud-computing-and-aws",
 				description: "Learn the basics of cloud computing and AWS services",
 				num: 1,
-				question: "What do you know about cloud computing?",
 			})
 			.returningAll()
 			.executeTakeFirstOrThrow();

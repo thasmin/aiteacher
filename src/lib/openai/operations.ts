@@ -122,10 +122,12 @@ const titleConfig = {
 	name: "generate-title",
 	config: DEFAULT_LLM_CONFIG,
 	template: `
-You're writing a book to help students pass the {{titleName}} exam. Do not include chapters about why or how to take the exam. Structure the book into chapters, each with a title, a brief description, and a pre-chapter question to assess prior knowledge. Do not refer to the chapter in the description. Aim to minimize the number of chapters while ensuring that learning the content in each chapter enables students to pass the exam.
+You're writing a book to help students pass the {{titleName}} exam.
+Do not include chapters about why or how to take the exam.
+Structure the book into chapters, each with a title, and a brief description. Do not refer to the chapter in the description.
+Aim to minimize the number of chapters while ensuring that learning the content in each chapter enables students to pass the exam.
 For each chapter, create 1 to 5 unique learning objectives that comprehensively cover the chapter's material. Each learning objective should have a name and a brief description. Aim to minimize the number of objectives while ensuring all content is addressed, and feel free to combine related objectives where appropriate.
 When the student has learned all of the learning objectives, they should be able to pass the exam.
-Additionally, describe what potential gaps would remain in the student's knowledge after learning all of the learning objectives.
 `,
 	parameters: z.object({
 		titleName: z.string(),
@@ -136,7 +138,6 @@ Additionally, describe what potential gaps would remain in the student's knowled
 			z.object({
 				title: z.string(),
 				description: z.string(),
-				assessmentQuestion: z.string(),
 				learningObjectives: z.array(
 					z.object({
 						name: z.string(),
