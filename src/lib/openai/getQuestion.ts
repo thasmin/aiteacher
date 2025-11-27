@@ -147,7 +147,7 @@ export default async function generateQuestions(
 		scoreMessage ===
 		"The student is starting this learning objective without prior evaluation.";
 
-	let lessonParsed: { lesson: string; knowledgeGap: string } | undefined;
+	let lessonParsed: { lesson: string; knowledgeGap: string };
 	if (useDefaultLesson && defaultLesson) {
 		// Use default lesson for non-personalized flow
 		lessonParsed = {

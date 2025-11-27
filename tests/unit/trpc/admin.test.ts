@@ -485,7 +485,12 @@ describe("Admin tRPC Router", () => {
 			);
 			const mockOperations = vi.mocked(operations.parse.defaultContent);
 			mockOperations.mockResolvedValue({
-				lesson: "Generated lesson content",
+				nodes: [
+					{
+						type: "text",
+						content: "Generated lesson content",
+					},
+				],
 				multipleChoiceQuestions: [
 					{
 						text: "Test question?",
@@ -526,7 +531,12 @@ describe("Admin tRPC Router", () => {
 			);
 			const mockOperations = vi.mocked(operations.parse.defaultContent);
 			mockOperations.mockResolvedValue({
-				lesson: "Generated lesson",
+				nodes: [
+					{
+						type: "text",
+						content: "Generated lesson",
+					},
+				],
 				multipleChoiceQuestions: [
 					{
 						text: "Question 1?",

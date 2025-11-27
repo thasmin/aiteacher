@@ -1,8 +1,12 @@
 import dayjs from "dayjs";
 import { sql } from "kysely";
 import * as z from "zod/v4";
+import { notifyBugsnag } from "../../postgres/utils";
 import db from "../lib/db/db";
+import { toError } from "../lib/errors";
+import { generateDiagram } from "../lib/openai/generateDiagram";
 import operations from "../lib/openai/operations";
+import { uploadImage } from "../lib/storage/s3";
 import { adminProcedure } from "./common";
 import { createTRPCRouter } from "./init";
 
@@ -141,10 +145,35 @@ export const adminRouter = createTRPCRouter({
 				loDescription: loInfo.loDescription,
 			});
 
+			// Process nodes: generate images for image nodes, combine into final markdown
+			const processedNodes = await Promise.all(
+				defaultContent.nodes.map(async (node) => {
+					if (node.type === "image") {
+						try {
+							// Generate image via OpenAI
+							const imageBuffer = await generateDiagram(node.description);
+							// Upload to R2
+							const imageUrl = await uploadImage(imageBuffer);
+							// Return markdown image reference
+							return `![${node.altText}](${imageUrl})`;
+						} catch (error) {
+							// If image generation fails, fall back to text description
+							notifyBugsnag("Failed to generate diagram:", toError(error));
+							return `_[Diagram: ${node.description}]_`;
+						}
+					} else {
+						return node.content;
+					}
+				}),
+			);
+
+			// Combine nodes into final lesson markdown
+			const finalLesson = processedNodes.join("\n\n");
+
 			// Update learning objective with default lesson
 			await db
 				.updateTable("learningObjectives")
-				.set({ defaultLesson: defaultContent.lesson })
+				.set({ defaultLesson: finalLesson })
 				.where("id", "=", loId)
 				.execute();
 
