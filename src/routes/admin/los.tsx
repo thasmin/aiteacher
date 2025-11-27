@@ -59,6 +59,15 @@ function RouteComponent() {
 		}),
 	);
 
+	const regenerateDefaultContentMutation = useMutation(
+		trpc.admin.regenerateDefaultContent.mutationOptions({
+			onSuccess: () =>
+				queryClient.invalidateQueries(
+					trpc.admin.loadChaptersWithLOs.queryOptions({ titleId }),
+				),
+		}),
+	);
+
 	const [deletingLO, setDeletingLO] = useState<{ id: number; name: string }>();
 	const [editingLO, setEditingLO] = useState<{
 		id?: number;
@@ -183,13 +192,27 @@ function RouteComponent() {
 											: "Generate"}
 									</button>
 								) : (
-									<button
-										type="button"
-										className="border rounded p-1 bg-green-50"
-										onClick={() => setShowingDefaultsLoId(lo.id)}
-									>
-										Show Defaults
-									</button>
+									<>
+										<button
+											type="button"
+											className="border rounded p-1 bg-green-50"
+											onClick={() => setShowingDefaultsLoId(lo.id)}
+										>
+											Show Defaults
+										</button>
+										<button
+											type="button"
+											className="border rounded p-1 bg-yellow-50"
+											onClick={() =>
+												regenerateDefaultContentMutation.mutate({ loId: lo.id })
+											}
+										>
+											{regenerateDefaultContentMutation.isPending &&
+											regenerateDefaultContentMutation.variables?.loId === lo.id
+												? "Regenerating..."
+												: "Regenerate"}
+										</button>
+									</>
 								)}
 								<div>
 									<div>{lo.name}</div>

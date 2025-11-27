@@ -1,4 +1,5 @@
 import dayjs from "dayjs";
+import { sql } from "kysely";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { adminRouter } from "../../../src/trpc/admin";
 import {
@@ -789,6 +790,196 @@ describe("Admin tRPC Router", () => {
 			expect(updatedLO?.defaultLesson).toContain(
 				"![Second diagram](https://cdn.example.com/diagram2.png)",
 			);
+		});
+	});
+
+	describe("regenerateDefaultContent mutation", () => {
+		it("should require admin role", async () => {
+			const user = await createTestUser({ role: "student" });
+			const session = await createTestSession(user);
+			const title = await createTestTitle();
+			const chapter = await createTestChapter(title.id);
+			const lo = await createTestLearningObjective(chapter.id);
+
+			const { auth } = await import("../../../src/lib/auth");
+			const mockGetSession = vi.mocked(auth.api.getSession);
+			mockGetSession.mockResolvedValue(mockSession(session, user));
+
+			const caller = adminRouter.createCaller({});
+
+			await expect(
+				caller.regenerateDefaultContent({ loId: lo.id }),
+			).rejects.toThrow(/Admin access required/);
+		});
+
+		it("should delete old default questions and create new ones in transaction", async () => {
+			const admin = await createTestUser({ role: "admin" });
+			const session = await createTestSession(admin);
+			const title = await createTestTitle();
+			const chapter = await createTestChapter(title.id);
+			const lo = await createTestLearningObjective(chapter.id, {
+				defaultLesson: "Old lesson content",
+			});
+
+			// Create some old default questions
+			await sql`
+				INSERT INTO questions (lo_id, eval_id, text, type, options, correct_option)
+				VALUES
+					(${lo.id}, NULL, ${"Old question 1?"}, ${"multiple_choice"}, ${JSON.stringify(["A", "B", "C", "D"])}::jsonb, ${0}),
+					(${lo.id}, NULL, ${"Old question 2?"}, ${"multiple_choice"}, ${JSON.stringify(["X", "Y", "Z", "W"])}::jsonb, ${1})
+			`.execute(testDb);
+
+			// Mock operations
+			const { default: operations } = await import(
+				"../../../src/lib/openai/operations"
+			);
+			const mockOperations = vi.mocked(operations.parse.defaultContent);
+			mockOperations.mockResolvedValue({
+				nodes: [
+					{
+						type: "text",
+						content: "New lesson content with diagrams",
+					},
+					{
+						type: "image",
+						description: "A new diagram",
+						altText: "New diagram",
+					},
+				],
+				multipleChoiceQuestions: [
+					{
+						text: "New question 1?",
+						options: ["1", "2", "3", "4"],
+						correctOption: 2,
+					},
+					{
+						text: "New question 2?",
+						options: ["P", "Q", "R", "S"],
+						correctOption: 3,
+					},
+					{
+						text: "New question 3?",
+						options: ["E", "F", "G", "H"],
+						correctOption: 0,
+					},
+				],
+			});
+
+			// Mock image generation
+			const { generateDiagram } = await import(
+				"../../../src/lib/openai/generateDiagram"
+			);
+			const mockGenerateDiagram = vi.mocked(generateDiagram);
+			mockGenerateDiagram.mockResolvedValue("newimagedata");
+
+			const { uploadPngImage } = await import("../../../src/lib/storage/s3");
+			const mockUploadPngImage = vi.mocked(uploadPngImage);
+			mockUploadPngImage.mockResolvedValue(
+				"https://cdn.example.com/new-diagram.png",
+			);
+
+			const { auth } = await import("../../../src/lib/auth");
+			const mockGetSession = vi.mocked(auth.api.getSession);
+			mockGetSession.mockResolvedValue(mockSession(session, admin));
+
+			const caller = adminRouter.createCaller({});
+			await caller.regenerateDefaultContent({ loId: lo.id });
+
+			// Verify old questions were deleted and new ones created
+			const questions = await testDb
+				.selectFrom("questions")
+				.selectAll()
+				.where("loId", "=", lo.id)
+				.where("evalId", "is", null)
+				.orderBy("id", "asc")
+				.execute();
+
+			expect(questions).toHaveLength(3);
+			expect(questions[0].text).toBe("New question 1?");
+			expect(questions[1].text).toBe("New question 2?");
+			expect(questions[2].text).toBe("New question 3?");
+
+			// Verify lesson was updated
+			const updatedLO = await testDb
+				.selectFrom("learningObjectives")
+				.selectAll()
+				.where("id", "=", lo.id)
+				.executeTakeFirst();
+
+			expect(updatedLO?.defaultLesson).toContain("New lesson content");
+			expect(updatedLO?.defaultLesson).toContain(
+				"![New diagram](https://cdn.example.com/new-diagram.png)",
+			);
+			expect(updatedLO?.defaultLesson).not.toContain("Old lesson content");
+		});
+
+		it("should not delete questions with evalId (user-specific questions)", async () => {
+			const admin = await createTestUser({ role: "admin" });
+			const session = await createTestSession(admin);
+			const title = await createTestTitle();
+			const chapter = await createTestChapter(title.id);
+			const lo = await createTestLearningObjective(chapter.id);
+
+			// Create evaluation for a user
+			const evaluation = await createTestEvaluation(admin.id, lo.id);
+
+			// Create a user-specific question (with evalId) and a default question
+			await sql`
+				INSERT INTO questions (lo_id, eval_id, text, type, options, correct_option)
+				VALUES
+					(${lo.id}, ${evaluation.id}, ${"User-specific question"}, ${"multiple_choice"}, ${JSON.stringify(["A", "B", "C", "D"])}::jsonb, ${0}),
+					(${lo.id}, NULL, ${"Default question"}, ${"multiple_choice"}, ${JSON.stringify(["X", "Y", "Z", "W"])}::jsonb, ${1})
+			`.execute(testDb);
+
+			// Mock operations
+			const { default: operations } = await import(
+				"../../../src/lib/openai/operations"
+			);
+			const mockOperations = vi.mocked(operations.parse.defaultContent);
+			mockOperations.mockResolvedValue({
+				nodes: [
+					{
+						type: "text",
+						content: "Regenerated lesson",
+					},
+				],
+				multipleChoiceQuestions: [
+					{
+						text: "New default question",
+						options: ["1", "2", "3", "4"],
+						correctOption: 0,
+					},
+				],
+			});
+
+			const { auth } = await import("../../../src/lib/auth");
+			const mockGetSession = vi.mocked(auth.api.getSession);
+			mockGetSession.mockResolvedValue(mockSession(session, admin));
+
+			const caller = adminRouter.createCaller({});
+			await caller.regenerateDefaultContent({ loId: lo.id });
+
+			// Verify user-specific question was preserved
+			const userQuestion = await testDb
+				.selectFrom("questions")
+				.selectAll()
+				.where("loId", "=", lo.id)
+				.where("evalId", "=", evaluation.id)
+				.executeTakeFirst();
+
+			expect(userQuestion).toBeDefined();
+			expect(userQuestion?.text).toBe("User-specific question");
+
+			// Verify default question was replaced
+			const defaultQuestions = await testDb
+				.selectFrom("questions")
+				.selectAll()
+				.where("loId", "=", lo.id)
+				.where("evalId", "is", null)
+				.execute();
+
+			expect(defaultQuestions).toHaveLength(1);
+			expect(defaultQuestions[0].text).toBe("New default question");
 		});
 	});
 
