@@ -927,7 +927,7 @@ describe("Admin tRPC Router", () => {
 			await sql`
 				INSERT INTO questions (lo_id, eval_id, text, type, options, correct_option)
 				VALUES
-					(${lo.id}, ${evaluation.id}, ${"User-specific question"}, ${"multiple_choice"}, ${JSON.stringify(["A", "B", "C", "D"])}::jsonb, ${0}),
+					(NULL, ${evaluation.id}, ${"User-specific question"}, ${"multiple_choice"}, ${JSON.stringify(["A", "B", "C", "D"])}::jsonb, ${0}),
 					(${lo.id}, NULL, ${"Default question"}, ${"multiple_choice"}, ${JSON.stringify(["X", "Y", "Z", "W"])}::jsonb, ${1})
 			`.execute(testDb);
 
@@ -963,7 +963,7 @@ describe("Admin tRPC Router", () => {
 			const userQuestion = await testDb
 				.selectFrom("questions")
 				.selectAll()
-				.where("loId", "=", lo.id)
+				.where("loId", "is", null)
 				.where("evalId", "=", evaluation.id)
 				.executeTakeFirst();
 
