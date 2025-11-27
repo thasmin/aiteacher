@@ -27,6 +27,7 @@ const generateLOsFn = createServerFn({ method: "POST" })
 	});
 
 export const Route = createFileRoute("/admin/los")({
+	validateSearch: z.object({ titleId: z.number().optional() }),
 	loader: async ({ context: { queryClient, session, trpc } }) => {
 		await queryClient.ensureQueryData(trpc.titles.list.queryOptions());
 		return { session };
@@ -35,9 +36,11 @@ export const Route = createFileRoute("/admin/los")({
 });
 
 function RouteComponent() {
+	const navigate = Route.useNavigate();
+	const titleId = Route.useSearch().titleId ?? -1;
+
 	const trpc = useTRPC();
 	const titles = useSuspenseQuery(trpc.titles.list.queryOptions());
-	const [titleId, setTitleId] = useState(-1);
 	const chapters = useQuery(
 		trpc.admin.loadChaptersWithLOs.queryOptions(
 			{ titleId },
@@ -112,7 +115,9 @@ function RouteComponent() {
 			<select
 				className="border rounded"
 				value={titleId}
-				onChange={(e) => setTitleId(+e.target.value)}
+				onChange={(e) =>
+					navigate({ search: { titleId: Number(e.target.value) } })
+				}
 				disabled={!!editingLO || !!deletingLO || generateLOsMutation.isPending}
 			>
 				<option value="">---</option>

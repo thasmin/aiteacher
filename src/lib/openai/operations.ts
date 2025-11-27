@@ -286,8 +286,20 @@ Your student aims to master the learning objective "{{loName}}", which is define
 
 First, create a comprehensive lesson that helps students master this learning objective.
 The lesson should be directed towards the student and cover all key concepts needed.
-Format the lesson in markdown. It must have proper headings and subheadings.
 The lesson should be self-contained and not assume prior personalized assessment.
+
+Your lesson should be structured as an array of nodes where each node is either:
+1. A text node containing markdown content with proper headings and subheadings
+2. An image node with a detailed description of a diagram that would help illustrate the concept and alt text for the image
+
+For image nodes, provide clear, detailed descriptions suitable for image generation. The description should specify:
+- What the diagram should show
+- The style (e.g., flowchart, diagram, illustration, concept map)
+- Key elements and their relationships
+- Any labels or text that should appear in the image
+
+Intersperse image nodes throughout the lesson where visual diagrams would enhance understanding.
+Each text node should be a complete section of content, not split mid-paragraph.
 
 Then, create multiple choice questions to test the student's knowledge of the learning objective.
 Please create 6-9 multiple choice questions that comprehensively test this learning objective.
@@ -303,7 +315,19 @@ Incorrect options should be similar to the correct option except for a small det
 		loDescription: z.string(),
 	}),
 	responseSchema: z.object({
-		lesson: z.string(),
+		nodes: z.array(
+			z.discriminatedUnion("type", [
+				z.object({
+					type: z.literal("text"),
+					content: z.string(),
+				}),
+				z.object({
+					type: z.literal("image"),
+					description: z.string(),
+					altText: z.string(),
+				}),
+			]),
+		),
 		multipleChoiceQuestions: z.array(
 			z.object({
 				text: z.string(),

@@ -22,6 +22,14 @@ vi.mock("../../../src/lib/openai/operations", () => ({
 	},
 }));
 
+vi.mock("../../../src/lib/openai/generateDiagram", () => ({
+	generateDiagram: vi.fn(),
+}));
+
+vi.mock("../../../src/lib/storage/s3", () => ({
+	uploadPngImage: vi.fn(),
+}));
+
 describe("Admin tRPC Router", () => {
 	beforeAll(async () => {
 		await setupTestDatabase();
@@ -485,7 +493,12 @@ describe("Admin tRPC Router", () => {
 			);
 			const mockOperations = vi.mocked(operations.parse.defaultContent);
 			mockOperations.mockResolvedValue({
-				lesson: "Generated lesson content",
+				nodes: [
+					{
+						type: "text",
+						content: "Generated lesson content",
+					},
+				],
 				multipleChoiceQuestions: [
 					{
 						text: "Test question?",
@@ -526,7 +539,12 @@ describe("Admin tRPC Router", () => {
 			);
 			const mockOperations = vi.mocked(operations.parse.defaultContent);
 			mockOperations.mockResolvedValue({
-				lesson: "Generated lesson",
+				nodes: [
+					{
+						type: "text",
+						content: "Generated lesson",
+					},
+				],
 				multipleChoiceQuestions: [
 					{
 						text: "Question 1?",
@@ -559,6 +577,218 @@ describe("Admin tRPC Router", () => {
 			expect(questions).toHaveLength(2);
 			expect(questions[0].text).toBe("Question 1?");
 			expect(questions[1].text).toBe("Question 2?");
+		});
+
+		it("should process image nodes and generate diagrams", async () => {
+			const admin = await createTestUser({ role: "admin" });
+			const session = await createTestSession(admin);
+			const title = await createTestTitle();
+			const chapter = await createTestChapter(title.id);
+			const lo = await createTestLearningObjective(chapter.id);
+
+			// Mock operations
+			const { default: operations } = await import(
+				"../../../src/lib/openai/operations"
+			);
+			const mockOperations = vi.mocked(operations.parse.defaultContent);
+			mockOperations.mockResolvedValue({
+				nodes: [
+					{
+						type: "text",
+						content: "# Introduction\n\nThis is the lesson intro.",
+					},
+					{
+						type: "image",
+						description: "A flowchart showing the process",
+						altText: "Process flowchart",
+					},
+					{
+						type: "text",
+						content: "## Details\n\nMore content here.",
+					},
+				],
+				multipleChoiceQuestions: [
+					{
+						text: "Test question?",
+						options: ["A", "B", "C", "D"],
+						correctOption: 0,
+					},
+				],
+			});
+
+			// Mock generateDiagram
+			const { generateDiagram } = await import(
+				"../../../src/lib/openai/generateDiagram"
+			);
+			const mockGenerateDiagram = vi.mocked(generateDiagram);
+			mockGenerateDiagram.mockResolvedValue("base64imagedata");
+
+			// Mock uploadPngImage
+			const { uploadPngImage } = await import("../../../src/lib/storage/s3");
+			const mockUploadPngImage = vi.mocked(uploadPngImage);
+			mockUploadPngImage.mockResolvedValue(
+				"https://cdn.example.com/diagram.png",
+			);
+
+			const { auth } = await import("../../../src/lib/auth");
+			const mockGetSession = vi.mocked(auth.api.getSession);
+			mockGetSession.mockResolvedValue(mockSession(session, admin));
+
+			const caller = adminRouter.createCaller({});
+			await caller.generateDefaultContent({ loId: lo.id });
+
+			// Verify image generation was called
+			expect(mockGenerateDiagram).toHaveBeenCalledWith(
+				"A flowchart showing the process",
+			);
+			expect(mockUploadPngImage).toHaveBeenCalledWith("base64imagedata");
+
+			// Verify lesson was saved with combined text and image nodes
+			const updatedLO = await testDb
+				.selectFrom("learningObjectives")
+				.selectAll()
+				.where("id", "=", lo.id)
+				.executeTakeFirst();
+
+			expect(updatedLO?.defaultLesson).toContain("# Introduction");
+			expect(updatedLO?.defaultLesson).toContain(
+				"![Process flowchart](https://cdn.example.com/diagram.png)",
+			);
+			expect(updatedLO?.defaultLesson).toContain("## Details");
+		});
+
+		it("should handle image generation failure with fallback", async () => {
+			const admin = await createTestUser({ role: "admin" });
+			const session = await createTestSession(admin);
+			const title = await createTestTitle();
+			const chapter = await createTestChapter(title.id);
+			const lo = await createTestLearningObjective(chapter.id);
+
+			// Mock operations
+			const { default: operations } = await import(
+				"../../../src/lib/openai/operations"
+			);
+			const mockOperations = vi.mocked(operations.parse.defaultContent);
+			mockOperations.mockResolvedValue({
+				nodes: [
+					{
+						type: "text",
+						content: "Text content",
+					},
+					{
+						type: "image",
+						description: "A complex diagram",
+						altText: "Diagram",
+					},
+				],
+				multipleChoiceQuestions: [],
+			});
+
+			// Mock generateDiagram to throw error
+			const { generateDiagram } = await import(
+				"../../../src/lib/openai/generateDiagram"
+			);
+			const mockGenerateDiagram = vi.mocked(generateDiagram);
+			mockGenerateDiagram.mockRejectedValue(
+				new Error("Image generation failed"),
+			);
+
+			const { auth } = await import("../../../src/lib/auth");
+			const mockGetSession = vi.mocked(auth.api.getSession);
+			mockGetSession.mockResolvedValue(mockSession(session, admin));
+
+			const caller = adminRouter.createCaller({});
+			await caller.generateDefaultContent({ loId: lo.id });
+
+			// Verify lesson was saved with fallback text
+			const updatedLO = await testDb
+				.selectFrom("learningObjectives")
+				.selectAll()
+				.where("id", "=", lo.id)
+				.executeTakeFirst();
+
+			expect(updatedLO?.defaultLesson).toContain("Text content");
+			expect(updatedLO?.defaultLesson).toContain(
+				"_[Diagram: A complex diagram]_",
+			);
+		});
+
+		it("should process multiple image nodes correctly", async () => {
+			const admin = await createTestUser({ role: "admin" });
+			const session = await createTestSession(admin);
+			const title = await createTestTitle();
+			const chapter = await createTestChapter(title.id);
+			const lo = await createTestLearningObjective(chapter.id);
+
+			// Mock operations with multiple image nodes
+			const { default: operations } = await import(
+				"../../../src/lib/openai/operations"
+			);
+			const mockOperations = vi.mocked(operations.parse.defaultContent);
+			mockOperations.mockResolvedValue({
+				nodes: [
+					{
+						type: "image",
+						description: "Diagram 1",
+						altText: "First diagram",
+					},
+					{
+						type: "text",
+						content: "Middle text",
+					},
+					{
+						type: "image",
+						description: "Diagram 2",
+						altText: "Second diagram",
+					},
+				],
+				multipleChoiceQuestions: [],
+			});
+
+			// Mock generateDiagram to return different data for each call
+			const { generateDiagram } = await import(
+				"../../../src/lib/openai/generateDiagram"
+			);
+			const mockGenerateDiagram = vi.mocked(generateDiagram);
+			mockGenerateDiagram
+				.mockResolvedValueOnce("base64data1")
+				.mockResolvedValueOnce("base64data2");
+
+			// Mock uploadPngImage to return different URLs
+			const { uploadPngImage } = await import("../../../src/lib/storage/s3");
+			const mockUploadPngImage = vi.mocked(uploadPngImage);
+			mockUploadPngImage
+				.mockResolvedValueOnce("https://cdn.example.com/diagram1.png")
+				.mockResolvedValueOnce("https://cdn.example.com/diagram2.png");
+
+			const { auth } = await import("../../../src/lib/auth");
+			const mockGetSession = vi.mocked(auth.api.getSession);
+			mockGetSession.mockResolvedValue(mockSession(session, admin));
+
+			const caller = adminRouter.createCaller({});
+			await caller.generateDefaultContent({ loId: lo.id });
+
+			// Verify both images were generated
+			expect(mockGenerateDiagram).toHaveBeenCalledTimes(2);
+			expect(mockGenerateDiagram).toHaveBeenNthCalledWith(1, "Diagram 1");
+			expect(mockGenerateDiagram).toHaveBeenNthCalledWith(2, "Diagram 2");
+
+			expect(mockUploadPngImage).toHaveBeenCalledTimes(2);
+
+			// Verify lesson contains both images with correct alt text
+			const updatedLO = await testDb
+				.selectFrom("learningObjectives")
+				.selectAll()
+				.where("id", "=", lo.id)
+				.executeTakeFirst();
+
+			expect(updatedLO?.defaultLesson).toContain(
+				"![First diagram](https://cdn.example.com/diagram1.png)",
+			);
+			expect(updatedLO?.defaultLesson).toContain("Middle text");
+			expect(updatedLO?.defaultLesson).toContain(
+				"![Second diagram](https://cdn.example.com/diagram2.png)",
+			);
 		});
 	});
 
