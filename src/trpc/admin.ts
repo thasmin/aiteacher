@@ -22,6 +22,60 @@ interface ChapterWithLOs {
 	}[];
 }
 
+async function generateDefaultLessonAndQuestions(loId: number) {
+	// Get learning objective and chapter info
+	const loInfo = await db
+		.selectFrom("learningObjectives as lo")
+		.innerJoin("chapters as c", "lo.chapterId", "c.id")
+		.innerJoin("titles as t", "c.titleId", "t.id")
+		.where("lo.id", "=", loId)
+		.select([
+			"t.name as titleName",
+			"c.name as chapterName",
+			"lo.name as loName",
+			"lo.description as loDescription",
+		])
+		.executeTakeFirstOrThrow();
+
+	// Generate default content using AI
+	const defaultContent = await operations.parse.defaultContent({
+		titleName: loInfo.titleName,
+		chapterName: loInfo.chapterName,
+		loName: loInfo.loName,
+		loDescription: loInfo.loDescription,
+	});
+
+	// Process nodes: generate images for image nodes, combine into final markdown
+	const processedNodes = await Promise.all(
+		defaultContent.nodes.map(async (node) => {
+			if (node.type === "image") {
+				try {
+					// Generate image via OpenAI
+					const imageData = await generateDiagram(node.description);
+					// Upload to R2
+					const imageUrl = await uploadPngImage(imageData);
+					// Return markdown image reference
+					return `![${node.altText}](${imageUrl})`;
+				} catch (error) {
+					// If image generation fails, fall back to text description
+					notifyBugsnag("Failed to generate diagram:", toError(error));
+					return `_[Diagram: ${node.description}]_`;
+				}
+			} else {
+				return node.content;
+			}
+		}),
+	);
+
+	// Combine nodes into final lesson markdown
+	const finalLesson = processedNodes.join("\n\n");
+
+	return {
+		finalLesson,
+		questions: defaultContent.multipleChoiceQuestions,
+	};
+}
+
 export const adminRouter = createTRPCRouter({
 	loadAllUsers: adminProcedure.query(async () => {
 		return db
@@ -123,52 +177,9 @@ export const adminRouter = createTRPCRouter({
 	generateDefaultContent: adminProcedure
 		.input(z.object({ loId: z.number() }))
 		.mutation(async ({ input: { loId } }) => {
-			// Get learning objective and chapter info
-			const loInfo = await db
-				.selectFrom("learningObjectives as lo")
-				.innerJoin("chapters as c", "lo.chapterId", "c.id")
-				.innerJoin("titles as t", "c.titleId", "t.id")
-				.where("lo.id", "=", loId)
-				.select([
-					"t.name as titleName",
-					"c.name as chapterName",
-					"lo.name as loName",
-					"lo.description as loDescription",
-				])
-				.executeTakeFirstOrThrow();
-
-			// Generate default content using AI
-			const defaultContent = await operations.parse.defaultContent({
-				titleName: loInfo.titleName,
-				chapterName: loInfo.chapterName,
-				loName: loInfo.loName,
-				loDescription: loInfo.loDescription,
-			});
-
-			// Process nodes: generate images for image nodes, combine into final markdown
-			const processedNodes = await Promise.all(
-				defaultContent.nodes.map(async (node) => {
-					if (node.type === "image") {
-						try {
-							// Generate image via OpenAI
-							const imageData = await generateDiagram(node.description);
-							// Upload to R2
-							const imageUrl = await uploadPngImage(imageData);
-							// Return markdown image reference
-							return `![${node.altText}](${imageUrl})`;
-						} catch (error) {
-							// If image generation fails, fall back to text description
-							notifyBugsnag("Failed to generate diagram:", toError(error));
-							return `_[Diagram: ${node.description}]_`;
-						}
-					} else {
-						return node.content;
-					}
-				}),
-			);
-
-			// Combine nodes into final lesson markdown
-			const finalLesson = processedNodes.join("\n\n");
+			// Generate lesson and questions
+			const { finalLesson, questions } =
+				await generateDefaultLessonAndQuestions(loId);
 
 			// Update learning objective with default lesson
 			await db
@@ -177,22 +188,66 @@ export const adminRouter = createTRPCRouter({
 				.where("id", "=", loId)
 				.execute();
 
-			// Insert default questions
-			await Promise.all(
-				defaultContent.multipleChoiceQuestions.map((question) =>
-					db
-						.insertInto("questions")
-						.values({
+			// Insert default questions in a single batch operation
+			if (questions.length > 0) {
+				await db
+					.insertInto("questions")
+					.values(
+						questions.map((question) => ({
 							loId,
 							evalId: null,
 							text: question.text,
-							type: "multiple_choice",
+							type: "multiple_choice" as const,
 							options: sql`(${JSON.stringify(question.options)})::jsonb`,
 							correctOption: question.correctOption,
-						})
-						.execute(),
-				),
-			);
+						})),
+					)
+					.execute();
+			}
+
+			return { success: true };
+		}),
+
+	regenerateDefaultContent: adminProcedure
+		.input(z.object({ loId: z.number() }))
+		.mutation(async ({ input: { loId } }) => {
+			// Generate lesson and questions
+			const { finalLesson, questions } =
+				await generateDefaultLessonAndQuestions(loId);
+
+			// Replace old content with new content in a transaction
+			await db.transaction().execute(async (trx) => {
+				// Delete old default questions
+				await trx
+					.deleteFrom("questions")
+					.where("loId", "=", loId)
+					.where("evalId", "is", null)
+					.execute();
+
+				// Update learning objective with new default lesson
+				await trx
+					.updateTable("learningObjectives")
+					.set({ defaultLesson: finalLesson })
+					.where("id", "=", loId)
+					.execute();
+
+				// Insert new default questions in a single batch operation
+				if (questions.length > 0) {
+					await trx
+						.insertInto("questions")
+						.values(
+							questions.map((question) => ({
+								loId,
+								evalId: null,
+								text: question.text,
+								type: "multiple_choice" as const,
+								options: sql`(${JSON.stringify(question.options)})::jsonb`,
+								correctOption: question.correctOption,
+							})),
+						)
+						.execute();
+				}
+			});
 
 			return { success: true };
 		}),
