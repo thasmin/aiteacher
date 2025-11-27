@@ -27,7 +27,7 @@ vi.mock("../../../src/lib/openai/generateDiagram", () => ({
 }));
 
 vi.mock("../../../src/lib/storage/s3", () => ({
-	uploadImage: vi.fn(),
+	uploadPngImage: vi.fn(),
 }));
 
 describe("Admin tRPC Router", () => {
@@ -623,10 +623,12 @@ describe("Admin tRPC Router", () => {
 			const mockGenerateDiagram = vi.mocked(generateDiagram);
 			mockGenerateDiagram.mockResolvedValue("base64imagedata");
 
-			// Mock uploadImage
-			const { uploadImage } = await import("../../../src/lib/storage/s3");
-			const mockUploadImage = vi.mocked(uploadImage);
-			mockUploadImage.mockResolvedValue("https://cdn.example.com/diagram.png");
+			// Mock uploadPngImage
+			const { uploadPngImage } = await import("../../../src/lib/storage/s3");
+			const mockUploadPngImage = vi.mocked(uploadPngImage);
+			mockUploadPngImage.mockResolvedValue(
+				"https://cdn.example.com/diagram.png",
+			);
 
 			const { auth } = await import("../../../src/lib/auth");
 			const mockGetSession = vi.mocked(auth.api.getSession);
@@ -639,7 +641,7 @@ describe("Admin tRPC Router", () => {
 			expect(mockGenerateDiagram).toHaveBeenCalledWith(
 				"A flowchart showing the process",
 			);
-			expect(mockUploadImage).toHaveBeenCalledWith("base64imagedata");
+			expect(mockUploadPngImage).toHaveBeenCalledWith("base64imagedata");
 
 			// Verify lesson was saved with combined text and image nodes
 			const updatedLO = await testDb
@@ -687,7 +689,9 @@ describe("Admin tRPC Router", () => {
 				"../../../src/lib/openai/generateDiagram"
 			);
 			const mockGenerateDiagram = vi.mocked(generateDiagram);
-			mockGenerateDiagram.mockRejectedValue(new Error("Image generation failed"));
+			mockGenerateDiagram.mockRejectedValue(
+				new Error("Image generation failed"),
+			);
 
 			const { auth } = await import("../../../src/lib/auth");
 			const mockGetSession = vi.mocked(auth.api.getSession);
@@ -704,7 +708,9 @@ describe("Admin tRPC Router", () => {
 				.executeTakeFirst();
 
 			expect(updatedLO?.defaultLesson).toContain("Text content");
-			expect(updatedLO?.defaultLesson).toContain("_[Diagram: A complex diagram]_");
+			expect(updatedLO?.defaultLesson).toContain(
+				"_[Diagram: A complex diagram]_",
+			);
 		});
 
 		it("should process multiple image nodes correctly", async () => {
@@ -748,10 +754,10 @@ describe("Admin tRPC Router", () => {
 				.mockResolvedValueOnce("base64data1")
 				.mockResolvedValueOnce("base64data2");
 
-			// Mock uploadImage to return different URLs
-			const { uploadImage } = await import("../../../src/lib/storage/s3");
-			const mockUploadImage = vi.mocked(uploadImage);
-			mockUploadImage
+			// Mock uploadPngImage to return different URLs
+			const { uploadPngImage } = await import("../../../src/lib/storage/s3");
+			const mockUploadPngImage = vi.mocked(uploadPngImage);
+			mockUploadPngImage
 				.mockResolvedValueOnce("https://cdn.example.com/diagram1.png")
 				.mockResolvedValueOnce("https://cdn.example.com/diagram2.png");
 
@@ -767,7 +773,7 @@ describe("Admin tRPC Router", () => {
 			expect(mockGenerateDiagram).toHaveBeenNthCalledWith(1, "Diagram 1");
 			expect(mockGenerateDiagram).toHaveBeenNthCalledWith(2, "Diagram 2");
 
-			expect(mockUploadImage).toHaveBeenCalledTimes(2);
+			expect(mockUploadPngImage).toHaveBeenCalledTimes(2);
 
 			// Verify lesson contains both images with correct alt text
 			const updatedLO = await testDb

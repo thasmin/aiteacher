@@ -6,7 +6,7 @@ import db from "../lib/db/db";
 import { toError } from "../lib/errors";
 import { generateDiagram } from "../lib/openai/generateDiagram";
 import operations from "../lib/openai/operations";
-import { uploadImage } from "../lib/storage/s3";
+import { uploadPngImage } from "../lib/storage/s3";
 import { adminProcedure } from "./common";
 import { createTRPCRouter } from "./init";
 
@@ -153,7 +153,7 @@ export const adminRouter = createTRPCRouter({
 							// Generate image via OpenAI
 							const imageData = await generateDiagram(node.description);
 							// Upload to R2
-							const imageUrl = await uploadImage(imageData, "image/png");
+							const imageUrl = await uploadPngImage(imageData);
 							// Return markdown image reference
 							return `![${node.altText}](${imageUrl})`;
 						} catch (error) {

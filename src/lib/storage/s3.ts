@@ -39,17 +39,14 @@ const getS3BucketName = () => {
  * @param contentType - The MIME type of the image (e.g., 'image/png')
  * @returns The public URL of the uploaded image
  */
-export async function uploadImage(
-	imageData: string,
-	contentType: string,
-): Promise<string> {
+export async function uploadPngImage(imageData: string): Promise<string> {
 	// Generate unique key for the image
 	const key = `lesson-diagrams/${randomUUID()}.png`;
 
 	// Upload to R2
 	await getS3Client()
 		.file(`${getS3BucketName()}/${key}`)
-		.write(Buffer.from(imageData, "base64"), { type: contentType });
+		.write(Buffer.from(imageData, "base64"), { type: "image/png" });
 
 	// Construct public URL
 	// Note: This assumes the R2 bucket is configured with public access

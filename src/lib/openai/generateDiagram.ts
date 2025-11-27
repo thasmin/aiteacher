@@ -27,7 +27,7 @@ export async function generateDiagram(description: string): Promise<string> {
 		.filter((output) => output.type === "image_generation_call")
 		.map((output) => output.result);
 	if (!imageData[0]) {
-		throw new Error("No image URL returned from OpenAI Image Generation");
+		throw new Error("No image data returned from OpenAI Image Generation");
 	}
 	return imageData[0];
 }

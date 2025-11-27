@@ -21,8 +21,8 @@ vi.mock("node:crypto", () => ({
 	randomUUID: vi.fn().mockReturnValue("12345678-1234-1234-1234-123456789abc"),
 }));
 
-describe("uploadImage", () => {
-	let uploadImage: any;
+describe("uploadPngImage", () => {
+	let uploadPngImage: (imageData: string) => Promise<string>;
 
 	const originalEnv = {
 		AWS_S3_ENDPOINT: process.env.AWS_S3_ENDPOINT,
@@ -48,8 +48,8 @@ describe("uploadImage", () => {
 		// Reset modules to ensure fresh import with new env vars
 		vi.resetModules();
 
-		uploadImage = await import("../../../../src/lib/storage/s3").then(
-			(mod) => mod.uploadImage,
+		uploadPngImage = await import("../../../../src/lib/storage/s3").then(
+			(mod) => mod.uploadPngImage,
 		);
 	});
 
@@ -62,7 +62,7 @@ describe("uploadImage", () => {
 		const base64Data =
 			"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
 
-		const url = await uploadImage(base64Data);
+		const url = await uploadPngImage(base64Data);
 
 		expect(mockFile).toHaveBeenCalledWith(
 			"test-bucket/lesson-diagrams/12345678-1234-1234-1234-123456789abc.png",
@@ -75,16 +75,6 @@ describe("uploadImage", () => {
 		);
 	});
 
-	it("should use custom content type when provided", async () => {
-		const base64Data = "base64imagedata";
-
-		await uploadImage(base64Data, "image/jpeg");
-
-		expect(mockWrite).toHaveBeenCalledWith(Buffer.from(base64Data, "base64"), {
-			type: "image/jpeg",
-		});
-	});
-
 	it("should generate unique keys for each upload", async () => {
 		const { randomUUID } = await import("node:crypto");
 		const mockRandomUUID = vi.mocked(randomUUID);
@@ -93,7 +83,7 @@ describe("uploadImage", () => {
 		mockRandomUUID.mockReturnValueOnce(
 			"12345678-1234-1234-1234-123456789001" as ReturnType<typeof randomUUID>,
 		);
-		await uploadImage("data1");
+		await uploadPngImage("data1");
 		expect(mockFile).toHaveBeenCalledWith(
 			"test-bucket/lesson-diagrams/12345678-1234-1234-1234-123456789001.png",
 		);
@@ -102,14 +92,14 @@ describe("uploadImage", () => {
 		mockRandomUUID.mockReturnValueOnce(
 			"12345678-1234-1234-1234-123456789002" as ReturnType<typeof randomUUID>,
 		);
-		await uploadImage("data2");
+		await uploadPngImage("data2");
 		expect(mockFile).toHaveBeenCalledWith(
 			"test-bucket/lesson-diagrams/12345678-1234-1234-1234-123456789002.png",
 		);
 	});
 
 	it("should handle empty base64 string", async () => {
-		const url = await uploadImage("");
+		const url = await uploadPngImage("");
 
 		expect(mockWrite).toHaveBeenCalledWith(Buffer.from("", "base64"), {
 			type: "image/png",
@@ -123,11 +113,11 @@ describe("uploadImage", () => {
 		delete process.env.AWS_S3_ENDPOINT;
 		vi.resetModules();
 
-		const { uploadImage: uploadImageNoEndpoint } = await import(
+		const { uploadPngImage: uploadImageNoEndpoint } = await import(
 			"../../../../src/lib/storage/s3"
 		);
 
-		await expect(uploadImageNoEndpoint("data", "image/png")).rejects.toThrow(
+		await expect(uploadImageNoEndpoint("data")).rejects.toThrow(
 			"AWS_S3_ENDPOINT is not defined",
 		);
 	});
@@ -136,11 +126,11 @@ describe("uploadImage", () => {
 		delete process.env.AWS_ACCESS_KEY_ID;
 		vi.resetModules();
 
-		const { uploadImage: uploadImageNoKey } = await import(
+		const { uploadPngImage: uploadImageNoKey } = await import(
 			"../../../../src/lib/storage/s3"
 		);
 
-		await expect(uploadImageNoKey("data", "image/png")).rejects.toThrow(
+		await expect(uploadImageNoKey("data")).rejects.toThrow(
 			"AWS_ACCESS_KEY_ID is not defined",
 		);
 	});
@@ -149,11 +139,11 @@ describe("uploadImage", () => {
 		delete process.env.AWS_SECRET_ACCESS_KEY;
 		vi.resetModules();
 
-		const { uploadImage: uploadImageNoSecret } = await import(
+		const { uploadPngImage: uploadImageNoSecret } = await import(
 			"../../../../src/lib/storage/s3"
 		);
 
-		await expect(uploadImageNoSecret("data", "image/png")).rejects.toThrow(
+		await expect(uploadImageNoSecret("data")).rejects.toThrow(
 			"AWS_SECRET_ACCESS_KEY is not defined",
 		);
 	});
@@ -162,19 +152,19 @@ describe("uploadImage", () => {
 		delete process.env.AWS_S3_BUCKET;
 		vi.resetModules();
 
-		const { uploadImage: uploadImageNoBucket } = await import(
+		const { uploadPngImage: uploadImageNoBucket } = await import(
 			"../../../../src/lib/storage/s3"
 		);
 
-		await expect(uploadImageNoBucket("data", "image/png")).rejects.toThrow(
+		await expect(uploadImageNoBucket("data")).rejects.toThrow(
 			"AWS_S3_BUCKET is not defined",
 		);
 	});
 
 	it("should reuse S3 client instance for multiple uploads", async () => {
-		await uploadImage("data1");
-		await uploadImage("data2");
-		await uploadImage("data3");
+		await uploadPngImage("data1");
+		await uploadPngImage("data2");
+		await uploadPngImage("data3");
 
 		// Write should be called three times
 		expect(mockWrite).toHaveBeenCalledTimes(3);
@@ -184,11 +174,11 @@ describe("uploadImage", () => {
 		process.env.AWS_S3_PUBLIC_URL = "https://cdn.example.com";
 		vi.resetModules();
 
-		const { uploadImage: uploadImageCustomURL } = await import(
+		const { uploadPngImage: uploadImageCustomURL } = await import(
 			"../../../../src/lib/storage/s3"
 		);
 
-		const url = await uploadImageCustomURL("data", "image/png");
+		const url = await uploadImageCustomURL("data");
 
 		expect(url).toBe(
 			"https://cdn.example.com/lesson-diagrams/12345678-1234-1234-1234-123456789abc.png",

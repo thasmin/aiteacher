@@ -71,9 +71,9 @@ describe("generateDiagram", () => {
 			output: [],
 		});
 
-		await expect(
-			generateDiagram("Some description"),
-		).rejects.toThrow("No image data returned from OpenAI Image Generation");
+		await expect(generateDiagram("Some description")).rejects.toThrow(
+			"No image data returned from OpenAI Image Generation",
+		);
 	});
 
 	it("should throw error when output is undefined", async () => {
@@ -81,9 +81,9 @@ describe("generateDiagram", () => {
 			output: undefined,
 		});
 
-		await expect(
-			generateDiagram("Some description"),
-		).rejects.toThrow("No image data returned from OpenAI Image Generation");
+		await expect(generateDiagram("Some description")).rejects.toThrow(
+			"No image data returned from OpenAI Image Generation",
+		);
 	});
 
 	it("should throw error when no image_generation_call found", async () => {
@@ -96,9 +96,9 @@ describe("generateDiagram", () => {
 			],
 		});
 
-		await expect(
-			generateDiagram("Some description"),
-		).rejects.toThrow("No image URL returned from OpenAI Image Generation");
+		await expect(generateDiagram("Some description")).rejects.toThrow(
+			"No image data returned from OpenAI Image Generation",
+		);
 	});
 
 	it("should throw error when image result is undefined", async () => {
@@ -111,9 +111,9 @@ describe("generateDiagram", () => {
 			],
 		});
 
-		await expect(
-			generateDiagram("Some description"),
-		).rejects.toThrow("No image URL returned from OpenAI Image Generation");
+		await expect(generateDiagram("Some description")).rejects.toThrow(
+			"No image data returned from OpenAI Image Generation",
+		);
 	});
 
 	describe("mock mode", () => {
