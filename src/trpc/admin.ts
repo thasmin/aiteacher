@@ -188,22 +188,22 @@ export const adminRouter = createTRPCRouter({
 				.where("id", "=", loId)
 				.execute();
 
-			// Insert default questions
-			await Promise.all(
-				questions.map((question) =>
-					db
-						.insertInto("questions")
-						.values({
+			// Insert default questions in a single batch operation
+			if (questions.length > 0) {
+				await db
+					.insertInto("questions")
+					.values(
+						questions.map((question) => ({
 							loId,
 							evalId: null,
 							text: question.text,
-							type: "multiple_choice",
+							type: "multiple_choice" as const,
 							options: sql`(${JSON.stringify(question.options)})::jsonb`,
 							correctOption: question.correctOption,
-						})
-						.execute(),
-				),
-			);
+						})),
+					)
+					.execute();
+			}
 
 			return { success: true };
 		}),
@@ -231,22 +231,22 @@ export const adminRouter = createTRPCRouter({
 					.where("id", "=", loId)
 					.execute();
 
-				// Insert new default questions
-				await Promise.all(
-					questions.map((question) =>
-						trx
-							.insertInto("questions")
-							.values({
+				// Insert new default questions in a single batch operation
+				if (questions.length > 0) {
+					await trx
+						.insertInto("questions")
+						.values(
+							questions.map((question) => ({
 								loId,
 								evalId: null,
 								text: question.text,
-								type: "multiple_choice",
+								type: "multiple_choice" as const,
 								options: sql`(${JSON.stringify(question.options)})::jsonb`,
 								correctOption: question.correctOption,
-							})
-							.execute(),
-					),
-				);
+							})),
+						)
+						.execute();
+				}
 			});
 
 			return { success: true };
