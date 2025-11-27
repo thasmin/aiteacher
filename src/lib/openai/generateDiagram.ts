@@ -3,7 +3,7 @@ import { openai } from "./common";
 /**
  * Generate a diagram image using OpenAI's Image Generation API
  * @param description - Detailed description of the diagram to generate
- * @returns Buffer containing the generated image (PNG format)
+ * @returns Base64 encoded string containing the generated image (PNG format)
  */
 export async function generateDiagram(description: string): Promise<string> {
 	// Check if we're in mock mode

@@ -41,7 +41,7 @@ const getS3BucketName = () => {
  */
 export async function uploadImage(
 	imageData: string,
-	contentType = "image/png",
+	contentType: string,
 ): Promise<string> {
 	// Generate unique key for the image
 	const key = `lesson-diagrams/${randomUUID()}.png`;
@@ -54,7 +54,11 @@ export async function uploadImage(
 	// Construct public URL
 	// Note: This assumes the R2 bucket is configured with public access
 	// You may need to adjust the URL format based on your R2 setup
-	const publicUrl = `${process.env.AWS_S3_PUBLIC_URL}/${key}`;
+	const s3PublicUrl = process.env.AWS_S3_PUBLIC_URL;
+	if (!s3PublicUrl) {
+		throw new Error("AWS_S3_PUBLIC_URL is not defined");
+	}
+	const publicUrl = `${s3PublicUrl}/${key}`;
 
 	return publicUrl;
 }

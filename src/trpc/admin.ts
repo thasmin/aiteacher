@@ -151,9 +151,9 @@ export const adminRouter = createTRPCRouter({
 					if (node.type === "image") {
 						try {
 							// Generate image via OpenAI
-							const imageBuffer = await generateDiagram(node.description);
+							const imageData = await generateDiagram(node.description);
 							// Upload to R2
-							const imageUrl = await uploadImage(imageBuffer);
+							const imageUrl = await uploadImage(imageData, "image/png");
 							// Return markdown image reference
 							return `![${node.altText}](${imageUrl})`;
 						} catch (error) {
