@@ -38,6 +38,7 @@ export interface Account {
 export interface Answers {
 	answerText: string | null;
 	feedback: string | null;
+	explanation: string | null;
 	id: GeneratedAlways<number>;
 	isCorrect: boolean | null;
 	questionId: number;

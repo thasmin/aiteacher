@@ -123,6 +123,26 @@ export const queueChapterReviewJob = async (
 	});
 };
 
+export const queueExplanationJob = async (
+	answerId: number,
+	userId: string,
+) => {
+	log(
+		`queueing explanation job with data ${JSON.stringify({ answerId, userId })}`,
+	);
+	return getBoss().then((boss) => {
+		return boss.send({
+			name: "llm-queue",
+			data: {
+				query: "explanation",
+				answerId,
+				userId,
+				timestamp: Date.now(),
+			},
+		});
+	});
+};
+
 export const findJob = async (id: string) => {
 	return db
 		.selectFrom("pgboss.job as j")

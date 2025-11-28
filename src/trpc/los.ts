@@ -4,7 +4,7 @@ import * as z from "zod/v4";
 import { notifyBugsnag } from "../../postgres/utils";
 import { trackAnalytics } from "../lib/analytics";
 import db from "../lib/db/db";
-import { type FeedbackUpdate, subscribeFeedbackUpdates } from "../lib/redis";
+import { type FeedbackUpdate, type ExplanationUpdate, subscribeFeedbackUpdates, subscribeExplanationUpdates } from "../lib/redis";
 import {
 	queueEvaluationKnowledgeGapJob,
 	queueFeedbackJob,
@@ -671,6 +671,121 @@ export const losRouter = createTRPCRouter({
 				}
 			} finally {
 				subscriber?.close();
+			}
+		}),
+
+	requestExplanation: authedProcedure
+		.input(
+			z.object({
+				answerId: z.number(),
+			}),
+		)
+		.mutation(async ({ ctx: { session }, input: { answerId } }) => {
+			// Verify the answer belongs to the user
+			const answer = await db
+				.selectFrom("answers as a")
+				.innerJoin("questions as q", "a.questionId", "q.id")
+				.innerJoin("evaluations as e", "q.evalId", "e.id")
+				.innerJoin("learningObjectives as lo", "e.loId", "lo.id")
+				.innerJoin("chapters as c", "lo.chapterId", "c.id")
+				.innerJoin("titles as t", "c.titleId", "t.id")
+				.select([
+					"a.id as answerId",
+					"a.userId",
+					"a.selectedOption",
+					"a.isCorrect",
+					"q.id as questionId",
+					"q.text as questionText",
+					"q.options",
+					"q.correctOption",
+					"t.name as titleName",
+					"c.name as chapterName",
+					"lo.name as loName",
+					"lo.description as loDescription",
+				])
+				.where("a.id", "=", answerId)
+				.executeTakeFirst();
+
+			if (!answer || answer.userId !== session.userId) {
+				throw new TRPCError({
+					code: "FORBIDDEN",
+					message: "You do not have access to this answer",
+				});
+			}
+
+			if (answer.isCorrect) {
+				throw new TRPCError({
+					code: "BAD_REQUEST",
+					message: "Explanations are only available for incorrect answers",
+				});
+			}
+
+			// Queue the explanation generation (we'll create this worker function)
+			const { queueExplanationJob } = await import("../workers/pgBoss");
+			await queueExplanationJob(answerId, session.userId);
+
+			return { success: true };
+		}),
+
+	explanationSubscription: authedProcedure
+		.input(
+			z.object({
+				answerId: z.number(),
+			}),
+		)
+		.subscription(async function* ({
+			ctx: { session },
+			input: { answerId },
+			signal,
+		}) {
+			// Verify the answer belongs to the user
+			const answer = await db
+				.selectFrom("answers as a")
+				.innerJoin("questions as q", "a.questionId", "q.id")
+				.innerJoin("evaluations as e", "q.evalId", "e.id")
+				.select(["a.id", "a.userId", "a.explanation", "e.userId as evalUserId"])
+				.where("a.id", "=", answerId)
+				.executeTakeFirst();
+
+			if (!answer || answer.userId !== session.userId) {
+				throw new TRPCError({
+					code: "FORBIDDEN",
+					message: "You do not have access to this answer",
+				});
+			}
+
+			// First yield the existing explanation if it exists
+			if (answer.explanation) {
+				yield {
+					answerId,
+					explanation: answer.explanation,
+					isComplete: true,
+				};
+				return;
+			}
+
+			// Subscribe to explanation updates
+			const queue: ExplanationUpdate[] = [];
+			const sub = await subscribeExplanationUpdates(answerId, (data) => {
+				if (data.userId !== session.userId) return;
+				queue.push(data);
+			});
+
+			try {
+				while (!signal?.aborted) {
+					for (const data of queue) {
+						yield {
+							answerId: data.answerId,
+							explanation: data.explanation,
+							isComplete: data.isComplete,
+						};
+						if (data.isComplete) return;
+					}
+					queue.length = 0;
+					await new Promise((resolve) => setTimeout(resolve, 50));
+				}
+			} finally {
+				sub?.close();
 			}
 		}),
 });

@@ -20,6 +20,13 @@ export interface ChapterCompletionUpdate {
 	isComplete: boolean;
 }
 
+export interface ExplanationUpdate {
+	answerId: number;
+	userId: string;
+	explanation: string;
+	isComplete: boolean;
+}
+
 let publisher: RedisClient | null = null;
 
 const getRedisUrl = (): string => {
@@ -127,6 +134,57 @@ export const subscribeChapterCompletionUpdates = async (
 	} catch (error) {
 		notifyBugsnag(
 			"Failed to subscribe to chapter completion updates:",
+			toError(error),
+		);
+		throw error;
+	}
+};
+
+const explanationChannel = (answerId: number) => `explanation:${answerId}`;
+
+export const publishExplanationUpdate = async (
+	data: ExplanationUpdate,
+) => {
+	try {
+		const redis = getPublisher();
+		await redis.publish(
+			explanationChannel(data.answerId),
+			JSON.stringify(data),
+		);
+	} catch (error) {
+		notifyBugsnag(
+			"Failed to publish explanation update",
+			toError(error),
+		);
+		throw error;
+	}
+};
+
+export const subscribeExplanationUpdates = async (
+	answerId: number,
+	callback: (data: ExplanationUpdate) => void,
+) => {
+	try {
+		const redisUrl = getRedisUrl();
+		const subscriber = new RedisClient(redisUrl);
+		await subscriber.subscribe(
+			explanationChannel(answerId),
+			(message) => {
+				if (!message) return;
+				try {
+					callback(JSON.parse(message));
+				} catch (error) {
+					notifyBugsnag(
+						"Failed to parse explanation update message",
+						toError(error),
+					);
+				}
+			},
+		);
+		return subscriber;
+	} catch (error) {
+		notifyBugsnag(
+			"Failed to subscribe to explanation updates:",
 			toError(error),
 		);
 		throw error;

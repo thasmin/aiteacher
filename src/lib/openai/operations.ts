@@ -89,6 +89,38 @@ In twenty words or less, explain why their answer is correct or incorrect. Do no
 	responseSchema: z.string(),
 };
 
+const detailedExplanationConfig = {
+	name: "detailed-explanation",
+	config: DEFAULT_LLM_CONFIG,
+	template: `
+A student is preparing for a certification test on {{titleName}}.
+They are studying a chapter titled {{chapterName}}.
+{{loDetails}}
+They were asked the question "{{questionText}}"
+The options were: {{options}}
+They answered "{{answerText}}", which was incorrect.
+The correct answer is "{{correctAnswer}}".
+
+Provide a detailed explanation that:
+1. Explains why their answer was incorrect
+2. Explains why the correct answer is right
+3. Clarifies any common misconceptions
+4. Provides additional context that will help them understand the concept better
+
+Keep the explanation clear and student-friendly, using markdown formatting where helpful.
+`,
+	parameters: z.object({
+		titleName: z.string(),
+		chapterName: z.string(),
+		loDetails: z.string(),
+		questionText: z.string(),
+		options: z.string(),
+		answerText: z.string(),
+		correctAnswer: z.string(),
+	}),
+	responseSchema: z.string(),
+};
+
 const losConfig = {
 	name: "generate-los",
 	config: DEFAULT_LLM_CONFIG,
@@ -345,6 +377,7 @@ export default {
 		lesson: llmParse(lessonConfig),
 		questions: llmParse(questionsConfig),
 		multipleChoiceFeedback: llmParse(multipleChoiceFeedbackConfig),
+		detailedExplanation: llmParse(detailedExplanationConfig),
 		los: llmParse(losConfig),
 		title: llmParse(titleConfig),
 		personalizedFlashcards: llmParse(personalizedFlashcardsConfig),
@@ -353,5 +386,6 @@ export default {
 	},
 	stream: {
 		multipleChoiceFeedback: llmStream(multipleChoiceFeedbackConfig),
+		detailedExplanation: llmStream(detailedExplanationConfig),
 	},
 };

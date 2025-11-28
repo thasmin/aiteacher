@@ -18,8 +18,10 @@ import {
 	createFlashcardsJob,
 	type FeedbackJob,
 	type FlashcardsJob,
+	type ExplanationJob,
 	isChapterReviewJob,
 	isEvaluationKnowledgeGapJob,
+	isExplanationJob,
 	isFeedbackJob,
 	isFlashcardsJob,
 	QueueJobSchema,
@@ -194,6 +196,109 @@ const handleEvaluationKnowledgeGapJob = async (job: {
 	}
 
 	log("Completed knowledge gap processing for evalId", evalId);
+};
+
+const queryExplanation = async (job: ExplanationJob) => {
+	const { answerId, userId } = job;
+
+	log("Processing explanation for answerId", answerId, "userId", userId);
+
+	try {
+		// Get the answer details
+		const answer = await db
+			.selectFrom("answers as a")
+			.innerJoin("questions as q", "a.questionId", "q.id")
+			.innerJoin("evaluations as e", "q.evalId", "e.id")
+			.innerJoin("learningObjectives as lo", "e.loId", "lo.id")
+			.innerJoin("chapters as c", "lo.chapterId", "c.id")
+			.innerJoin("titles as t", "c.titleId", "t.id")
+			.select([
+				"a.id as answerId",
+				"a.selectedOption",
+				"a.isCorrect",
+				"q.text as questionText",
+				"q.options",
+				"q.correctOption",
+				"t.name as titleName",
+				"c.name as chapterName",
+				"lo.name as loName",
+				"lo.description as loDescription",
+			])
+			.where("a.id", "=", answerId)
+			.where("a.userId", "=", userId)
+			.executeTakeFirst();
+
+		if (!answer) {
+			throw new Error(`Answer ${answerId} not found for user ${userId}`);
+		}
+
+		if (answer.isCorrect) {
+			log(
+				"Skipping explanation for correct answer",
+				answerId,
+			);
+			return;
+		}
+
+		// Get answer feedback function
+		const { publishExplanationUpdate } = await import("../lib/redis");
+
+		const options = answer.options || [];
+		const answerText = options[answer.selectedOption ?? 0] || "";
+		const correctAnswer = options[answer.correctOption ?? 0] || "";
+
+		const loDetails = `Your student is trying to learn the learning objective "${answer.loName}" which is defined as "${answer.loDescription}".`;
+
+		let streamedExplanation = "";
+
+		await operations.stream.detailedExplanation(
+			{
+				titleName: answer.titleName,
+				chapterName: answer.chapterName,
+				loDetails,
+				questionText: answer.questionText,
+				options: options.map((o, i) => `${i + 1}. ${o}`).join("\n"),
+				answerText,
+				correctAnswer,
+			},
+			{
+				onDelta: (delta) => {
+					streamedExplanation += delta;
+					publishExplanationUpdate({
+						answerId,
+						userId,
+						explanation: streamedExplanation,
+						isComplete: false,
+					});
+				},
+				onComplete: (fullText) => {
+					db.updateTable("answers")
+						.set({ explanation: fullText })
+						.where("id", "=", answerId)
+						.execute()
+						.then(() => {
+							publishExplanationUpdate({
+								answerId,
+								userId,
+								explanation: fullText,
+								isComplete: true,
+							});
+						});
+				},
+				onError: (error) => {
+					notifyBugsnag(`get-explanation error for answerId ${answerId}`, error);
+				},
+			},
+		);
+
+		log("Completed explanation processing for answerId", answerId);
+	} catch (error) {
+		notifyBugsnag(
+			`Error processing explanation for answerId ${answerId}:`,
+			toError(error),
+		);
+		throw error;
+	}
 };
 
 const queryChapterReview = async (job: ChapterReviewJob) => {
@@ -404,6 +509,9 @@ export async function handleJob(job: unknown): Promise<void> {
 		}
 		if (isChapterReviewJob(parsedJob.data)) {
 			return await queryChapterReview(parsedJob.data);
+		}
+		if (isExplanationJob(parsedJob.data)) {
+			return await queryExplanation(parsedJob.data);
 		}
 	} catch (error) {
 		notifyBugsnag(

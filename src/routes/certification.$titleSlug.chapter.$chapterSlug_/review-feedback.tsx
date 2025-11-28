@@ -64,6 +64,46 @@ function RouteComponent() {
 		enabled: !!feedbackQuery.data?.evalId,
 	});
 
+	// Explanation state
+	const [activeExplanationId, setActiveExplanationId] = useState<number | null>(null);
+	const [explanations, setExplanations] = useState<Map<number, { text: string; isComplete: boolean }>>(new Map());
+	const requestExplanationMutation = trpc.los.requestExplanation.useMutation();
+
+	const handleExplainMore = async (answerId: number) => {
+		setActiveExplanationId(answerId);
+		try {
+			await requestExplanationMutation.mutateAsync({ answerId });
+		} catch (error) {
+			Bugsnag.notify(error as Error);
+			setActiveExplanationId(null);
+		}
+	};
+
+	// Subscribe to explanation updates for the active explanation
+	useSubscription({
+		...trpc.los.explanationSubscription.subscriptionOptions(
+			{ answerId: activeExplanationId ?? -1 },
+			{
+				onData: (data) => {
+					if (!data) return;
+					setExplanations((prev) => {
+						const next = new Map(prev);
+						next.set(data.answerId, {
+							text: data.explanation,
+							isComplete: data.isComplete,
+						});
+						return next;
+					});
+					if (data.isComplete) {
+						setActiveExplanationId(null);
+					}
+				},
+				onError: (error) => Bugsnag.notify(error.message),
+			},
+		),
+		enabled: activeExplanationId !== null,
+	});
+
 	// Track feedback viewing (only once when data first loads)
 	const trackFeedbackViewed = useEffectEvent(() => {
 		if (feedbackQuery.data) {
@@ -202,6 +242,31 @@ function RouteComponent() {
 										{q.feedback}
 									</div>
 								</div>
+
+								{/* Explain More button and explanation */}
+								{q.id && !explanations.has(q.id) && activeExplanationId !== q.id && (
+									<button
+										type="button"
+										onClick={() => handleExplainMore(q.id)}
+										className="px-4 py-2 bg-[#009AFF] text-white rounded-full text-sm font-semibold hover:bg-[#0088dd] transition-colors"
+									>
+										Explain More
+									</button>
+								)}
+
+								{q.id && (explanations.has(q.id) || activeExplanationId === q.id) && (
+									<div className="w-full">
+										<div className="text-sm font-semibold mb-2">Detailed Explanation</div>
+										<div className="text-xl p-4 rounded-3xl bg-[#F0F8FF] border border-[#009AFF]">
+											{activeExplanationId === q.id && !explanations.get(q.id)?.isComplete && (
+												<div className="w-8 h-8 border-2 border-gray-300 border-t-blue-600 rounded-full animate-spin mb-2" />
+											)}
+											<div className="whitespace-pre-wrap">
+												{explanations.get(q.id)?.text || ""}
+											</div>
+										</div>
+									</div>
+								)}
 							</>
 						)}
 					</li>

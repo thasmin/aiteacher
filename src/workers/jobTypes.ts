@@ -30,6 +30,13 @@ export const ChapterReviewJobDataSchema = z.object({
 	timestamp: z.number(),
 });
 
+export const ExplanationJobDataSchema = z.object({
+	query: z.literal("explanation"),
+	answerId: z.number(),
+	userId: z.string(),
+	timestamp: z.number(),
+});
+
 // Job type definitions using tagged unions
 export type FlashcardsJob = z.infer<typeof FlashcardsJobDataSchema>;
 export type FeedbackJob = z.infer<typeof FeedbackJobDataSchema>;
@@ -37,13 +44,15 @@ export type EvaluationKnowledgeGapJob = z.infer<
 	typeof EvaluationKnowledgeGapJobDataSchema
 >;
 export type ChapterReviewJob = z.infer<typeof ChapterReviewJobDataSchema>;
+export type ExplanationJob = z.infer<typeof ExplanationJobDataSchema>;
 
 // Tagged union of all job types
 export type QueueJob =
 	| FlashcardsJob
 	| FeedbackJob
 	| EvaluationKnowledgeGapJob
-	| ChapterReviewJob;
+	| ChapterReviewJob
+	| ExplanationJob;
 
 // Type guards for runtime type checking
 export const isFlashcardsJob = (job: QueueJob): job is FlashcardsJob =>
@@ -55,6 +64,8 @@ export const isEvaluationKnowledgeGapJob = (
 ): job is EvaluationKnowledgeGapJob => job.query === "evaluationKnowledgeGap";
 export const isChapterReviewJob = (job: QueueJob): job is ChapterReviewJob =>
 	job.query === "chapterReview";
+export const isExplanationJob = (job: QueueJob): job is ExplanationJob =>
+	job.query === "explanation";
 
 // Schema for validating incoming jobs from pg-boss
 export const QueueJobSchema = z.object({
@@ -64,6 +75,7 @@ export const QueueJobSchema = z.object({
 		FeedbackJobDataSchema,
 		EvaluationKnowledgeGapJobDataSchema,
 		ChapterReviewJobDataSchema,
+		ExplanationJobDataSchema,
 	]),
 });
 export type JobSchema = z.infer<typeof QueueJobSchema>["data"];
