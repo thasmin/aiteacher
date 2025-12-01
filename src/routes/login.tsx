@@ -13,6 +13,9 @@ import { authClient } from "../lib/authClient";
 import useMagicLinkRateLimiter from "../lib/hooks/useMagicLinkRateLimiter";
 import { useTRPC } from "../trpc/react";
 
+const ENABLE_ANONYMOUS_LOGIN =
+	import.meta.env.VITE_ENABLE_ANONYMOUS_LOGIN === "true";
+
 export const Route = createFileRoute("/login")({
 	component: RouteComponent,
 	validateSearch: z.object({ back: z.string().optional() }),
@@ -341,7 +344,7 @@ function RouteComponent() {
 							</div>
 						</div>
 
-						{!session && import.meta.env.VITE_ENABLE_ANONYMOUS_LOGIN === "true" && (
+						{!session && ENABLE_ANONYMOUS_LOGIN && (
 							<div className="mt-6 pt-3 border-t border-gray-200">
 								<div>
 									<button
