@@ -341,7 +341,7 @@ function RouteComponent() {
 							</div>
 						</div>
 
-						{!session && (
+						{!session && import.meta.env.VITE_ENABLE_ANONYMOUS_LOGIN === "true" && (
 							<div className="mt-6 pt-3 border-t border-gray-200">
 								<div>
 									<button

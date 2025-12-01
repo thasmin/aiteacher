@@ -12,5 +12,11 @@ export const loadSession = createServerFn({ method: "GET" }).handler(async () =>
 );
 
 export const authClient = createAuthClient({
-	plugins: [anonymousClient(), magicLinkClient(), emailOTPClient()],
+	plugins: [
+		...(import.meta.env.VITE_ENABLE_ANONYMOUS_LOGIN === "true"
+			? [anonymousClient()]
+			: []),
+		magicLinkClient(),
+		emailOTPClient(),
+	],
 });
