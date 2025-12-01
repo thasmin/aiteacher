@@ -173,25 +173,18 @@ export const auth = betterAuth({
 	},
 	plugins: [
 		expo(),
-		...(process.env.ENABLE_ANONYMOUS_LOGIN === "true"
-			? [
-					anonymous({
-						schema: {
-							user: {
-								fields: {
-									isAnonymous: "is_anonymous",
-								},
-							},
-						},
-						onLinkAccount: async ({ anonymousUser, newUser }) => {
-							await transferAnonymousUserData(
-								anonymousUser.user.id,
-								newUser.user.id,
-							);
-						},
-					}),
-				]
-			: []),
+		anonymous({
+			schema: {
+				user: {
+					fields: {
+						isAnonymous: "is_anonymous",
+					},
+				},
+			},
+			onLinkAccount: async ({ anonymousUser, newUser }) => {
+				await transferAnonymousUserData(anonymousUser.user.id, newUser.user.id);
+			},
+		}),
 		magicLink({
 			sendMagicLink: async ({ email, url }) => {
 				const ipAddress = getRequestIP() || "unknown";
