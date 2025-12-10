@@ -105,6 +105,51 @@ describe("Database - Access", () => {
 			});
 		});
 
+		it("should return false for hasSubscription when subscription is canceled", async () => {
+			const user = await createTestUser();
+			const title = await createTestTitle();
+			await createTestSubscription(user.id, {
+				status: "canceled",
+			});
+
+			const result = await checkTitleAccess(user.id, title.id);
+
+			expect(result).toEqual({
+				hasPurchase: false,
+				hasSubscription: false,
+			});
+		});
+
+		it("should return false for hasSubscription when subscription is past_due", async () => {
+			const user = await createTestUser();
+			const title = await createTestTitle();
+			await createTestSubscription(user.id, {
+				status: "past_due",
+			});
+
+			const result = await checkTitleAccess(user.id, title.id);
+
+			expect(result).toEqual({
+				hasPurchase: false,
+				hasSubscription: false,
+			});
+		});
+
+		it("should return false for hasSubscription when subscription is incomplete", async () => {
+			const user = await createTestUser();
+			const title = await createTestTitle();
+			await createTestSubscription(user.id, {
+				status: "incomplete",
+			});
+
+			const result = await checkTitleAccess(user.id, title.id);
+
+			expect(result).toEqual({
+				hasPurchase: false,
+				hasSubscription: false,
+			});
+		});
+
 		it("should return true for both when user has purchase and subscription", async () => {
 			const user = await createTestUser();
 			const title = await createTestTitle();

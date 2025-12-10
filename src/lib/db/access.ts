@@ -16,6 +16,7 @@ export async function checkTitleAccess(userId: string, titleId: number) {
 			.selectFrom("subscriptions")
 			.select("id")
 			.where("userId", "=", userId)
+			.where("status", "=", "active")
 			.executeTakeFirst(),
 	]);
 
