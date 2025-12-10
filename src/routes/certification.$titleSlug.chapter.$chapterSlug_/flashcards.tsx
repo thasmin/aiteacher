@@ -7,6 +7,7 @@ import { useState } from "react";
 import { useFeedback } from "../../components/FeedbackButton";
 import FreeBanner from "../../components/FreeBanner";
 import Layout from "../../components/Layout";
+import { useShowFreeBanner } from "../../hooks/useShowFreeBanner";
 import { useTRPC } from "../../trpc/react";
 
 export const Route = createFileRoute(
@@ -40,11 +41,7 @@ function RouteComponent() {
 	const flashcards = flashcardsQuery.data?.flashcards || [];
 	const totalCards = flashcards.length;
 
-	const showFreeBanner =
-		flashcardsQuery.data &&
-		flashcardsQuery.data.chapterNum === 1 &&
-		!flashcardsQuery.data.hasPurchase &&
-		!flashcardsQuery.data.hasSubscription;
+	const showFreeBanner = useShowFreeBanner(flashcardsQuery.data);
 
 	const handlePrevCard = () => {
 		if (isFlipped) setIsFlipped(false);

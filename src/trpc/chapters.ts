@@ -3,6 +3,7 @@ import type { RedisClient } from "bun";
 import { sql } from "kysely";
 import * as z from "zod/v4";
 import { trackAnalytics } from "../lib/analytics";
+import { checkTitleAccess } from "../lib/db/access";
 import db from "../lib/db/db";
 import generateFlashcardsForTitle from "../lib/openai/generateFlashcardsForTitle";
 import generateFlashcardsForUser from "../lib/openai/generateFlashcardsForUser";
@@ -157,19 +158,10 @@ export const chaptersRouter = createTRPCRouter({
 				});
 
 			// Check purchase and subscription status
-			const hasPurchase = await db
-				.selectFrom("titlePurchases")
-				.select("id")
-				.where("userId", "=", session.userId)
-				.where("titleId", "=", chapter.titleId)
-				.where("status", "=", "complete")
-				.executeTakeFirst();
-
-			const hasSubscription = await db
-				.selectFrom("subscriptions")
-				.select("id")
-				.where("userId", "=", session.userId)
-				.executeTakeFirst();
+			const { hasPurchase, hasSubscription } = await checkTitleAccess(
+				session.userId,
+				chapter.titleId,
+			);
 
 			const learningObjectives = await db
 				.selectFrom("learningObjectives as lo")
@@ -224,8 +216,8 @@ export const chaptersRouter = createTRPCRouter({
 				chapterNum: chapter.chapterNum,
 				flashcards: result.flashcards,
 				allLOsCompleted,
-				hasPurchase: !!hasPurchase,
-				hasSubscription: !!hasSubscription,
+				hasPurchase,
+				hasSubscription,
 			};
 		}),
 
@@ -507,19 +499,10 @@ export const chaptersRouter = createTRPCRouter({
 			}
 
 			// Check purchase and subscription status
-			const hasPurchase = await db
-				.selectFrom("titlePurchases")
-				.select("id")
-				.where("userId", "=", session.userId)
-				.where("titleId", "=", chapter.titleId)
-				.where("status", "=", "complete")
-				.executeTakeFirst();
-
-			const hasSubscription = await db
-				.selectFrom("subscriptions")
-				.select("id")
-				.where("userId", "=", session.userId)
-				.executeTakeFirst();
+			const { hasPurchase, hasSubscription } = await checkTitleAccess(
+				session.userId,
+				chapter.titleId,
+			);
 
 			// Get the latest chapter review evaluation
 			const evaluation = await db
@@ -559,10 +542,8 @@ export const chaptersRouter = createTRPCRouter({
 
 			return {
 				evalId: evaluation.id,
-				chapter: {
-					name: chapter.chapterName,
-					num: chapter.chapterNum,
-				},
+				chapterNum: chapter.chapterNum,
+				chapterName: chapter.chapterName,
 				titleName: chapter.titleName,
 				lesson: evaluation.lesson,
 				knowledgeGap: evaluation.knowledgeGap,
@@ -576,8 +557,8 @@ export const chaptersRouter = createTRPCRouter({
 					isCorrect: q.isCorrect,
 					feedback: q.feedback,
 				})),
-				hasPurchase: !!hasPurchase,
-				hasSubscription: !!hasSubscription,
+				hasPurchase,
+				hasSubscription,
 			};
 		}),
 

@@ -9,6 +9,7 @@ import FreeBanner from "../../components/FreeBanner";
 import Layout from "../../components/Layout";
 import LoadingModal from "../../components/LoadingModal";
 import { useAnalyticsEvent } from "../../hooks/useAnalyticsEvent";
+import { useShowFreeBanner } from "../../hooks/useShowFreeBanner";
 import type { StreamedAnswer } from "../../trpc/los";
 import { useTRPC } from "../../trpc/react";
 
@@ -56,6 +57,8 @@ function RouteComponent() {
 
 	// Analytics tracking
 	const analytics = useAnalyticsEvent();
+
+	const showFreeBanner = useShowFreeBanner(feedbackQuery.data);
 
 	const [answers, setAnswers] = useState<StreamedAnswer[]>([]);
 	useSubscription({
@@ -114,11 +117,6 @@ function RouteComponent() {
 		...q,
 		...answers.find((a) => a.questionId === q.id),
 	}));
-
-	const showFreeBanner =
-		feedbackQuery.data.chapterNum === 1 &&
-		!feedbackQuery.data.hasPurchase &&
-		!feedbackQuery.data.hasSubscription;
 
 	return (
 		<Layout

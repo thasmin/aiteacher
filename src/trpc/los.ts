@@ -3,6 +3,7 @@ import { sql } from "kysely";
 import * as z from "zod/v4";
 import { notifyBugsnag } from "../../postgres/utils";
 import { trackAnalytics } from "../lib/analytics";
+import { checkTitleAccess } from "../lib/db/access";
 import db from "../lib/db/db";
 import { type FeedbackUpdate, subscribeFeedbackUpdates } from "../lib/redis";
 import {
@@ -83,20 +84,10 @@ export const losRouter = createTRPCRouter({
 					});
 
 				// Check purchase and subscription status
-				const hasPurchase = await db
-					.selectFrom("titlePurchases")
-					.select("id")
-					.where("userId", "=", session.userId)
-					.where("titleId", "=", lo.titleId)
-					.where("status", "=", "complete")
-					.executeTakeFirst();
-
-				const hasSubscription = await db
-					.selectFrom("subscriptions")
-					.select("id")
-					.where("userId", "=", session.userId)
-					.where("status", "=", "active")
-					.executeTakeFirst();
+				const { hasPurchase, hasSubscription } = await checkTitleAccess(
+					session.userId,
+					lo.titleId,
+				);
 
 				const evaluation = await db
 					.selectFrom("evaluations as e")
@@ -136,8 +127,8 @@ export const losRouter = createTRPCRouter({
 							options: q.options,
 							correctOption: q.correctOption,
 						})),
-						hasPurchase: !!hasPurchase,
-						hasSubscription: !!hasSubscription,
+						hasPurchase,
+						hasSubscription,
 					};
 				}
 
@@ -209,8 +200,8 @@ export const losRouter = createTRPCRouter({
 				return {
 					lo: { ...lo, lesson: newEvaluation.lesson },
 					questions: evaluationQuestions,
-					hasPurchase: !!hasPurchase,
-					hasSubscription: !!hasSubscription,
+					hasPurchase,
+					hasSubscription,
 				};
 			},
 		),
@@ -575,19 +566,10 @@ export const losRouter = createTRPCRouter({
 					});
 
 				// Check purchase and subscription status
-				const hasPurchase = await db
-					.selectFrom("titlePurchases")
-					.select("id")
-					.where("userId", "=", session.userId)
-					.where("titleId", "=", evl.titleId)
-					.where("status", "=", "complete")
-					.executeTakeFirst();
-
-				const hasSubscription = await db
-					.selectFrom("subscriptions")
-					.select("id")
-					.where("userId", "=", session.userId)
-					.executeTakeFirst();
+				const { hasPurchase, hasSubscription } = await checkTitleAccess(
+					session.userId,
+					evl.titleId,
+				);
 
 				const qData = await db
 					.selectFrom("evaluations as e")
@@ -623,8 +605,8 @@ export const losRouter = createTRPCRouter({
 					lo,
 					evalId: evl.evalId,
 					chapterNum: evl.chapterNum,
-					hasPurchase: !!hasPurchase,
-					hasSubscription: !!hasSubscription,
+					hasPurchase,
+					hasSubscription,
 				};
 			},
 		),
