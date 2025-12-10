@@ -1,5 +1,4 @@
 import { Link } from "@tanstack/react-router";
-import FeedbackButton from "./FeedbackButton";
 import PageFooter from "./PageFooter";
 import PageHeader from "./PageHeader";
 
@@ -9,10 +8,9 @@ interface Props {
 		| "/certifications"
 		| `/certification/${string}`
 		| `/certification/${string}/progress`;
-	hideFeedback?: boolean;
 	children: React.ReactNode;
 }
-const Layout = ({ title, backTo, hideFeedback, children }: Props) => {
+const Layout = ({ title, backTo, children }: Props) => {
 	return (
 		<div className="bg-[url(/header-bg.svg)] bg-no-repeat bg-[length:100%_auto]">
 			<PageHeader />
@@ -46,7 +44,6 @@ const Layout = ({ title, backTo, hideFeedback, children }: Props) => {
 			<main className="relative p-2 md:p-4 flex-1 max-w-full md:max-w-5xl mx-auto">
 				{children}
 			</main>
-			{!hideFeedback && <FeedbackButton />}
 			<PageFooter />
 		</div>
 	);

@@ -1,11 +1,55 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
-import { useState } from "react";
+import { createContext, useContext, useState } from "react";
 import { useTRPC } from "../trpc/react";
 
-export default function FeedbackButton() {
-	const [isOpen, setIsOpen] = useState(false);
+interface FeedbackContextType {
+	openFeedback: () => void;
+}
+
+const FeedbackContext = createContext<FeedbackContextType | undefined>(
+	undefined,
+);
+
+export function useFeedback() {
+	const context = useContext(FeedbackContext);
+	if (!context) {
+		throw new Error("useFeedback must be used within FeedbackProvider");
+	}
+	return context;
+}
+
+interface FeedbackProviderProps {
+	children: React.ReactNode;
+	openFeedback: () => void;
+}
+
+export function FeedbackProvider({
+	children,
+	openFeedback,
+}: FeedbackProviderProps) {
+	return (
+		<FeedbackContext.Provider value={{ openFeedback }}>
+			{children}
+		</FeedbackContext.Provider>
+	);
+}
+
+interface FeedbackButtonProps {
+	open?: boolean;
+	onOpenChange?: (open: boolean) => void;
+}
+
+export default function FeedbackButton({
+	open: controlledOpen,
+	onOpenChange: controlledOnOpenChange,
+}: FeedbackButtonProps = {}) {
+	const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
+	const isControlled = controlledOpen !== undefined;
+	const isOpen = isControlled ? controlledOpen : uncontrolledOpen;
+	const setIsOpen =
+		controlledOnOpenChange ?? ((open: boolean) => setUncontrolledOpen(open));
 	const [message, setMessage] = useState("");
 	const [isSubmitted, setIsSubmitted] = useState(false);
 	const [error, setError] = useState("");

@@ -3,6 +3,7 @@ import type { RedisClient } from "bun";
 import { sql } from "kysely";
 import * as z from "zod/v4";
 import { trackAnalytics } from "../lib/analytics";
+import { checkTitleAccess } from "../lib/db/access";
 import db from "../lib/db/db";
 import generateFlashcardsForTitle from "../lib/openai/generateFlashcardsForTitle";
 import generateFlashcardsForUser from "../lib/openai/generateFlashcardsForUser";
@@ -144,6 +145,7 @@ export const chaptersRouter = createTRPCRouter({
 					"t.name as titleName",
 					"c.id as id",
 					"c.name as chapterName",
+					"c.num as chapterNum",
 				])
 				.where("t.slug", "=", titleSlug)
 				.where("c.slug", "=", chapterSlug)
@@ -154,6 +156,12 @@ export const chaptersRouter = createTRPCRouter({
 					code: "NOT_FOUND",
 					message: "Chapter not found",
 				});
+
+			// Check purchase and subscription status
+			const { hasPurchase, hasSubscription } = await checkTitleAccess(
+				session.userId,
+				chapter.titleId,
+			);
 
 			const learningObjectives = await db
 				.selectFrom("learningObjectives as lo")
@@ -205,8 +213,11 @@ export const chaptersRouter = createTRPCRouter({
 			return {
 				titleName: chapter.titleName,
 				chapterName: chapter.chapterName,
+				chapterNum: chapter.chapterNum,
 				flashcards: result.flashcards,
 				allLOsCompleted,
+				hasPurchase,
+				hasSubscription,
 			};
 		}),
 
@@ -473,6 +484,7 @@ export const chaptersRouter = createTRPCRouter({
 					"c.id as chapterId",
 					"c.name as chapterName",
 					"c.num as chapterNum",
+					"t.id as titleId",
 					"t.name as titleName",
 				])
 				.where("c.slug", "=", chapterSlug)
@@ -485,6 +497,12 @@ export const chaptersRouter = createTRPCRouter({
 					message: "Chapter not found",
 				});
 			}
+
+			// Check purchase and subscription status
+			const { hasPurchase, hasSubscription } = await checkTitleAccess(
+				session.userId,
+				chapter.titleId,
+			);
 
 			// Get the latest chapter review evaluation
 			const evaluation = await db
@@ -524,10 +542,8 @@ export const chaptersRouter = createTRPCRouter({
 
 			return {
 				evalId: evaluation.id,
-				chapter: {
-					name: chapter.chapterName,
-					num: chapter.chapterNum,
-				},
+				chapterNum: chapter.chapterNum,
+				chapterName: chapter.chapterName,
 				titleName: chapter.titleName,
 				lesson: evaluation.lesson,
 				knowledgeGap: evaluation.knowledgeGap,
@@ -541,6 +557,8 @@ export const chaptersRouter = createTRPCRouter({
 					isCorrect: q.isCorrect,
 					feedback: q.feedback,
 				})),
+				hasPurchase,
+				hasSubscription,
 			};
 		}),
 

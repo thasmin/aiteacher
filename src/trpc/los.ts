@@ -3,6 +3,7 @@ import { sql } from "kysely";
 import * as z from "zod/v4";
 import { notifyBugsnag } from "../../postgres/utils";
 import { trackAnalytics } from "../lib/analytics";
+import { checkTitleAccess } from "../lib/db/access";
 import db from "../lib/db/db";
 import { type FeedbackUpdate, subscribeFeedbackUpdates } from "../lib/redis";
 import {
@@ -82,6 +83,12 @@ export const losRouter = createTRPCRouter({
 						message: "Learning Objective not found",
 					});
 
+				// Check purchase and subscription status
+				const { hasPurchase, hasSubscription } = await checkTitleAccess(
+					session.userId,
+					lo.titleId,
+				);
+
 				const evaluation = await db
 					.selectFrom("evaluations as e")
 					.select(["e.id", "e.lesson"])
@@ -120,6 +127,8 @@ export const losRouter = createTRPCRouter({
 							options: q.options,
 							correctOption: q.correctOption,
 						})),
+						hasPurchase,
+						hasSubscription,
 					};
 				}
 
@@ -191,6 +200,8 @@ export const losRouter = createTRPCRouter({
 				return {
 					lo: { ...lo, lesson: newEvaluation.lesson },
 					questions: evaluationQuestions,
+					hasPurchase,
+					hasSubscription,
 				};
 			},
 		),
@@ -538,6 +549,8 @@ export const losRouter = createTRPCRouter({
 						"lo.description",
 						"e.id as evalId",
 						"e.lesson",
+						"c.num as chapterNum",
+						"t.id as titleId",
 					])
 					.where("lo.slug", "=", loSlug)
 					.where("c.slug", "=", chapterSlug)
@@ -551,6 +564,12 @@ export const losRouter = createTRPCRouter({
 						code: "NOT_FOUND",
 						message: "Evaluation not found",
 					});
+
+				// Check purchase and subscription status
+				const { hasPurchase, hasSubscription } = await checkTitleAccess(
+					session.userId,
+					evl.titleId,
+				);
 
 				const qData = await db
 					.selectFrom("evaluations as e")
@@ -581,7 +600,14 @@ export const losRouter = createTRPCRouter({
 					correctOption: d.correctOption,
 				}));
 
-				return { questions, lo, evalId: evl.evalId };
+				return {
+					questions,
+					lo,
+					evalId: evl.evalId,
+					chapterNum: evl.chapterNum,
+					hasPurchase,
+					hasSubscription,
+				};
 			},
 		),
 

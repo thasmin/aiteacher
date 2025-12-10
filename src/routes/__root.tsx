@@ -12,7 +12,9 @@ import { getRequestHeaders } from "@tanstack/react-start/server";
 import type { TRPCOptionsProxy } from "@trpc/tanstack-react-query";
 import LogRocket from "logrocket";
 import type { ReactNode } from "react";
+import { useState } from "react";
 import { DefaultCatchBoundary } from "../components/DefaultCatchBoundary";
+import FeedbackButton, { FeedbackProvider } from "../components/FeedbackButton";
 import { NotFound } from "../components/NotFound";
 import { ToastProvider } from "../components/ToastContext";
 import { auth } from "../lib/auth";
@@ -113,6 +115,8 @@ function RootComponent() {
 }
 
 function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
+	const [feedbackOpen, setFeedbackOpen] = useState(false);
+
 	return (
 		<html lang="en">
 			<head>
@@ -121,7 +125,10 @@ function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
 			<body className="text-[#1A1D20]">
 				<TanStackRouterDevtools position="bottom-right" />
 				<ReactQueryDevtools buttonPosition="bottom-right" />
-				<ToastProvider>{children}</ToastProvider>
+				<FeedbackProvider openFeedback={() => setFeedbackOpen(true)}>
+					<ToastProvider>{children}</ToastProvider>
+					<FeedbackButton open={feedbackOpen} onOpenChange={setFeedbackOpen} />
+				</FeedbackProvider>
 				<Scripts />
 			</body>
 		</html>

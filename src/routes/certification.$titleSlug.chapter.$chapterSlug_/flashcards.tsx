@@ -4,7 +4,10 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 import { marked } from "marked";
 import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
+import { useFeedback } from "../../components/FeedbackButton";
+import FreeBanner from "../../components/FreeBanner";
 import Layout from "../../components/Layout";
+import { useShowFreeBanner } from "../../hooks/useShowFreeBanner";
 import { useTRPC } from "../../trpc/react";
 
 export const Route = createFileRoute(
@@ -26,6 +29,7 @@ export const Route = createFileRoute(
 function RouteComponent() {
 	const trpc = useTRPC();
 	const { titleSlug, chapterSlug } = Route.useParams();
+	const { openFeedback } = useFeedback();
 
 	const flashcardsQuery = useQuery(
 		trpc.chapters.flashcards.queryOptions({ titleSlug, chapterSlug }),
@@ -36,6 +40,8 @@ function RouteComponent() {
 
 	const flashcards = flashcardsQuery.data?.flashcards || [];
 	const totalCards = flashcards.length;
+
+	const showFreeBanner = useShowFreeBanner(flashcardsQuery.data);
 
 	const handlePrevCard = () => {
 		if (isFlipped) setIsFlipped(false);
@@ -56,6 +62,8 @@ function RouteComponent() {
 			title={flashcardsQuery.data?.chapterName}
 			backTo={`/certification/${titleSlug}/progress`}
 		>
+			{showFreeBanner && <FreeBanner onFeedbackClick={openFeedback} />}
+
 			<div className="h-full flex flex-col gap-4">
 				{flashcardsQuery.data?.flashcards &&
 				flashcardsQuery.data.flashcards.length === 0 ? (

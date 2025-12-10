@@ -4,9 +4,12 @@ import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useSubscription } from "@trpc/tanstack-react-query";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import * as z from "zod/v4";
+import { useFeedback } from "../../components/FeedbackButton";
+import FreeBanner from "../../components/FreeBanner";
 import Layout from "../../components/Layout";
 import LoadingModal from "../../components/LoadingModal";
 import { useAnalyticsEvent } from "../../hooks/useAnalyticsEvent";
+import { useShowFreeBanner } from "../../hooks/useShowFreeBanner";
 import type { StreamedAnswer } from "../../trpc/los";
 import { useTRPC } from "../../trpc/react";
 
@@ -35,6 +38,7 @@ export const Route = createFileRoute(
 function RouteComponent() {
 	const trpc = useTRPC();
 	const { titleSlug, chapterSlug } = Route.useParams();
+	const { openFeedback } = useFeedback();
 
 	const feedbackQuery = useQuery(
 		trpc.chapters.getReviewFeedback.queryOptions({ titleSlug, chapterSlug }),
@@ -88,14 +92,16 @@ function RouteComponent() {
 		}
 	}, [feedbackQuery.data]);
 
-	if (!feedbackQuery.data)
+	const review = feedbackQuery.data;
+	const showFreeBanner = useShowFreeBanner(review);
+
+	if (!review)
 		return (
 			<Layout>
 				<LoadingModal show={true} />
 			</Layout>
 		);
 
-	const review = feedbackQuery.data;
 	const questions = review.questions.map((q) => ({
 		...q,
 		...answers.find((a) => a.questionId === q.id),
@@ -105,14 +111,16 @@ function RouteComponent() {
 		<Layout
 			title={
 				<div className="text-center">
-					Chapter {review.chapter.num}
+					Chapter {review.chapterNum}
 					<span className="inline-block w-2 md:w-4" />
-					<span className="font-semibold">{review.chapter.name} Review</span>
+					<span className="font-semibold">{review.chapterName} Review</span>
 				</div>
 			}
 		>
+			{showFreeBanner && <FreeBanner onFeedbackClick={openFeedback} />}
+
 			<div className="rounded-3xl p-8 bg-white flex flex-col gap-6 border border-[#EAEAEA] shadow-slight">
-				<div className="text-3xl">Chapter Review: {review.chapter.name}</div>
+				<div className="text-3xl">Chapter Review: {review.chapterName}</div>
 				{review.knowledgeGap && (
 					<div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
 						<div className="text-sm font-semibold text-blue-900 mb-2">
