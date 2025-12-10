@@ -85,6 +85,9 @@ describe("Redis Integration with tRPC", () => {
 					description: lo.description,
 				},
 				evalId: evaluation.id,
+				chapterNum: chapter.num,
+				hasPurchase: false,
+				hasSubscription: false,
 			});
 		});
 

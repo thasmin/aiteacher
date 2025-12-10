@@ -82,6 +82,22 @@ export const losRouter = createTRPCRouter({
 						message: "Learning Objective not found",
 					});
 
+				// Check purchase and subscription status
+				const hasPurchase = await db
+					.selectFrom("titlePurchases")
+					.select("id")
+					.where("userId", "=", session.userId)
+					.where("titleId", "=", lo.titleId)
+					.where("status", "=", "complete")
+					.executeTakeFirst();
+
+				const hasSubscription = await db
+					.selectFrom("subscriptions")
+					.select("id")
+					.where("userId", "=", session.userId)
+					.where("status", "=", "active")
+					.executeTakeFirst();
+
 				const evaluation = await db
 					.selectFrom("evaluations as e")
 					.select(["e.id", "e.lesson"])
@@ -120,6 +136,8 @@ export const losRouter = createTRPCRouter({
 							options: q.options,
 							correctOption: q.correctOption,
 						})),
+						hasPurchase: !!hasPurchase,
+						hasSubscription: !!hasSubscription,
 					};
 				}
 
@@ -191,6 +209,8 @@ export const losRouter = createTRPCRouter({
 				return {
 					lo: { ...lo, lesson: newEvaluation.lesson },
 					questions: evaluationQuestions,
+					hasPurchase: !!hasPurchase,
+					hasSubscription: !!hasSubscription,
 				};
 			},
 		),
@@ -538,6 +558,8 @@ export const losRouter = createTRPCRouter({
 						"lo.description",
 						"e.id as evalId",
 						"e.lesson",
+						"c.num as chapterNum",
+						"t.id as titleId",
 					])
 					.where("lo.slug", "=", loSlug)
 					.where("c.slug", "=", chapterSlug)
@@ -551,6 +573,21 @@ export const losRouter = createTRPCRouter({
 						code: "NOT_FOUND",
 						message: "Evaluation not found",
 					});
+
+				// Check purchase and subscription status
+				const hasPurchase = await db
+					.selectFrom("titlePurchases")
+					.select("id")
+					.where("userId", "=", session.userId)
+					.where("titleId", "=", evl.titleId)
+					.where("status", "=", "complete")
+					.executeTakeFirst();
+
+				const hasSubscription = await db
+					.selectFrom("subscriptions")
+					.select("id")
+					.where("userId", "=", session.userId)
+					.executeTakeFirst();
 
 				const qData = await db
 					.selectFrom("evaluations as e")
@@ -581,7 +618,14 @@ export const losRouter = createTRPCRouter({
 					correctOption: d.correctOption,
 				}));
 
-				return { questions, lo, evalId: evl.evalId };
+				return {
+					questions,
+					lo,
+					evalId: evl.evalId,
+					chapterNum: evl.chapterNum,
+					hasPurchase: !!hasPurchase,
+					hasSubscription: !!hasSubscription,
+				};
 			},
 		),
 

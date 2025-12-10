@@ -4,6 +4,8 @@ import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useSubscription } from "@trpc/tanstack-react-query";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import * as z from "zod/v4";
+import { useFeedback } from "../../components/FeedbackButton";
+import FreeBanner from "../../components/FreeBanner";
 import Layout from "../../components/Layout";
 import LoadingModal from "../../components/LoadingModal";
 import { useAnalyticsEvent } from "../../hooks/useAnalyticsEvent";
@@ -35,6 +37,7 @@ export const Route = createFileRoute(
 function RouteComponent() {
 	const trpc = useTRPC();
 	const { titleSlug, chapterSlug } = Route.useParams();
+	const { openFeedback } = useFeedback();
 
 	const feedbackQuery = useQuery(
 		trpc.chapters.getReviewFeedback.queryOptions({ titleSlug, chapterSlug }),
@@ -101,6 +104,11 @@ function RouteComponent() {
 		...answers.find((a) => a.questionId === q.id),
 	}));
 
+	const showFreeBanner =
+		review.chapter.num === 1 &&
+		!review.hasPurchase &&
+		!review.hasSubscription;
+
 	return (
 		<Layout
 			title={
@@ -111,6 +119,8 @@ function RouteComponent() {
 				</div>
 			}
 		>
+			{showFreeBanner && <FreeBanner onFeedbackClick={openFeedback} />}
+
 			<div className="rounded-3xl p-8 bg-white flex flex-col gap-6 border border-[#EAEAEA] shadow-slight">
 				<div className="text-3xl">Chapter Review: {review.chapter.name}</div>
 				{review.knowledgeGap && (

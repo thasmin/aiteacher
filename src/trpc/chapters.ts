@@ -144,6 +144,7 @@ export const chaptersRouter = createTRPCRouter({
 					"t.name as titleName",
 					"c.id as id",
 					"c.name as chapterName",
+					"c.num as chapterNum",
 				])
 				.where("t.slug", "=", titleSlug)
 				.where("c.slug", "=", chapterSlug)
@@ -154,6 +155,21 @@ export const chaptersRouter = createTRPCRouter({
 					code: "NOT_FOUND",
 					message: "Chapter not found",
 				});
+
+			// Check purchase and subscription status
+			const hasPurchase = await db
+				.selectFrom("titlePurchases")
+				.select("id")
+				.where("userId", "=", session.userId)
+				.where("titleId", "=", chapter.titleId)
+				.where("status", "=", "complete")
+				.executeTakeFirst();
+
+			const hasSubscription = await db
+				.selectFrom("subscriptions")
+				.select("id")
+				.where("userId", "=", session.userId)
+				.executeTakeFirst();
 
 			const learningObjectives = await db
 				.selectFrom("learningObjectives as lo")
@@ -205,8 +221,11 @@ export const chaptersRouter = createTRPCRouter({
 			return {
 				titleName: chapter.titleName,
 				chapterName: chapter.chapterName,
+				chapterNum: chapter.chapterNum,
 				flashcards: result.flashcards,
 				allLOsCompleted,
+				hasPurchase: !!hasPurchase,
+				hasSubscription: !!hasSubscription,
 			};
 		}),
 
@@ -473,6 +492,7 @@ export const chaptersRouter = createTRPCRouter({
 					"c.id as chapterId",
 					"c.name as chapterName",
 					"c.num as chapterNum",
+					"t.id as titleId",
 					"t.name as titleName",
 				])
 				.where("c.slug", "=", chapterSlug)
@@ -485,6 +505,21 @@ export const chaptersRouter = createTRPCRouter({
 					message: "Chapter not found",
 				});
 			}
+
+			// Check purchase and subscription status
+			const hasPurchase = await db
+				.selectFrom("titlePurchases")
+				.select("id")
+				.where("userId", "=", session.userId)
+				.where("titleId", "=", chapter.titleId)
+				.where("status", "=", "complete")
+				.executeTakeFirst();
+
+			const hasSubscription = await db
+				.selectFrom("subscriptions")
+				.select("id")
+				.where("userId", "=", session.userId)
+				.executeTakeFirst();
 
 			// Get the latest chapter review evaluation
 			const evaluation = await db
@@ -541,6 +576,8 @@ export const chaptersRouter = createTRPCRouter({
 					isCorrect: q.isCorrect,
 					feedback: q.feedback,
 				})),
+				hasPurchase: !!hasPurchase,
+				hasSubscription: !!hasSubscription,
 			};
 		}),
 

@@ -8,9 +8,11 @@ import * as z from "zod/v4";
 import { notifyBugsnag } from "../../postgres/utils";
 import { useAnalyticsEvent } from "../hooks/useAnalyticsEvent";
 import { useScrollTracking } from "../hooks/useScrollTracking";
-import { useTRPC } from "../trpc/react";
 import { toError } from "../lib/errors";
+import { useTRPC } from "../trpc/react";
 import AskQuestion from "./AskQuestion";
+import { useFeedback } from "./FeedbackButton";
+import FreeBanner from "./FreeBanner";
 import GradingModal from "./GradingModal";
 import Layout from "./Layout";
 import LoadingLessonModal from "./LoadingLessonModal";
@@ -53,6 +55,7 @@ export default function LessonQuizPage(props: LessonQuizPageProps) {
 	const { titleSlug, chapterSlug } = props;
 	const isReviewMode = props.mode === "review";
 	const loSlug = props.mode === "lesson" ? props.loSlug : undefined;
+	const { openFeedback } = useFeedback();
 
 	// State for lesson loading
 	const [hasLesson, setHasLesson] = useState(false);
@@ -96,6 +99,14 @@ export default function LessonQuizPage(props: LessonQuizPageProps) {
 			? `Chapter ${reviewQuery.data.chapter.num} ${reviewQuery.data.chapter.name} Review`
 			: undefined
 		: loQuery.data?.lo?.name;
+
+	// Check if we should show the free banner
+	const showFreeBanner =
+		!isReviewMode &&
+		loQuery.data &&
+		loQuery.data.lo.chapterNum === 1 &&
+		!loQuery.data.hasPurchase &&
+		!loQuery.data.hasSubscription;
 
 	// Update hasLesson state for lesson mode
 	useEffect(() => {
@@ -337,6 +348,8 @@ export default function LessonQuizPage(props: LessonQuizPageProps) {
 			) : (
 				<LoadingLessonModal show={isLoading} />
 			)}
+
+			{showFreeBanner && <FreeBanner onFeedbackClick={openFeedback} />}
 
 			{notFound && (
 				<div className="p-8 rounded-3xl border border-[#EAEAEA] bg-white text-center shadow-slight">
