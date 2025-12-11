@@ -38,7 +38,7 @@ describe("authClient", () => {
 	});
 
 	describe("anonymous login feature flag", () => {
-		it("should exclude anonymousClient when VITE_ENABLE_ANONYMOUS_LOGIN is not set", async () => {
+		it("should include anonymousClient when VITE_ENABLE_ANONYMOUS_LOGIN is not set", async () => {
 			// Clear module cache to re-import with new env
 			vi.resetModules();
 
@@ -48,12 +48,12 @@ describe("authClient", () => {
 			const { authClient } = await import("../../../src/lib/authClient");
 
 			expect(authClient).toBeDefined();
-			expect(mockAnonymousClient).not.toHaveBeenCalled();
+			expect(mockAnonymousClient).toHaveBeenCalled();
 			expect(mockMagicLinkClient).toHaveBeenCalled();
 			expect(mockEmailOTPClient).toHaveBeenCalled();
 		});
 
-		it('should exclude anonymousClient when VITE_ENABLE_ANONYMOUS_LOGIN is "false"', async () => {
+		it('should include anonymousClient when VITE_ENABLE_ANONYMOUS_LOGIN is "false"', async () => {
 			vi.resetModules();
 
 			(import.meta.env as any).VITE_ENABLE_ANONYMOUS_LOGIN = "false";
@@ -61,7 +61,7 @@ describe("authClient", () => {
 			const { authClient } = await import("../../../src/lib/authClient");
 
 			expect(authClient).toBeDefined();
-			expect(mockAnonymousClient).not.toHaveBeenCalled();
+			expect(mockAnonymousClient).toHaveBeenCalled();
 			expect(mockMagicLinkClient).toHaveBeenCalled();
 			expect(mockEmailOTPClient).toHaveBeenCalled();
 		});
@@ -79,7 +79,7 @@ describe("authClient", () => {
 			expect(mockEmailOTPClient).toHaveBeenCalled();
 		});
 
-		it('should exclude anonymousClient when VITE_ENABLE_ANONYMOUS_LOGIN is any value other than "true"', async () => {
+		it('should include anonymousClient when VITE_ENABLE_ANONYMOUS_LOGIN is any value other than "true"', async () => {
 			vi.resetModules();
 
 			(import.meta.env as any).VITE_ENABLE_ANONYMOUS_LOGIN = "yes";
@@ -87,7 +87,7 @@ describe("authClient", () => {
 			const { authClient } = await import("../../../src/lib/authClient");
 
 			expect(authClient).toBeDefined();
-			expect(mockAnonymousClient).not.toHaveBeenCalled();
+			expect(mockAnonymousClient).toHaveBeenCalled();
 			expect(mockMagicLinkClient).toHaveBeenCalled();
 			expect(mockEmailOTPClient).toHaveBeenCalled();
 		});
