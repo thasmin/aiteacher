@@ -22,7 +22,7 @@ export default function FreeBanner({ onFeedbackClick }: FreeBannerProps) {
 				<div className="flex-1 min-w-0">
 					<p className="text-xs md:text-sm text-gray-700 leading-relaxed">
 						The first chapter is free! We hope you like it enough to continue
-						using the system when you're done.{" "}
+						studying with us.{" "}
 						<button
 							type="button"
 							onClick={onFeedbackClick}
