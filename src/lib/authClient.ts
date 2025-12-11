@@ -11,13 +11,6 @@ export const loadSession = createServerFn({ method: "GET" }).handler(async () =>
 	getSession(),
 );
 
-const ENABLE_ANONYMOUS_LOGIN =
-	import.meta.env.VITE_ENABLE_ANONYMOUS_LOGIN === "true";
-
 export const authClient = createAuthClient({
-	plugins: [
-		...(ENABLE_ANONYMOUS_LOGIN ? [anonymousClient()] : []),
-		magicLinkClient(),
-		emailOTPClient(),
-	],
+	plugins: [anonymousClient(), magicLinkClient(), emailOTPClient()],
 });
