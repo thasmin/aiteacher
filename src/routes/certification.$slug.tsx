@@ -61,8 +61,6 @@ function AnonymousStartCard({ slug }: AnonymousStartCardProps) {
 				});
 
 			// Sign in anonymously
-			const session = await authClient.getSession().then((s) => s.data);
-			if (!session) await authClient.signIn.anonymous();
 			await authClient.oneStepSignUp({ email });
 
 			// Navigate to first chapter

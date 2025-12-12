@@ -205,8 +205,6 @@ function HomeAlt() {
 			if (!firstChapter)
 				return toast.show("No accessible chapter found", { type: "error" });
 
-			const currentSession = await authClient.getSession().then((s) => s.data);
-			if (!currentSession) await authClient.signIn.anonymous();
 			await authClient.oneStepSignUp({ email });
 
 			navigate({
