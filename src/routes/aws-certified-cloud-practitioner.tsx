@@ -1,13 +1,10 @@
-import { useMutation } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { createServerFn, useServerFn } from "@tanstack/react-start";
+import { createServerFn } from "@tanstack/react-start";
 import { useState } from "react";
-import * as z from "zod/v4";
 import PageFooter from "../components/PageFooter";
 import PageHeader from "../components/PageHeader";
 import { useToast } from "../components/ToastContext";
 import { useScrollTracking } from "../hooks/useScrollTracking";
-import { trackAnalytics } from "../lib/analytics";
 import { getSession } from "../lib/auth";
 import { authClient } from "../lib/authClient";
 import db from "../lib/db/db";
@@ -38,43 +35,6 @@ const loadChapters = createServerFn({ method: "GET" }).handler(async () => {
 		.orderBy("c.num", "asc")
 		.execute();
 });
-
-const updateEmailFn = createServerFn({ method: "POST" })
-	.inputValidator(z.string())
-	.handler(async ({ data: email }) => {
-		const parsed = z.email().safeParse(email);
-		if (!parsed.success) throw new Error("Please enter a valid email address.");
-		const session = await getSession();
-		if (!session) return;
-		const dupeEmail = await db
-			.selectFrom("users")
-			.where("email", "=", email)
-			.where("id", "!=", session.userId)
-			.select("id")
-			.executeTakeFirst();
-		if (dupeEmail)
-			throw new Error("That email address is already taken. Please login.");
-		const updatedUser = await db
-			.updateTable("users")
-			.set({ name: "", email, isAnonymous: false })
-			.where("id", "=", session.userId)
-			.where("isAnonymous", "=", true)
-			.returning("id")
-			.executeTakeFirst();
-		if (!updatedUser) throw new Error("Failed to update user.");
-		await trackAnalytics("user_registered", updatedUser.id, {
-			email,
-			name: "",
-		});
-
-		// Track registration with Facebook Conversions API
-		const { trackFbServerEvent } = await import("../lib/serverTracking");
-		await trackFbServerEvent({
-			eventName: "CompleteRegistration",
-			email,
-			eventSourceUrl: "https://knowledgegap.guide",
-		});
-	});
 
 export const Route = createFileRoute("/aws-certified-cloud-practitioner")({
 	component: HomeAlt,
@@ -224,10 +184,6 @@ function HomeAlt() {
 	const navigate = useNavigate();
 	const toast = useToast();
 
-	const updateEmailMutation = useMutation({
-		mutationFn: useServerFn(updateEmailFn),
-	});
-
 	// Track page scrolling
 	useScrollTracking({
 		metadata: {
@@ -251,7 +207,7 @@ function HomeAlt() {
 
 			const currentSession = await authClient.getSession().then((s) => s.data);
 			if (!currentSession) await authClient.signIn.anonymous();
-			await updateEmailMutation.mutateAsync({ data: email });
+			await authClient.oneStepSignUp({ email });
 
 			navigate({
 				to: "/certification/$titleSlug/chapter/$chapterSlug",
