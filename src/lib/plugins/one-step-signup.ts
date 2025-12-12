@@ -132,12 +132,12 @@ export const oneStepSignUp = (options?: OneStepSignUpOptions) => {
 					>;
 					let user: NonNullable<UserData>["user"] | null = null;
 
+					// Check if email is already taken by a different user
+					const existingUserData =
+						await ctx.context.internalAdapter.findUserByEmail(email);
+
 					// If there's an existing anonymous session, update it with the email
 					if (existingSessionData?.user?.isAnonymous) {
-						// Check if email is already taken by a different user
-						const existingUserData =
-							await ctx.context.internalAdapter.findUserByEmail(email);
-
 						if (
 							existingUserData?.user &&
 							existingUserData.user.id !== existingSessionData.user.id
@@ -170,37 +170,78 @@ export const oneStepSignUp = (options?: OneStepSignUpOptions) => {
 						}
 
 						isNewUser = true;
-					} else {
-						// No anonymous session - only allow creating new accounts
-						const existingUserData =
-							await ctx.context.internalAdapter.findUserByEmail(email);
 
-						if (existingUserData?.user) {
-							// User already exists - don't allow sign in
-							return ctx.json(
-								{
-									error:
-										"An account with this email already exists. Please use the login page to sign in.",
-								},
-								{ status: 400 },
-							);
-						}
-
-						// Create new user
-						const newUser = await ctx.context.internalAdapter.createUser({
-							email: email,
-							emailVerified: true,
-							name: name || "",
-							isAnonymous: false,
+						// Reuse the existing session instead of creating a new one
+						await setSessionCookie(ctx, {
+							session: existingSessionData.session,
+							user,
 						});
-						isNewUser = true;
-						user = newUser;
-						if (!user) {
-							return ctx.json(
-								{ error: "Failed to create user" },
-								{ status: 500 },
-							);
+
+						// Call onSignUp hook if provided
+						if (opts.onSignUp) {
+							await opts.onSignUp({
+								user: {
+									id: user.id,
+									email: user.email,
+									emailVerified: user.emailVerified,
+									name: user.name,
+									image: user.image ?? undefined,
+									createdAt: user.createdAt,
+									updatedAt: user.updatedAt,
+								},
+								session: {
+									id: existingSessionData.session.id,
+									userId: existingSessionData.session.userId,
+									token: existingSessionData.session.token,
+									expiresAt: existingSessionData.session.expiresAt,
+									ipAddress: existingSessionData.session.ipAddress ?? undefined,
+									userAgent: existingSessionData.session.userAgent ?? undefined,
+								},
+								isNewUser,
+							});
 						}
+
+						return ctx.json({
+							user: {
+								id: user.id,
+								email: user.email,
+								emailVerified: user.emailVerified,
+								name: user.name,
+								image: user.image ?? null,
+								createdAt: user.createdAt,
+								updatedAt: user.updatedAt,
+							},
+							session: {
+								token: existingSessionData.session.token,
+							},
+						});
+					}
+
+					if (existingUserData?.user) {
+						// User already exists - don't allow sign in
+						return ctx.json(
+							{
+								error:
+									"An account with this email already exists. Please use the login page to sign in.",
+							},
+							{ status: 400 },
+						);
+					}
+
+					// Create new user
+					const newUser = await ctx.context.internalAdapter.createUser({
+						email: email,
+						emailVerified: true,
+						name: name || "",
+						isAnonymous: false,
+					});
+					isNewUser = true;
+					user = newUser;
+					if (!user) {
+						return ctx.json(
+							{ error: "Failed to create user" },
+							{ status: 500 },
+						);
 					}
 
 					// At this point, user should never be null, but TypeScript doesn't know that

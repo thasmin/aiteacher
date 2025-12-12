@@ -28,12 +28,15 @@ The plugin creates a new endpoint at `/sign-up/one-step` that:
    - Validates that the email isn't taken by another user
    - Updates the anonymous user with the provided email
    - Marks the user as no longer anonymous
+   - **Reuses the existing session** (preserves session continuity)
+   - Sets the session cookie with updated user info
+   - Returns early with the existing session token
 3. If no anonymous session:
    - Checks if a user with that email already exists
    - If user exists: Returns an error directing them to the login page
    - If user doesn't exist: Creates a new user account
-4. Creates a new session for the user
-5. Sets the session cookie
+   - Creates a new session for the user
+   - Sets the session cookie
 
 ### Client-Side (`one-step-signup-client.ts`)
 
