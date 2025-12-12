@@ -191,6 +191,7 @@ export const oneStepSignUp = (options?: OneStepSignUpOptions) => {
 							email: email,
 							emailVerified: true,
 							name: name || "",
+							isAnonymous: false,
 						});
 						isNewUser = true;
 						user = newUser;

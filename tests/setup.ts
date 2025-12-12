@@ -41,15 +41,18 @@ vi.mock("../src/lib/openai/common", () => {
 	};
 });
 
-vi.mock("../src/lib/auth", () => ({
-	getSession: vi.fn(),
-	auth: {
-		api: {
-			signInAnonymous: vi.fn(),
-			getSession: vi.fn(),
+vi.mock("../src/lib/auth", async () => {
+	const actual = await vi.importActual<typeof import("../src/lib/auth")>(
+		"../src/lib/auth",
+	);
+	return {
+		...actual,
+		getSession: vi.fn(),
+		auth: {
+			...actual.auth,
 		},
-	},
-}));
+	};
+});
 
 vi.mock("pg-boss", () => {
 	return {
