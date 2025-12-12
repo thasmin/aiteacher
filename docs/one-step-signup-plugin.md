@@ -124,4 +124,4 @@ User registration and login tracking is handled automatically by Better Auth's d
 - `databaseHooks.user.create.after` - Tracks new user registrations
 - `databaseHooks.session.create.after` - Tracks user logins
 
-The plugin's `onSignIn` hook is available for additional custom logic if needed.
+The plugin's `onSignUp` hook is available for additional custom logic if needed.

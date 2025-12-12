@@ -60,7 +60,6 @@ function AnonymousStartCard({ slug }: AnonymousStartCardProps) {
 					type: "error",
 				});
 
-			// Sign in anonymously
 			await authClient.oneStepSignUp({ email });
 
 			// Navigate to first chapter

@@ -41,7 +41,6 @@ export interface OneStepSignUpOptions {
 					ipAddress?: string | undefined;
 					userAgent?: string | undefined;
 				};
-				isNewUser: boolean;
 		  }) => Promise<void> | void)
 		| undefined;
 }
@@ -126,7 +125,6 @@ export const oneStepSignUp = (options?: OneStepSignUpOptions) => {
 					// Check if there's an existing session
 					const existingSessionData = await getSessionFromCtx(ctx);
 
-					let isNewUser = false;
 					type UserData = Awaited<
 						ReturnType<typeof ctx.context.internalAdapter.findUserByEmail>
 					>;
@@ -169,8 +167,6 @@ export const oneStepSignUp = (options?: OneStepSignUpOptions) => {
 							);
 						}
 
-						isNewUser = true;
-
 						// Reuse the existing session instead of creating a new one
 						await setSessionCookie(ctx, {
 							session: existingSessionData.session,
@@ -197,7 +193,6 @@ export const oneStepSignUp = (options?: OneStepSignUpOptions) => {
 									ipAddress: existingSessionData.session.ipAddress ?? undefined,
 									userAgent: existingSessionData.session.userAgent ?? undefined,
 								},
-								isNewUser,
 							});
 						}
 
@@ -235,19 +230,10 @@ export const oneStepSignUp = (options?: OneStepSignUpOptions) => {
 						name: name || "",
 						isAnonymous: false,
 					});
-					isNewUser = true;
 					user = newUser;
 					if (!user) {
 						return ctx.json(
 							{ error: "Failed to create user" },
-							{ status: 500 },
-						);
-					}
-
-					// At this point, user should never be null, but TypeScript doesn't know that
-					if (!user) {
-						return ctx.json(
-							{ error: "Failed to find or create user" },
 							{ status: 500 },
 						);
 					}
@@ -289,7 +275,6 @@ export const oneStepSignUp = (options?: OneStepSignUpOptions) => {
 								ipAddress: session.ipAddress ?? undefined,
 								userAgent: session.userAgent ?? undefined,
 							},
-							isNewUser,
 						});
 					}
 
@@ -315,8 +300,8 @@ export const oneStepSignUp = (options?: OneStepSignUpOptions) => {
 				pathMatcher(path) {
 					return path.startsWith("/sign-up/one-step");
 				},
-				window: opts.rateLimit?.window || 60,
-				max: opts.rateLimit?.max || 10,
+				window: opts.rateLimit.window,
+				max: opts.rateLimit.max,
 			},
 		],
 	} satisfies BetterAuthPlugin;
