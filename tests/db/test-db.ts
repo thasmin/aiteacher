@@ -30,9 +30,11 @@ const getDbConfig = () => {
 
 const TEST_DB_CONFIG = getDbConfig();
 
+export const testDialect = new PostgresDialect({
+	pool: new pg.Pool(TEST_DB_CONFIG),
+});
+
 export const testDb = new Kysely<DB>({
-	dialect: new PostgresDialect({
-		pool: new pg.Pool(TEST_DB_CONFIG),
-	}),
+	dialect: testDialect,
 	plugins: [new CamelCasePlugin()],
 });

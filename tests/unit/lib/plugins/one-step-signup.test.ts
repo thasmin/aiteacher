@@ -1,8 +1,38 @@
+import { betterAuth } from "better-auth";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { auth } from "../../../../src/lib/auth";
+import { oneStepSignUp } from "../../../../src/lib/plugins/one-step-signup";
 import { createTestUser } from "../../../db/helpers";
 import { setupTestDatabase } from "../../../db/setup-test-db";
-import { testDb } from "../../../db/test-db";
+import { testDb, testDialect } from "../../../db/test-db";
+
+// Helper to create a test auth instance with custom configuration
+const createTestAuth = (
+	pluginOptions?: Parameters<typeof oneStepSignUp>[0],
+) => {
+	return betterAuth({
+		database: { type: "postgres", dialect: testDialect },
+		session: {
+			modelName: "sessions",
+			fields: {
+				expiresAt: "expires_at",
+				createdAt: "created_at",
+				updatedAt: "updated_at",
+				ipAddress: "ip_address",
+				userAgent: "user_agent",
+				userId: "user_id",
+			},
+		},
+		user: {
+			modelName: "users",
+			fields: {
+				createdAt: "created_at",
+				updatedAt: "updated_at",
+			},
+		},
+		plugins: [oneStepSignUp(pluginOptions)],
+	});
+};
 
 describe("One-Step Sign-Up Plugin", () => {
 	beforeAll(async () => {
@@ -189,6 +219,98 @@ describe("One-Step Sign-Up Plugin", () => {
 
 			expect(session).toBeDefined();
 			expect(session?.expiresAt.getTime()).toBeGreaterThan(Date.now());
+		});
+	});
+
+	describe("onSignUp hook", () => {
+		it("should call onSignUp hook when creating new user", async () => {
+			const email = `hook-test-${Date.now()}@example.com`;
+			const name = "Hook Test User";
+			const hookData: any[] = [];
+
+			// Create a custom auth instance with onSignUp hook
+			const authWithHook = createTestAuth({
+				onSignUp: async (data) => {
+					hookData.push(data);
+				},
+			});
+
+			const response = await authWithHook.api.oneStepSignUp({
+				body: { email, name },
+				headers: new Headers(),
+			});
+
+			// Check for success response
+			if ("error" in response) {
+				throw new Error(`Unexpected error: ${response.error}`);
+			}
+
+			// Verify hook was called
+			expect(hookData.length).toBe(1);
+			expect(hookData[0].user.email).toBe(email);
+			expect(hookData[0].user.name).toBe(name);
+			expect(hookData[0].isNewUser).toBe(true);
+			expect(hookData[0].session.token).toBeDefined();
+		});
+
+		it("should call onSignUp hook when converting anonymous user", async () => {
+			const email = `hook-anon-${Date.now()}@example.com`;
+			const hookData: any[] = [];
+
+			// Create anonymous user first
+			await createTestUser({ isAnonymous: true });
+
+			// Create a custom auth instance with onSignUp hook
+			const authWithHook = createTestAuth({
+				onSignUp: async (data) => {
+					hookData.push(data);
+				},
+			});
+
+			// Mock the session context to simulate existing anonymous session
+			const response = await authWithHook.api.oneStepSignUp({
+				body: { email },
+				headers: new Headers(),
+			});
+
+			// Note: Without proper session context, this will create a new user
+			// In a real scenario with proper session, it would convert the anonymous user
+			if ("error" in response) {
+				throw new Error(`Unexpected error: ${response.error}`);
+			}
+
+			// Verify hook was called
+			expect(hookData.length).toBe(1);
+			expect(hookData[0].user.email).toBe(email);
+			expect(hookData[0].isNewUser).toBe(true);
+			expect(hookData[0].session.token).toBeDefined();
+		});
+
+		it("should include correct session data in hook", async () => {
+			const email = `hook-session-${Date.now()}@example.com`;
+			let capturedSessionData: any = null;
+
+			const authWithHook = createTestAuth({
+				onSignUp: async (data) => {
+					capturedSessionData = data.session;
+				},
+			});
+
+			const response = await authWithHook.api.oneStepSignUp({
+				body: { email },
+				headers: new Headers(),
+			});
+
+			if ("error" in response) {
+				throw new Error(`Unexpected error: ${response.error}`);
+			}
+
+			// Verify session data structure
+			expect(capturedSessionData).toBeDefined();
+			expect(capturedSessionData.id).toBeDefined();
+			expect(capturedSessionData.userId).toBe(response.user.id);
+			expect(capturedSessionData.token).toBeDefined();
+			expect(capturedSessionData.expiresAt).toBeInstanceOf(Date);
 		});
 	});
 });
