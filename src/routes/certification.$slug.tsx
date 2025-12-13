@@ -1,7 +1,6 @@
 import * as Dialog from "@radix-ui/react-dialog";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { createServerFn, useServerFn } from "@tanstack/react-start";
 import clsx from "clsx";
 import { useCallback, useEffect, useState } from "react";
 import * as z from "zod/v4";
@@ -9,49 +8,9 @@ import Layout from "../components/Layout";
 import Paywall from "../components/Paywall";
 import TitlePopupContent from "../components/TitlePopupContent";
 import { useToast } from "../components/ToastContext";
-import { trackAnalytics } from "../lib/analytics";
-import { getSession } from "../lib/auth";
 import { authClient } from "../lib/authClient";
-import db from "../lib/db/db";
 import { getErrorMessage } from "../lib/errors";
 import { useTRPC } from "../trpc/react";
-
-const updateEmailFn = createServerFn({ method: "POST" })
-	.inputValidator(z.string())
-	.handler(async ({ data: email }) => {
-		const parsed = z.email().safeParse(email);
-		if (!parsed.success) throw new Error("Please enter a valid email address.");
-		const session = await getSession();
-		if (!session) return;
-		const dupeEmail = await db
-			.selectFrom("users")
-			.where("email", "=", email)
-			.where("id", "!=", session.userId)
-			.select("id")
-			.executeTakeFirst();
-		if (dupeEmail)
-			throw new Error("That email address is already taken. Please login.");
-		const updatedUser = await db
-			.updateTable("users")
-			.set({ name: "", email, isAnonymous: false })
-			.where("id", "=", session.userId)
-			.where("isAnonymous", "=", true)
-			.returning("id")
-			.executeTakeFirst();
-		if (!updatedUser) throw new Error("Failed to update user.");
-		await trackAnalytics("user_registered", updatedUser.id, {
-			email,
-			name: "",
-		});
-
-		// Track registration with Facebook Conversions API
-		const { trackFbServerEvent } = await import("../lib/serverTracking");
-		await trackFbServerEvent({
-			eventName: "CompleteRegistration",
-			email,
-			eventSourceUrl: "https://knowledgegap.guide",
-		});
-	});
 
 export const Route = createFileRoute("/certification/$slug")({
 	component: RouteComponent,
@@ -88,10 +47,6 @@ function AnonymousStartCard({ slug }: AnonymousStartCardProps) {
 	const [email, setEmail] = useState("");
 	const [isLoading, setIsLoading] = useState(false);
 
-	const updateEmailMutation = useMutation({
-		mutationFn: useServerFn(updateEmailFn),
-	});
-
 	const handleStartLearning = async () => {
 		try {
 			setIsLoading(true);
@@ -105,10 +60,7 @@ function AnonymousStartCard({ slug }: AnonymousStartCardProps) {
 					type: "error",
 				});
 
-			// Sign in anonymously
-			const session = await authClient.getSession().then((s) => s.data);
-			if (!session) await authClient.signIn.anonymous();
-			await updateEmailMutation.mutateAsync({ data: email });
+			await authClient.oneStepSignUp({ email });
 
 			// Navigate to first chapter
 			navigate({
