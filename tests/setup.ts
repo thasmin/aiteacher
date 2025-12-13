@@ -50,6 +50,10 @@ vi.mock("../src/lib/auth", async () => {
 		getSession: vi.fn(),
 		auth: {
 			...actual.auth,
+			api: {
+				...actual.auth.api,
+				getSession: vi.fn(),
+			},
 		},
 	};
 });
