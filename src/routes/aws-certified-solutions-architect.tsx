@@ -254,6 +254,72 @@ function SolutionsArchitectLanding() {
 				</div>
 			</section>
 
+			<section className="my-24 max-w-6xl mx-auto px-2">
+				<div className="p-8 md:p-12 rounded-3xl border border-[#EAEAEA] bg-white">
+					<h2 className="text-3xl md:text-4xl font-semibold mb-6">
+						About the AWS Solutions Architect - Associate Exam
+					</h2>
+					<div className="space-y-6 text-[#373E43]">
+						<p>
+							The AWS Certified Solutions Architect - Associate certification
+							validates your ability to design and implement distributed systems
+							on AWS. This intermediate-level certification demonstrates your
+							understanding of how to build secure, scalable, and cost-effective
+							cloud solutions.
+						</p>
+
+						<div>
+							<h3 className="text-xl font-semibold text-[#001726] mb-3">
+								What You'll Be Tested On
+							</h3>
+							<p className="mb-2">The exam covers four key domains:</p>
+							<ul className="list-disc list-inside space-y-1 ml-2">
+								<li>Design Resilient Architectures (25% of exam)</li>
+								<li>Design High-Performing Architectures (25% of exam)</li>
+								<li>
+									Design Secure Applications and Architectures (30% of exam)
+								</li>
+								<li>Design Cost-Optimized Architectures (20% of exam)</li>
+							</ul>
+						</div>
+
+						<div className="bg-[#F8F8F8] p-6 rounded-2xl">
+							<p className="text-sm">
+								There is a one-time fee of{" "}
+								<span className="text-xl font-bold text-[#001726]">
+									$150 USD
+								</span>{" "}
+								to take the certification exam through AWS.
+							</p>
+						</div>
+
+						<div>
+							<h3 className="text-xl font-semibold text-[#001726] mb-3">
+								Who Should Take This Exam
+							</h3>
+							<p className="mb-3">
+								AWS recommends at least 1 year of hands-on experience designing
+								cloud solutions using AWS services before taking this exam. You
+								do not need to have earned another certification to take this
+								exam.
+							</p>
+							<p>
+								If you don't have any IT work experience, you may benefit from
+								first earning the{" "}
+								<Link
+									to="/aws-certified-cloud-practitioner"
+									className="text-blue-500 underline"
+								>
+									AWS Certified Cloud Practitioner
+								</Link>{" "}
+								to build foundational knowledge of AWS Cloud before attempting
+								the Solutions Architect - Associate certification.
+							</p>
+						</div>
+					</div>
+				</div>
+			</section>
+
 			<section className="my-24 max-w-6xl mx-2 md:mx-auto flex flex-col md:flex-row gap-10 items-center">
 				<div>
 					<h2 className="text-4xl">
