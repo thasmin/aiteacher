@@ -2,11 +2,11 @@ import { createFileRoute } from "@tanstack/react-router";
 import { json } from "@tanstack/react-start";
 import type Stripe from "stripe";
 import { notifyBugsnag } from "../../../postgres/utils";
+import { toError } from "../../lib/errors";
 import {
 	getStripeClient,
 	handleTitlePurchaseWebhookEvent,
 } from "../../lib/stripe";
-import { toError } from "../../lib/errors";
 
 export const Route = createFileRoute("/api/stripe-webhook")({
 	server: {

@@ -2,6 +2,7 @@ import { TRPCError } from "@trpc/server";
 import * as z from "zod/v4";
 import { notifyBugsnag } from "../../postgres/utils";
 import db from "../lib/db/db";
+import { toError } from "../lib/errors";
 import {
 	getStripeClient,
 	getSubscriptionCheckoutUrl,
@@ -10,7 +11,6 @@ import {
 } from "../lib/stripe";
 import { authedProcedure } from "./common";
 import { createTRPCRouter } from "./init";
-import { toError } from "../lib/errors";
 
 /**
  * Sanitizes error messages before returning to client

@@ -1,5 +1,5 @@
 import Bugsnag from "@bugsnag/js";
-import PgBoss from "pg-boss";
+import { PgBoss } from "pg-boss";
 import { log, logError } from "../../postgres/utils";
 import db from "../lib/db/db";
 import type { JobSchema, QueueJob } from "./jobTypes";

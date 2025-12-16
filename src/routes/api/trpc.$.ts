@@ -10,7 +10,7 @@ function handler({ request }: { request: Request }) {
 	});
 }
 
-export const Route = createFileRoute("/api/trpc")({
+export const Route = createFileRoute("/api/trpc/$")({
 	server: {
 		handlers: {
 			GET: handler,

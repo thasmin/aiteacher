@@ -12,8 +12,8 @@ import DeleteAccountModal from "../components/DeleteAccountModal";
 import Layout from "../components/Layout";
 import { useToast } from "../components/ToastContext";
 import { authClient } from "../lib/authClient";
-import { useTRPC } from "../trpc/react";
 import { toError } from "../lib/errors";
+import { useTRPC } from "../trpc/react";
 
 export const Route = createFileRoute("/account")({
 	component: RouteComponent,

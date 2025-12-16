@@ -19,7 +19,7 @@ const PgBossMock = vi.fn(function (this: any, _config?: any) {
 	return mockBossInstance;
 });
 vi.mock("pg-boss", () => ({
-	default: PgBossMock,
+	PgBoss: PgBossMock,
 }));
 
 // Mock database with more realistic behavior

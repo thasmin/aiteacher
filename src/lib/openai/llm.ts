@@ -2,8 +2,8 @@ import { IncompleteJsonParser } from "incomplete-json-parser";
 import type { ParsedResponse } from "openai/resources/responses/responses.mjs";
 import * as z from "zod/v4";
 import { notifyBugsnag } from "../../../postgres/utils";
-import { openai, zodTextFormat } from "./common";
 import { toError } from "../errors";
+import { openai, zodTextFormat } from "./common";
 
 type DeepPartial<T> = T extends object
 	? {

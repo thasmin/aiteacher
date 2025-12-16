@@ -2,7 +2,7 @@ import { expo } from "@better-auth/expo";
 import { getRequestHeaders, getRequestIP } from "@tanstack/react-start/server";
 import { betterAuth } from "better-auth";
 import { anonymous, emailOTP, magicLink } from "better-auth/plugins";
-import { reactStartCookies } from "better-auth/react-start";
+import { tanstackStartCookies } from "better-auth/tanstack-start";
 import dayjs from "dayjs";
 import { log, logError, notifyBugsnag } from "../../postgres/utils";
 import { trackAnalytics } from "./analytics";
@@ -282,7 +282,7 @@ export const auth = betterAuth({
 				}
 			},
 		}),
-		reactStartCookies(),
+		tanstackStartCookies(),
 	],
 	trustedOrigins: [
 		"aiteacher://",

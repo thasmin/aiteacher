@@ -42,9 +42,8 @@ vi.mock("../src/lib/openai/common", () => {
 });
 
 vi.mock("../src/lib/auth", async () => {
-	const actual = await vi.importActual<typeof import("../src/lib/auth")>(
-		"../src/lib/auth",
-	);
+	const actual =
+		await vi.importActual<typeof import("../src/lib/auth")>("../src/lib/auth");
 	return {
 		...actual,
 		getSession: vi.fn(),
@@ -58,18 +57,16 @@ vi.mock("../src/lib/auth", async () => {
 	};
 });
 
-vi.mock("pg-boss", () => {
-	return {
-		default: vi.fn().mockImplementation(() => ({
-			start: vi.fn().mockResolvedValue(undefined),
-			stop: vi.fn().mockResolvedValue(undefined),
-			send: vi.fn().mockResolvedValue("job-id"),
-			createQueue: vi.fn().mockResolvedValue(undefined),
-			work: vi.fn().mockResolvedValue(undefined),
-			on: vi.fn(),
-		})),
-	};
-});
+vi.mock("pg-boss", () => ({
+	PgBoss: vi.fn().mockImplementation(() => ({
+		start: vi.fn().mockResolvedValue(undefined),
+		stop: vi.fn().mockResolvedValue(undefined),
+		send: vi.fn().mockResolvedValue("job-id"),
+		createQueue: vi.fn().mockResolvedValue(undefined),
+		work: vi.fn().mockResolvedValue(undefined),
+		on: vi.fn(),
+	})),
+}));
 
 vi.mock("bun", () => ({
 	RedisClient: vi.fn(),
