@@ -1,5 +1,5 @@
 import { log, logError } from "../postgres/utils";
-import db from "../src/lib/db/db";
+import { e2eDb as db } from "./db";
 
 /**
  * Seeds the E2E database with test data needed for E2E tests
