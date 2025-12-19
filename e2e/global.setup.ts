@@ -1,6 +1,6 @@
-import { test as setup } from "@playwright/test";
 import { exec } from "node:child_process";
 import { promisify } from "node:util";
+import { test as setup } from "@playwright/test";
 import { log, logError } from "../postgres/utils";
 import { toError } from "../src/lib/errors";
 

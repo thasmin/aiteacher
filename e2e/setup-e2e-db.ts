@@ -1,7 +1,8 @@
+/** biome-ignore-all lint/suspicious/noConsole: this runs in console */
 import { sql } from "kysely";
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import db from "../src/lib/db/db";
+import { e2eDb as db } from "./db";
 
 interface Migration {
 	filename: string;
