@@ -276,6 +276,54 @@ Incorrect options should be plausible but clearly wrong to someone who has maste
 	}),
 };
 
+const chapter0ContentConfig = {
+	name: "generate-chapter-0-content",
+	config: DEFAULT_LLM_CONFIG,
+	template: `
+You are creating an onboarding lesson for Knowledge Gap Guide, an AI-powered learning platform.
+The lesson is for the certification: {{titleName}}.
+
+Create a welcoming lesson that:
+1. Explains how Knowledge Gap Guide works:
+   - Students read AI-generated lessons tailored to their needs
+   - They answer multiple-choice questions to test understanding
+   - They receive instant AI-powered feedback on each answer
+   - After completing a chapter, they get flashcards to review key concepts
+   - The platform identifies knowledge gaps and helps students focus on what they need to learn
+
+2. Introduces a simple foundational concept from {{titleName}} as a hands-on example
+   - This should be something very basic that new learners would need to know
+   - Keep it brief - just enough to demonstrate the learning flow
+
+3. Encourages the student to try the questions below to experience the platform
+
+The lesson should be friendly, encouraging, and give users confidence to proceed.
+Format in markdown with proper headings.
+Keep it concise (300-400 words).
+
+Then create exactly 3 multiple-choice questions:
+- Question 1: About how the platform works (e.g., what happens after answering questions)
+- Question 2: About how the platform works (e.g., what students get after completing a chapter)
+- Question 3: About the foundational concept from the certification (the sample content)
+
+Each question should have 4 options where only one is correct.
+The correct option should be indicated with a zero-based index.
+`,
+	parameters: z.object({
+		titleName: z.string(),
+	}),
+	responseSchema: z.object({
+		lesson: z.string(),
+		multipleChoiceQuestions: z.array(
+			z.object({
+				text: z.string(),
+				options: z.array(z.string()).length(4),
+				correctOption: z.number().min(0).max(3),
+			}),
+		),
+	}),
+};
+
 const defaultContentConfig = {
 	name: "generate-default-content",
 	config: DEFAULT_LLM_CONFIG,
@@ -350,6 +398,7 @@ export default {
 		personalizedFlashcards: llmParse(personalizedFlashcardsConfig),
 		generalFlashcards: llmParse(generalFlashcardsConfig),
 		defaultContent: llmParse(defaultContentConfig),
+		chapter0Content: llmParse(chapter0ContentConfig),
 	},
 	stream: {
 		multipleChoiceFeedback: llmStream(multipleChoiceFeedbackConfig),

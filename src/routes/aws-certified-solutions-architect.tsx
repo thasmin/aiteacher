@@ -1,14 +1,11 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
-import { useState } from "react";
 import PageFooter from "../components/PageFooter";
 import PageHeader from "../components/PageHeader";
-import { useToast } from "../components/ToastContext";
 import { useScrollTracking } from "../hooks/useScrollTracking";
+import { useStartLearning } from "../hooks/useStartLearning";
 import { getSession } from "../lib/auth";
-import { authClient } from "../lib/authClient";
 import db from "../lib/db/db";
-import { getErrorMessage } from "../lib/errors";
 
 const loadChapters = createServerFn({ method: "GET" }).handler(async () => {
 	const session = await getSession();
@@ -28,7 +25,7 @@ const loadChapters = createServerFn({ method: "GET" }).handler(async () => {
 			eb.fn
 				.coalesce(
 					"ha.hasAccess",
-					eb.case().when("c.num", "=", 1).then(true).else(false).end(),
+					eb.case().when("c.num", "<=", 1).then(true).else(false).end(),
 				)
 				.as("hasAccess"),
 		])
@@ -179,10 +176,12 @@ const EmailStartForm: React.FC<EmailStartFormProps> = ({
 
 function SolutionsArchitectLanding() {
 	const { chapters, session } = Route.useLoaderData();
-	const [email, setEmail] = useState("");
-	const [isStarting, setIsStarting] = useState(false);
-	const navigate = useNavigate();
-	const toast = useToast();
+	const { email, setEmail, isStarting, handleStartLearning } = useStartLearning(
+		{
+			titleSlug: "aws-certified-solutions-architect",
+			chapters,
+		},
+	);
 
 	// Track page scrolling
 	useScrollTracking({
@@ -191,37 +190,6 @@ function SolutionsArchitectLanding() {
 			hasSession: !!session,
 		},
 	});
-
-	const handleStartLearning = async () => {
-		if (isStarting) return;
-
-		if (!email.trim())
-			return toast.show("Please enter your email address", { type: "error" });
-
-		try {
-			setIsStarting(true);
-
-			const firstChapter = chapters.find((chapter) => chapter.hasAccess);
-			if (!firstChapter)
-				return toast.show("No accessible chapter found", { type: "error" });
-
-			await authClient.oneStepSignUp({ email });
-
-			navigate({
-				to: "/certification/$titleSlug/chapter/$chapterSlug",
-				params: {
-					titleSlug: "aws-certified-solutions-architect",
-					chapterSlug: firstChapter.slug,
-				},
-			});
-		} catch (error) {
-			authClient.signOut();
-			toast.show(getErrorMessage(error) ?? "Failed to start learning", {
-				type: "error",
-			});
-			setIsStarting(false);
-		}
-	};
 
 	return (
 		<div

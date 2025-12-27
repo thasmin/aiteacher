@@ -162,7 +162,7 @@ async function getAssessmentsForAnonymous(
 	const [chapters, los] = await Promise.all([chaptersQuery, losQuery]);
 	return chapters.map((c) => ({
 		...c,
-		hasAccess: c.num === 1,
+		hasAccess: c.num <= 1,
 		los: los
 			.filter((lo) => lo.chapterId === c.id)
 			.map((lo) => ({ ...lo, isCompleted: false })),
@@ -203,6 +203,7 @@ type ProgressResult =
 			chapterId: number;
 			chapterSlug: string;
 			chapterName: string;
+			chapterNum: number;
 			loName: string;
 			common: ProgressResultCommon | undefined;
 			sameChapter: boolean;
@@ -273,6 +274,7 @@ async function getProgress(
 			"c.id as chapterId",
 			"c.slug as chapterSlug",
 			"c.name as chapterName",
+			"c.num as chapterNum",
 			"e.knowledgeGap",
 			"ha.hasAccess",
 			"numIncorrect",
@@ -297,6 +299,7 @@ async function getProgress(
 				"c.id as chapterId",
 				"c.name as chapterName",
 				"c.slug as chapterSlug",
+				"c.num as chapterNum",
 				"ha.hasAccess",
 			])
 			.executeTakeFirst();
@@ -314,6 +317,7 @@ async function getProgress(
 		chapterId: lastEvaluation.chapterId,
 		chapterName: lastEvaluation.chapterName,
 		chapterSlug: lastEvaluation.chapterSlug,
+		chapterNum: lastEvaluation.chapterNum,
 		chapterHasAccess: lastEvaluation.hasAccess,
 		loId: lastEvaluation.loId,
 		loName: lastEvaluation.loName,
@@ -361,6 +365,7 @@ async function getProgress(
 			chapterId: lastActivity.chapterId,
 			chapterSlug: lastActivity.chapterSlug,
 			chapterName: lastActivity.chapterName,
+			chapterNum: lastActivity.chapterNum,
 			loId: incompleteLOs[0].id,
 			loSlug: incompleteLOs[0].slug,
 			loName: incompleteLOs[0].name,
@@ -442,6 +447,7 @@ async function getProgress(
 			"c.id as chapterId",
 			"c.name as chapterName",
 			"c.slug as chapterSlug",
+			"c.num as chapterNum",
 			"ha.hasAccess",
 		])
 		.executeTakeFirst();
