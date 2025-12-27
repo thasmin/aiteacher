@@ -289,4 +289,107 @@ export const adminRouter = createTRPCRouter({
 
 			return events;
 		}),
+
+	createChapter0: adminProcedure
+		.input(z.object({ titleId: z.number() }))
+		.mutation(async ({ input: { titleId } }) => {
+			// Check if Chapter 0 already exists
+			const existing = await db
+				.selectFrom("chapters")
+				.where("titleId", "=", titleId)
+				.where("num", "=", 0)
+				.select("id")
+				.executeTakeFirst();
+
+			if (existing) {
+				throw new Error("Chapter 0 already exists for this title");
+			}
+
+			// Create Chapter 0 and its learning objective
+			await db.transaction().execute(async (trx) => {
+				const chapter = await trx
+					.insertInto("chapters")
+					.values({
+						titleId,
+						num: 0,
+						name: "Getting Started",
+						slug: "getting-started",
+						description:
+							"Learn how Knowledge Gap Guide works with a hands-on example.",
+					})
+					.returning("id")
+					.executeTakeFirstOrThrow();
+
+				await trx
+					.insertInto("learningObjectives")
+					.values({
+						chapterId: chapter.id,
+						slug: "how-it-works",
+						num: 1,
+						name: "How Knowledge Gap Guide Works",
+						description:
+							"Understand how AI-powered learning identifies and addresses your knowledge gaps.",
+						defaultLesson: "",
+					})
+					.execute();
+			});
+
+			return { success: true };
+		}),
+
+	generateChapter0Content: adminProcedure
+		.input(z.object({ titleSlug: z.string() }))
+		.mutation(async ({ input: { titleSlug } }) => {
+			// Find Chapter 0 and its learning objective for this title
+			const chapter0Info = await db
+				.selectFrom("chapters as c")
+				.innerJoin("titles as t", "c.titleId", "t.id")
+				.innerJoin("learningObjectives as lo", "lo.chapterId", "c.id")
+				.where("t.slug", "=", titleSlug)
+				.where("c.num", "=", 0)
+				.select(["t.name as titleName", "lo.id as loId"])
+				.executeTakeFirstOrThrow();
+
+			// Generate Chapter 0 content using AI
+			const content = await operations.parse.chapter0Content({
+				titleName: chapter0Info.titleName,
+			});
+
+			// Update learning objective with generated lesson and insert questions
+			await db.transaction().execute(async (trx) => {
+				// Delete any existing default questions for this LO
+				await trx
+					.deleteFrom("questions")
+					.where("loId", "=", chapter0Info.loId)
+					.where("evalId", "is", null)
+					.execute();
+
+				// Update learning objective with new lesson
+				await trx
+					.updateTable("learningObjectives")
+					.set({ defaultLesson: content.lesson })
+					.where("id", "=", chapter0Info.loId)
+					.execute();
+
+				// Insert new default questions
+				if (content.multipleChoiceQuestions.length > 0) {
+					await trx
+						.insertInto("questions")
+						.values(
+							content.multipleChoiceQuestions.map((question, index) => ({
+								loId: chapter0Info.loId,
+								evalId: null,
+								text: question.text,
+								num: index + 1,
+								type: "multiple_choice" as const,
+								options: sql`(${JSON.stringify(question.options)})::jsonb`,
+								correctOption: question.correctOption,
+							})),
+						)
+						.execute();
+				}
+			});
+
+			return { success: true, loId: chapter0Info.loId };
+		}),
 });

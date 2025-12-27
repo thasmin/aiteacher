@@ -158,7 +158,9 @@ const TitlePopupContent: React.FC<Props> = ({
 								)}
 							</div>
 						)}
-						<div className="text">Chapter {chapter.num}</div>
+						<div className="text">
+							{chapter.num === 0 ? "Getting Started" : `Chapter ${chapter.num}`}
+						</div>
 						<div className="font-semibold text-2xl">{chapter.name}</div>
 						<div>{chapter.description}</div>
 						<div className="mt-2 flex flex-col gap-2">

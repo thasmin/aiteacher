@@ -161,6 +161,10 @@ function NextActionCard({ slug }: NextActionCardProps) {
 	const progressQuery = useQuery(trpc.titles.progress.queryOptions({ slug }));
 	const titleQuery = useQuery(trpc.titles.bySlug.queryOptions({ slug }));
 
+	const assessmentsQuery = useQuery(
+		trpc.titles.assessments.queryOptions({ slug }),
+	);
+
 	const getNextAction = useCallback(() => {
 		if (!progressQuery.data) return null;
 
@@ -170,6 +174,7 @@ function NextActionCard({ slug }: NextActionCardProps) {
 					type: "learning-objective" as const,
 					chapterSlug: progressQuery.data.chapterSlug,
 					chapterName: progressQuery.data.chapterName,
+					chapterNum: progressQuery.data.chapterNum,
 					loSlug: progressQuery.data.loSlug,
 					loName: progressQuery.data.loName,
 					message: `Learn about "${progressQuery.data.loName}"`,
@@ -183,6 +188,8 @@ function NextActionCard({ slug }: NextActionCardProps) {
 				return null;
 		}
 	}, [progressQuery.data]);
+
+	const chapter1 = assessmentsQuery.data?.find((c) => c.num === 1);
 	const nextAction = getNextAction();
 	if (!nextAction) return null;
 
@@ -202,25 +209,44 @@ function NextActionCard({ slug }: NextActionCardProps) {
 						<p className="text-sm mb-3">(from {nextAction.chapterName})</p>
 					)}
 					{nextAction.type === "learning-objective" && (
-						<button
-							type="button"
-							onClick={() =>
-								navigate({
-									to: "/certification/$titleSlug/chapter/$chapterSlug/lesson/$loSlug",
-									params: {
-										titleSlug: slug,
-										chapterSlug: nextAction.chapterSlug,
-										loSlug: nextAction.loSlug,
-									},
-								})
-							}
-							className="hover:scale-105 text-black px-4 py-2 rounded-lg text-sm font-medium transition-all"
-							style={{
-								backgroundColor: titleQuery.data?.color ?? "#fdf6f0",
-							}}
-						>
-							Continue Learning
-						</button>
+						<div className="flex flex-col gap-2">
+							<button
+								type="button"
+								onClick={() =>
+									navigate({
+										to: "/certification/$titleSlug/chapter/$chapterSlug/lesson/$loSlug",
+										params: {
+											titleSlug: slug,
+											chapterSlug: nextAction.chapterSlug,
+											loSlug: nextAction.loSlug,
+										},
+									})
+								}
+								className="hover:scale-105 text-black px-4 py-2 rounded-lg text-sm font-medium transition-all"
+								style={{
+									backgroundColor: titleQuery.data?.color ?? "#fdf6f0",
+								}}
+							>
+								Continue Learning
+							</button>
+							{nextAction.chapterNum === 0 && chapter1 && (
+								<button
+									type="button"
+									onClick={() =>
+										navigate({
+											to: "/certification/$titleSlug/chapter/$chapterSlug",
+											params: {
+												titleSlug: slug,
+												chapterSlug: chapter1.slug,
+											},
+										})
+									}
+									className="text-sm text-gray-500 underline hover:text-gray-700"
+								>
+									Skip to Chapter 1
+								</button>
+							)}
+						</div>
 					)}
 				</div>
 			</div>
@@ -370,7 +396,11 @@ function RouteComponent() {
 											</svg>
 										</div>
 									)}
-								<div className="text-xs">Chapter {index + 1}</div>
+								<div className="text-xs">
+									{chapter.num === 0
+										? "Getting Started"
+										: `Chapter ${chapter.num}`}
+								</div>
 								<div className="font-semibold text-sm">{chapter.name}</div>
 								<div className="grow" />
 								<div className="my-2 text-sm line-clamp-5 lg:line-clamp-7">

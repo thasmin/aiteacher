@@ -228,6 +228,51 @@ describe("Titles tRPC Router", () => {
 				expect(result[0].hasAccess).toBe(true);
 				expect(result[1].hasAccess).toBe(false);
 			});
+
+			it("should allow access to Chapter 0 for anonymous users", async () => {
+				const title = await createTestTitle();
+				await createTestChapter(title.id, { num: 0, name: "Getting Started" });
+				await createTestChapter(title.id, { num: 1 });
+				await createTestChapter(title.id, { num: 2 });
+
+				const { auth } = await import("../../../src/lib/auth");
+				const mockGetSession = vi.mocked(auth.api.getSession);
+				mockGetSession.mockResolvedValue(null);
+
+				const caller = titlesRouter.createCaller({});
+				const result = await caller.assessments({ slug: title.slug });
+
+				// Chapter 0 (num <= 1) should have access
+				expect(result[0].num).toBe(0);
+				expect(result[0].hasAccess).toBe(true);
+
+				// Chapter 1 (num <= 1) should have access
+				expect(result[1].num).toBe(1);
+				expect(result[1].hasAccess).toBe(true);
+
+				// Chapter 2 (num > 1) should not have access
+				expect(result[2].num).toBe(2);
+				expect(result[2].hasAccess).toBe(false);
+			});
+
+			it("should order chapters correctly with Chapter 0 first", async () => {
+				const title = await createTestTitle();
+				// Create chapters out of order to verify sorting
+				await createTestChapter(title.id, { num: 2 });
+				await createTestChapter(title.id, { num: 0 });
+				await createTestChapter(title.id, { num: 1 });
+
+				const { auth } = await import("../../../src/lib/auth");
+				const mockGetSession = vi.mocked(auth.api.getSession);
+				mockGetSession.mockResolvedValue(null);
+
+				const caller = titlesRouter.createCaller({});
+				const result = await caller.assessments({ slug: title.slug });
+
+				expect(result[0].num).toBe(0);
+				expect(result[1].num).toBe(1);
+				expect(result[2].num).toBe(2);
+			});
 		});
 
 		describe("for authenticated users", () => {
@@ -290,6 +335,72 @@ describe("Titles tRPC Router", () => {
 					chapterName: chapter.name,
 					loName: lo.name,
 					loSlug: lo.slug,
+				}),
+			);
+		});
+
+		it("should return chapterNum 0 when suggesting Chapter 0 learning objective", async () => {
+			const user = await createTestUser();
+			const session = await createTestSession(user);
+			const title = await createTestTitle();
+			const chapter0 = await createTestChapter(title.id, {
+				num: 0,
+				name: "Getting Started",
+			});
+			await createTestLearningObjective(chapter0.id, {
+				name: "How It Works",
+			});
+
+			const { auth } = await import("../../../src/lib/auth");
+			const mockGetSession = vi.mocked(auth.api.getSession);
+			mockGetSession.mockResolvedValue(mockSession(session, user));
+
+			const caller = titlesRouter.createCaller({});
+			const result = await caller.progress({ slug: title.slug });
+
+			expect(result).toEqual(
+				expect.objectContaining({
+					status: "suggest-lo",
+					chapterNum: 0,
+					chapterName: "Getting Started",
+					loName: "How It Works",
+				}),
+			);
+		});
+
+		it("should return correct chapterNum when there are both Chapter 0 and Chapter 1", async () => {
+			const user = await createTestUser();
+			const session = await createTestSession(user);
+			const title = await createTestTitle();
+			// Chapter 0 exists but Chapter 1 should still be suggested first if user completed Chapter 0
+			const chapter0 = await createTestChapter(title.id, { num: 0 });
+			const lo0 = await createTestLearningObjective(chapter0.id);
+			const chapter1 = await createTestChapter(title.id, { num: 1 });
+			const lo1 = await createTestLearningObjective(chapter1.id);
+
+			// Complete Chapter 0's LO
+			const evl = await createTestEvaluation(user.id, lo0.id, {
+				completedAt: new Date(),
+				knowledgeGap: null,
+			});
+			const q = await createTestQuestion(evl.id);
+			await createTestAnswer(q.id, user.id, {
+				isCorrect: true,
+				selectedOption: 0,
+			});
+
+			const { auth } = await import("../../../src/lib/auth");
+			const mockGetSession = vi.mocked(auth.api.getSession);
+			mockGetSession.mockResolvedValue(mockSession(session, user));
+
+			const caller = titlesRouter.createCaller({});
+			const result = await caller.progress({ slug: title.slug });
+
+			expect(result).toEqual(
+				expect.objectContaining({
+					status: "suggest-lo",
+					chapterNum: 1,
+					loId: lo1.id,
 				}),
 			);
 		});

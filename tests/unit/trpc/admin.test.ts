@@ -19,6 +19,7 @@ vi.mock("../../../src/lib/openai/operations", () => ({
 	default: {
 		parse: {
 			defaultContent: vi.fn(),
+			chapter0Content: vi.fn(),
 		},
 	},
 }));
@@ -1181,6 +1182,245 @@ describe("Admin tRPC Router", () => {
 			const result = await caller.loadUserAnalytics({ userId: student.id });
 
 			expect(result).toEqual([]);
+		});
+	});
+
+	describe("createChapter0 mutation", () => {
+		it("should require admin role", async () => {
+			const user = await createTestUser({ role: "student" });
+			const session = await createTestSession(user);
+			const title = await createTestTitle();
+
+			const { auth } = await import("../../../src/lib/auth");
+			const mockGetSession = vi.mocked(auth.api.getSession);
+			mockGetSession.mockResolvedValue(mockSession(session, user));
+
+			const caller = adminRouter.createCaller({});
+
+			await expect(caller.createChapter0({ titleId: title.id })).rejects.toThrow(
+				/Admin access required/,
+			);
+		});
+
+		it("should create Chapter 0 with learning objective for title", async () => {
+			const admin = await createTestUser({ role: "admin" });
+			const session = await createTestSession(admin);
+			const title = await createTestTitle();
+
+			const { auth } = await import("../../../src/lib/auth");
+			const mockGetSession = vi.mocked(auth.api.getSession);
+			mockGetSession.mockResolvedValue(mockSession(session, admin));
+
+			const caller = adminRouter.createCaller({});
+			const result = await caller.createChapter0({ titleId: title.id });
+
+			expect(result).toEqual({ success: true });
+
+			// Verify chapter was created with num=0
+			const chapter = await testDb
+				.selectFrom("chapters")
+				.selectAll()
+				.where("titleId", "=", title.id)
+				.where("num", "=", 0)
+				.executeTakeFirst();
+
+			expect(chapter).toBeDefined();
+			expect(chapter?.name).toBe("Getting Started");
+			expect(chapter?.slug).toBe("getting-started");
+
+			// Verify learning objective was created
+			const lo = await testDb
+				.selectFrom("learningObjectives")
+				.selectAll()
+				.where("chapterId", "=", chapter!.id)
+				.executeTakeFirst();
+
+			expect(lo).toBeDefined();
+			expect(lo?.name).toBe("How Knowledge Gap Guide Works");
+			expect(lo?.slug).toBe("how-it-works");
+			expect(lo?.defaultLesson).toBe("");
+		});
+
+		it("should throw error if Chapter 0 already exists", async () => {
+			const admin = await createTestUser({ role: "admin" });
+			const session = await createTestSession(admin);
+			const title = await createTestTitle();
+
+			// Create Chapter 0 first
+			await createTestChapter(title.id, { num: 0 });
+
+			const { auth } = await import("../../../src/lib/auth");
+			const mockGetSession = vi.mocked(auth.api.getSession);
+			mockGetSession.mockResolvedValue(mockSession(session, admin));
+
+			const caller = adminRouter.createCaller({});
+
+			await expect(caller.createChapter0({ titleId: title.id })).rejects.toThrow(
+				/Chapter 0 already exists/,
+			);
+		});
+	});
+
+	describe("generateChapter0Content mutation", () => {
+		it("should require admin role", async () => {
+			const user = await createTestUser({ role: "student" });
+			const session = await createTestSession(user);
+			const title = await createTestTitle();
+			const chapter = await createTestChapter(title.id, { num: 0 });
+			await createTestLearningObjective(chapter.id);
+
+			const { auth } = await import("../../../src/lib/auth");
+			const mockGetSession = vi.mocked(auth.api.getSession);
+			mockGetSession.mockResolvedValue(mockSession(session, user));
+
+			const caller = adminRouter.createCaller({});
+
+			await expect(
+				caller.generateChapter0Content({ titleSlug: title.slug }),
+			).rejects.toThrow(/Admin access required/);
+		});
+
+		it("should generate lesson and questions for Chapter 0", async () => {
+			const admin = await createTestUser({ role: "admin" });
+			const session = await createTestSession(admin);
+			const title = await createTestTitle();
+			const chapter = await createTestChapter(title.id, { num: 0 });
+			const lo = await createTestLearningObjective(chapter.id);
+
+			const { default: operations } = await import(
+				"../../../src/lib/openai/operations"
+			);
+			const mockOperations = vi.mocked(operations.parse.chapter0Content);
+			mockOperations.mockResolvedValue({
+				lesson: "# Welcome to Knowledge Gap Guide\n\nThis is the onboarding lesson.",
+				multipleChoiceQuestions: [
+					{
+						text: "What happens after you answer a question?",
+						options: [
+							"Nothing",
+							"You get AI feedback",
+							"The app crashes",
+							"You lose points",
+						],
+						correctOption: 1,
+					},
+					{
+						text: "What do you get after completing a chapter?",
+						options: ["A certificate", "Flashcards", "A refund", "Nothing"],
+						correctOption: 1,
+					},
+					{
+						text: "What is cloud computing?",
+						options: [
+							"Storing files locally",
+							"Computing in the clouds",
+							"Delivering services over the internet",
+							"A type of weather",
+						],
+						correctOption: 2,
+					},
+				],
+			});
+
+			const { auth } = await import("../../../src/lib/auth");
+			const mockGetSession = vi.mocked(auth.api.getSession);
+			mockGetSession.mockResolvedValue(mockSession(session, admin));
+
+			const caller = adminRouter.createCaller({});
+			const result = await caller.generateChapter0Content({
+				titleSlug: title.slug,
+			});
+
+			expect(result).toEqual({ success: true, loId: lo.id });
+
+			// Verify lesson was updated
+			const updatedLO = await testDb
+				.selectFrom("learningObjectives")
+				.selectAll()
+				.where("id", "=", lo.id)
+				.executeTakeFirst();
+
+			expect(updatedLO?.defaultLesson).toContain("Welcome to Knowledge Gap Guide");
+
+			// Verify questions were created
+			const questions = await testDb
+				.selectFrom("questions")
+				.selectAll()
+				.where("loId", "=", lo.id)
+				.orderBy("num", "asc")
+				.execute();
+
+			expect(questions).toHaveLength(3);
+			expect(questions[0].text).toBe("What happens after you answer a question?");
+			expect(questions[1].text).toBe("What do you get after completing a chapter?");
+			expect(questions[2].text).toBe("What is cloud computing?");
+		});
+
+		it("should delete old questions when regenerating", async () => {
+			const admin = await createTestUser({ role: "admin" });
+			const session = await createTestSession(admin);
+			const title = await createTestTitle();
+			const chapter = await createTestChapter(title.id, { num: 0 });
+			const lo = await createTestLearningObjective(chapter.id, {
+				defaultLesson: "Old lesson",
+			});
+
+			// Create old default questions
+			await sql`
+				INSERT INTO questions (lo_id, eval_id, text, type, options, correct_option, num)
+				VALUES
+					(${lo.id}, NULL, ${"Old question 1"}, ${"multiple_choice"}, ${JSON.stringify(["A", "B", "C", "D"])}::jsonb, ${0}, ${1}),
+					(${lo.id}, NULL, ${"Old question 2"}, ${"multiple_choice"}, ${JSON.stringify(["A", "B", "C", "D"])}::jsonb, ${0}, ${2})
+			`.execute(testDb);
+
+			const { default: operations } = await import(
+				"../../../src/lib/openai/operations"
+			);
+			const mockOperations = vi.mocked(operations.parse.chapter0Content);
+			mockOperations.mockResolvedValue({
+				lesson: "New lesson content",
+				multipleChoiceQuestions: [
+					{
+						text: "New question",
+						options: ["1", "2", "3", "4"],
+						correctOption: 0,
+					},
+				],
+			});
+
+			const { auth } = await import("../../../src/lib/auth");
+			const mockGetSession = vi.mocked(auth.api.getSession);
+			mockGetSession.mockResolvedValue(mockSession(session, admin));
+
+			const caller = adminRouter.createCaller({});
+			await caller.generateChapter0Content({ titleSlug: title.slug });
+
+			// Verify old questions were deleted and new one created
+			const questions = await testDb
+				.selectFrom("questions")
+				.selectAll()
+				.where("loId", "=", lo.id)
+				.execute();
+
+			expect(questions).toHaveLength(1);
+			expect(questions[0].text).toBe("New question");
+		});
+
+		it("should throw error if Chapter 0 does not exist", async () => {
+			const admin = await createTestUser({ role: "admin" });
+			const session = await createTestSession(admin);
+			const title = await createTestTitle();
+			// No Chapter 0 created
+
+			const { auth } = await import("../../../src/lib/auth");
+			const mockGetSession = vi.mocked(auth.api.getSession);
+			mockGetSession.mockResolvedValue(mockSession(session, admin));
+
+			const caller = adminRouter.createCaller({});
+
+			await expect(
+				caller.generateChapter0Content({ titleSlug: title.slug }),
+			).rejects.toThrow();
 		});
 	});
 });

@@ -68,6 +68,27 @@ function RouteComponent() {
 		}),
 	);
 
+	const generateChapter0ContentMutation = useMutation(
+		trpc.admin.generateChapter0Content.mutationOptions({
+			onSuccess: () =>
+				queryClient.invalidateQueries(
+					trpc.admin.loadChaptersWithLOs.queryOptions({ titleId }),
+				),
+		}),
+	);
+
+	const createChapter0Mutation = useMutation(
+		trpc.admin.createChapter0.mutationOptions({
+			onSuccess: () =>
+				queryClient.invalidateQueries(
+					trpc.admin.loadChaptersWithLOs.queryOptions({ titleId }),
+				),
+		}),
+	);
+
+	const titleSlug = titles.data.find((t) => t.id === titleId)?.slug;
+	const hasChapter0 = chapters.data?.some((c) => c.num === 0);
+
 	const [deletingLO, setDeletingLO] = useState<{ id: number; name: string }>();
 	const [editingLO, setEditingLO] = useState<{
 		id?: number;
@@ -121,21 +142,36 @@ function RouteComponent() {
 			/>
 
 			<div>Choose a title</div>
-			<select
-				className="border rounded"
-				value={titleId}
-				onChange={(e) =>
-					navigate({ search: { titleId: Number(e.target.value) } })
-				}
-				disabled={!!editingLO || !!deletingLO || generateLOsMutation.isPending}
-			>
-				<option value="">---</option>
-				{titles.data.map((t) => (
-					<option key={t.id} value={t.id}>
-						{t.name}
-					</option>
-				))}
-			</select>
+			<div className="flex gap-2 items-center">
+				<select
+					className="border rounded"
+					value={titleId}
+					onChange={(e) =>
+						navigate({ search: { titleId: Number(e.target.value) } })
+					}
+					disabled={
+						!!editingLO || !!deletingLO || generateLOsMutation.isPending
+					}
+				>
+					<option value="">---</option>
+					{titles.data.map((t) => (
+						<option key={t.id} value={t.id}>
+							{t.name}
+						</option>
+					))}
+				</select>
+
+				{titleId !== -1 && !hasChapter0 && (
+					<button
+						type="button"
+						className="border rounded p-1 bg-purple-50"
+						onClick={() => createChapter0Mutation.mutate({ titleId })}
+						disabled={createChapter0Mutation.isPending}
+					>
+						{createChapter0Mutation.isPending ? "Adding..." : "Add Chapter 0"}
+					</button>
+				)}
+			</div>
 
 			<div className="flex flex-col gap-3 mt-2">
 				{chapters.data?.map((c) => (
@@ -183,11 +219,17 @@ function RouteComponent() {
 										type="button"
 										className="border rounded p-1 bg-blue-50"
 										onClick={() =>
-											generateDefaultContentMutation.mutate({ loId: lo.id })
+											c.num === 0 && titleSlug
+												? generateChapter0ContentMutation.mutate({
+														titleSlug,
+													})
+												: generateDefaultContentMutation.mutate({ loId: lo.id })
 										}
 									>
-										{generateDefaultContentMutation.isPending &&
-										generateDefaultContentMutation.variables?.loId === lo.id
+										{(generateDefaultContentMutation.isPending &&
+											generateDefaultContentMutation.variables?.loId ===
+												lo.id) ||
+										(generateChapter0ContentMutation.isPending && c.num === 0)
 											? "Generating..."
 											: "Generate"}
 									</button>
@@ -204,11 +246,19 @@ function RouteComponent() {
 											type="button"
 											className="border rounded p-1 bg-yellow-50"
 											onClick={() =>
-												regenerateDefaultContentMutation.mutate({ loId: lo.id })
+												c.num === 0 && titleSlug
+													? generateChapter0ContentMutation.mutate({
+															titleSlug,
+														})
+													: regenerateDefaultContentMutation.mutate({
+															loId: lo.id,
+														})
 											}
 										>
-											{regenerateDefaultContentMutation.isPending &&
-											regenerateDefaultContentMutation.variables?.loId === lo.id
+											{(regenerateDefaultContentMutation.isPending &&
+												regenerateDefaultContentMutation.variables?.loId ===
+													lo.id) ||
+											(generateChapter0ContentMutation.isPending && c.num === 0)
 												? "Regenerating..."
 												: "Regenerate"}
 										</button>
