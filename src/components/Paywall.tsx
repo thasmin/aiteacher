@@ -201,7 +201,7 @@ const Paywall: React.FC<Props> = ({ show, onClose, title }) => {
 										from-[color-mix(in_oklch,var(--color-kgg-blue),black_5%)]
 										to-[color-mix(in_oklch,var(--color-kgg-orange),black_5%)]
 										hover:from-[color-mix(in_oklch,var(--color-kgg-blue),black_10%)]
-										hover:to-[color-mix(in_oklch,var(--color-kgg-orange),black_10%)] 
+										hover:to-[color-mix(in_oklch,var(--color-kgg-orange),black_10%)]
 										transition-all duration-300 transform hover:scale-[1.02]"
 								>
 									Get Started Now →
