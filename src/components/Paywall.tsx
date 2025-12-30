@@ -106,14 +106,14 @@ const Paywall: React.FC<Props> = ({ show, onClose, title }) => {
 
 						<div className="grid grid-cols-1 md:grid-cols-12 border-t border-slate-100">
 							{/* Left column - Features */}
-							<div className="md:col-span-7 p-8 md:p-12 space-y-8">
+							<div className="md:col-span-7 p-8 md:p-12 space-y-8 bg-linear-110 from-kgg-blue/40 to-kgg-orange/40">
 								<div className="flex gap-4 p-4 bg-blue-50 border border-blue-100 rounded-2xl">
 									<span className="text-2xl">🛡️</span>
 									<div>
 										<h4 className="font-bold text-blue-900">
 											Money-Back Pass Guarantee
 										</h4>
-										<p className="text-sm text-blue-700/80 leading-relaxed">
+										<p className="text-sm text-blue-900/80 leading-relaxed">
 											Study with confidence. If you don't pass your AWS
 											certification, we'll refund your ${priceDisplay}. No
 											questions asked.
@@ -122,7 +122,7 @@ const Paywall: React.FC<Props> = ({ show, onClose, title }) => {
 								</div>
 
 								<ul className="space-y-6">
-									<li className="flex gap-4">
+									<li className="flex gap-4 items-center">
 										<div className="flex-shrink-0 w-6 h-6 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center text-sm font-bold">
 											✓
 										</div>
@@ -130,12 +130,12 @@ const Paywall: React.FC<Props> = ({ show, onClose, title }) => {
 											<p className="font-bold text-slate-800">
 												Complete Lesson Access
 											</p>
-											<p className="text-sm text-slate-500">
+											<p className="text-sm text-slate-700">
 												All current and future content for this exam.
 											</p>
 										</div>
 									</li>
-									<li className="flex gap-4">
+									<li className="flex gap-4 items-center">
 										<div className="flex-shrink-0 w-6 h-6 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center text-sm font-bold">
 											✓
 										</div>
@@ -143,12 +143,12 @@ const Paywall: React.FC<Props> = ({ show, onClose, title }) => {
 											<p className="font-bold text-slate-800">
 												AI-Driven Interactive Quizzes
 											</p>
-											<p className="text-sm text-slate-500">
+											<p className="text-sm text-slate-700">
 												Assessments that adapt to your specific learning pace.
 											</p>
 										</div>
 									</li>
-									<li className="flex gap-4">
+									<li className="flex gap-4 items-center">
 										<div className="flex-shrink-0 w-6 h-6 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center text-sm font-bold">
 											✓
 										</div>
@@ -156,7 +156,7 @@ const Paywall: React.FC<Props> = ({ show, onClose, title }) => {
 											<p className="font-bold text-slate-800">
 												Smart Knowledge Gap Flashcards
 											</p>
-											<p className="text-sm text-slate-500">
+											<p className="text-sm text-slate-700">
 												Focus only on what you don't know to save study time.
 											</p>
 										</div>
@@ -188,15 +188,21 @@ const Paywall: React.FC<Props> = ({ show, onClose, title }) => {
 										<span>$200+</span>
 									</div>
 									<div className="flex justify-between text-xs text-slate-400 line-through">
-										<span>Exam Retake Fee</span>
-										<span>$100</span>
+										<span>Online Courses</span>
+										<span>$29 / mo</span>
 									</div>
 								</div>
 
 								<button
 									type="button"
 									onClick={handlePurchase}
-									className="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold py-4 rounded-xl transition-all transform hover:-translate-y-1 shadow-lg shadow-slate-200"
+									className="px-8 py-4 text-white font-bold rounded-xl shadow-lg 
+										bg-linear-110
+										from-[color-mix(in_oklch,var(--color-kgg-blue),black_5%)]
+										to-[color-mix(in_oklch,var(--color-kgg-orange),black_5%)]
+										hover:from-[color-mix(in_oklch,var(--color-kgg-blue),black_10%)]
+										hover:to-[color-mix(in_oklch,var(--color-kgg-orange),black_10%)] 
+										transition-all duration-300 transform hover:scale-[1.02]"
 								>
 									Get Started Now →
 								</button>
@@ -235,8 +241,8 @@ const Paywall: React.FC<Props> = ({ show, onClose, title }) => {
 										</span>
 									</summary>
 									<p className="text-sm text-slate-500 mt-2 leading-relaxed">
-										Unlimited lifetime access. No recurring fees or "subscription
-										fatigue".
+										Unlimited lifetime access. No recurring fees or
+										"subscription fatigue".
 									</p>
 								</details>
 								<details className="group cursor-pointer">
