@@ -70,31 +70,6 @@ const Paywall: React.FC<Props> = ({ show, onClose, title }) => {
 		window.location.href = checkoutUrl;
 	};
 
-	const createSubscriptionUrl = useMutation(
-		trpc.billing.subscriptionUrl.mutationOptions(),
-	);
-	const handleSubscribe = async () => {
-		if (!title) return;
-
-		// Track subscribe button click
-		analytics.track({
-			eventType: "paywall_subscribe_clicked",
-			metadata: {
-				titleId: title.id,
-				titleSlug: title.slug,
-				titleName: title.name,
-			},
-		});
-
-		toast.show("Redirecting to checkout...", { type: "loading" });
-		const checkoutUrl = await createSubscriptionUrl.mutateAsync({
-			returnToTitleSlug: title.slug,
-		});
-		if (!checkoutUrl)
-			return toast.show("Failed to get checkout URL", { type: "error" });
-		window.location.href = checkoutUrl;
-	};
-
 	if (!title) return null;
 
 	return (
@@ -124,40 +99,12 @@ const Paywall: React.FC<Props> = ({ show, onClose, title }) => {
 						</div>
 
 						<div className="grid grid-cols-1 lg:flex gap-4">
-							<div className="p-5 rounded-3xl flex-1 bg-[#F7F7F7] border-2 border-[#165DFB]">
-								<div className="flex justify-between items-center mb-2">
-									<h3 className="font-semibold text-xl">Monthly</h3>
-									<div>
-										<span className="text-sm line-through mr-2">$75</span>
-										<span className="text-lg font-semibold">$45 / mo</span>
-									</div>
-								</div>
-								<p className="text-sm text-gray-600 mb-3">
-									Full access to all courses and features
-								</p>
-								<button
-									type="button"
-									className="w-full bg-[#165DFB] text-white p-2.5 mt-6 rounded-full flex items-center justify-center gap-1"
-									onClick={handleSubscribe}
-								>
-									<div className="font-light">Subscribe Now</div>
-									<svg className="w-4 h-6 fill-none" viewBox="0 0 17 17">
-										<path
-											d="M9.13824 3.55555L13.5827 8.22221M13.5827 8.22221L9.13824 12.8889M13.5827 8.22221L2.91602 8.22221"
-											stroke="white"
-											strokeWidth="1.33333"
-											strokeLinecap="round"
-										/>
-									</svg>
-								</button>
-							</div>
-
 							<div className="p-5 rounded-3xl flex-1 bg-[#F7F7F7]">
 								<div className="flex justify-between items-center mb-2">
 									<h3 className="font-semibold text-xl">Single Course</h3>
 									<div>
 										<span className="text-sm line-through text-gray-500 mr-2">
-											$100
+											$50
 										</span>
 										<span className="text-lg font-semibold">
 											${title.price / 100}
