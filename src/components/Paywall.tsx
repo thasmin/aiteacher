@@ -1,9 +1,7 @@
-// biome-ignore-all lint/suspicious/noConsole: allow logging TODO to console
 import * as Dialog from "@radix-ui/react-dialog";
 import { useMutation } from "@tanstack/react-query";
 import { useEffect, useEffectEvent } from "react";
 import { useAnalyticsEvent } from "../hooks/useAnalyticsEvent";
-import { CheckIcon } from "../lib/icons";
 import { useTRPC } from "../trpc/react";
 import { useToast } from "./ToastContext";
 
@@ -72,15 +70,22 @@ const Paywall: React.FC<Props> = ({ show, onClose, title }) => {
 
 	if (!title) return null;
 
+	const priceDisplay = title.price / 100;
+
 	return (
 		<Dialog.Root open={show} onOpenChange={(open) => !open && onClose?.()}>
 			<Dialog.Portal>
 				<Dialog.Overlay className="fixed inset-0 bg-black/60 backdrop-blur-sm transition-all duration-200" />
-				<Dialog.Content className="fixed inset-0 z-10 flex items-center justify-center my-[5vh]">
-					<div className="relative flex flex-col gap-8 w-full lg:w-[750px] max-h-full overflow-auto bg-white m-4 p-10 rounded-[3rem] shadow-[0_8px_30px_rgb(0,0,0,0.12)]">
-						<Dialog.Close className="absolute top-8 right-8">
+				<Dialog.Content className="fixed inset-0 z-10 flex items-center justify-center p-4 overflow-hidden font-sans text-slate-900">
+					{/* Background blobs */}
+					<div className="absolute -top-24 -left-24 w-96 h-96 bg-blue-400 rounded-full mix-blend-multiply filter blur-3xl opacity-20" />
+					<div className="absolute -bottom-24 -right-24 w-96 h-96 bg-orange-400 rounded-full mix-blend-multiply filter blur-3xl opacity-20" />
+
+					<div className="relative w-full max-w-4xl max-h-full overflow-auto bg-white/90 backdrop-blur-md rounded-[2rem] shadow-2xl border border-white">
+						{/* Close button */}
+						<Dialog.Close className="absolute top-6 right-6 z-10">
 							<svg
-								className="w-6 h-6 fill-none stroke-black stroke-2"
+								className="w-6 h-6 fill-none stroke-slate-400 stroke-2 hover:stroke-slate-600 transition-colors"
 								viewBox="0 0 24 24"
 								strokeLinecap="round"
 							>
@@ -89,78 +94,164 @@ const Paywall: React.FC<Props> = ({ show, onClose, title }) => {
 							</svg>
 						</Dialog.Close>
 
-						<div className="flex flex-col gap-2">
-							<Dialog.Title className="text-2xl font-semibold text-gray-900">
-								Unlock {title.name}
+						{/* Header */}
+						<div className="pt-10 pb-6 px-6 text-center">
+							<Dialog.Title className="text-3xl md:text-4xl font-extrabold tracking-tight text-slate-900">
+								Stop Guessing. Start Passing.
 							</Dialog.Title>
-							<Dialog.Description className="font-light">
-								Get unlimited access to all content
+							<Dialog.Description className="mt-2 text-slate-500 text-lg">
+								Master the {title.name} with a Personalized Roadmap.
 							</Dialog.Description>
 						</div>
 
-						<div className="grid grid-cols-1 lg:flex gap-4">
-							<div className="p-5 rounded-3xl flex-1 bg-[#F7F7F7]">
-								<div className="flex justify-between items-center mb-2">
-									<h3 className="font-semibold text-xl">Single Course</h3>
+						<div className="grid grid-cols-1 md:grid-cols-12 border-t border-slate-100">
+							{/* Left column - Features */}
+							<div className="md:col-span-7 p-8 md:p-12 space-y-8">
+								<div className="flex gap-4 p-4 bg-blue-50 border border-blue-100 rounded-2xl">
+									<span className="text-2xl">🛡️</span>
 									<div>
-										<span className="text-sm line-through text-gray-500 mr-2">
-											$50
-										</span>
-										<span className="text-lg font-semibold">
-											${title.price / 100}
-										</span>
+										<h4 className="font-bold text-blue-900">
+											Money-Back Pass Guarantee
+										</h4>
+										<p className="text-sm text-blue-700/80 leading-relaxed">
+											Study with confidence. If you don't pass your AWS
+											certification, we'll refund your ${priceDisplay}. No
+											questions asked.
+										</p>
 									</div>
 								</div>
-								<p className="text-sm text-gray-600 mb-3">
-									Full access to one course
-								</p>
+
+								<ul className="space-y-6">
+									<li className="flex gap-4">
+										<div className="flex-shrink-0 w-6 h-6 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center text-sm font-bold">
+											✓
+										</div>
+										<div>
+											<p className="font-bold text-slate-800">
+												Complete Lesson Access
+											</p>
+											<p className="text-sm text-slate-500">
+												All current and future content for this exam.
+											</p>
+										</div>
+									</li>
+									<li className="flex gap-4">
+										<div className="flex-shrink-0 w-6 h-6 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center text-sm font-bold">
+											✓
+										</div>
+										<div>
+											<p className="font-bold text-slate-800">
+												AI-Driven Interactive Quizzes
+											</p>
+											<p className="text-sm text-slate-500">
+												Assessments that adapt to your specific learning pace.
+											</p>
+										</div>
+									</li>
+									<li className="flex gap-4">
+										<div className="flex-shrink-0 w-6 h-6 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center text-sm font-bold">
+											✓
+										</div>
+										<div>
+											<p className="font-bold text-slate-800">
+												Smart Knowledge Gap Flashcards
+											</p>
+											<p className="text-sm text-slate-500">
+												Focus only on what you don't know to save study time.
+											</p>
+										</div>
+									</li>
+								</ul>
+							</div>
+
+							{/* Right column - Pricing */}
+							<div className="md:col-span-5 bg-slate-50/50 p-8 md:p-12 flex flex-col justify-center border-t md:border-t-0 md:border-l border-slate-100">
+								<div className="text-center mb-8">
+									<span className="text-5xl font-black text-slate-900">
+										${priceDisplay}
+									</span>
+									<p className="text-slate-500 font-medium mt-1">
+										One-time payment
+									</p>
+									<p className="text-xs text-slate-400 mt-2 uppercase tracking-widest font-bold">
+										Lifetime Access
+									</p>
+								</div>
+
+								<div className="space-y-3 mb-8">
+									<div className="flex justify-between text-sm font-bold text-blue-600 pb-2">
+										<span>Knowledge Gap Guide</span>
+										<span>${priceDisplay}</span>
+									</div>
+									<div className="flex justify-between text-xs text-slate-400 line-through">
+										<span>Typical AWS Bootcamps</span>
+										<span>$200+</span>
+									</div>
+									<div className="flex justify-between text-xs text-slate-400 line-through">
+										<span>Exam Retake Fee</span>
+										<span>$100</span>
+									</div>
+								</div>
+
 								<button
 									type="button"
-									className="w-full bg-gray-800 text-white font-medium p-2.5 mt-6 rounded-full flex items-center justify-center gap-1"
 									onClick={handlePurchase}
+									className="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold py-4 rounded-xl transition-all transform hover:-translate-y-1 shadow-lg shadow-slate-200"
 								>
-									<div className="text-base font-light">Purchase Course</div>
-									<svg className="w-4 h-6 fill-none" viewBox="0 0 17 17">
-										<title>right arrow</title>
+									Get Started Now →
+								</button>
+
+								<div className="mt-6 flex items-center justify-center gap-2 text-slate-400 text-xs font-medium">
+									<svg
+										className="w-4 h-4"
+										fill="none"
+										stroke="currentColor"
+										viewBox="0 0 24 24"
+									>
+										<title>secure</title>
 										<path
-											d="M9.13824 3.55555L13.5827 8.22221M13.5827 8.22221L9.13824 12.8889M13.5827 8.22221L2.91602 8.22221"
-											stroke="white"
-											strokeWidth="1.33333"
 											strokeLinecap="round"
+											strokeLinejoin="round"
+											strokeWidth={2}
+											d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
 										/>
 									</svg>
-								</button>
+									Secure Stripe Checkout
+								</div>
 							</div>
 						</div>
 
-						<div className="bg-gray-50 p-4 rounded-xl">
-							<h4 className="font-medium text-gray-700 mb-2">
-								What you'll get:
-							</h4>
-							<ul className="space-y-2">
-								<li className="flex items-center gap-2">
-									<CheckIcon />
-									<span className="text-sm">
-										Complete access to all lessons
-									</span>
-								</li>
-								<li className="flex items-center gap-2">
-									<CheckIcon />
-									<span className="text-sm">
-										Interactive assessments and quizzes
-									</span>
-								</li>
-								<li className="flex items-center gap-2">
-									<CheckIcon />
-									<span className="text-sm">Personalized flashcards</span>
-								</li>
-								<li className="flex items-center gap-2">
-									<CheckIcon />
-									<span className="text-sm">
-										Personalized learning experience
-									</span>
-								</li>
-							</ul>
+						{/* FAQ Section */}
+						<div className="bg-white p-8 md:px-12 border-t border-slate-100">
+							<h3 className="text-sm font-bold text-slate-400 uppercase tracking-widest mb-6">
+								Frequently Asked Questions
+							</h3>
+							<div className="grid grid-cols-1 md:grid-cols-2 gap-x-12 gap-y-6">
+								<details className="group cursor-pointer">
+									<summary className="font-bold text-slate-800 list-none flex justify-between items-center">
+										How long do I have access?
+										<span className="group-open:rotate-180 transition-transform text-slate-400">
+											↓
+										</span>
+									</summary>
+									<p className="text-sm text-slate-500 mt-2 leading-relaxed">
+										Unlimited lifetime access. No recurring fees or "subscription
+										fatigue".
+									</p>
+								</details>
+								<details className="group cursor-pointer">
+									<summary className="font-bold text-slate-800 list-none flex justify-between items-center">
+										Is the content updated?
+										<span className="group-open:rotate-180 transition-transform text-slate-400">
+											↓
+										</span>
+									</summary>
+									<p className="text-sm text-slate-500 mt-2 leading-relaxed">
+										Yes. We update our AI models and question banks as soon as
+										AWS updates the exam guides.
+									</p>
+								</details>
+							</div>
 						</div>
 					</div>
 				</Dialog.Content>
