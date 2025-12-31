@@ -20,7 +20,8 @@ import { routeTree } from "./routeTree.gen";
 import { TRPCProvider } from "./trpc/react";
 import type { TRPCRouter } from "./trpc/router";
 
-if (import.meta.env.PROD) LogRocket.init("1fghhz/matter");
+if (import.meta.env.PROD && typeof window !== "undefined")
+	LogRocket.init("1fghhz/matter");
 
 let initted = false;
 if (import.meta.env.PROD && !initted) {

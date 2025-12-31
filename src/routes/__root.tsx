@@ -77,7 +77,11 @@ export const Route = createRootRouteWithContext<{
 			// Main app styles
 			{ rel: "stylesheet", href: appCss },
 		],
-		scripts: [{ children: facebookPixel }, gtmTag, { children: googleTag }],
+		scripts: [
+			...(facebookPixel ? [{ children: facebookPixel }] : []),
+			...(gtmTag.src ? [gtmTag] : []),
+			...(googleTag ? [{ children: googleTag }] : []),
+		],
 	}),
 	beforeLoad: async ({ context: { queryClient, trpc } }) => {
 		const session = await getSession();
