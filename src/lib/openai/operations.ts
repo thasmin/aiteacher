@@ -1,10 +1,9 @@
 import * as z from "zod/v4";
-import { DEFAULT_LLM_CONFIG, llmParse, llmStream } from "./llm";
+import { llmParse, llmStream } from "./llm";
 
 // Configuration objects for LLM operations
 const lessonConfig = {
 	name: "generate-lesson",
-	config: DEFAULT_LLM_CONFIG,
 	template: `
 You're teaching a student preparing for an exam on {{titleName}}. They are studying a chapter titled "{{chapterName}}". Your student aims to master the learning objective "{{loName}}", which is defined as "{{loDescription}}".
 {{scoreMessage}}
@@ -28,7 +27,6 @@ Format the lesson in markdown. It must have proper headings and subheadings.
 
 const questionsConfig = {
 	name: "generate-questions",
-	config: DEFAULT_LLM_CONFIG,
 	template: `
 You're teaching a student who is trying to pass an exam on {{titleName}}.
 They are studying a chapter called "{{chapterName}}".
@@ -68,7 +66,6 @@ Here are some similar questions that you can use as a model for the questions yo
 
 const multipleChoiceFeedbackConfig = {
 	name: "multiple-choice-feedback",
-	config: DEFAULT_LLM_CONFIG,
 	template: `
 A student is preparing for a certification test on {{titleName}}.
 They are studying a chapter titled {{chapterName}}.
@@ -91,7 +88,6 @@ In twenty words or less, explain why their answer is correct or incorrect. Do no
 
 const losConfig = {
 	name: "generate-los",
-	config: DEFAULT_LLM_CONFIG,
 	template: `
 You are preparing a student to take an exam on {{titleName}}. You are an expert in this field.
 The content has been divided into chapters to help the student focus on one subject at a time.
@@ -120,7 +116,6 @@ There are many other chapters in this title, so these learning objectives should
 
 const titleConfig = {
 	name: "generate-title",
-	config: DEFAULT_LLM_CONFIG,
 	template: `
 You're writing a book to help students pass the {{titleName}} exam.
 Do not include chapters about why or how to take the exam.
@@ -151,7 +146,6 @@ When the student has learned all of the learning objectives, they should be able
 
 const personalizedFlashcardsConfig = {
 	name: "personalized-flashcards",
-	config: DEFAULT_LLM_CONFIG,
 	template: `
 You are preparing a student to take an exam on {{titleName}}. You are an expert in this field.
 We are focusing on the chapter called {{chapterName}} which is described as {{chapterDescription}}.
@@ -181,7 +175,6 @@ Here are the questions they had trouble with:
 
 const generalFlashcardsConfig = {
 	name: "general-flashcards",
-	config: DEFAULT_LLM_CONFIG,
 	template: `
 You are preparing a student to take an exam on {{titleName}}. You are an expert in this field.
 The content has been divided into chapters to help the student focus on one subject at a time. The chapters are: {{chapterList}}.
@@ -210,7 +203,6 @@ Each side of the flashcard can only have markdown formatted text. Do not make al
 
 const knowledgeGapFromAnswersConfig = {
 	name: "knowledge-gap-from-answers",
-	config: DEFAULT_LLM_CONFIG,
 	template: `
 A student is preparing for a certification test on {{titleName}}.
 They are studying a chapter titled {{chapterName}}.
@@ -233,7 +225,6 @@ If they got all questions correct, acknowledge their understanding.`,
 
 const chapterReviewContentConfig = {
 	name: "chapter-review-content",
-	config: DEFAULT_LLM_CONFIG,
 	template: `
 A student is preparing for a certification test on {{titleName}}.
 They have completed all learning objectives in the chapter titled "{{chapterName}}".
@@ -278,7 +269,6 @@ Incorrect options should be plausible but clearly wrong to someone who has maste
 
 const chapter0ContentConfig = {
 	name: "generate-chapter-0-content",
-	config: DEFAULT_LLM_CONFIG,
 	template: `
 You are creating an onboarding lesson for Knowledge Gap Guide, an AI-powered learning platform.
 The lesson is for the certification: {{titleName}}.
@@ -326,7 +316,6 @@ The correct option should be indicated with a zero-based index.
 
 const defaultContentConfig = {
 	name: "generate-default-content",
-	config: DEFAULT_LLM_CONFIG,
 	template: `
 You're preparing a student to take an exam on {{titleName}}. You are an expert in this field.
 They are studying a chapter titled "{{chapterName}}".
@@ -364,7 +353,7 @@ Incorrect options should be similar to the correct option except for a small det
 	}),
 	responseSchema: z.object({
 		nodes: z.array(
-			z.discriminatedUnion("type", [
+			z.union([
 				z.object({
 					type: z.literal("text"),
 					content: z.string(),
