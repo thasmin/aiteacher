@@ -1,7 +1,7 @@
 import dayjs from "dayjs";
 import { sql } from "kysely";
 import * as z from "zod/v4";
-import { notifyBugsnag } from "../../postgres/utils";
+import { log, notifyBugsnag } from "../../postgres/utils";
 import db from "../lib/db/db";
 import { toError } from "../lib/errors";
 import { generateDiagram } from "../lib/openai/generateDiagram";
@@ -38,18 +38,23 @@ async function generateDefaultLessonAndQuestions(loId: number) {
 		.executeTakeFirstOrThrow();
 
 	// Generate default content using AI
-	const defaultContent = await operations.parse.defaultContent({
-		titleName: loInfo.titleName,
-		chapterName: loInfo.chapterName,
-		loName: loInfo.loName,
-		loDescription: loInfo.loDescription,
-	});
+	const defaultContent = await operations.parse.defaultContent(
+		{
+			titleName: loInfo.titleName,
+			chapterName: loInfo.chapterName,
+			loName: loInfo.loName,
+			loDescription: loInfo.loDescription,
+		},
+		{ model: "gpt-5.2", reasoning: { effort: "medium" } },
+	);
+	log(`got default content for LO ${loInfo.loName}`);
 
 	// Process nodes: generate images for image nodes, combine into final markdown
 	const processedNodes = await Promise.all(
 		defaultContent.nodes.map(async (node) => {
 			if (node.type === "image") {
 				try {
+					log(`generating diagram for description: ${node.description}`);
 					// Generate image via OpenAI
 					const imageData = await generateDiagram(node.description);
 					// Upload to R2

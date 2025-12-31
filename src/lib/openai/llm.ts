@@ -68,38 +68,44 @@ export function llmParse<
 	TResponse extends z.ZodType,
 >(opts: {
 	name: string;
-	config: LLMConfig;
 	template: string;
 	parameters: z.ZodObject<TParams>;
 	responseSchema: TResponse;
 }): (
 	input: z.input<typeof opts.parameters>,
+	configOverride?: Partial<LLMConfig>,
 ) => Promise<z.infer<typeof opts.responseSchema>> {
-	return async (input) => {
-		const { name, config, template, parameters, responseSchema } = opts;
-		const validatedInput = parameters.parse(input);
+	return async (input, configOverride = {}) => {
+		const { name, template, parameters, responseSchema } = opts;
+		const config = { ...DEFAULT_LLM_CONFIG, ...configOverride };
+		try {
+			const validatedInput = parameters.parse(input);
 
-		if (MOCK_OPENAI) {
-			return generateMockResponse(responseSchema);
-		}
+			if (MOCK_OPENAI) {
+				return generateMockResponse(responseSchema);
+			}
 
-		const promptText = renderPrompt<TParams>(template, validatedInput);
-		const text =
-			responseSchema instanceof z.ZodObject
-				? { format: zodTextFormat(responseSchema, name) }
-				: undefined;
-		const result = await openai.responses.parse({
-			model: config.model,
-			input: promptText,
-			text,
-			reasoning: config.reasoning,
-		});
-		const parsed = result.output_parsed;
-		if (!parsed) {
-			notifyBugsnag(`${name}: No response from OpenAI`);
-			throw new Error(`${name}: No response from OpenAI`);
+			const promptText = renderPrompt<TParams>(template, validatedInput);
+			const text =
+				responseSchema instanceof z.ZodObject
+					? { format: zodTextFormat(responseSchema, name) }
+					: undefined;
+			const result = await openai.responses.parse({
+				model: config.model,
+				input: promptText,
+				text,
+				reasoning: config.reasoning,
+			});
+			const parsed = result.output_parsed;
+			if (!parsed) {
+				notifyBugsnag(`${name}: No response from OpenAI`);
+				throw new Error(`${name}: No response from OpenAI`);
+			}
+			return responseSchema.parse(parsed);
+		} catch (error) {
+			notifyBugsnag(`${name} parsing error:`, toError(error));
+			throw error;
 		}
-		return responseSchema.parse(parsed);
 	};
 }
 
@@ -108,7 +114,6 @@ export function llmStream<
 	TResponse extends z.ZodType,
 >(opts: {
 	name: string;
-	config: LLMConfig;
 	template: string;
 	parameters: z.ZodObject<TParams>;
 	responseSchema: TResponse;
@@ -119,10 +124,12 @@ export function llmStream<
 		onComplete?: (fullText: z.infer<typeof opts.responseSchema>) => void;
 		onError?: (error: Error) => void;
 	},
+	configOverride?: Partial<LLMConfig>,
 ) => Promise<ParsedResponse<z.infer<typeof opts.responseSchema>>> {
-	const { name, config, template, parameters, responseSchema } = opts;
-	return async (input, handlers) => {
+	const { name, template, parameters, responseSchema } = opts;
+	return async (input, handlers, configOverride = {}) => {
 		try {
+			const config = { ...DEFAULT_LLM_CONFIG, ...configOverride };
 			const validatedInput = parameters.parse(input);
 
 			if (MOCK_OPENAI) {
