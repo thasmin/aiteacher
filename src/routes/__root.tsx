@@ -92,7 +92,7 @@ export const Route = createRootRouteWithContext<{
 		return { session };
 	},
 	loader: async ({ context: { session } }) => {
-		if (session && !session.isAnonymous) {
+		if (typeof window !== "undefined" && session && !session.isAnonymous) {
 			LogRocket.identify(session.userId, {
 				name: session.name,
 				email: session.email,
