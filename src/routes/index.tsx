@@ -1,187 +1,96 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { createServerFn } from "@tanstack/react-start";
 import PageFooter from "../components/PageFooter";
 import PageHeader from "../components/PageHeader";
 import { useScrollTracking } from "../hooks/useScrollTracking";
-import { useStartLearning } from "../hooks/useStartLearning";
-import { getSession } from "../lib/auth";
-import db from "../lib/db/db";
 
-const loadChapters = createServerFn({ method: "GET" }).handler(async () => {
-	const session = await getSession();
-	return db
-		.selectFrom("chapters as c")
-		.leftJoin("hasAccess as ha", (eb) =>
-			eb
-				.onRef("c.id", "=", "ha.chapterId")
-				.on("ha.userId", "=", session?.userId ?? ""),
-		)
-		.where("titleId", "=", 1)
-		.select((eb) => [
-			"c.id",
-			"c.name",
-			"c.slug",
-			"c.description",
-			eb.fn
-				.coalesce(
-					"ha.hasAccess",
-					eb.case().when("c.num", "<=", 1).then(true).else(false).end(),
-				)
-				.as("hasAccess"),
-		])
-		.orderBy("c.num", "asc")
-		.execute();
-});
+const CERTIFICATIONS = {
+	foundational: {
+		label: "Foundational",
+		color: "#22C55E",
+		certs: [
+			{
+				name: "Cloud Practitioner",
+				desc: "Cloud concepts, services, security, and pricing fundamentals",
+			},
+			{
+				name: "AI Practitioner",
+				desc: "AI/ML concepts, generative AI, and responsible AI practices",
+			},
+		],
+	},
+	associate: {
+		label: "Associate",
+		color: "#3B82F6",
+		certs: [
+			{
+				name: "Solutions Architect",
+				desc: "Design distributed systems and architectures on AWS",
+			},
+			{
+				name: "Developer",
+				desc: "Develop, deploy, and debug cloud-based applications",
+			},
+			{
+				name: "SysOps Administrator",
+				desc: "Deploy, manage, and operate workloads on AWS",
+			},
+			{
+				name: "Data Engineer",
+				desc: "Design and maintain data pipelines and storage",
+			},
+			{
+				name: "Machine Learning Engineer",
+				desc: "Build and deploy ML models in production",
+			},
+		],
+	},
+	professional: {
+		label: "Professional",
+		color: "#A855F7",
+		certs: [
+			{
+				name: "Solutions Architect",
+				desc: "Advanced architectural patterns for complex enterprise solutions",
+			},
+			{
+				name: "DevOps Engineer",
+				desc: "Continuous delivery systems and automation at scale",
+			},
+		],
+	},
+	specialty: {
+		label: "Specialty",
+		color: "#F97316",
+		certs: [
+			{
+				name: "Advanced Networking",
+				desc: "Complex networking tasks and AWS network architectures",
+			},
+			{
+				name: "Machine Learning",
+				desc: "Design, build, train, and deploy ML models on AWS",
+			},
+			{
+				name: "Security",
+				desc: "Secure workloads and architectures on AWS",
+			},
+		],
+	},
+} as const;
+
+const ALL_CERTS_FLAT = Object.entries(CERTIFICATIONS).flatMap(
+	([, level]) => level.certs.map((cert) => ({ ...cert, level: level.label, color: level.color })),
+);
 
 export const Route = createFileRoute("/")({
 	component: HomeAlt,
 	loader: async ({ context: { session } }) => {
-		return { chapters: await loadChapters(), session };
+		return { session };
 	},
 });
 
-const LockedIcon = () => (
-	<svg width="20" height="21" viewBox="0 0 20 21" fill="none">
-		<path
-			d="M5.83325 8.83329V7.16663C5.83325 4.40829 6.5277 2.16663 9.99992 2.16663C13.4721 2.16663 14.1666 4.40829 14.1666 7.16663V8.83329"
-			stroke="#001726"
-			strokeWidth="1.6"
-			strokeMiterlimit="10"
-		/>
-		<path
-			d="M10.0001 15.9167C11.1507 15.9167 12.0834 14.9839 12.0834 13.8333C12.0834 12.6827 11.1507 11.75 10.0001 11.75C8.84949 11.75 7.91675 12.6827 7.91675 13.8333C7.91675 14.9839 8.84949 15.9167 10.0001 15.9167Z"
-			stroke="#001726"
-			strokeWidth="1.6"
-			strokeMiterlimit="10"
-		/>
-		<path
-			d="M13.75 18.8334H6.25C3.25 18.8334 2.5 18 2.5 14.6667V13C2.5 9.66671 3.25 8.83337 6.25 8.83337H13.75C16.75 8.83337 17.5 9.66671 17.5 13V14.6667C17.5 18 16.75 18.8334 13.75 18.8334Z"
-			stroke="#001726"
-			strokeWidth="1.6"
-			strokeMiterlimit="10"
-		/>
-	</svg>
-);
-
-const UnlockedIcon = () => (
-	<svg width="20" height="21" viewBox="0 0 20 21" fill="none">
-		<path
-			d="M5.83325 8.83329V7.16663C5.83325 4.40829 6.5277 2.16663 9.99992 2.16663C12.7632 2.16663 13.8975 3.46979 14.1231 5.49996C14.1526 5.76571 14.1666 6.04392 14.1666 6.33329"
-			stroke="#001726"
-			strokeWidth="1.6"
-			strokeMiterlimit="10"
-		/>
-		<path
-			d="M10.0001 15.9167C11.1507 15.9167 12.0834 14.9839 12.0834 13.8333C12.0834 12.6827 11.1507 11.75 10.0001 11.75C8.84949 11.75 7.91675 12.6827 7.91675 13.8333C7.91675 14.9839 8.84949 15.9167 10.0001 15.9167Z"
-			stroke="#001726"
-			strokeWidth="1.6"
-			strokeMiterlimit="10"
-		/>
-		<path
-			d="M13.75 18.8334H6.25C3.25 18.8334 2.5 18 2.5 14.6667V13C2.5 9.66671 3.25 8.83337 6.25 8.83337H13.75C16.75 8.83337 17.5 9.66671 17.5 13V14.6667C17.5 18 16.75 18.8334 13.75 18.8334Z"
-			stroke="#001726"
-			strokeWidth="1.6"
-			strokeMiterlimit="10"
-		/>
-	</svg>
-);
-
-interface ChapterTileProps {
-	isLocked: boolean;
-	title: string;
-	description: string;
-	chapterNumber: number;
-}
-const ChapterTile: React.FC<ChapterTileProps> = ({
-	isLocked,
-	title,
-	description,
-	chapterNumber,
-}) => {
-	return (
-		<div className="p-6 rounded-3xl border border-[#EAEAEA] bg-white">
-			<div className="flex items-start">
-				<img
-					src={`/launch/chapter${chapterNumber % 9}.svg`}
-					alt=""
-					className="w-12 h-12"
-				/>
-				<div className="grow" />
-				<div className="flex items-center h-8 mr-2">
-					{isLocked ? <LockedIcon /> : <UnlockedIcon />}
-					<div className="text-xs font-semibold uppercase ml-0.5">
-						{isLocked ? "LOCKED" : "UNLOCKED"}
-					</div>
-				</div>
-				<div className="rounded-lg bg-[#001726] px-2.5 py-1.5 ml-1 text-white text-sm font-medium uppercase">
-					CHAPTER {chapterNumber}
-				</div>
-			</div>
-			<div className="mt-4 font-semibold text-lg">{title}</div>
-			<div className="mt-2 text-sm text-[#373E43]">{description}</div>
-		</div>
-	);
-};
-
-interface EmailStartFormProps {
-	email: string;
-	setEmail: (email: string) => void;
-	hasSession: boolean;
-	isStarting: boolean;
-	onAction: () => void;
-	buttonText: string;
-}
-
-const EmailStartForm: React.FC<EmailStartFormProps> = ({
-	email,
-	setEmail,
-	hasSession,
-	isStarting,
-	onAction,
-	buttonText,
-}) => {
-	if (hasSession)
-		return (
-			<Link
-				to="/todo"
-				viewTransition
-				className="block rounded-3xl bg-[#222222] text-white px-8 py-4 w-[200px] md:w-[330px] text-center"
-			>
-				Continue Learning
-			</Link>
-		);
-	return (
-		<div className="bg-white rounded-full w-fit">
-			<input
-				className="text-sm md:text-base px-3 md:px-6 py-2 md:py-4 w-[200px] md:w-[330px] rounded-l-full focus:outline-none focus-visible:outline-[#009AFF]"
-				placeholder="Email address"
-				type="email"
-				value={email}
-				onChange={(e) => setEmail(e.target.value)}
-				onKeyDown={(e) => {
-					if (e.key === "Enter" && !isStarting && email.trim()) onAction();
-				}}
-			/>
-			<button
-				type="button"
-				onClick={onAction}
-				disabled={isStarting || email.trim().length === 0}
-				className="text-sm md:text-base rounded-full bg-[#009AFF] border-[#008DE9] text-white px-4 md:px-8 py-2 md:py-4"
-			>
-				{buttonText}
-			</button>
-		</div>
-	);
-};
-
 function HomeAlt() {
-	const { chapters, session } = Route.useLoaderData();
-	const { email, setEmail, isStarting, handleStartLearning } = useStartLearning(
-		{
-			titleSlug: "aws-certified-cloud-practitioner",
-			chapters,
-		},
-	);
+	const { session } = Route.useLoaderData();
 
 	// Track page scrolling
 	useScrollTracking({
@@ -206,46 +115,54 @@ function HomeAlt() {
 						Become AWS Cloud Certified the Smart Way
 					</h1>
 					<div className="mt-6 md:text-xl">
-						Let AI pinpoint exactly what you need to know. Start for free, no
-						credit card required.
-					</div>
-					<div className="mt-12 rounded-full bg-white flex w-fit border border-[#EAEAEA]">
-						<EmailStartForm
-							email={email}
-							setEmail={setEmail}
-							hasSession={!!session}
-							isStarting={isStarting}
-							onAction={handleStartLearning}
-							buttonText="Start chapter 1"
-						/>
+						AI that adapts to what you know and fills the gaps. No more generic
+						courses or passive video watching. Start for free.
 					</div>
 				</div>
 			</section>
 
 			<section className="my-24 max-w-6xl mx-2 md:mx-auto flex flex-col md:flex-row gap-10 items-center">
 				<div>
-					<h2 className="text-4xl">
-						Welcome to the future of AWS certification prep.
-					</h2>
+					<h2 className="text-4xl">Why AI Changes Everything</h2>
 					<div className="mt-6">
-						This isn’t just another study guide—it’s your personalized,
-						AI-driven path designed to save time, cut out the fluff, and keep
-						you focused on what actually matters.
+						Traditional cert prep—video courses, textbooks, practice
+						dumps—treats everyone the same. AI tutoring adapts to you in real
+						time, creating a learning experience that's fundamentally different.
 					</div>
-					<div className="mt-10 grid grid-cols-[24px_auto] gap-x-2 gap-y-4">
+					<div className="mt-10 grid grid-cols-[24px_auto] gap-x-2 gap-y-6">
 						<img src="/launch/bluecheck.svg" alt="check" className="w-6 h-6" />
-						<div className="font-semibold">Skip what you already know</div>
-						<img src="/launch/bluecheck.svg" alt="check" className="w-6 h-6" />
-						<div className="font-semibold">
-							Focus only on your knowledge gaps
+						<div>
+							<div className="font-semibold">Adaptive Learning</div>
+							<div className="text-sm text-[#373E43] mt-1">
+								The AI continuously assesses your understanding and adjusts
+								difficulty, pacing, and content focus based on your performance.
+							</div>
 						</div>
 						<img src="/launch/bluecheck.svg" alt="check" className="w-6 h-6" />
-						<div className="font-semibold">
-							Get real-time feedback as you learn
+						<div>
+							<div className="font-semibold">Instant Contextual Feedback</div>
+							<div className="text-sm text-[#373E43] mt-1">
+								Get immediate, detailed explanations when you answer
+								incorrectly—not just "wrong," but why it's wrong and how to
+								think about it correctly.
+							</div>
 						</div>
 						<img src="/launch/bluecheck.svg" alt="check" className="w-6 h-6" />
-						<div className="font-semibold">
-							Move faster and more efficiently toward certification
+						<div>
+							<div className="font-semibold">Skip What You Know</div>
+							<div className="text-sm text-[#373E43] mt-1">
+								AI identifies your existing knowledge and focuses your time on
+								actual gaps—no more sitting through material you've already
+								mastered.
+							</div>
+						</div>
+						<img src="/launch/bluecheck.svg" alt="check" className="w-6 h-6" />
+						<div>
+							<div className="font-semibold">Ask Follow-Up Questions</div>
+							<div className="text-sm text-[#373E43] mt-1">
+								Unlike static content, you can ask the AI to clarify, explain
+								differently, or dive deeper into any concept at any time.
+							</div>
 						</div>
 					</div>
 				</div>
@@ -258,108 +175,91 @@ function HomeAlt() {
 			</section>
 
 			<section className="py-20 my-12 max-w-6xl mx-auto px-6">
-				<div className="relative min-h-[400px] flex items-center justify-center overflow-hidden">
-					{/* Background certification names */}
-					<div className="absolute inset-0 flex flex-wrap items-center justify-center gap-4 md:gap-8 opacity-15 select-none">
-						{[
-							{ name: "Cloud Practitioner", rotation: "-rotate-12" },
-							{ name: "AI Practitioner", rotation: "rotate-6" },
-							{ name: "Machine Learning Engineer", rotation: "-rotate-3" },
-							{ name: "Data Engineer", rotation: "rotate-12" },
-							{ name: "Developer", rotation: "-rotate-6" },
-							{ name: "Solutions Architect", rotation: "rotate-3" },
-							{ name: "SysOps Administrator", rotation: "-rotate-12" },
-							{ name: "DevOps Engineer", rotation: "rotate-6" },
-							{ name: "Advanced Networking", rotation: "-rotate-3" },
-							{ name: "Machine Learning", rotation: "rotate-12" },
-							{ name: "Security", rotation: "-rotate-6" },
-						].map((cert, index) => (
-							<Link
-								key={index}
-								to="/certifications"
-								className={`text-2xl md:text-4xl font-bold text-[#001726] ${cert.rotation} hover:opacity-100 transition-opacity cursor-pointer whitespace-nowrap`}
-							>
-								{cert.name}
-							</Link>
-						))}
-					</div>
+				<h2 className="text-4xl font-semibold text-center">
+					AWS Certification Paths
+				</h2>
+				<div className="text-center max-w-2xl mx-auto mt-4 mb-16">
+					Cloud Practitioner is just the beginning. We offer AI-driven prep for
+					every AWS certification—pick your path and keep building.
+				</div>
 
-					{/* Main content */}
-					<div className="relative z-10 text-center max-w-4xl bg-white/95 backdrop-blur-sm px-8 py-12 rounded-3xl shadow-sm">
-						<div className="text-2xl md:text-3xl leading-relaxed">
-							Cloud Practitioner is just the beginning. We offer personalized,
-							AI-driven prep for every AWS certification.{" "}
-							<Link
-								to="/certifications"
-								className="text-[#009AFF] font-semibold hover:underline"
+				<div className="space-y-12">
+					{Object.entries(CERTIFICATIONS).map(([key, level]) => (
+						<div key={key}>
+							<div className="flex items-center gap-3 mb-4">
+								<div
+									className="w-3 h-3 rounded-full"
+									style={{ backgroundColor: level.color }}
+								/>
+								<h3 className="text-lg font-semibold text-[#373E43]">
+									{level.label}
+								</h3>
+								<div
+									className="flex-1 h-px"
+									style={{
+										background: `linear-gradient(to right, ${level.color}4D, transparent)`,
+									}}
+								/>
+							</div>
+							<div
+								className={`grid grid-cols-1 gap-4 ${
+									key === "associate"
+										? "md:grid-cols-2 lg:grid-cols-3"
+										: key === "specialty"
+											? "md:grid-cols-3"
+											: "md:grid-cols-2"
+								}`}
 							>
-								Find your next step
-							</Link>{" "}
-							and keep building your cloud expertise.
+								{level.certs.map((cert, index) => (
+									<Link
+										key={index}
+										to="/certifications"
+										className="group p-5 rounded-2xl border border-[#EAEAEA] bg-white hover:shadow-lg transition-all"
+										style={
+											{
+												"--hover-color": level.color,
+											} as React.CSSProperties
+										}
+										onMouseEnter={(e) => {
+											e.currentTarget.style.borderColor = level.color;
+										}}
+										onMouseLeave={(e) => {
+											e.currentTarget.style.borderColor = "#EAEAEA";
+										}}
+									>
+										<div className="flex items-start justify-between">
+											<div
+												className="font-semibold text-lg transition-colors"
+												style={
+													{
+														"--hover-color": level.color,
+													} as React.CSSProperties
+												}
+											>
+												{cert.name}
+											</div>
+											<svg
+												className="w-5 h-5 text-[#CACACA] group-hover:translate-x-1 transition-all"
+												fill="none"
+												viewBox="0 0 24 24"
+												stroke="currentColor"
+											>
+												<path
+													strokeLinecap="round"
+													strokeLinejoin="round"
+													strokeWidth={2}
+													d="M9 5l7 7-7 7"
+												/>
+											</svg>
+										</div>
+										<div className="text-sm text-[#6B7280] mt-2">
+											{cert.desc}
+										</div>
+									</Link>
+								))}
+							</div>
 						</div>
-					</div>
-				</div>
-			</section>
-
-			<section
-				className="py-24"
-				style={{
-					background:
-						"linear-gradient(270deg, #FFF 11.94%, #F8F8F8 50.1%, #FFF 88.26%)",
-				}}
-			>
-				<div className="max-w-6xl mx-auto px-2">
-					<h2 className="text-4xl">What you'll learn</h2>
-					<div className="mt-4 max-w-2xl">
-						Your AWS Cloud Practitioner path is broken into focused chapters so
-						you can learn step by step, without getting overwhelmed:
-					</div>
-					<div className="grid md:grid-cols-3 gap-7 mt-12">
-						{chapters.map((chapter, index) => (
-							<ChapterTile
-								key={chapter.id}
-								chapterNumber={index + 1}
-								isLocked={!chapter.hasAccess}
-								title={chapter.name}
-								description={chapter.description}
-							/>
-						))}
-					</div>
-				</div>
-			</section>
-
-			<section
-				className="my-24 max-w-6xl mx-2 md:mx-auto px-2 md:p-24 rounded-3xl relative"
-				style={{
-					background: "url(/launch/diploma-bg.svg) no-repeat center / cover",
-				}}
-			>
-				<img
-					src="/launch/diploma.png"
-					alt="diploma"
-					className="absolute right-0 top-1/2 -translate-y-1/2 max-h-3/5 max-w-1/4"
-				/>
-				<div className="max-w-2xl p-12 md:p-0">
-					<div className="text-4xl">Ready to Get Started?</div>
-					<div className="mt-4 mb-8">
-						Take the first step toward your AWS certification. Enter your email
-						below and we’ll send you everything you need to begin — free, no
-						credit card required.
-					</div>
-					<EmailStartForm
-						email={email}
-						setEmail={setEmail}
-						hasSession={!!session}
-						isStarting={isStarting}
-						onAction={handleStartLearning}
-						buttonText="Start chapter 1"
-					/>
-					<div className="mt-3 text-xs">
-						Take the first step toward your AWS certification.
-						<br />
-						Enter your email below and we’ll send you everything you need to
-						begin — free, no credit card required.
-					</div>
+					))}
 				</div>
 			</section>
 
@@ -497,12 +397,11 @@ function HomeAlt() {
 
 			<section className="my-24 max-w-6xl mx-auto">
 				<div className="text-center text-4xl font-semibold">
-					Accelerate your CCP Success
+					The Old Way vs. The AI Way
 				</div>
 				<div className="text-center max-w-2xl mx-auto mt-6">
-					Traditional study methods waste your time. We leverage AI to create
-					personalized learning paths specifically for the Cloud Practitioner
-					exam.
+					Most people prepare for AWS certifications the same way they did 10
+					years ago. Here's why that doesn't make sense anymore.
 				</div>
 				<div className="grid grid-cols-1 md:grid-cols-[repeat(2,_440px)] gap-2 md:gap-8 mt-12 mx-2 md:mx-auto md:w-fit">
 					<div className="p-6 rounded-3xl border border-[#EAEAEA] bg-white flex flex-col gap-8 items-start">
@@ -519,29 +418,67 @@ function HomeAlt() {
 								Traditional Learning
 							</div>
 						</div>
-						<ul className="flex flex-col gap-2">
-							<li className="flex gap-2 items-center">
-								<img src="/launch/grayx.svg" alt="Gray X" className="w-6 h-6" />
+						<ul className="flex flex-col gap-3">
+							<li className="flex gap-2 items-start">
+								<img
+									src="/launch/grayx.svg"
+									alt="Gray X"
+									className="w-6 h-6 shrink-0"
+								/>
 								<div className="text-xs text-[#373E43]">
-									Generic study guides that don't fit your background
+									<span className="font-semibold">
+										One-size-fits-all content
+									</span>{" "}
+									— video courses and study guides cover everything, whether you
+									need it or not
 								</div>
 							</li>
-							<li className="flex gap-2 items-center">
-								<img src="/launch/grayx.svg" alt="Gray X" className="w-6 h-6" />
+							<li className="flex gap-2 items-start">
+								<img
+									src="/launch/grayx.svg"
+									alt="Gray X"
+									className="w-6 h-6 shrink-0"
+								/>
 								<div className="text-xs text-[#373E43]">
-									Study 200+ pages of AWS documentation
+									<span className="font-semibold">Passive consumption</span> —
+									watching videos and reading docs doesn't build exam-ready
+									recall
 								</div>
 							</li>
-							<li className="flex gap-2 items-center">
-								<img src="/launch/grayx.svg" alt="Gray X" className="w-6 h-6" />
+							<li className="flex gap-2 items-start">
+								<img
+									src="/launch/grayx.svg"
+									alt="Gray X"
+									className="w-6 h-6 shrink-0"
+								/>
 								<div className="text-xs text-[#373E43]">
-									Practice tests that don't explain why answers are wrong
+									<span className="font-semibold">
+										Delayed, shallow feedback
+									</span>{" "}
+									— practice tests show right/wrong but rarely explain the
+									reasoning
 								</div>
 							</li>
-							<li className="flex gap-2 items-center">
-								<img src="/launch/grayx.svg" alt="Gray X" className="w-6 h-6" />
+							<li className="flex gap-2 items-start">
+								<img
+									src="/launch/grayx.svg"
+									alt="Gray X"
+									className="w-6 h-6 shrink-0"
+								/>
 								<div className="text-xs text-[#373E43]">
-									High failure rates on first attempt
+									<span className="font-semibold">Can't ask questions</span> —
+									stuck on a concept? You're on your own to figure it out
+								</div>
+							</li>
+							<li className="flex gap-2 items-start">
+								<img
+									src="/launch/grayx.svg"
+									alt="Gray X"
+									className="w-6 h-6 shrink-0"
+								/>
+								<div className="text-xs text-[#373E43]">
+									<span className="font-semibold">No memory optimization</span>{" "}
+									— no intelligent spacing or repetition to maximize retention
 								</div>
 							</li>
 						</ul>
@@ -558,48 +495,72 @@ function HomeAlt() {
 							}}
 						>
 							<div className="font-semibold text-2xl max-w-1/2">
-								Our Smart Approach Learning
+								AI-Powered Learning
 							</div>
 						</div>
-						<ul className="flex flex-col gap-2">
-							<li className="flex gap-2 items-center">
+						<ul className="flex flex-col gap-3">
+							<li className="flex gap-2 items-start">
 								<img
 									src="/launch/orangecheck.svg"
-									alt="Gray X"
-									className="w-6 h-6"
+									alt="check"
+									className="w-6 h-6 shrink-0"
 								/>
 								<div className="text-xs text-[#373E43]">
-									Al-generated content tailored to your knowledge level
+									<span className="font-semibold">Adaptive difficulty</span> —
+									AI adjusts complexity based on your responses, keeping you in
+									the optimal learning zone
 								</div>
 							</li>
-							<li className="flex gap-2 items-center">
+							<li className="flex gap-2 items-start">
 								<img
 									src="/launch/orangecheck.svg"
-									alt="Gray X"
-									className="w-6 h-6"
+									alt="check"
+									className="w-6 h-6 shrink-0"
 								/>
 								<div className="text-xs text-[#373E43]">
-									Focus only on CCP exam topics you need to learn
+									<span className="font-semibold">Active engagement</span> —
+									interactive Q&A forces retrieval practice, which research
+									shows dramatically improves retention
 								</div>
 							</li>
-							<li className="flex gap-2 items-center">
+							<li className="flex gap-2 items-start">
 								<img
 									src="/launch/orangecheck.svg"
-									alt="Gray X"
-									className="w-6 h-6"
+									alt="check"
+									className="w-6 h-6 shrink-0"
 								/>
 								<div className="text-xs text-[#373E43]">
-									Real-time feedback explaining correct and incorrect answers
+									<span className="font-semibold">
+										Instant contextual feedback
+									</span>{" "}
+									— understand exactly why an answer is correct or incorrect,
+									with explanations tailored to your level
 								</div>
 							</li>
-							<li className="flex gap-2 items-center">
+							<li className="flex gap-2 items-start">
 								<img
 									src="/launch/orangecheck.svg"
-									alt="Gray X"
-									className="w-6 h-6"
+									alt="check"
+									className="w-6 h-6 shrink-0"
 								/>
 								<div className="text-xs text-[#373E43]">
-									Proven success stories with first-attempt passes
+									<span className="font-semibold">
+										Conversational clarification
+									</span>{" "}
+									— ask follow-up questions, request different explanations,
+									explore tangents
+								</div>
+							</li>
+							<li className="flex gap-2 items-start">
+								<img
+									src="/launch/orangecheck.svg"
+									alt="check"
+									className="w-6 h-6 shrink-0"
+								/>
+								<div className="text-xs text-[#373E43]">
+									<span className="font-semibold">Intelligent review</span> — AI
+									resurfaces concepts you're struggling with at optimal
+									intervals for long-term memory
 								</div>
 							</li>
 						</ul>
@@ -608,30 +569,21 @@ function HomeAlt() {
 			</section>
 
 			<section className="bg-[url('/launch/cta-bg.svg')] bg-cover bg-center py-12 md:py-32">
-				<div className="max-w-2xl mx-auto px-2 text-center">
-					<h2 className="text-5xl font-semibold">Ready to Earn Your CCP?</h2>
-					<div className="mt-4 text-lg">
-						Join thousands who have successfully transitioned to cloud careers
-						with the AWS Certified Cloud Practitioner certification.
+				<div className="max-w-4xl mx-auto px-4 text-center">
+					<h2 className="text-5xl font-semibold">Ready to Get Started?</h2>
+					<div className="mt-4 text-lg max-w-2xl mx-auto">
+						Experience what AI-powered learning feels like. Start chapter 1 free
+						and see how adaptive tutoring can accelerate your certification
+						journey.
 					</div>
-					<div className="my-6 rounded-full bg-white flex w-fit">
-						<EmailStartForm
-							email={email}
-							setEmail={setEmail}
-							hasSession={!!session}
-							isStarting={isStarting}
-							onAction={handleStartLearning}
-							buttonText="Start chapter 1"
-						/>
-					</div>
-					<ul className="flex flex-col md:flex-row justify-between text-sm items-center gap-2 md:gap-0">
+					<ul className="flex flex-col md:flex-row justify-center gap-4 md:gap-8 text-sm items-center mt-4">
 						<li>
 							<img
 								src="/launch/check.svg"
 								alt="check"
 								className="w-4 h-4 inline-block mr-1"
 							/>
-							Access to exclusive study materials
+							Adaptive AI tutor
 						</li>
 						<li>
 							<img
@@ -639,7 +591,7 @@ function HomeAlt() {
 								alt="check"
 								className="w-4 h-4 inline-block mr-1"
 							/>
-							Personalized learning path
+							Instant contextual feedback
 						</li>
 						<li>
 							<img
@@ -647,11 +599,40 @@ function HomeAlt() {
 								alt="check"
 								className="w-4 h-4 inline-block mr-1"
 							/>
-							Real-time progress tracking
+							Learn only what you need
 						</li>
 					</ul>
+
+					<div className="mt-12 pt-8 border-t border-black/10">
+						<div className="text-sm font-medium text-[#373E43] mb-4">
+							Choose your certification path
+						</div>
+						<div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+							{ALL_CERTS_FLAT.map((cert, index) => (
+								<Link
+									key={index}
+									to="/certifications"
+									className="group px-3 py-2 rounded-xl bg-white/80 hover:bg-white border border-transparent hover:border-[#EAEAEA] hover:shadow-md transition-all text-left"
+								>
+									<div className="flex items-center gap-2">
+										<div
+											className="w-2 h-2 rounded-full shrink-0"
+											style={{ backgroundColor: cert.color }}
+										/>
+										<span className="text-sm font-medium truncate">
+											{cert.name}
+										</span>
+									</div>
+									<div className="text-xs text-[#6B7280] mt-0.5 pl-4">
+										{cert.level}
+									</div>
+								</Link>
+							))}
+						</div>
+					</div>
 				</div>
 			</section>
+
 			<PageFooter />
 		</div>
 	);
