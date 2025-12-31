@@ -20,7 +20,7 @@ import { TRPCProvider } from "./trpc/react";
 import type { TRPCRouter } from "./trpc/router";
 
 let initted = false;
-if (import.meta.env.PROD && !initted) {
+if (import.meta.env.PROD && typeof window !== "undefined" && !initted) {
 	Bugsnag.start({
 		apiKey: "d9f888a016f899759a20f192893d1712",
 		appVersion: "1.0.3",
@@ -32,9 +32,11 @@ if (import.meta.env.PROD && !initted) {
 	initted = true;
 }
 
-const ErrorBoundary = import.meta.env.PROD
-	? (Bugsnag.getPlugin("react")?.createErrorBoundary(React) ?? React.Fragment)
-	: React.Fragment;
+const ErrorBoundary =
+	import.meta.env.PROD && typeof window !== "undefined"
+		? (Bugsnag.getPlugin("react")?.createErrorBoundary(React) ??
+			React.Fragment)
+		: React.Fragment;
 
 export function getRouter() {
 	// Call getUrl and getIncomingHeaders inside the function to avoid initialization errors
