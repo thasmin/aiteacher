@@ -19,7 +19,7 @@ import { ToastProvider } from "../components/ToastContext";
 import { auth } from "../lib/auth";
 import { authClient } from "../lib/authClient";
 import appCss from "../lib/global.css?url";
-import { facebookPixel, googleTag, gtmTag } from "../lib/tracking";
+import { identifyUser, initTracking } from "../lib/tracking";
 import type { TRPCRouter } from "../trpc/router";
 
 export const toUser = (
@@ -76,11 +76,6 @@ export const Route = createRootRouteWithContext<{
 			// Main app styles
 			{ rel: "stylesheet", href: appCss },
 		],
-		scripts: [
-			...(facebookPixel ? [{ children: facebookPixel }] : []),
-			...(gtmTag.src ? [gtmTag] : []),
-			...(googleTag ? [{ children: googleTag }] : []),
-		],
 	}),
 	beforeLoad: async ({ context: { queryClient, trpc } }) => {
 		const session = await getSession();
@@ -104,18 +99,16 @@ export const Route = createRootRouteWithContext<{
 function RootComponent() {
 	const { session } = Route.useRouteContext();
 
+	// Initialize tracking scripts once after hydration
 	useEffect(() => {
 		if (!import.meta.env.PROD) return;
+		initTracking();
+	}, []);
 
-		import("logrocket").then((LogRocket) => {
-			LogRocket.default.init("1fghhz/matter");
-			if (session && !session.isAnonymous) {
-				LogRocket.default.identify(session.userId, {
-					name: session.name,
-					email: session.email,
-				});
-			}
-		});
+	// Identify user in LogRocket when session changes
+	useEffect(() => {
+		if (!import.meta.env.PROD || !session || session.isAnonymous) return;
+		identifyUser(session);
 	}, [session]);
 
 	return (
