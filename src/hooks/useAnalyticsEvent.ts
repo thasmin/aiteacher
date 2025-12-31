@@ -1,5 +1,4 @@
 import { useMutation } from "@tanstack/react-query";
-import LogRocket from "logrocket";
 import { useCallback } from "react";
 import { useTRPC } from "../trpc/react";
 
@@ -58,12 +57,14 @@ export function useAnalyticsEvent() {
 			mutation.mutate(options);
 
 			// Also send to LogRocket so events appear in the session timeline
-			try {
-				LogRocket.track(options.eventType, options.metadata);
-			} catch (error) {
-				// Silently fail if LogRocket is not initialized or errors
-				// This ensures tracking still works in dev/test environments
-				console.error("LogRocket tracking error:", error);
+			if (import.meta.env.PROD) {
+				import("logrocket")
+					.then((LogRocket) => {
+						LogRocket.default.track(options.eventType, options.metadata);
+					})
+					.catch(() => {
+						// Silently fail if LogRocket is not initialized or errors
+					});
 			}
 		},
 		[mutation],

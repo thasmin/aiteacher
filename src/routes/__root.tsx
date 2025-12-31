@@ -10,9 +10,8 @@ import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
 import { createIsomorphicFn } from "@tanstack/react-start";
 import { getRequestHeaders } from "@tanstack/react-start/server";
 import type { TRPCOptionsProxy } from "@trpc/tanstack-react-query";
-import LogRocket from "logrocket";
 import type { ReactNode } from "react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { DefaultCatchBoundary } from "../components/DefaultCatchBoundary";
 import FeedbackButton, { FeedbackProvider } from "../components/FeedbackButton";
 import { NotFound } from "../components/NotFound";
@@ -91,14 +90,6 @@ export const Route = createRootRouteWithContext<{
 		});
 		return { session };
 	},
-	loader: async ({ context: { session } }) => {
-		if (typeof window !== "undefined" && session && !session.isAnonymous) {
-			LogRocket.identify(session.userId, {
-				name: session.name,
-				email: session.email,
-			});
-		}
-	},
 	errorComponent: (props) => {
 		return (
 			<RootDocument>
@@ -111,6 +102,22 @@ export const Route = createRootRouteWithContext<{
 });
 
 function RootComponent() {
+	const { session } = Route.useRouteContext();
+
+	useEffect(() => {
+		if (!import.meta.env.PROD) return;
+
+		import("logrocket").then((LogRocket) => {
+			LogRocket.default.init("1fghhz/matter");
+			if (session && !session.isAnonymous) {
+				LogRocket.default.identify(session.userId, {
+					name: session.name,
+					email: session.email,
+				});
+			}
+		});
+	}, [session]);
+
 	return (
 		<RootDocument>
 			<Outlet />
