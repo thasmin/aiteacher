@@ -21,11 +21,12 @@ import { Route as AwsCertifiedSolutionsArchitectRouteImport } from './routes/aws
 import { Route as AwsCertifiedCloudPractitionerRouteImport } from './routes/aws-certified-cloud-practitioner'
 import { Route as AccountRouteImport } from './routes/account'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as CertificationSlugRouteImport } from './routes/certification.$slug'
 import { Route as ApiStripeWebhookRouteImport } from './routes/api/stripe-webhook'
+import { Route as ApiPlaygroundRouteImport } from './routes/api/playground'
 import { Route as AdminUsersRouteImport } from './routes/admin/users'
 import { Route as AdminTitlesRouteImport } from './routes/admin/titles'
+import { Route as AdminPlaygroundRouteImport } from './routes/admin/playground'
 import { Route as AdminLosRouteImport } from './routes/admin/los'
 import { Route as CertificationSlugProgressRouteImport } from './routes/certification.$slug_.progress'
 import { Route as ApiTrpcSplatRouteImport } from './routes/api/trpc.$'
@@ -103,11 +104,6 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AdminIndexRoute = AdminIndexRouteImport.update({
-  id: '/admin/',
-  path: '/admin/',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const CertificationSlugRoute = CertificationSlugRouteImport.update({
   id: '/certification/$slug',
   path: '/certification/$slug',
@@ -118,6 +114,11 @@ const ApiStripeWebhookRoute = ApiStripeWebhookRouteImport.update({
   path: '/api/stripe-webhook',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPlaygroundRoute = ApiPlaygroundRouteImport.update({
+  id: '/api/playground',
+  path: '/api/playground',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminUsersRoute = AdminUsersRouteImport.update({
   id: '/admin/users',
   path: '/admin/users',
@@ -126,6 +127,11 @@ const AdminUsersRoute = AdminUsersRouteImport.update({
 const AdminTitlesRoute = AdminTitlesRouteImport.update({
   id: '/admin/titles',
   path: '/admin/titles',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminPlaygroundRoute = AdminPlaygroundRouteImport.update({
+  id: '/admin/playground',
+  path: '/admin/playground',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminLosRoute = AdminLosRouteImport.update({
@@ -222,11 +228,12 @@ export interface FileRoutesByFullPath {
   '/todo': typeof TodoRoute
   '/tos': typeof TosRoute
   '/admin/los': typeof AdminLosRoute
+  '/admin/playground': typeof AdminPlaygroundRoute
   '/admin/titles': typeof AdminTitlesRoute
   '/admin/users': typeof AdminUsersRoute
+  '/api/playground': typeof ApiPlaygroundRoute
   '/api/stripe-webhook': typeof ApiStripeWebhookRoute
   '/certification/$slug': typeof CertificationSlugRoute
-  '/admin': typeof AdminIndexRoute
   '/admin/title/new': typeof AdminTitleNewRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/trpc/$': typeof ApiTrpcSplatRoute
@@ -255,11 +262,12 @@ export interface FileRoutesByTo {
   '/todo': typeof TodoRoute
   '/tos': typeof TosRoute
   '/admin/los': typeof AdminLosRoute
+  '/admin/playground': typeof AdminPlaygroundRoute
   '/admin/titles': typeof AdminTitlesRoute
   '/admin/users': typeof AdminUsersRoute
+  '/api/playground': typeof ApiPlaygroundRoute
   '/api/stripe-webhook': typeof ApiStripeWebhookRoute
   '/certification/$slug': typeof CertificationSlugRoute
-  '/admin': typeof AdminIndexRoute
   '/admin/title/new': typeof AdminTitleNewRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/trpc/$': typeof ApiTrpcSplatRoute
@@ -289,11 +297,12 @@ export interface FileRoutesById {
   '/todo': typeof TodoRoute
   '/tos': typeof TosRoute
   '/admin/los': typeof AdminLosRoute
+  '/admin/playground': typeof AdminPlaygroundRoute
   '/admin/titles': typeof AdminTitlesRoute
   '/admin/users': typeof AdminUsersRoute
+  '/api/playground': typeof ApiPlaygroundRoute
   '/api/stripe-webhook': typeof ApiStripeWebhookRoute
   '/certification/$slug': typeof CertificationSlugRoute
-  '/admin/': typeof AdminIndexRoute
   '/admin/title/new': typeof AdminTitleNewRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/trpc/$': typeof ApiTrpcSplatRoute
@@ -324,11 +333,12 @@ export interface FileRouteTypes {
     | '/todo'
     | '/tos'
     | '/admin/los'
+    | '/admin/playground'
     | '/admin/titles'
     | '/admin/users'
+    | '/api/playground'
     | '/api/stripe-webhook'
     | '/certification/$slug'
-    | '/admin'
     | '/admin/title/new'
     | '/api/auth/$'
     | '/api/trpc/$'
@@ -357,11 +367,12 @@ export interface FileRouteTypes {
     | '/todo'
     | '/tos'
     | '/admin/los'
+    | '/admin/playground'
     | '/admin/titles'
     | '/admin/users'
+    | '/api/playground'
     | '/api/stripe-webhook'
     | '/certification/$slug'
-    | '/admin'
     | '/admin/title/new'
     | '/api/auth/$'
     | '/api/trpc/$'
@@ -390,11 +401,12 @@ export interface FileRouteTypes {
     | '/todo'
     | '/tos'
     | '/admin/los'
+    | '/admin/playground'
     | '/admin/titles'
     | '/admin/users'
+    | '/api/playground'
     | '/api/stripe-webhook'
     | '/certification/$slug'
-    | '/admin/'
     | '/admin/title/new'
     | '/api/auth/$'
     | '/api/trpc/$'
@@ -424,11 +436,12 @@ export interface RootRouteChildren {
   TodoRoute: typeof TodoRoute
   TosRoute: typeof TosRoute
   AdminLosRoute: typeof AdminLosRoute
+  AdminPlaygroundRoute: typeof AdminPlaygroundRoute
   AdminTitlesRoute: typeof AdminTitlesRoute
   AdminUsersRoute: typeof AdminUsersRoute
+  ApiPlaygroundRoute: typeof ApiPlaygroundRoute
   ApiStripeWebhookRoute: typeof ApiStripeWebhookRoute
   CertificationSlugRoute: typeof CertificationSlugRoute
-  AdminIndexRoute: typeof AdminIndexRoute
   AdminTitleNewRoute: typeof AdminTitleNewRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiTrpcSplatRoute: typeof ApiTrpcSplatRoute
@@ -530,13 +543,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/admin/': {
-      id: '/admin/'
-      path: '/admin'
-      fullPath: '/admin'
-      preLoaderRoute: typeof AdminIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/certification/$slug': {
       id: '/certification/$slug'
       path: '/certification/$slug'
@@ -551,6 +557,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiStripeWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/playground': {
+      id: '/api/playground'
+      path: '/api/playground'
+      fullPath: '/api/playground'
+      preLoaderRoute: typeof ApiPlaygroundRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/users': {
       id: '/admin/users'
       path: '/admin/users'
@@ -563,6 +576,13 @@ declare module '@tanstack/react-router' {
       path: '/admin/titles'
       fullPath: '/admin/titles'
       preLoaderRoute: typeof AdminTitlesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/playground': {
+      id: '/admin/playground'
+      path: '/admin/playground'
+      fullPath: '/admin/playground'
+      preLoaderRoute: typeof AdminPlaygroundRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/los': {
@@ -680,11 +700,12 @@ const rootRouteChildren: RootRouteChildren = {
   TodoRoute: TodoRoute,
   TosRoute: TosRoute,
   AdminLosRoute: AdminLosRoute,
+  AdminPlaygroundRoute: AdminPlaygroundRoute,
   AdminTitlesRoute: AdminTitlesRoute,
   AdminUsersRoute: AdminUsersRoute,
+  ApiPlaygroundRoute: ApiPlaygroundRoute,
   ApiStripeWebhookRoute: ApiStripeWebhookRoute,
   CertificationSlugRoute: CertificationSlugRoute,
-  AdminIndexRoute: AdminIndexRoute,
   AdminTitleNewRoute: AdminTitleNewRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiTrpcSplatRoute: ApiTrpcSplatRoute,
