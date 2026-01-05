@@ -125,6 +125,36 @@ Floating feedback button for bug reports and suggestions with modal interface, r
 **User Management**: Monitor progress, manage accounts and access
 **Analytics**: View user analytics events and progression tracking
 
+### Course and Content Creation
+
+The admin interface provides AI-powered workflows for creating educational content. Content flows through a hierarchy: **Titles → Chapters → Learning Objectives → Lessons + Questions**.
+
+#### Creating a New Title (`/admin/title/new`)
+1. Admin enters a title name (e.g., "AWS Certified AI Practitioner")
+2. AI generates a complete course structure including:
+   - Multiple chapters with descriptions
+   - Learning objectives for each chapter with names and descriptions
+3. Admin reviews the generated structure and can regenerate if needed
+4. Upon saving, the title, chapters, and learning objectives are inserted into the database
+
+#### Managing Learning Objectives (`/admin/los`)
+After a title is created, admins refine the content:
+
+- **Select a title** to view its chapters and learning objectives
+- **Add Chapter 0**: Creates an introductory "Getting Started" chapter that explains how the platform works
+- **Add/Edit/Delete LOs**: Manually manage learning objectives within chapters
+- **Generate LOs**: AI generates learning objectives for a chapter based on the title and chapter context
+- **Generate Default Content**: For each learning objective, AI generates:
+  - A lesson with text content and optional diagrams (uploaded to R2 storage)
+  - Multiple-choice questions to assess understanding
+- **Regenerate Content**: Replace existing lesson and questions with freshly generated content
+
+#### Title Configuration (`/admin/title/$slug/edit`)
+- Edit metadata: name, slug, display order, color, tags
+- Manage Stripe pricing: sync from Stripe or update manually
+- Generate flashcards for all chapters without existing flashcards
+- Generate SQL script for deploying content to production database
+
 ## Analytics System
 
 Tracks user progression events (registration, lesson/chapter/title completion, flashcards) in `analyticsEvents` table with automated trigger system for actions like Loops email subscription sync.
