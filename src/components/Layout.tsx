@@ -7,7 +7,11 @@ interface Props {
 	backTo?:
 		| "/certifications"
 		| `/certification/${string}`
-		| `/certification/${string}/progress`;
+		| `/certification/${string}/progress`
+		| `/certification/${string}/zone/${string}`
+		| "/admin/titles"
+		| "/admin/zones"
+		| `/admin/zones/${string}/alus`;
 	children: React.ReactNode;
 }
 const Layout = ({ title, backTo, children }: Props) => {

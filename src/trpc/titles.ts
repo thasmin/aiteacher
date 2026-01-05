@@ -9,7 +9,7 @@ import { createTRPCRouter, publicProcedure } from "./init";
 async function getAllTitles() {
 	return db
 		.selectFrom("titles")
-		.select(["id", "name", "slug", "color"])
+		.select(["id", "name", "slug", "color", "contentModel"])
 		.orderBy("ord")
 		.execute();
 }

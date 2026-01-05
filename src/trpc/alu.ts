@@ -1,0 +1,639 @@
+import { TRPCError } from "@trpc/server";
+import { sql } from "kysely";
+import * as z from "zod/v4";
+import db from "../lib/db/db";
+import {
+	calculateKGS,
+	calculateKGSForAnswer,
+} from "../lib/kgs/calculateKGS";
+import { createAluFeedbackJob } from "../workers/jobTypes";
+import { getBoss } from "../workers/pgBoss";
+import { authedProcedure } from "./common";
+import { createTRPCRouter } from "./init";
+
+export const aluRouter = createTRPCRouter({
+	// Get ALU content (scenario + questions for quiz)
+	getQuiz: authedProcedure
+		.input(
+			z.object({
+				titleSlug: z.string(),
+				zoneSlug: z.string(),
+				aluSlug: z.string(),
+			}),
+		)
+		.query(async ({ ctx: { session }, input }) => {
+			// Get ALU with zone and title info
+			const alu = await db
+				.selectFrom("alus as a")
+				.innerJoin("zones as z", "a.zoneId", "z.id")
+				.innerJoin("titles as t", "z.titleId", "t.id")
+				.select([
+					"a.id",
+					"a.num",
+					"a.name",
+					"a.slug",
+					"a.scenario",
+					"z.id as zoneId",
+					"z.name as zoneName",
+					"z.slug as zoneSlug",
+					"t.id as titleId",
+					"t.name as titleName",
+					"t.slug as titleSlug",
+				])
+				.where("t.slug", "=", input.titleSlug)
+				.where("z.slug", "=", input.zoneSlug)
+				.where("a.slug", "=", input.aluSlug)
+				.executeTakeFirst();
+
+			if (!alu) {
+				throw new TRPCError({ code: "NOT_FOUND", message: "ALU not found" });
+			}
+
+			// Get or create session
+			let aluSession = await db
+				.selectFrom("aluSessions")
+				.select(["id", "lessonViewedAt", "completedAt"])
+				.where("aluId", "=", alu.id)
+				.where("userId", "=", session.userId)
+				.executeTakeFirst();
+
+			if (!aluSession) {
+				const inserted = await db
+					.insertInto("aluSessions")
+					.values({
+						aluId: alu.id,
+						userId: session.userId,
+					})
+					.returning(["id", "lessonViewedAt", "completedAt"])
+					.executeTakeFirstOrThrow();
+				aluSession = inserted;
+			}
+
+			// Get ALU's 5 questions
+			const aluQuestions = await db
+				.selectFrom("aluQuestions")
+				.select(["id", "num", "text", "options", "correctOption"])
+				.where("aluId", "=", alu.id)
+				.orderBy("num")
+				.execute();
+
+			// Get gap recovery questions (from OTHER completed ALUs with high KGS)
+			const gapRecoveryQuestions = await db
+				.selectFrom("knowledgeGapScores as kgs")
+				.innerJoin("aluLearningObjectives as alo", "kgs.loId", "alo.id")
+				.innerJoin("questionLoWeights as qlw", "qlw.loId", "alo.id")
+				.innerJoin("aluQuestions as q", "q.id", "qlw.questionId")
+				.innerJoin("aluSessions as sess", (join) =>
+					join
+						.onRef("sess.aluId", "=", "alo.aluId")
+						.on("sess.userId", "=", session.userId)
+						.on("sess.completedAt", "is not", null),
+				)
+				.select([
+					"q.id",
+					"q.num",
+					"q.text",
+					"q.options",
+					"q.correctOption",
+					"alo.aluId as sourceAluId",
+				])
+				.where("kgs.userId", "=", session.userId)
+				.where("kgs.score", ">", 0.5)
+				.where("alo.aluId", "!=", alu.id)
+				.orderBy("kgs.score", "desc")
+				.limit(2)
+				.execute();
+
+			// Get spaced repetition questions (mastered LOs not answered recently)
+			const spacedRepQuestions = await db
+				.selectFrom("knowledgeGapScores as kgs")
+				.innerJoin("aluLearningObjectives as alo", "kgs.loId", "alo.id")
+				.innerJoin("questionLoWeights as qlw", "qlw.loId", "alo.id")
+				.innerJoin("aluQuestions as q", "q.id", "qlw.questionId")
+				.innerJoin("aluSessions as sess", (join) =>
+					join
+						.onRef("sess.aluId", "=", "alo.aluId")
+						.on("sess.userId", "=", session.userId)
+						.on("sess.completedAt", "is not", null),
+				)
+				.select([
+					"q.id",
+					"q.num",
+					"q.text",
+					"q.options",
+					"q.correctOption",
+					"alo.aluId as sourceAluId",
+				])
+				.where("kgs.userId", "=", session.userId)
+				.where("kgs.score", "<", 0.3)
+				.where("kgs.lastAnsweredAt", "<", sql<Date>`NOW() - INTERVAL '7 days'`)
+				.where("alo.aluId", "!=", alu.id)
+				.orderBy("kgs.lastAnsweredAt", "asc")
+				.limit(2)
+				.execute();
+
+			// Get learning objectives for this ALU
+			const learningObjectives = await db
+				.selectFrom("aluLearningObjectives")
+				.select(["id", "num", "name", "description"])
+				.where("aluId", "=", alu.id)
+				.orderBy("num")
+				.execute();
+
+			return {
+				alu: {
+					id: alu.id,
+					num: alu.num,
+					name: alu.name,
+					scenario: alu.scenario,
+				},
+				zone: {
+					id: alu.zoneId,
+					name: alu.zoneName,
+					slug: alu.zoneSlug,
+				},
+				title: {
+					id: alu.titleId,
+					name: alu.titleName,
+					slug: alu.titleSlug,
+				},
+				session: {
+					id: aluSession.id,
+					lessonViewed: aluSession.lessonViewedAt !== null,
+					isComplete: aluSession.completedAt !== null,
+				},
+				learningObjectives,
+				questions: {
+					alu: aluQuestions.map((q) => ({
+						...q,
+						type: "alu" as const,
+						sourceAluId: alu.id,
+					})),
+					gapRecovery: gapRecoveryQuestions.map((q) => ({
+						id: q.id,
+						num: q.num,
+						text: q.text,
+						options: q.options,
+						correctOption: q.correctOption,
+						type: "gap_recovery" as const,
+						sourceAluId: q.sourceAluId,
+					})),
+					spacedRepetition: spacedRepQuestions.map((q) => ({
+						id: q.id,
+						num: q.num,
+						text: q.text,
+						options: q.options,
+						correctOption: q.correctOption,
+						type: "spaced_repetition" as const,
+						sourceAluId: q.sourceAluId,
+					})),
+				},
+			};
+		}),
+
+	// Track lesson view
+	markLessonViewed: authedProcedure
+		.input(z.object({ sessionId: z.number() }))
+		.mutation(async ({ ctx: { session }, input: { sessionId } }) => {
+			const result = await db
+				.updateTable("aluSessions")
+				.set({ lessonViewedAt: new Date() })
+				.where("id", "=", sessionId)
+				.where("userId", "=", session.userId)
+				.where("lessonViewedAt", "is", null)
+				.returning("id")
+				.executeTakeFirst();
+
+			return { updated: result !== undefined };
+		}),
+
+	// Submit answer with confidence
+	submitAnswer: authedProcedure
+		.input(
+			z.object({
+				sessionId: z.number(),
+				questionId: z.number(),
+				selectedOption: z.number(),
+				confidence: z.number().min(1).max(5),
+			}),
+		)
+		.mutation(async ({ ctx: { session }, input }) => {
+			// Verify session belongs to user
+			const aluSession = await db
+				.selectFrom("aluSessions")
+				.select(["id", "aluId", "lessonViewedAt"])
+				.where("id", "=", input.sessionId)
+				.where("userId", "=", session.userId)
+				.executeTakeFirstOrThrow();
+
+			// Get question and check answer
+			const question = await db
+				.selectFrom("aluQuestions")
+				.select(["id", "correctOption", "aluId"])
+				.where("id", "=", input.questionId)
+				.executeTakeFirstOrThrow();
+
+			const isCorrect = input.selectedOption === question.correctOption;
+			const lessonViewed = aluSession.lessonViewedAt !== null;
+
+			// Insert answer
+			const answer = await db
+				.insertInto("aluAnswers")
+				.values({
+					sessionId: input.sessionId,
+					questionId: input.questionId,
+					selectedOption: input.selectedOption,
+					isCorrect,
+					confidence: input.confidence,
+				})
+				.returning("id")
+				.executeTakeFirstOrThrow();
+
+			// Get question's LO weights
+			const loWeights = await db
+				.selectFrom("questionLoWeights as qlw")
+				.innerJoin("aluLearningObjectives as alo", "qlw.loId", "alo.id")
+				.select(["qlw.loId", "qlw.weight"])
+				.where("qlw.questionId", "=", input.questionId)
+				.execute();
+
+			// Get previous KGS for each LO
+			const previousScores = await db
+				.selectFrom("knowledgeGapScores")
+				.select(["loId", "score"])
+				.where("userId", "=", session.userId)
+				.where(
+					"loId",
+					"in",
+					loWeights.map((w) => w.loId),
+				)
+				.execute();
+
+			const previousScoreMap = new Map(
+				previousScores.map((s) => [s.loId, Number(s.score)]),
+			);
+
+			// Calculate KGS for each affected LO
+			const kgsResults = calculateKGSForAnswer(
+				isCorrect,
+				input.confidence,
+				lessonViewed,
+				loWeights.map((w) => ({
+					loId: w.loId,
+					weight: Number(w.weight),
+					previousKGS: previousScoreMap.get(w.loId) ?? null,
+				})),
+			);
+
+			// Update KGS and create audit log entries
+			for (const { loId, result } of kgsResults) {
+				const previousKGS = previousScoreMap.get(loId) ?? null;
+
+				// Upsert KGS
+				await db
+					.insertInto("knowledgeGapScores")
+					.values({
+						userId: session.userId,
+						loId,
+						score: result.newKGS,
+						lastAnsweredAt: new Date(),
+						answerCount: 1,
+					})
+					.onConflict((oc) =>
+						oc.columns(["userId", "loId"]).doUpdateSet({
+							score: result.newKGS,
+							lastAnsweredAt: new Date(),
+							answerCount: sql`knowledge_gap_scores.answer_count + 1`,
+							updatedAt: new Date(),
+						}),
+					)
+					.execute();
+
+				// Create audit log
+				await db
+					.insertInto("kgsAuditLog")
+					.values({
+						userId: session.userId,
+						loId,
+						answerId: answer.id,
+						questionWeight: loWeights.find((w) => w.loId === loId)?.weight ?? 0,
+						isCorrect,
+						confidence: input.confidence,
+						lessonViewed,
+						rawScore: result.rawScore,
+						weightedScore: result.weightedScore,
+						previousKgs: previousKGS,
+						newKgs: result.newKGS,
+						calculationDetails: sql`${JSON.stringify(result.calculationDetails)}::jsonb`,
+					})
+					.execute();
+			}
+
+			// Queue feedback job
+			const boss = await getBoss();
+			const feedbackJob = createAluFeedbackJob({
+				answerId: answer.id,
+				sessionId: input.sessionId,
+				userId: session.userId,
+			});
+			await boss.send({ name: "llm-queue", data: feedbackJob });
+
+			return {
+				answerId: answer.id,
+				isCorrect,
+				kgsUpdates: kgsResults.map(({ loId, result }) => ({
+					loId,
+					newKGS: result.newKGS,
+					previousKGS: previousScoreMap.get(loId) ?? null,
+				})),
+			};
+		}),
+
+	// Complete ALU session
+	completeSession: authedProcedure
+		.input(z.object({ sessionId: z.number() }))
+		.mutation(async ({ ctx: { session }, input: { sessionId } }) => {
+			const result = await db
+				.updateTable("aluSessions")
+				.set({ completedAt: new Date() })
+				.where("id", "=", sessionId)
+				.where("userId", "=", session.userId)
+				.where("completedAt", "is", null)
+				.returning("id")
+				.executeTakeFirst();
+
+			return { completed: result !== undefined };
+		}),
+
+	// Get KGS audit trail for student transparency
+	getKGSHistory: authedProcedure
+		.input(z.object({ loId: z.number() }))
+		.query(async ({ ctx: { session }, input: { loId } }) => {
+			const history = await db
+				.selectFrom("kgsAuditLog as log")
+				.innerJoin("aluAnswers as ans", "log.answerId", "ans.id")
+				.innerJoin("aluQuestions as q", "ans.questionId", "q.id")
+				.select([
+					"log.id",
+					"log.isCorrect",
+					"log.confidence",
+					"log.lessonViewed",
+					"log.rawScore",
+					"log.weightedScore",
+					"log.previousKgs",
+					"log.newKgs",
+					"log.questionWeight",
+					"log.createdAt",
+					"q.text as questionText",
+				])
+				.where("log.userId", "=", session.userId)
+				.where("log.loId", "=", loId)
+				.orderBy("log.createdAt", "desc")
+				.limit(50)
+				.execute();
+
+			// Get current KGS
+			const currentKGS = await db
+				.selectFrom("knowledgeGapScores")
+				.select(["score", "answerCount", "lastAnsweredAt"])
+				.where("userId", "=", session.userId)
+				.where("loId", "=", loId)
+				.executeTakeFirst();
+
+			// Get LO info
+			const lo = await db
+				.selectFrom("aluLearningObjectives")
+				.select(["name", "description"])
+				.where("id", "=", loId)
+				.executeTakeFirst();
+
+			return {
+				learningObjective: lo,
+				currentScore: currentKGS
+					? {
+							score: Number(currentKGS.score),
+							answerCount: currentKGS.answerCount,
+							lastAnsweredAt: currentKGS.lastAnsweredAt,
+						}
+					: null,
+				history: history.map((h) => ({
+					id: h.id,
+					questionText: h.questionText,
+					isCorrect: h.isCorrect,
+					confidence: h.confidence,
+					lessonViewed: h.lessonViewed,
+					rawScore: Number(h.rawScore),
+					weightedScore: Number(h.weightedScore),
+					questionWeight: Number(h.questionWeight),
+					previousKGS: h.previousKgs ? Number(h.previousKgs) : null,
+					newKGS: Number(h.newKgs),
+					createdAt: h.createdAt,
+				})),
+			};
+		}),
+
+	// Get overall progress with KGS breakdown
+	getProgress: authedProcedure
+		.input(z.object({ titleSlug: z.string() }))
+		.query(async ({ ctx: { session }, input: { titleSlug } }) => {
+			const title = await db
+				.selectFrom("titles")
+				.select(["id", "name"])
+				.where("slug", "=", titleSlug)
+				.where("contentModel", "=", "alu")
+				.executeTakeFirst();
+
+			if (!title) {
+				throw new TRPCError({
+					code: "NOT_FOUND",
+					message: "ALU-based title not found",
+				});
+			}
+
+			// Get zones with ALU completion counts
+			const zones = await db
+				.selectFrom("zones as z")
+				.leftJoin("alus as a", "a.zoneId", "z.id")
+				.leftJoin("aluSessions as s", (join) =>
+					join
+						.onRef("s.aluId", "=", "a.id")
+						.on("s.userId", "=", session.userId)
+						.on("s.completedAt", "is not", null),
+				)
+				.select([
+					"z.id",
+					"z.num",
+					"z.name",
+					"z.slug",
+					(eb) => eb.fn.count<number>("a.id").distinct().as("totalAlus"),
+					(eb) => eb.fn.count<number>("s.id").as("completedAlus"),
+				])
+				.where("z.titleId", "=", title.id)
+				.groupBy(["z.id", "z.num", "z.name", "z.slug"])
+				.orderBy("z.num")
+				.execute();
+
+			// Get KGS summary - LOs with high gaps
+			const highGapLOs = await db
+				.selectFrom("knowledgeGapScores as kgs")
+				.innerJoin("aluLearningObjectives as alo", "kgs.loId", "alo.id")
+				.innerJoin("alus as a", "alo.aluId", "a.id")
+				.innerJoin("zones as z", "a.zoneId", "z.id")
+				.select([
+					"alo.id as loId",
+					"alo.name as loName",
+					"a.name as aluName",
+					"z.name as zoneName",
+					"kgs.score",
+				])
+				.where("z.titleId", "=", title.id)
+				.where("kgs.userId", "=", session.userId)
+				.where("kgs.score", ">", 0.5)
+				.orderBy("kgs.score", "desc")
+				.limit(10)
+				.execute();
+
+			// Get mastered LOs count
+			const masteredCount = await db
+				.selectFrom("knowledgeGapScores as kgs")
+				.innerJoin("aluLearningObjectives as alo", "kgs.loId", "alo.id")
+				.innerJoin("alus as a", "alo.aluId", "a.id")
+				.innerJoin("zones as z", "a.zoneId", "z.id")
+				.select((eb) => eb.fn.count<number>("kgs.id").as("count"))
+				.where("z.titleId", "=", title.id)
+				.where("kgs.userId", "=", session.userId)
+				.where("kgs.score", "<", 0.3)
+				.executeTakeFirstOrThrow();
+
+			// Get gap count (LOs with score > 0.7)
+			const gapCount = await db
+				.selectFrom("knowledgeGapScores as kgs")
+				.innerJoin("aluLearningObjectives as alo", "kgs.loId", "alo.id")
+				.innerJoin("alus as a", "alo.aluId", "a.id")
+				.innerJoin("zones as z", "a.zoneId", "z.id")
+				.select((eb) => eb.fn.count<number>("kgs.id").as("count"))
+				.where("z.titleId", "=", title.id)
+				.where("kgs.userId", "=", session.userId)
+				.where("kgs.score", ">=", 0.7)
+				.executeTakeFirstOrThrow();
+
+			// Get all LO scores for this title (for zone-level detail views)
+			const loScores = await db
+				.selectFrom("knowledgeGapScores as kgs")
+				.innerJoin("aluLearningObjectives as alo", "kgs.loId", "alo.id")
+				.innerJoin("alus as a", "alo.aluId", "a.id")
+				.innerJoin("zones as z", "a.zoneId", "z.id")
+				.select([
+					"alo.id as loId",
+					"alo.name as loName",
+					"a.id as aluId",
+					"a.name as aluName",
+					"z.id as zoneId",
+					"z.name as zoneName",
+					"kgs.score",
+					"kgs.answerCount",
+				])
+				.where("z.titleId", "=", title.id)
+				.where("kgs.userId", "=", session.userId)
+				.orderBy("z.num")
+				.orderBy("a.num")
+				.orderBy("alo.num")
+				.execute();
+
+			return {
+				title: { id: title.id, name: title.name },
+				zones: zones.map((z) => ({
+					id: z.id,
+					num: z.num,
+					name: z.name,
+					slug: z.slug,
+					totalAlus: Number(z.totalAlus),
+					completedAlus: Number(z.completedAlus),
+					isComplete:
+						Number(z.totalAlus) > 0 &&
+						Number(z.completedAlus) === Number(z.totalAlus),
+				})),
+				kgsStats: {
+					masteredCount: Number(masteredCount.count),
+					gapCount: Number(gapCount.count),
+				},
+				loScores: loScores.map((lo) => ({
+					loId: lo.loId,
+					loName: lo.loName,
+					aluId: lo.aluId,
+					aluName: lo.aluName,
+					zoneId: lo.zoneId,
+					zoneName: lo.zoneName,
+					score: Number(lo.score),
+					answerCount: Number(lo.answerCount),
+				})),
+			};
+		}),
+
+	// Get next ALU in sequence
+	nextAlu: authedProcedure
+		.input(
+			z.object({
+				titleSlug: z.string(),
+				zoneSlug: z.string(),
+				currentAluSlug: z.string(),
+			}),
+		)
+		.query(async ({ input }) => {
+			const currentAlu = await db
+				.selectFrom("alus as a")
+				.innerJoin("zones as z", "a.zoneId", "z.id")
+				.innerJoin("titles as t", "z.titleId", "t.id")
+				.select(["a.num", "z.id as zoneId", "z.num as zoneNum", "t.id as titleId"])
+				.where("t.slug", "=", input.titleSlug)
+				.where("z.slug", "=", input.zoneSlug)
+				.where("a.slug", "=", input.currentAluSlug)
+				.executeTakeFirst();
+
+			if (!currentAlu) return null;
+
+			// Try next ALU in same zone
+			const nextInZone = await db
+				.selectFrom("alus as a")
+				.innerJoin("zones as z", "a.zoneId", "z.id")
+				.select(["a.slug as aluSlug", "a.name as aluName", "z.slug as zoneSlug"])
+				.where("a.zoneId", "=", currentAlu.zoneId)
+				.where("a.num", ">", currentAlu.num)
+				.orderBy("a.num")
+				.limit(1)
+				.executeTakeFirst();
+
+			if (nextInZone) {
+				return {
+					type: "same-zone" as const,
+					zoneSlug: nextInZone.zoneSlug,
+					aluSlug: nextInZone.aluSlug,
+					aluName: nextInZone.aluName,
+				};
+			}
+
+			// Try first ALU in next zone
+			const nextZone = await db
+				.selectFrom("zones as z")
+				.innerJoin("alus as a", "a.zoneId", "z.id")
+				.select(["z.slug as zoneSlug", "z.name as zoneName", "a.slug as aluSlug", "a.name as aluName"])
+				.where("z.titleId", "=", currentAlu.titleId)
+				.where("z.num", ">", currentAlu.zoneNum)
+				.orderBy("z.num")
+				.orderBy("a.num")
+				.limit(1)
+				.executeTakeFirst();
+
+			if (nextZone) {
+				return {
+					type: "next-zone" as const,
+					zoneSlug: nextZone.zoneSlug,
+					zoneName: nextZone.zoneName,
+					aluSlug: nextZone.aluSlug,
+					aluName: nextZone.aluName,
+				};
+			}
+
+			return { type: "complete" as const };
+		}),
+});

@@ -30,6 +30,16 @@ export const ChapterReviewJobDataSchema = z.object({
 	timestamp: z.number(),
 });
 
+// ALU Model Job Types
+
+export const AluFeedbackJobDataSchema = z.object({
+	query: z.literal("aluFeedback"),
+	answerId: z.number(),
+	sessionId: z.number(),
+	userId: z.string(),
+	timestamp: z.number(),
+});
+
 // Job type definitions using tagged unions
 export type FlashcardsJob = z.infer<typeof FlashcardsJobDataSchema>;
 export type FeedbackJob = z.infer<typeof FeedbackJobDataSchema>;
@@ -37,13 +47,15 @@ export type EvaluationKnowledgeGapJob = z.infer<
 	typeof EvaluationKnowledgeGapJobDataSchema
 >;
 export type ChapterReviewJob = z.infer<typeof ChapterReviewJobDataSchema>;
+export type AluFeedbackJob = z.infer<typeof AluFeedbackJobDataSchema>;
 
 // Tagged union of all job types
 export type QueueJob =
 	| FlashcardsJob
 	| FeedbackJob
 	| EvaluationKnowledgeGapJob
-	| ChapterReviewJob;
+	| ChapterReviewJob
+	| AluFeedbackJob;
 
 // Type guards for runtime type checking
 export const isFlashcardsJob = (job: QueueJob): job is FlashcardsJob =>
@@ -55,6 +67,8 @@ export const isEvaluationKnowledgeGapJob = (
 ): job is EvaluationKnowledgeGapJob => job.query === "evaluationKnowledgeGap";
 export const isChapterReviewJob = (job: QueueJob): job is ChapterReviewJob =>
 	job.query === "chapterReview";
+export const isAluFeedbackJob = (job: QueueJob): job is AluFeedbackJob =>
+	job.query === "aluFeedback";
 
 // Schema for validating incoming jobs from pg-boss
 export const QueueJobSchema = z.object({
@@ -64,6 +78,7 @@ export const QueueJobSchema = z.object({
 		FeedbackJobDataSchema,
 		EvaluationKnowledgeGapJobDataSchema,
 		ChapterReviewJobDataSchema,
+		AluFeedbackJobDataSchema,
 	]),
 });
 export type JobSchema = z.infer<typeof QueueJobSchema>["data"];
@@ -100,5 +115,13 @@ export const createChapterReviewJob = (
 ): ChapterReviewJob => ({
 	...data,
 	query: "chapterReview",
+	timestamp: Date.now(),
+});
+
+export const createAluFeedbackJob = (
+	data: Omit<z.infer<typeof AluFeedbackJobDataSchema>, "query" | "timestamp">,
+): AluFeedbackJob => ({
+	...data,
+	query: "aluFeedback",
 	timestamp: Date.now(),
 });

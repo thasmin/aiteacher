@@ -397,4 +397,331 @@ export const adminRouter = createTRPCRouter({
 
 			return { success: true, loId: chapter0Info.loId };
 		}),
+
+	// ALU System Admin Endpoints
+
+	// Generate zones for a title
+	generateZones: adminProcedure
+		.input(z.object({ titleId: z.number() }))
+		.mutation(async ({ input: { titleId } }) => {
+			const title = await db
+				.selectFrom("titles")
+				.select(["id", "name", "contentModel"])
+				.where("id", "=", titleId)
+				.executeTakeFirstOrThrow();
+
+			// Generate zones using LLM
+			const result = await operations.parse.zones({ titleName: title.name });
+
+			// Insert zones
+			const insertedZones = await db.transaction().execute(async (trx) => {
+				// Update title to ALU content model if not already
+				if (title.contentModel !== "alu") {
+					await trx
+						.updateTable("titles")
+						.set({ contentModel: "alu" })
+						.where("id", "=", titleId)
+						.execute();
+				}
+
+				const zones: Array<{ id: number; name: string; suggestedAluCount: number }> = [];
+				for (let i = 0; i < result.zones.length; i++) {
+					const zone = result.zones[i];
+					const inserted = await trx
+						.insertInto("zones")
+						.values({
+							titleId,
+							num: i + 1,
+							name: zone.name,
+							slug: zone.name.toLowerCase().replace(/\s+/g, "-"),
+							description: zone.description,
+						})
+						.returning(["id", "name"])
+						.executeTakeFirstOrThrow();
+					zones.push({ ...inserted, suggestedAluCount: zone.suggestedAluCount });
+				}
+				return zones;
+			});
+
+			return { success: true, zones: insertedZones };
+		}),
+
+	// Generate an ALU for a zone
+	generateAlu: adminProcedure
+		.input(z.object({ zoneId: z.number() }))
+		.mutation(async ({ input: { zoneId } }) => {
+			// Get zone and title info
+			const zone = await db
+				.selectFrom("zones as z")
+				.innerJoin("titles as t", "z.titleId", "t.id")
+				.select([
+					"z.id",
+					"z.name as zoneName",
+					"z.description as zoneDescription",
+					"t.name as titleName",
+				])
+				.where("z.id", "=", zoneId)
+				.executeTakeFirstOrThrow();
+
+			// Get current ALU count to determine number
+			const aluCount = await db
+				.selectFrom("alus")
+				.select((eb) => eb.fn.count<number>("id").as("count"))
+				.where("zoneId", "=", zoneId)
+				.executeTakeFirstOrThrow();
+
+			const aluNum = Number(aluCount.count) + 1;
+
+			// Generate ALU scenario and LOs
+			const scenarioResult = await operations.parse.aluScenario({
+				titleName: zone.titleName,
+				zoneName: zone.zoneName,
+				zoneDescription: zone.zoneDescription,
+				aluNum,
+			});
+
+			// Insert ALU, LOs, and generate questions
+			const result = await db.transaction().execute(async (trx) => {
+				// Insert ALU
+				const alu = await trx
+					.insertInto("alus")
+					.values({
+						zoneId,
+						num: aluNum,
+						name: scenarioResult.name,
+						slug: scenarioResult.name.toLowerCase().replace(/\s+/g, "-"),
+						scenario: scenarioResult.scenario,
+					})
+					.returning(["id", "name"])
+					.executeTakeFirstOrThrow();
+
+				// Insert LOs
+				const los: Array<{ id: number; num: number; name: string }> = [];
+				for (let i = 0; i < scenarioResult.learningObjectives.length; i++) {
+					const lo = scenarioResult.learningObjectives[i];
+					const inserted = await trx
+						.insertInto("aluLearningObjectives")
+						.values({
+							aluId: alu.id,
+							num: i + 1,
+							name: lo.name,
+							description: lo.description,
+						})
+						.returning(["id", "num", "name"])
+						.executeTakeFirstOrThrow();
+					los.push(inserted);
+				}
+
+				return { alu, los };
+			});
+
+			// Generate questions (separate call to avoid timeout)
+			const losFormatted = result.los
+				.map((lo) => `${lo.num}. ${lo.name}`)
+				.join("\n");
+
+			const questionsResult = await operations.parse.aluQuestions({
+				titleName: zone.titleName,
+				zoneName: zone.zoneName,
+				aluName: result.alu.name,
+				scenario: scenarioResult.scenario,
+				losFormatted,
+			});
+
+			// Insert questions and weights
+			await db.transaction().execute(async (trx) => {
+				for (const question of questionsResult.questions) {
+					const insertedQuestion = await trx
+						.insertInto("aluQuestions")
+						.values({
+							aluId: result.alu.id,
+							num: question.num,
+							text: question.text,
+							options: sql`${JSON.stringify(question.options)}::jsonb`,
+							correctOption: question.correctOption,
+						})
+						.returning("id")
+						.executeTakeFirstOrThrow();
+
+					// Insert LO weights
+					for (const loWeight of question.loWeights) {
+						const loId = result.los.find((lo) => lo.num === loWeight.loNum)?.id;
+						if (loId) {
+							await trx
+								.insertInto("questionLoWeights")
+								.values({
+									questionId: insertedQuestion.id,
+									loId,
+									weight: loWeight.weight,
+								})
+								.execute();
+						}
+					}
+				}
+			});
+
+			return {
+				success: true,
+				alu: result.alu,
+				loCount: result.los.length,
+				questionCount: questionsResult.questions.length,
+			};
+		}),
+
+	// List zones for admin management
+	listZones: adminProcedure
+		.input(z.object({ titleId: z.number() }))
+		.query(async ({ input: { titleId } }) => {
+			const zones = await db
+				.selectFrom("zones as z")
+				.leftJoin("alus as a", "a.zoneId", "z.id")
+				.select([
+					"z.id",
+					"z.num",
+					"z.name",
+					"z.slug",
+					"z.description",
+					(eb) => eb.fn.count<number>("a.id").as("aluCount"),
+				])
+				.where("z.titleId", "=", titleId)
+				.groupBy(["z.id", "z.num", "z.name", "z.slug", "z.description"])
+				.orderBy("z.num")
+				.execute();
+
+			return zones.map((z) => ({
+				...z,
+				aluCount: Number(z.aluCount),
+			}));
+		}),
+
+	// List ALUs for a zone
+	listAlus: adminProcedure
+		.input(z.object({ zoneId: z.number() }))
+		.query(async ({ input: { zoneId } }) => {
+			// Get zone info first
+			const zone = await db
+				.selectFrom("zones as z")
+				.innerJoin("titles as t", "z.titleId", "t.id")
+				.select([
+					"z.id",
+					"z.num",
+					"z.name",
+					"z.description",
+					"t.name as titleName",
+				])
+				.where("z.id", "=", zoneId)
+				.executeTakeFirst();
+
+			const alus = await db
+				.selectFrom("alus as a")
+				.leftJoin("aluQuestions as q", "q.aluId", "a.id")
+				.leftJoin("aluLearningObjectives as lo", "lo.aluId", "a.id")
+				.select([
+					"a.id",
+					"a.num",
+					"a.name",
+					"a.slug",
+					(eb) => eb.fn.count<number>("q.id").distinct().as("questionCount"),
+					(eb) => eb.fn.count<number>("lo.id").distinct().as("loCount"),
+				])
+				.where("a.zoneId", "=", zoneId)
+				.groupBy(["a.id", "a.num", "a.name", "a.slug"])
+				.orderBy("a.num")
+				.execute();
+
+			return {
+				zone: zone
+					? {
+							id: zone.id,
+							num: zone.num,
+							name: zone.name,
+							description: zone.description,
+							titleName: zone.titleName,
+						}
+					: null,
+				alus: alus.map((a) => ({
+					...a,
+					questionCount: Number(a.questionCount),
+					loCount: Number(a.loCount),
+				})),
+			};
+		}),
+
+	// Get ALU details for admin
+	getAluDetails: adminProcedure
+		.input(z.object({ aluId: z.number() }))
+		.query(async ({ input: { aluId } }) => {
+			const alu = await db
+				.selectFrom("alus as a")
+				.innerJoin("zones as z", "a.zoneId", "z.id")
+				.innerJoin("titles as t", "z.titleId", "t.id")
+				.select([
+					"a.id",
+					"a.num",
+					"a.name",
+					"a.scenario",
+					"z.name as zoneName",
+					"t.name as titleName",
+				])
+				.where("a.id", "=", aluId)
+				.executeTakeFirstOrThrow();
+
+			const los = await db
+				.selectFrom("aluLearningObjectives")
+				.select(["id", "num", "name", "description"])
+				.where("aluId", "=", aluId)
+				.orderBy("num")
+				.execute();
+
+			const questions = await db
+				.selectFrom("aluQuestions as q")
+				.leftJoin("questionLoWeights as w", "w.questionId", "q.id")
+				.select([
+					"q.id",
+					"q.num",
+					"q.text",
+					"q.options",
+					"q.correctOption",
+					"w.loId",
+					"w.weight",
+				])
+				.where("q.aluId", "=", aluId)
+				.orderBy("q.num")
+				.execute();
+
+			// Group weights by question
+			const questionMap = new Map<number, {
+				id: number;
+				num: number;
+				text: string;
+				options: string[];
+				correctOption: number;
+				loWeights: Array<{ loId: number; weight: number }>;
+			}>();
+
+			for (const q of questions) {
+				if (!questionMap.has(q.id)) {
+					questionMap.set(q.id, {
+						id: q.id,
+						num: q.num,
+						text: q.text,
+						options: q.options as string[],
+						correctOption: q.correctOption,
+						loWeights: [],
+					});
+				}
+				if (q.loId && q.weight) {
+					questionMap.get(q.id)?.loWeights.push({
+						loId: q.loId,
+						weight: Number(q.weight),
+					});
+				}
+			}
+
+			return {
+				alu,
+				learningObjectives: los,
+				questions: Array.from(questionMap.values()),
+			};
+		}),
 });

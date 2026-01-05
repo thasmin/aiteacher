@@ -1,0 +1,242 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { createFileRoute, Link, redirect } from "@tanstack/react-router";
+import clsx from "clsx";
+import { useState } from "react";
+import * as z from "zod/v4";
+import Layout from "../../components/Layout";
+import { useToast } from "../../components/ToastContext";
+import { useTRPC } from "../../trpc/react";
+
+export const Route = createFileRoute("/admin/zones/$zoneId/alus")({
+	component: RouteComponent,
+	params: z.object({
+		zoneId: z.coerce.number(),
+	}),
+	loader: async ({ context: { queryClient, session, trpc }, params }) => {
+		if (session?.role !== "admin") throw redirect({ to: "/" });
+		await queryClient.ensureQueryData(
+			trpc.admin.listAlus.queryOptions({ zoneId: params.zoneId }),
+		);
+	},
+});
+
+function RouteComponent() {
+	const { zoneId } = Route.useParams();
+	const trpc = useTRPC();
+	const queryClient = useQueryClient();
+	const toast = useToast();
+
+	const [expandedAluId, setExpandedAluId] = useState<number | null>(null);
+
+	const alusQuery = useQuery(trpc.admin.listAlus.queryOptions({ zoneId }));
+
+	const aluDetailsQuery = useQuery({
+		...trpc.admin.getAluDetails.queryOptions({ aluId: expandedAluId ?? 0 }),
+		enabled: expandedAluId !== null,
+	});
+
+	const generateAluMutation = useMutation(
+		trpc.admin.generateAlu.mutationOptions({
+			onSuccess: () => {
+				queryClient.invalidateQueries({
+					queryKey: trpc.admin.listAlus.queryKey({ zoneId }),
+				});
+				toast.show("ALU generated successfully!", { type: "success" });
+			},
+			onError: (error) => {
+				toast.show(`Failed to generate ALU: ${error.message}`, {
+					type: "error",
+				});
+			},
+		}),
+	);
+
+	const zone = alusQuery.data?.zone;
+	const alus = alusQuery.data?.alus ?? [];
+
+	const handleGenerateAlu = () => {
+		generateAluMutation.mutate({ zoneId });
+	};
+
+	return (
+		<Layout
+			title={zone ? `ALUs for Zone ${zone.num}: ${zone.name}` : "ALUs"}
+			backTo="/admin/zones"
+		>
+			<div className="max-w-4xl mx-auto">
+				{zone && (
+					<div className="mb-6">
+						<p className="text-sm text-gray-500">{zone.titleName}</p>
+						<h1 className="text-2xl font-bold">
+							Zone {zone.num}: {zone.name}
+						</h1>
+						<p className="text-gray-600">{zone.description}</p>
+					</div>
+				)}
+
+				<div className="flex items-center justify-between mb-4">
+					<h2 className="text-lg font-semibold">
+						Atomic Learning Units ({alus.length})
+					</h2>
+					<button
+						type="button"
+						onClick={handleGenerateAlu}
+						disabled={generateAluMutation.isPending}
+						className="px-4 py-2 bg-sky-dark text-white rounded-lg hover:bg-sky-dark/90 disabled:opacity-50 transition-all"
+					>
+						{generateAluMutation.isPending
+							? "Generating..."
+							: "Generate New ALU"}
+					</button>
+				</div>
+
+				{alusQuery.isLoading && (
+					<p className="text-gray-500">Loading ALUs...</p>
+				)}
+
+				{alus.length > 0 && (
+					<div className="space-y-4">
+						{alus.map((alu) => (
+							<div
+								key={alu.id}
+								className="bg-white rounded-xl shadow border border-gray-200 overflow-hidden"
+							>
+								<button
+									type="button"
+									onClick={() =>
+										setExpandedAluId(expandedAluId === alu.id ? null : alu.id)
+									}
+									className="w-full p-4 text-left hover:bg-gray-50 transition-all"
+								>
+									<div className="flex items-center justify-between">
+										<div>
+											<h3 className="font-medium">
+												ALU {alu.num}: {alu.name}
+											</h3>
+											<p className="text-sm text-gray-500 mt-1">
+												{alu.questionCount} questions, {alu.loCount} learning
+												objectives
+											</p>
+										</div>
+										<svg
+											className={clsx(
+												"w-5 h-5 text-gray-400 transition-transform",
+												expandedAluId === alu.id && "rotate-180",
+											)}
+											fill="none"
+											viewBox="0 0 24 24"
+											stroke="currentColor"
+										>
+											<path
+												strokeLinecap="round"
+												strokeLinejoin="round"
+												strokeWidth={2}
+												d="M19 9l-7 7-7-7"
+											/>
+										</svg>
+									</div>
+								</button>
+
+								{expandedAluId === alu.id && aluDetailsQuery.data && (
+									<div className="border-t border-gray-200 p-4 bg-gray-50">
+										{/* Scenario */}
+										<div className="mb-4">
+											<h4 className="font-medium text-sm text-gray-700 mb-2">
+												Scenario
+											</h4>
+											<div className="bg-white p-3 rounded-lg text-sm whitespace-pre-wrap">
+												{aluDetailsQuery.data.alu.scenario}
+											</div>
+										</div>
+
+										{/* Learning Objectives */}
+										<div className="mb-4">
+											<h4 className="font-medium text-sm text-gray-700 mb-2">
+												Learning Objectives (
+												{aluDetailsQuery.data.learningObjectives.length})
+											</h4>
+											<div className="space-y-2">
+												{aluDetailsQuery.data.learningObjectives.map((lo) => (
+													<div
+														key={lo.id}
+														className="bg-white p-3 rounded-lg text-sm"
+													>
+														<span className="font-medium">{lo.name}</span>
+														<p className="text-gray-600">{lo.description}</p>
+													</div>
+												))}
+											</div>
+										</div>
+
+										{/* Questions */}
+										<div>
+											<h4 className="font-medium text-sm text-gray-700 mb-2">
+												Questions ({aluDetailsQuery.data.questions.length})
+											</h4>
+											<div className="space-y-3">
+												{aluDetailsQuery.data.questions.map((q) => (
+													<div
+														key={q.id}
+														className="bg-white p-3 rounded-lg text-sm"
+													>
+														<p className="font-medium mb-2">
+															Q{q.num}: {q.text}
+														</p>
+														<div className="grid grid-cols-2 gap-2">
+															{(q.options as string[]).map((opt, i) => (
+																<div
+																	key={i}
+																	className={clsx(
+																		"p-2 rounded",
+																		i === q.correctOption
+																			? "bg-green-100 text-green-800"
+																			: "bg-gray-100",
+																	)}
+																>
+																	{String.fromCharCode(65 + i)}. {opt}
+																</div>
+															))}
+														</div>
+														{q.loWeights.length > 0 && (
+															<p className="text-xs text-gray-500 mt-2">
+																LO weights:{" "}
+																{q.loWeights
+																	.map(
+																		(w) =>
+																			`LO${aluDetailsQuery.data.learningObjectives.findIndex((lo) => lo.id === w.loId) + 1}: ${(w.weight * 100).toFixed(0)}%`,
+																	)
+																	.join(", ")}
+															</p>
+														)}
+													</div>
+												))}
+											</div>
+										</div>
+									</div>
+								)}
+							</div>
+						))}
+					</div>
+				)}
+
+				{!alusQuery.isLoading && alus.length === 0 && (
+					<div className="bg-gray-50 rounded-xl p-8 text-center">
+						<p className="text-gray-500 mb-4">
+							No ALUs in this zone yet. Generate your first ALU to get started.
+						</p>
+						<button
+							type="button"
+							onClick={handleGenerateAlu}
+							disabled={generateAluMutation.isPending}
+							className="px-6 py-3 bg-sky-dark text-white rounded-xl hover:bg-sky-dark/90 disabled:opacity-50 transition-all"
+						>
+							{generateAluMutation.isPending
+								? "Generating..."
+								: "Generate First ALU"}
+						</button>
+					</div>
+				)}
+			</div>
+		</Layout>
+	);
+}

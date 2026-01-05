@@ -13,11 +13,13 @@ import getAnswerFeedback from "../lib/openai/getAnswerFeedback";
 import operations from "../lib/openai/operations";
 import { checkAllLearningObjectivesCompleted } from "../trpc/chapters";
 import {
+	type AluFeedbackJob,
 	type ChapterReviewJob,
 	createChapterReviewJob,
 	createFlashcardsJob,
 	type FeedbackJob,
 	type FlashcardsJob,
+	isAluFeedbackJob,
 	isChapterReviewJob,
 	isEvaluationKnowledgeGapJob,
 	isFeedbackJob,
@@ -387,6 +389,94 @@ const queryChapterReview = async (job: ChapterReviewJob) => {
 	}
 };
 
+const handleAluFeedbackJob = async (job: AluFeedbackJob) => {
+	const { answerId, sessionId, userId } = job;
+
+	log("Processing ALU feedback for answerId", answerId, "userId", userId);
+
+	try {
+		// Get the answer with related question and ALU context
+		const answerContext = await db
+			.selectFrom("aluAnswers as aa")
+			.innerJoin("aluQuestions as aq", "aa.questionId", "aq.id")
+			.innerJoin("alus as a", "aq.aluId", "a.id")
+			.innerJoin("zones as z", "a.zoneId", "z.id")
+			.innerJoin("titles as t", "z.titleId", "t.id")
+			.select([
+				"aa.id as answerId",
+				"aa.selectedOption",
+				"aa.isCorrect",
+				"aa.confidence",
+				"aq.text as questionText",
+				"aq.options",
+				"aq.correctOption",
+				"a.name as aluName",
+				"a.scenario",
+				"z.name as zoneName",
+				"t.name as titleName",
+			])
+			.where("aa.id", "=", answerId)
+			.executeTakeFirst();
+
+		if (!answerContext) {
+			log("Answer not found for answerId", answerId);
+			return;
+		}
+
+		// Get learning objectives affected by this question
+		const questionLOs = await db
+			.selectFrom("questionLoWeights as qlw")
+			.innerJoin("aluLearningObjectives as alo", "qlw.loId", "alo.id")
+			.select(["alo.name as loName", "alo.description as loDescription"])
+			.where("qlw.questionId", "=", answerId)
+			.execute();
+
+		const loContext =
+			questionLOs.length > 0
+				? questionLOs
+						.map((lo) => `${lo.loName}: ${lo.loDescription}`)
+						.join("\n")
+				: "";
+
+		// Format options for display
+		const optionsArray = answerContext.options as string[];
+		const formattedOptions = optionsArray
+			.map((opt, i) => `${i + 1}. ${opt}`)
+			.join("\n");
+		const answerText = optionsArray[answerContext.selectedOption] ?? "Unknown";
+		const correctAnswer = optionsArray[answerContext.correctOption] ?? "Unknown";
+
+		// Generate feedback using LLM
+		const feedback = await operations.parse.aluFeedback({
+			titleName: answerContext.titleName,
+			scenario: answerContext.scenario,
+			questionText: answerContext.questionText,
+			options: formattedOptions,
+			answerText,
+			correctAnswer,
+			correctness: answerContext.isCorrect ? "correct" : "incorrect",
+		});
+
+		// Update the answer with feedback
+		await db
+			.updateTable("aluAnswers")
+			.set({
+				feedback,
+				isComplete: true,
+			})
+			.where("id", "=", answerId)
+			.execute();
+
+		log("Completed ALU feedback for answerId", answerId);
+	} catch (error) {
+		notifyBugsnag(
+			`Error processing ALU feedback for answerId ${answerId}:`,
+			toError(error),
+		);
+		throw error;
+	}
+};
+
 export async function handleJob(job: unknown): Promise<void> {
 	try {
 		// Parse and validate the job data using our schema
@@ -404,6 +494,9 @@ export async function handleJob(job: unknown): Promise<void> {
 		}
 		if (isChapterReviewJob(parsedJob.data)) {
 			return await queryChapterReview(parsedJob.data);
+		}
+		if (isAluFeedbackJob(parsedJob.data)) {
+			return await handleAluFeedbackJob(parsedJob.data);
 		}
 	} catch (error) {
 		notifyBugsnag(

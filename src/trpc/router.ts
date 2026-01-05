@@ -1,4 +1,5 @@
 import { adminRouter } from "./admin";
+import { aluRouter } from "./alu";
 import { analyticsRouter } from "./analytics";
 import { billingRouter } from "./billing";
 import { chaptersRouter } from "./chapters";
@@ -8,9 +9,11 @@ import { createTRPCRouter } from "./init";
 import { losRouter } from "./los";
 import { sessionRouter } from "./session";
 import { titlesRouter } from "./titles";
+import { zonesRouter } from "./zones";
 
 export const trpcRouter = createTRPCRouter({
 	admin: adminRouter,
+	alu: aluRouter,
 	analytics: analyticsRouter,
 	billing: billingRouter,
 	chapters: chaptersRouter,
@@ -19,5 +22,6 @@ export const trpcRouter = createTRPCRouter({
 	los: losRouter,
 	session: sessionRouter,
 	titles: titlesRouter,
+	zones: zonesRouter,
 });
 export type TRPCRouter = typeof trpcRouter;

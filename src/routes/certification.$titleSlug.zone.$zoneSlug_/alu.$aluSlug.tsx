@@ -1,0 +1,585 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
+import clsx from "clsx";
+import { marked } from "marked";
+import { AnimatePresence, motion } from "motion/react";
+import { useCallback, useState } from "react";
+import * as z from "zod/v4";
+import Layout from "../../components/Layout";
+import { useToast } from "../../components/ToastContext";
+import { useTRPC } from "../../trpc/react";
+
+export const Route = createFileRoute(
+	"/certification/$titleSlug/zone/$zoneSlug_/alu/$aluSlug",
+)({
+	component: RouteComponent,
+	params: z.object({
+		titleSlug: z.string(),
+		zoneSlug: z.string(),
+		aluSlug: z.string(),
+	}),
+	loader: async ({
+		context: { queryClient, trpc, session },
+		params: { titleSlug, zoneSlug, aluSlug },
+		location,
+	}) => {
+		if (!session)
+			throw redirect({ to: "/login", search: { back: location.pathname } });
+
+		await queryClient.ensureQueryData(
+			trpc.alu.getQuiz.queryOptions({ titleSlug, zoneSlug, aluSlug }),
+		);
+
+		return { session };
+	},
+});
+
+interface ConfidenceSelectorProps {
+	value: number | null;
+	onChange: (value: number) => void;
+	disabled?: boolean;
+}
+
+function ConfidenceSelector({
+	value,
+	onChange,
+	disabled,
+}: ConfidenceSelectorProps) {
+	const labels = ["Not sure", "Slightly", "Somewhat", "Fairly", "Very sure"];
+
+	return (
+		<div className="space-y-2">
+			<p className="text-sm font-medium text-gray-700">
+				How confident are you in your answer?
+			</p>
+			<div className="flex gap-2">
+				{[1, 2, 3, 4, 5].map((level) => (
+					<button
+						key={level}
+						type="button"
+						disabled={disabled}
+						onClick={() => onChange(level)}
+						className={clsx(
+							"flex-1 py-2 px-3 rounded-lg text-sm font-medium transition-all",
+							value === level
+								? "bg-sky-dark text-white"
+								: "bg-gray-100 text-gray-600 hover:bg-gray-200",
+							disabled && "opacity-50 cursor-not-allowed",
+						)}
+					>
+						<div className="text-lg">{level}</div>
+						<div className="text-xs opacity-80">{labels[level - 1]}</div>
+					</button>
+				))}
+			</div>
+		</div>
+	);
+}
+
+interface QuestionCardProps {
+	question: {
+		id: number;
+		num: number;
+		text: string;
+		options: unknown;
+		type: "alu" | "gap_recovery" | "spaced_repetition";
+	};
+	questionIndex: number;
+	totalQuestions: number;
+	selectedOption: number | null;
+	confidence: number | null;
+	isSubmitted: boolean;
+	isCorrect: boolean | null;
+	feedback: string | null;
+	onSelectOption: (option: number) => void;
+	onSelectConfidence: (confidence: number) => void;
+	onSubmit: () => void;
+	isSubmitting: boolean;
+}
+
+function QuestionCard({
+	question,
+	questionIndex,
+	totalQuestions,
+	selectedOption,
+	confidence,
+	isSubmitted,
+	isCorrect,
+	feedback,
+	onSelectOption,
+	onSelectConfidence,
+	onSubmit,
+	isSubmitting,
+}: QuestionCardProps) {
+	const options = question.options as string[];
+	const typeLabel =
+		question.type === "gap_recovery"
+			? "Gap Recovery"
+			: question.type === "spaced_repetition"
+				? "Spaced Repetition"
+				: null;
+
+	return (
+		<motion.div
+			initial={{ opacity: 0, y: 20 }}
+			animate={{ opacity: 1, y: 0 }}
+			exit={{ opacity: 0, y: -20 }}
+			className="bg-white rounded-2xl shadow-lg p-6"
+		>
+			<div className="flex items-center justify-between mb-4">
+				<span className="text-sm text-gray-500">
+					Question {questionIndex + 1} of {totalQuestions}
+				</span>
+				{typeLabel && (
+					<span
+						className={clsx(
+							"text-xs px-2 py-1 rounded-full",
+							question.type === "gap_recovery"
+								? "bg-amber-100 text-amber-700"
+								: "bg-purple-100 text-purple-700",
+						)}
+					>
+						{typeLabel}
+					</span>
+				)}
+			</div>
+
+			<h3 className="text-lg font-medium mb-4">{question.text}</h3>
+
+			<div className="space-y-3 mb-6">
+				{options.map((option, index) => (
+					<button
+						key={index}
+						type="button"
+						disabled={isSubmitted}
+						onClick={() => onSelectOption(index)}
+						className={clsx(
+							"w-full p-4 rounded-xl text-left transition-all border-2",
+							selectedOption === index
+								? isSubmitted
+									? isCorrect
+										? "border-green-500 bg-green-50"
+										: "border-red-500 bg-red-50"
+									: "border-sky-dark bg-sky-50"
+								: "border-gray-200 hover:border-gray-300",
+							isSubmitted && "cursor-default",
+						)}
+					>
+						<div className="flex items-start gap-3">
+							<span
+								className={clsx(
+									"w-8 h-8 rounded-full flex items-center justify-center text-sm font-medium flex-shrink-0",
+									selectedOption === index
+										? isSubmitted
+											? isCorrect
+												? "bg-green-500 text-white"
+												: "bg-red-500 text-white"
+											: "bg-sky-dark text-white"
+										: "bg-gray-100 text-gray-600",
+								)}
+							>
+								{String.fromCharCode(65 + index)}
+							</span>
+							<span className="pt-1">{option}</span>
+						</div>
+					</button>
+				))}
+			</div>
+
+			{!isSubmitted && selectedOption !== null && (
+				<div className="space-y-4">
+					<ConfidenceSelector
+						value={confidence}
+						onChange={onSelectConfidence}
+						disabled={isSubmitting}
+					/>
+
+					<button
+						type="button"
+						disabled={confidence === null || isSubmitting}
+						onClick={onSubmit}
+						className={clsx(
+							"w-full py-3 rounded-xl font-medium transition-all",
+							confidence !== null
+								? "bg-sky-dark text-white hover:bg-sky-dark/90"
+								: "bg-gray-200 text-gray-500 cursor-not-allowed",
+						)}
+					>
+						{isSubmitting ? "Submitting..." : "Submit Answer"}
+					</button>
+				</div>
+			)}
+
+			{isSubmitted && (
+				<div
+					className={clsx(
+						"p-4 rounded-xl",
+						isCorrect ? "bg-green-50" : "bg-red-50",
+					)}
+				>
+					<p
+						className={clsx(
+							"font-medium",
+							isCorrect ? "text-green-700" : "text-red-700",
+						)}
+					>
+						{isCorrect ? "Correct!" : "Incorrect"}
+					</p>
+					{feedback && <p className="text-sm text-gray-600 mt-1">{feedback}</p>}
+				</div>
+			)}
+		</motion.div>
+	);
+}
+
+function RouteComponent() {
+	const { titleSlug, zoneSlug, aluSlug } = Route.useParams();
+	const navigate = useNavigate();
+	const trpc = useTRPC();
+	const queryClient = useQueryClient();
+	const toast = useToast();
+
+	const { data } = useQuery(
+		trpc.alu.getQuiz.queryOptions({ titleSlug, zoneSlug, aluSlug }),
+	);
+
+	const [showLesson, setShowLesson] = useState(false);
+	const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
+	const [answers, setAnswers] = useState<
+		Map<
+			number,
+			{
+				selectedOption: number | null;
+				confidence: number | null;
+				isSubmitted: boolean;
+				isCorrect: boolean | null;
+				feedback: string | null;
+			}
+		>
+	>(new Map());
+
+	const markLessonViewedMutation = useMutation(
+		trpc.alu.markLessonViewed.mutationOptions(),
+	);
+
+	const submitAnswerMutation = useMutation(
+		trpc.alu.submitAnswer.mutationOptions({
+			onSuccess: (result, variables) => {
+				setAnswers((prev) => {
+					const newAnswers = new Map(prev);
+					const current = newAnswers.get(variables.questionId);
+					if (current) {
+						newAnswers.set(variables.questionId, {
+							...current,
+							isSubmitted: true,
+							isCorrect: result.isCorrect,
+						});
+					}
+					return newAnswers;
+				});
+			},
+		}),
+	);
+
+	const completeSessionMutation = useMutation(
+		trpc.alu.completeSession.mutationOptions({
+			onSuccess: () => {
+				queryClient.invalidateQueries({
+					queryKey: trpc.zones.detail.queryKey({ titleSlug, zoneSlug }),
+				});
+				toast.show("ALU completed!", { type: "success" });
+				navigate({
+					to: "/certification/$titleSlug/zone/$zoneSlug",
+					params: { titleSlug, zoneSlug },
+				});
+			},
+		}),
+	);
+
+	const handleShowLesson = useCallback(() => {
+		if (data?.session.id) {
+			markLessonViewedMutation.mutate({ sessionId: data.session.id });
+		}
+		setShowLesson(true);
+	}, [data?.session.id, markLessonViewedMutation]);
+
+	const handleSelectOption = useCallback(
+		(questionId: number, option: number) => {
+			setAnswers((prev) => {
+				const newAnswers = new Map(prev);
+				const current = newAnswers.get(questionId) || {
+					selectedOption: null,
+					confidence: null,
+					isSubmitted: false,
+					isCorrect: null,
+					feedback: null,
+				};
+				newAnswers.set(questionId, { ...current, selectedOption: option });
+				return newAnswers;
+			});
+		},
+		[],
+	);
+
+	const handleSelectConfidence = useCallback(
+		(questionId: number, confidence: number) => {
+			setAnswers((prev) => {
+				const newAnswers = new Map(prev);
+				const current = newAnswers.get(questionId) || {
+					selectedOption: null,
+					confidence: null,
+					isSubmitted: false,
+					isCorrect: null,
+					feedback: null,
+				};
+				newAnswers.set(questionId, { ...current, confidence });
+				return newAnswers;
+			});
+		},
+		[],
+	);
+
+	const handleSubmitAnswer = useCallback(
+		(questionId: number) => {
+			if (!data?.session.id) return;
+
+			const answer = answers.get(questionId);
+			if (
+				answer?.selectedOption === null ||
+				answer?.selectedOption === undefined
+			)
+				return;
+			if (answer?.confidence === null) return;
+
+			submitAnswerMutation.mutate({
+				sessionId: data.session.id,
+				questionId,
+				selectedOption: answer.selectedOption,
+				confidence: answer.confidence,
+			});
+		},
+		[data?.session.id, answers, submitAnswerMutation],
+	);
+
+	const handleNextQuestion = useCallback(() => {
+		if (!data) return;
+
+		const allQuestions = [
+			...data.questions.alu,
+			...data.questions.gapRecovery,
+			...data.questions.spacedRepetition,
+		];
+
+		if (currentQuestionIndex < allQuestions.length - 1) {
+			setCurrentQuestionIndex((prev) => prev + 1);
+		} else {
+			// All questions answered, complete the session
+			if (data.session.id) {
+				completeSessionMutation.mutate({ sessionId: data.session.id });
+			}
+		}
+	}, [data, currentQuestionIndex, completeSessionMutation]);
+
+	if (!data) return null;
+
+	const { alu, zone, title, session, learningObjectives, questions } = data;
+
+	const allQuestions = [
+		...questions.alu,
+		...questions.gapRecovery,
+		...questions.spacedRepetition,
+	];
+
+	const currentQuestion = allQuestions[currentQuestionIndex];
+	const currentAnswer = currentQuestion
+		? answers.get(currentQuestion.id)
+		: null;
+
+	const allAnswered = allQuestions.every((q) => answers.get(q.id)?.isSubmitted);
+
+	return (
+		<Layout
+			title={`ALU ${alu.num}: ${alu.name}`}
+			backTo={`/certification/${titleSlug}/zone/${zoneSlug}`}
+		>
+			<div className="max-w-3xl mx-auto">
+				{/* Header */}
+				<div className="mb-6">
+					<p className="text-sm text-gray-500">
+						{title.name} &gt; Zone {zone.name}
+					</p>
+					<h1 className="text-xl font-bold">
+						ALU {alu.num}: {alu.name}
+					</h1>
+				</div>
+
+				{/* Scenario Section */}
+				<div className="bg-gradient-to-br from-sky-50 to-white rounded-2xl p-6 mb-6 border border-sky/20">
+					<h2 className="font-semibold mb-3 flex items-center gap-2">
+						<svg
+							className="w-5 h-5 text-sky-dark"
+							fill="none"
+							viewBox="0 0 24 24"
+							stroke="currentColor"
+						>
+							<path
+								strokeLinecap="round"
+								strokeLinejoin="round"
+								strokeWidth={2}
+								d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
+							/>
+						</svg>
+						Scenario
+					</h2>
+					<div
+						className="prose prose-sm max-w-none"
+						// biome-ignore lint/security/noDangerouslySetInnerHtml: marked output
+						dangerouslySetInnerHTML={{ __html: marked.parse(alu.scenario) }}
+					/>
+				</div>
+
+				{/* Learning Objectives */}
+				{learningObjectives.length > 0 && (
+					<div className="mb-6">
+						<button
+							type="button"
+							onClick={handleShowLesson}
+							className={clsx(
+								"w-full p-4 rounded-xl border-2 transition-all text-left",
+								showLesson || session.lessonViewed
+									? "border-sky bg-sky-50"
+									: "border-gray-200 hover:border-sky hover:bg-sky-50/50",
+							)}
+						>
+							<div className="flex items-center justify-between">
+								<div>
+									<h3 className="font-medium">Learning Objectives</h3>
+									<p className="text-sm text-gray-500">
+										{showLesson || session.lessonViewed
+											? "Review the learning objectives"
+											: "Click to view learning objectives (this will be tracked)"}
+									</p>
+								</div>
+								<svg
+									className={clsx(
+										"w-5 h-5 transition-transform",
+										showLesson && "rotate-180",
+									)}
+									fill="none"
+									viewBox="0 0 24 24"
+									stroke="currentColor"
+								>
+									<path
+										strokeLinecap="round"
+										strokeLinejoin="round"
+										strokeWidth={2}
+										d="M19 9l-7 7-7-7"
+									/>
+								</svg>
+							</div>
+						</button>
+
+						<AnimatePresence>
+							{showLesson && (
+								<motion.div
+									initial={{ height: 0, opacity: 0 }}
+									animate={{ height: "auto", opacity: 1 }}
+									exit={{ height: 0, opacity: 0 }}
+									className="overflow-hidden"
+								>
+									<ul className="mt-4 space-y-3 pl-4">
+										{learningObjectives.map((lo) => (
+											<li
+												key={lo.id}
+												className="border-l-2 border-sky pl-4 py-2"
+											>
+												<h4 className="font-medium text-sm">{lo.name}</h4>
+												<p className="text-sm text-gray-600">
+													{lo.description}
+												</p>
+											</li>
+										))}
+									</ul>
+								</motion.div>
+							)}
+						</AnimatePresence>
+					</div>
+				)}
+
+				{/* Progress Bar */}
+				<div className="mb-6">
+					<div className="flex items-center justify-between text-sm text-gray-500 mb-2">
+						<span>Progress</span>
+						<span>
+							{answers.size} / {allQuestions.length} answered
+						</span>
+					</div>
+					<div className="h-2 bg-gray-200 rounded-full overflow-hidden">
+						<div
+							className="h-full bg-sky-dark transition-all duration-300"
+							style={{
+								width: `${(Array.from(answers.values()).filter((a) => a.isSubmitted).length / allQuestions.length) * 100}%`,
+							}}
+						/>
+					</div>
+				</div>
+
+				{/* Question */}
+				{currentQuestion && (
+					<AnimatePresence mode="wait">
+						<QuestionCard
+							key={currentQuestion.id}
+							question={currentQuestion}
+							questionIndex={currentQuestionIndex}
+							totalQuestions={allQuestions.length}
+							selectedOption={currentAnswer?.selectedOption ?? null}
+							confidence={currentAnswer?.confidence ?? null}
+							isSubmitted={currentAnswer?.isSubmitted ?? false}
+							isCorrect={currentAnswer?.isCorrect ?? null}
+							feedback={currentAnswer?.feedback ?? null}
+							onSelectOption={(option) =>
+								handleSelectOption(currentQuestion.id, option)
+							}
+							onSelectConfidence={(confidence) =>
+								handleSelectConfidence(currentQuestion.id, confidence)
+							}
+							onSubmit={() => handleSubmitAnswer(currentQuestion.id)}
+							isSubmitting={submitAnswerMutation.isPending}
+						/>
+					</AnimatePresence>
+				)}
+
+				{/* Next/Complete Button */}
+				{currentAnswer?.isSubmitted && (
+					<motion.div
+						initial={{ opacity: 0, y: 20 }}
+						animate={{ opacity: 1, y: 0 }}
+						className="mt-6"
+					>
+						<button
+							type="button"
+							onClick={handleNextQuestion}
+							disabled={completeSessionMutation.isPending}
+							className="w-full py-3 bg-sky-dark text-white rounded-xl font-medium hover:bg-sky-dark/90 transition-all"
+						>
+							{currentQuestionIndex < allQuestions.length - 1
+								? "Next Question"
+								: completeSessionMutation.isPending
+									? "Completing..."
+									: "Complete ALU"}
+						</button>
+					</motion.div>
+				)}
+
+				{/* Session Complete */}
+				{session.isComplete && (
+					<div className="mt-6 p-4 bg-green-50 rounded-xl border border-green-200">
+						<p className="text-green-700 font-medium text-center">
+							You've already completed this ALU!
+						</p>
+					</div>
+				)}
+			</div>
+		</Layout>
+	);
+}

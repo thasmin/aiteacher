@@ -176,6 +176,7 @@ export interface Titles {
 	color: string;
 	ord: number;
 	tags: string[];
+	contentModel: Generated<"legacy" | "alu">;
 }
 
 export interface Users {
@@ -237,6 +238,139 @@ export interface AnalyticsEvents {
 	processed: Generated<boolean>;
 }
 
+// ALU System Types
+
+export interface Zones {
+	id: GeneratedAlways<number>;
+	titleId: number;
+	num: number;
+	name: string;
+	slug: string;
+	description: Generated<string>;
+	createdAt: GeneratedAlways<Timestamp>;
+}
+
+export interface Alus {
+	id: GeneratedAlways<number>;
+	zoneId: number;
+	num: number;
+	name: string;
+	slug: string;
+	scenario: string;
+	createdAt: GeneratedAlways<Timestamp>;
+}
+
+export interface AluLearningObjectives {
+	id: GeneratedAlways<number>;
+	aluId: number;
+	num: number;
+	name: string;
+	description: string;
+}
+
+export interface AluQuestions {
+	id: GeneratedAlways<number>;
+	aluId: number;
+	num: number;
+	text: string;
+	options: string[];
+	correctOption: number;
+}
+
+export interface QuestionLoWeights {
+	id: GeneratedAlways<number>;
+	questionId: number;
+	loId: number;
+	weight: number;
+}
+
+export interface AluSessions {
+	id: GeneratedAlways<number>;
+	aluId: number;
+	userId: string;
+	lessonViewedAt: Timestamp | null;
+	startedAt: Generated<Timestamp>;
+	completedAt: Timestamp | null;
+}
+
+export interface AluAnswers {
+	id: GeneratedAlways<number>;
+	sessionId: number;
+	questionId: number;
+	selectedOption: number;
+	isCorrect: boolean;
+	confidence: number;
+	answeredAt: GeneratedAlways<Timestamp>;
+	feedback: string | null;
+	isComplete: Generated<boolean>;
+}
+
+export interface KnowledgeGapScores {
+	id: GeneratedAlways<number>;
+	userId: string;
+	loId: number;
+	score: number;
+	lastAnsweredAt: Timestamp;
+	answerCount: Generated<number>;
+	updatedAt: Generated<Timestamp>;
+}
+
+export interface KgsAuditLog {
+	id: GeneratedAlways<number>;
+	userId: string;
+	loId: number;
+	answerId: number;
+	questionWeight: number;
+	isCorrect: boolean;
+	confidence: number;
+	lessonViewed: boolean;
+	rawScore: number;
+	weightedScore: number;
+	previousKgs: number | null;
+	newKgs: number;
+	calculationDetails: JsonObject;
+	createdAt: GeneratedAlways<Timestamp>;
+}
+
+export interface QuizSessions {
+	id: GeneratedAlways<number>;
+	userId: string;
+	aluSessionId: number;
+	startedAt: GeneratedAlways<Timestamp>;
+	completedAt: Timestamp | null;
+}
+
+export interface QuizQuestions {
+	id: GeneratedAlways<number>;
+	quizSessionId: number;
+	questionId: number;
+	questionType: "alu" | "gap_recovery" | "spaced_repetition";
+	sourceAluId: number;
+	num: number;
+}
+
+// KGS Views
+
+export interface HighGapLos {
+	userId: string;
+	loId: number;
+	aluId: number;
+	loName: string;
+	score: number;
+	lastAnsweredAt: Timestamp;
+	answerCount: number;
+}
+
+export interface MasteredStaleLos {
+	userId: string;
+	loId: number;
+	aluId: number;
+	loName: string;
+	score: number;
+	lastAnsweredAt: Timestamp;
+	answerCount: number;
+}
+
 export interface DB {
 	account: Account;
 	answers: Answers;
@@ -259,4 +393,19 @@ export interface DB {
 	"pgboss.job": PGBossJob;
 	practiceExamQuestions: PracticeExamQuestions;
 	analyticsEvents: AnalyticsEvents;
+	// ALU System Tables
+	zones: Zones;
+	alus: Alus;
+	aluLearningObjectives: AluLearningObjectives;
+	aluQuestions: AluQuestions;
+	questionLoWeights: QuestionLoWeights;
+	aluSessions: AluSessions;
+	aluAnswers: AluAnswers;
+	knowledgeGapScores: KnowledgeGapScores;
+	kgsAuditLog: KgsAuditLog;
+	quizSessions: QuizSessions;
+	quizQuestions: QuizQuestions;
+	// KGS Views
+	highGapLos: HighGapLos;
+	masteredStaleLos: MasteredStaleLos;
 }

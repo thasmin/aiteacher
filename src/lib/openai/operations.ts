@@ -314,6 +314,169 @@ The correct option should be indicated with a zero-based index.
 	}),
 };
 
+// ALU System Operations
+
+const zonesConfig = {
+	name: "generate-zones",
+	template: `
+You're structuring content for a certification exam preparation course on {{titleName}}.
+Break the certification content into Zones (major topic areas).
+Each Zone will contain multiple Atomic Learning Units (ALUs).
+
+Create 4-8 zones that comprehensively cover the certification material.
+Each zone should:
+- Focus on a distinct area of the certification
+- Be broad enough to contain 3-8 ALUs
+- Have minimal overlap with other zones
+- Have a clear name and description
+
+The zones should be ordered in a logical learning progression.
+`,
+	parameters: z.object({
+		titleName: z.string(),
+	}),
+	responseSchema: z.object({
+		zones: z.array(
+			z.object({
+				name: z.string(),
+				description: z.string(),
+				suggestedAluCount: z.number().min(2).max(10),
+			}),
+		),
+	}),
+};
+
+const aluScenarioConfig = {
+	name: "generate-alu-scenario",
+	template: `
+You're creating content for a certification exam preparation course on {{titleName}}.
+Zone: {{zoneName}} - {{zoneDescription}}
+This is ALU #{{aluNum}} in this zone.
+
+Create a rich case study scenario that:
+1. Is realistic and engaging - like a real-world situation a professional might encounter
+2. Sets up a context that can be questioned from multiple angles
+3. Contains enough detail for 5 distinct questions
+4. Maps to 3-4 specific learning objectives
+
+The scenario should be 300-500 words and read like a real-world situation.
+It should include:
+- A specific context or situation
+- Key details that will be tested in the questions
+- Enough complexity to explore multiple concepts
+
+Also provide 3-4 learning objectives that this scenario teaches.
+Each learning objective should:
+- Be specific and measurable
+- Map to certification exam content
+- Be testable through the scenario's questions
+`,
+	parameters: z.object({
+		titleName: z.string(),
+		zoneName: z.string(),
+		zoneDescription: z.string(),
+		aluNum: z.number(),
+	}),
+	responseSchema: z.object({
+		name: z.string(),
+		scenario: z.string(),
+		learningObjectives: z
+			.array(
+				z.object({
+					name: z.string(),
+					description: z.string(),
+				}),
+			)
+			.min(3)
+			.max(4),
+	}),
+};
+
+const aluQuestionsConfig = {
+	name: "generate-alu-questions",
+	template: `
+You're creating questions for a certification exam preparation course.
+Title: {{titleName}}
+Zone: {{zoneName}}
+ALU: {{aluName}}
+
+Scenario:
+{{scenario}}
+
+Learning Objectives:
+{{losFormatted}}
+
+Create exactly 5 multiple-choice questions about this scenario.
+Each question should:
+1. Reference the scenario explicitly
+2. Test one or more learning objectives
+3. Have 4 options with one correct answer
+4. Be challenging to someone who hasn't mastered the material
+
+For each question, specify which learning objectives it tests and with what weight.
+The weight indicates how much this question tests that specific LO (0.0 to 1.0).
+A question can test multiple LOs with different weights.
+The total weights per question should sum to approximately 1.0.
+
+The correct option should be indicated with a zero-based index (0-3).
+The correct option should not always be in the same position.
+Incorrect options should be plausible but clearly wrong to someone who has mastered the material.
+`,
+	parameters: z.object({
+		titleName: z.string(),
+		zoneName: z.string(),
+		aluName: z.string(),
+		scenario: z.string(),
+		losFormatted: z.string(),
+	}),
+	responseSchema: z.object({
+		questions: z.array(
+			z.object({
+				num: z.number().min(1).max(5),
+				text: z.string(),
+				options: z.array(z.string()).length(4),
+				correctOption: z.number().min(0).max(3),
+				loWeights: z.array(
+					z.object({
+						loNum: z.number(),
+						weight: z.number().min(0).max(1),
+					}),
+				),
+			}),
+		),
+	}),
+};
+
+const aluFeedbackConfig = {
+	name: "alu-question-feedback",
+	template: `
+A student is preparing for a certification test on {{titleName}}.
+They are working through a scenario-based learning unit.
+
+The scenario is:
+{{scenario}}
+
+They were asked: "{{questionText}}"
+The options were:
+{{options}}
+
+They answered: "{{answerText}}"
+The correct answer was: "{{correctAnswer}}"
+
+In twenty words or less, explain why their answer is {{correctness}}. Reference the scenario when relevant. Do not address the student directly.
+`,
+	parameters: z.object({
+		titleName: z.string(),
+		scenario: z.string(),
+		questionText: z.string(),
+		options: z.string(),
+		answerText: z.string(),
+		correctAnswer: z.string(),
+		correctness: z.enum(["correct", "incorrect"]),
+	}),
+	responseSchema: z.string(),
+};
+
 const defaultContentConfig = {
 	name: "generate-default-content",
 	template: `
@@ -388,8 +551,14 @@ export default {
 		generalFlashcards: llmParse(generalFlashcardsConfig),
 		defaultContent: llmParse(defaultContentConfig),
 		chapter0Content: llmParse(chapter0ContentConfig),
+		// ALU System Operations
+		zones: llmParse(zonesConfig),
+		aluScenario: llmParse(aluScenarioConfig),
+		aluQuestions: llmParse(aluQuestionsConfig),
+		aluFeedback: llmParse(aluFeedbackConfig),
 	},
 	stream: {
 		multipleChoiceFeedback: llmStream(multipleChoiceFeedbackConfig),
+		aluFeedback: llmStream(aluFeedbackConfig),
 	},
 };

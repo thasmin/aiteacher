@@ -497,3 +497,172 @@ export async function createTestAnalyticsEvent(
 
 	return result;
 }
+
+// ALU Model Helpers
+
+export async function createTestZone(
+	titleId: number,
+	overrides: Partial<{
+		num: number;
+		name: string;
+		slug: string;
+		description: string;
+	}> = {},
+) {
+	const uniqueId = getUniqueId();
+	const defaultZone = {
+		titleId,
+		num: overrides.num ?? 1,
+		name: overrides.name ?? `Test Zone ${uniqueId}`,
+		slug: overrides.slug ?? `test-zone-${uniqueId}`,
+		description: overrides.description ?? "Test zone description",
+	};
+
+	const result = await testDb
+		.insertInto("zones")
+		.values(defaultZone)
+		.returningAll()
+		.executeTakeFirstOrThrow();
+
+	return result;
+}
+
+export async function createTestAlu(
+	zoneId: number,
+	overrides: Partial<{
+		num: number;
+		name: string;
+		slug: string;
+		scenario: string;
+	}> = {},
+) {
+	const uniqueId = getUniqueId();
+	const defaultAlu = {
+		zoneId,
+		num: overrides.num ?? 1,
+		name: overrides.name ?? `Test ALU ${uniqueId}`,
+		slug: overrides.slug ?? `test-alu-${uniqueId}`,
+		scenario: overrides.scenario ?? "Test scenario text for the ALU.",
+	};
+
+	const result = await testDb
+		.insertInto("alus")
+		.values(defaultAlu)
+		.returningAll()
+		.executeTakeFirstOrThrow();
+
+	return result;
+}
+
+export async function createTestAluLO(
+	aluId: number,
+	overrides: Partial<{
+		num: number;
+		name: string;
+		description: string;
+	}> = {},
+) {
+	const uniqueId = getUniqueId();
+	const defaultLO = {
+		aluId,
+		num: overrides.num ?? 1,
+		name: overrides.name ?? `Test ALU LO ${uniqueId}`,
+		description: overrides.description ?? "Test ALU learning objective description",
+	};
+
+	const result = await testDb
+		.insertInto("aluLearningObjectives")
+		.values(defaultLO)
+		.returningAll()
+		.executeTakeFirstOrThrow();
+
+	return result;
+}
+
+export async function createTestAluQuestion(
+	aluId: number,
+	overrides: Partial<{
+		num: number;
+		text: string;
+		options: string[];
+		correctOption: number;
+	}> = {},
+) {
+	const uniqueId = getUniqueId();
+	const options = overrides.options ?? ["Option A", "Option B", "Option C", "Option D"];
+
+	const result = await testDb
+		.insertInto("aluQuestions")
+		.values({
+			aluId,
+			num: overrides.num ?? 1,
+			text: overrides.text ?? `Test ALU question ${uniqueId}`,
+			// JSON.stringify for jsonb column, cast to satisfy TypeScript
+			options: JSON.stringify(options) as unknown as string[],
+			correctOption: overrides.correctOption ?? 0,
+		})
+		.returningAll()
+		.executeTakeFirstOrThrow();
+
+	return result;
+}
+
+export async function createTestQuestionLoWeight(
+	questionId: number,
+	loId: number,
+	weight: number = 1.0,
+) {
+	const result = await testDb
+		.insertInto("questionLoWeights")
+		.values({ questionId, loId, weight })
+		.returningAll()
+		.executeTakeFirstOrThrow();
+
+	return result;
+}
+
+export async function createTestAluSession(
+	aluId: number,
+	userId: string,
+	overrides: Partial<{
+		lessonViewedAt: Date | null;
+		completedAt: Date | null;
+	}> = {},
+) {
+	const result = await testDb
+		.insertInto("aluSessions")
+		.values({
+			aluId,
+			userId,
+			lessonViewedAt: overrides.lessonViewedAt ?? null,
+			completedAt: overrides.completedAt ?? null,
+		})
+		.returningAll()
+		.executeTakeFirstOrThrow();
+
+	return result;
+}
+
+export async function createTestKnowledgeGapScore(
+	userId: string,
+	loId: number,
+	overrides: Partial<{
+		score: number;
+		lastAnsweredAt: Date;
+		answerCount: number;
+	}> = {},
+) {
+	const result = await testDb
+		.insertInto("knowledgeGapScores")
+		.values({
+			userId,
+			loId,
+			score: overrides.score ?? 0.5,
+			lastAnsweredAt: overrides.lastAnsweredAt ?? new Date(),
+			answerCount: overrides.answerCount ?? 1,
+		})
+		.returningAll()
+		.executeTakeFirstOrThrow();
+
+	return result;
+}
