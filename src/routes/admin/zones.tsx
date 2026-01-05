@@ -45,7 +45,9 @@ function RouteComponent() {
 		trpc.admin.generateZones.mutationOptions({
 			onSuccess: () => {
 				queryClient.invalidateQueries({
-					queryKey: trpc.admin.listZones.queryKey({ titleId: selectedTitleId! }),
+					queryKey: trpc.admin.listZones.queryKey({
+						titleId: selectedTitleId!,
+					}),
 				});
 				toast.show("Zones generated successfully!", { type: "success" });
 			},
@@ -163,8 +165,8 @@ function RouteComponent() {
 												</p>
 											</div>
 											<Link
-												to="/admin/zones/$zoneId/alus"
-												params={{ zoneId: zone.id }}
+												to="/admin/zones/$zoneSlug/alus"
+												params={{ zoneSlug: zone.slug }}
 												className="px-3 py-1 text-sm bg-gray-100 hover:bg-gray-200 rounded-lg transition-all"
 											>
 												Manage ALUs

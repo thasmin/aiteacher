@@ -33,7 +33,7 @@ import { Route as CertificationSlugProgressRouteImport } from './routes/certific
 import { Route as ApiTrpcSplatRouteImport } from './routes/api/trpc.$'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth.$'
 import { Route as AdminTitleNewRouteImport } from './routes/admin/title.new'
-import { Route as AdminZonesZoneIdAlusRouteImport } from './routes/admin/zones.$zoneId.alus'
+import { Route as AdminZonesZoneSlugAlusRouteImport } from './routes/admin/zones.$zoneSlug.alus'
 import { Route as AdminUsersUserIdProgressRouteImport } from './routes/admin/users_.$userId.progress'
 import { Route as AdminUsersUserIdAnalyticsRouteImport } from './routes/admin/users_.$userId.analytics'
 import { Route as AdminTitleSlugEditRouteImport } from './routes/admin/title.$slug.edit'
@@ -170,9 +170,9 @@ const AdminTitleNewRoute = AdminTitleNewRouteImport.update({
   path: '/admin/title/new',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AdminZonesZoneIdAlusRoute = AdminZonesZoneIdAlusRouteImport.update({
-  id: '/$zoneId/alus',
-  path: '/$zoneId/alus',
+const AdminZonesZoneSlugAlusRoute = AdminZonesZoneSlugAlusRouteImport.update({
+  id: '/$zoneSlug/alus',
+  path: '/$zoneSlug/alus',
   getParentRoute: () => AdminZonesRoute,
 } as any)
 const AdminUsersUserIdProgressRoute =
@@ -275,7 +275,7 @@ export interface FileRoutesByFullPath {
   '/admin/title/$slug/edit': typeof AdminTitleSlugEditRoute
   '/admin/users/$userId/analytics': typeof AdminUsersUserIdAnalyticsRoute
   '/admin/users/$userId/progress': typeof AdminUsersUserIdProgressRoute
-  '/admin/zones/$zoneId/alus': typeof AdminZonesZoneIdAlusRoute
+  '/admin/zones/$zoneSlug/alus': typeof AdminZonesZoneSlugAlusRoute
   '/certification/$titleSlug/chapter/$chapterSlug/flashcards': typeof CertificationTitleSlugChapterChapterSlugFlashcardsRoute
   '/certification/$titleSlug/chapter/$chapterSlug/review': typeof CertificationTitleSlugChapterChapterSlugReviewRoute
   '/certification/$titleSlug/chapter/$chapterSlug/review-feedback': typeof CertificationTitleSlugChapterChapterSlugReviewFeedbackRoute
@@ -314,7 +314,7 @@ export interface FileRoutesByTo {
   '/admin/title/$slug/edit': typeof AdminTitleSlugEditRoute
   '/admin/users/$userId/analytics': typeof AdminUsersUserIdAnalyticsRoute
   '/admin/users/$userId/progress': typeof AdminUsersUserIdProgressRoute
-  '/admin/zones/$zoneId/alus': typeof AdminZonesZoneIdAlusRoute
+  '/admin/zones/$zoneSlug/alus': typeof AdminZonesZoneSlugAlusRoute
   '/certification/$titleSlug/chapter/$chapterSlug/flashcards': typeof CertificationTitleSlugChapterChapterSlugFlashcardsRoute
   '/certification/$titleSlug/chapter/$chapterSlug/review': typeof CertificationTitleSlugChapterChapterSlugReviewRoute
   '/certification/$titleSlug/chapter/$chapterSlug/review-feedback': typeof CertificationTitleSlugChapterChapterSlugReviewFeedbackRoute
@@ -354,7 +354,7 @@ export interface FileRoutesById {
   '/admin/title/$slug/edit': typeof AdminTitleSlugEditRoute
   '/admin/users_/$userId/analytics': typeof AdminUsersUserIdAnalyticsRoute
   '/admin/users_/$userId/progress': typeof AdminUsersUserIdProgressRoute
-  '/admin/zones/$zoneId/alus': typeof AdminZonesZoneIdAlusRoute
+  '/admin/zones/$zoneSlug/alus': typeof AdminZonesZoneSlugAlusRoute
   '/certification/$titleSlug/chapter/$chapterSlug_/flashcards': typeof CertificationTitleSlugChapterChapterSlugFlashcardsRoute
   '/certification/$titleSlug/chapter/$chapterSlug_/review': typeof CertificationTitleSlugChapterChapterSlugReviewRoute
   '/certification/$titleSlug/chapter/$chapterSlug_/review-feedback': typeof CertificationTitleSlugChapterChapterSlugReviewFeedbackRoute
@@ -395,7 +395,7 @@ export interface FileRouteTypes {
     | '/admin/title/$slug/edit'
     | '/admin/users/$userId/analytics'
     | '/admin/users/$userId/progress'
-    | '/admin/zones/$zoneId/alus'
+    | '/admin/zones/$zoneSlug/alus'
     | '/certification/$titleSlug/chapter/$chapterSlug/flashcards'
     | '/certification/$titleSlug/chapter/$chapterSlug/review'
     | '/certification/$titleSlug/chapter/$chapterSlug/review-feedback'
@@ -434,7 +434,7 @@ export interface FileRouteTypes {
     | '/admin/title/$slug/edit'
     | '/admin/users/$userId/analytics'
     | '/admin/users/$userId/progress'
-    | '/admin/zones/$zoneId/alus'
+    | '/admin/zones/$zoneSlug/alus'
     | '/certification/$titleSlug/chapter/$chapterSlug/flashcards'
     | '/certification/$titleSlug/chapter/$chapterSlug/review'
     | '/certification/$titleSlug/chapter/$chapterSlug/review-feedback'
@@ -473,7 +473,7 @@ export interface FileRouteTypes {
     | '/admin/title/$slug/edit'
     | '/admin/users_/$userId/analytics'
     | '/admin/users_/$userId/progress'
-    | '/admin/zones/$zoneId/alus'
+    | '/admin/zones/$zoneSlug/alus'
     | '/certification/$titleSlug/chapter/$chapterSlug_/flashcards'
     | '/certification/$titleSlug/chapter/$chapterSlug_/review'
     | '/certification/$titleSlug/chapter/$chapterSlug_/review-feedback'
@@ -694,11 +694,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminTitleNewRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/admin/zones/$zoneId/alus': {
-      id: '/admin/zones/$zoneId/alus'
-      path: '/$zoneId/alus'
-      fullPath: '/admin/zones/$zoneId/alus'
-      preLoaderRoute: typeof AdminZonesZoneIdAlusRouteImport
+    '/admin/zones/$zoneSlug/alus': {
+      id: '/admin/zones/$zoneSlug/alus'
+      path: '/$zoneSlug/alus'
+      fullPath: '/admin/zones/$zoneSlug/alus'
+      preLoaderRoute: typeof AdminZonesZoneSlugAlusRouteImport
       parentRoute: typeof AdminZonesRoute
     }
     '/admin/users_/$userId/progress': {
@@ -789,11 +789,11 @@ declare module '@tanstack/react-router' {
 }
 
 interface AdminZonesRouteChildren {
-  AdminZonesZoneIdAlusRoute: typeof AdminZonesZoneIdAlusRoute
+  AdminZonesZoneSlugAlusRoute: typeof AdminZonesZoneSlugAlusRoute
 }
 
 const AdminZonesRouteChildren: AdminZonesRouteChildren = {
-  AdminZonesZoneIdAlusRoute: AdminZonesZoneIdAlusRoute,
+  AdminZonesZoneSlugAlusRoute: AdminZonesZoneSlugAlusRoute,
 }
 
 const AdminZonesRouteWithChildren = AdminZonesRoute._addFileChildren(

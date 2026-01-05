@@ -7,28 +7,28 @@ import Layout from "../../components/Layout";
 import { useToast } from "../../components/ToastContext";
 import { useTRPC } from "../../trpc/react";
 
-export const Route = createFileRoute("/admin/zones/$zoneId/alus")({
+export const Route = createFileRoute("/admin/zones/$zoneSlug/alus")({
 	component: RouteComponent,
 	params: z.object({
-		zoneId: z.coerce.number(),
+		zoneSlug: z.string(),
 	}),
 	loader: async ({ context: { queryClient, session, trpc }, params }) => {
 		if (session?.role !== "admin") throw redirect({ to: "/" });
 		await queryClient.ensureQueryData(
-			trpc.admin.listAlus.queryOptions({ zoneId: params.zoneId }),
+			trpc.admin.listAlus.queryOptions({ zoneSlug: params.zoneSlug }),
 		);
 	},
 });
 
 function RouteComponent() {
-	const { zoneId } = Route.useParams();
+	const { zoneSlug } = Route.useParams();
 	const trpc = useTRPC();
 	const queryClient = useQueryClient();
 	const toast = useToast();
 
 	const [expandedAluId, setExpandedAluId] = useState<number | null>(null);
 
-	const alusQuery = useQuery(trpc.admin.listAlus.queryOptions({ zoneId }));
+	const alusQuery = useQuery(trpc.admin.listAlus.queryOptions({ zoneSlug }));
 
 	const aluDetailsQuery = useQuery({
 		...trpc.admin.getAluDetails.queryOptions({ aluId: expandedAluId ?? 0 }),
@@ -39,7 +39,7 @@ function RouteComponent() {
 		trpc.admin.generateAlu.mutationOptions({
 			onSuccess: () => {
 				queryClient.invalidateQueries({
-					queryKey: trpc.admin.listAlus.queryKey({ zoneId }),
+					queryKey: trpc.admin.listAlus.queryKey({ zoneSlug }),
 				});
 				toast.show("ALU generated successfully!", { type: "success" });
 			},
@@ -55,7 +55,7 @@ function RouteComponent() {
 	const alus = alusQuery.data?.alus ?? [];
 
 	const handleGenerateAlu = () => {
-		generateAluMutation.mutate({ zoneId });
+		generateAluMutation.mutate({ zoneSlug });
 	};
 
 	return (

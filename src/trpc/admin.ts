@@ -448,8 +448,8 @@ export const adminRouter = createTRPCRouter({
 
 	// Generate an ALU for a zone
 	generateAlu: adminProcedure
-		.input(z.object({ zoneId: z.number() }))
-		.mutation(async ({ input: { zoneId } }) => {
+		.input(z.object({ zoneSlug: z.string() }))
+		.mutation(async ({ input: { zoneSlug } }) => {
 			// Get zone and title info
 			const zone = await db
 				.selectFrom("zones as z")
@@ -460,14 +460,14 @@ export const adminRouter = createTRPCRouter({
 					"z.description as zoneDescription",
 					"t.name as titleName",
 				])
-				.where("z.id", "=", zoneId)
+				.where("z.slug", "=", zoneSlug)
 				.executeTakeFirstOrThrow();
 
 			// Get current ALU count to determine number
 			const aluCount = await db
 				.selectFrom("alus")
 				.select((eb) => eb.fn.count<number>("id").as("count"))
-				.where("zoneId", "=", zoneId)
+				.where("zoneId", "=", zone.id)
 				.executeTakeFirstOrThrow();
 
 			const aluNum = Number(aluCount.count) + 1;
@@ -486,7 +486,7 @@ export const adminRouter = createTRPCRouter({
 				const alu = await trx
 					.insertInto("alus")
 					.values({
-						zoneId,
+						zoneId: zone.id,
 						num: aluNum,
 						name: scenarioResult.name,
 						slug: scenarioResult.name.toLowerCase().replace(/\s+/g, "-"),
@@ -596,8 +596,8 @@ export const adminRouter = createTRPCRouter({
 
 	// List ALUs for a zone
 	listAlus: adminProcedure
-		.input(z.object({ zoneId: z.number() }))
-		.query(async ({ input: { zoneId } }) => {
+		.input(z.object({ zoneSlug: z.string() }))
+		.query(async ({ input: { zoneSlug } }) => {
 			// Get zone info first
 			const zone = await db
 				.selectFrom("zones as z")
@@ -606,11 +606,16 @@ export const adminRouter = createTRPCRouter({
 					"z.id",
 					"z.num",
 					"z.name",
+					"z.slug",
 					"z.description",
 					"t.name as titleName",
 				])
-				.where("z.id", "=", zoneId)
+				.where("z.slug", "=", zoneSlug)
 				.executeTakeFirst();
+
+			if (!zone) {
+				return { zone: null, alus: [] };
+			}
 
 			const alus = await db
 				.selectFrom("alus as a")
@@ -624,21 +629,20 @@ export const adminRouter = createTRPCRouter({
 					(eb) => eb.fn.count<number>("q.id").distinct().as("questionCount"),
 					(eb) => eb.fn.count<number>("lo.id").distinct().as("loCount"),
 				])
-				.where("a.zoneId", "=", zoneId)
+				.where("a.zoneId", "=", zone.id)
 				.groupBy(["a.id", "a.num", "a.name", "a.slug"])
 				.orderBy("a.num")
 				.execute();
 
 			return {
-				zone: zone
-					? {
-							id: zone.id,
-							num: zone.num,
-							name: zone.name,
-							description: zone.description,
-							titleName: zone.titleName,
-						}
-					: null,
+				zone: {
+					id: zone.id,
+					num: zone.num,
+					name: zone.name,
+					slug: zone.slug,
+					description: zone.description,
+					titleName: zone.titleName,
+				},
 				alus: alus.map((a) => ({
 					...a,
 					questionCount: Number(a.questionCount),
