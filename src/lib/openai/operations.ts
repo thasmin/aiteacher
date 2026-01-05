@@ -365,11 +365,31 @@ It should include:
 - Key details that will be tested in the questions
 - Enough complexity to explore multiple concepts
 
-Also provide 3-4 learning objectives that this scenario teaches.
-Each learning objective should:
-- Be specific and measurable
-- Map to certification exam content
-- Be testable through the scenario's questions
+Also provide:
+
+1. 3-5 Core Concepts - The fundamental technical concepts that this scenario explores.
+   These should be specific terms, technologies, or principles from the certification domain.
+   Examples: "VPC peering", "IAM roles", "S3 bucket policies", "Auto Scaling groups"
+
+2. 3-5 Key Learning Points - The specific knowledge students should gain from this ALU.
+   These should be actionable insights or important facts that could appear on the exam.
+   Examples: "VPC peering connections are not transitive", "IAM roles can be assumed cross-account"
+
+3. 3-4 Learning Objectives that this scenario teaches.
+   Each learning objective should have:
+   - A clear name (e.g., "Configure VPC Peering")
+   - A description explaining what the student will learn
+   - 2-4 Success Criteria - specific, measurable statements of what a student must demonstrate to show mastery
+
+   Success criteria should:
+   - Start with an action verb (identify, explain, configure, troubleshoot, etc.)
+   - Be specific enough to create exam questions from
+   - Be observable/measurable
+
+   Example success criteria:
+   - "Identify the correct IAM policy statements needed for cross-account access"
+   - "Explain why VPC peering connections are not transitive"
+   - "Select the appropriate S3 storage class based on access patterns"
 `,
 	parameters: z.object({
 		titleName: z.string(),
@@ -380,11 +400,28 @@ Each learning objective should:
 	responseSchema: z.object({
 		name: z.string(),
 		scenario: z.string(),
+		coreConcepts: z
+			.array(z.string())
+			.min(3)
+			.max(5)
+			.describe("Fundamental technical concepts covered in this scenario"),
+		keyLearningPoints: z
+			.array(z.string())
+			.min(3)
+			.max(5)
+			.describe("Specific knowledge students should gain from this ALU"),
 		learningObjectives: z
 			.array(
 				z.object({
 					name: z.string(),
 					description: z.string(),
+					successCriteria: z
+						.array(z.string())
+						.min(2)
+						.max(4)
+						.describe(
+							"Specific, measurable criteria that demonstrate mastery of this LO",
+						),
 				}),
 			)
 			.min(3)
@@ -403,15 +440,25 @@ ALU: {{aluName}}
 Scenario:
 {{scenario}}
 
-Learning Objectives:
+Core Concepts Being Tested:
+{{coreConcepts}}
+
+Key Learning Points Students Should Know:
+{{keyLearningPoints}}
+
+Learning Objectives with Success Criteria:
 {{losFormatted}}
 
 Create exactly 5 multiple-choice questions about this scenario.
 Each question should:
 1. Reference the scenario explicitly
-2. Test one or more learning objectives
-3. Have 4 options with one correct answer
-4. Be challenging to someone who hasn't mastered the material
+2. Test one or more learning objectives by verifying their success criteria
+3. Test knowledge of the core concepts and key learning points
+4. Have 4 options with one correct answer
+5. Be challenging to someone who hasn't mastered the material
+
+CRITICAL: Each question MUST directly test at least one success criterion from the learning objectives.
+The success criteria tell you exactly what students need to demonstrate - use them to craft precise questions.
 
 For each question, specify which learning objectives it tests and with what weight.
 The weight indicates how much this question tests that specific LO (0.0 to 1.0).
@@ -421,12 +468,17 @@ The total weights per question should sum to approximately 1.0.
 The correct option should be indicated with a zero-based index (0-3).
 The correct option should not always be in the same position.
 Incorrect options should be plausible but clearly wrong to someone who has mastered the material.
+
+IMPORTANT: Use the core concepts and key learning points to ensure questions test the most important knowledge.
+Questions should verify that students understand the specific insights in the key learning points.
 `,
 	parameters: z.object({
 		titleName: z.string(),
 		zoneName: z.string(),
 		aluName: z.string(),
 		scenario: z.string(),
+		coreConcepts: z.string(),
+		keyLearningPoints: z.string(),
 		losFormatted: z.string(),
 	}),
 	responseSchema: z.object({

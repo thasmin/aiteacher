@@ -257,6 +257,8 @@ export interface Alus {
 	name: string;
 	slug: string;
 	scenario: string;
+	coreConcepts: Generated<string[]>;
+	keyLearningPoints: Generated<string[]>;
 	createdAt: GeneratedAlways<Timestamp>;
 }
 
@@ -266,6 +268,7 @@ export interface AluLearningObjectives {
 	num: number;
 	name: string;
 	description: string;
+	successCriteria: Generated<string[]>;
 }
 
 export interface AluQuestions {

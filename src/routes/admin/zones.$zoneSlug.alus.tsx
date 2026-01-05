@@ -149,6 +149,55 @@ function RouteComponent() {
 											</div>
 										</div>
 
+										{/* Core Concepts & Key Learning Points */}
+										<div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+											{/* Core Concepts */}
+											{aluDetailsQuery.data.alu.coreConcepts &&
+												(aluDetailsQuery.data.alu.coreConcepts as string[])
+													.length > 0 && (
+													<div>
+														<h4 className="font-medium text-sm text-gray-700 mb-2">
+															Core Concepts
+														</h4>
+														<div className="bg-white p-3 rounded-lg">
+															<ul className="list-disc list-inside text-sm space-y-1">
+																{(
+																	aluDetailsQuery.data.alu
+																		.coreConcepts as string[]
+																).map((concept, i) => (
+																	<li key={i} className="text-gray-700">
+																		{concept}
+																	</li>
+																))}
+															</ul>
+														</div>
+													</div>
+												)}
+
+											{/* Key Learning Points */}
+											{aluDetailsQuery.data.alu.keyLearningPoints &&
+												(aluDetailsQuery.data.alu.keyLearningPoints as string[])
+													.length > 0 && (
+													<div>
+														<h4 className="font-medium text-sm text-gray-700 mb-2">
+															Key Learning Points
+														</h4>
+														<div className="bg-white p-3 rounded-lg">
+															<ul className="list-disc list-inside text-sm space-y-1">
+																{(
+																	aluDetailsQuery.data.alu
+																		.keyLearningPoints as string[]
+																).map((point, i) => (
+																	<li key={i} className="text-gray-700">
+																		{point}
+																	</li>
+																))}
+															</ul>
+														</div>
+													</div>
+												)}
+										</div>
+
 										{/* Learning Objectives */}
 										<div className="mb-4">
 											<h4 className="font-medium text-sm text-gray-700 mb-2">
@@ -163,6 +212,21 @@ function RouteComponent() {
 													>
 														<span className="font-medium">{lo.name}</span>
 														<p className="text-gray-600">{lo.description}</p>
+														{lo.successCriteria &&
+															(lo.successCriteria as string[]).length > 0 && (
+																<div className="mt-2">
+																	<span className="text-xs font-medium text-gray-500">
+																		Success Criteria:
+																	</span>
+																	<ul className="list-disc list-inside text-xs text-gray-600 mt-1">
+																		{(lo.successCriteria as string[]).map(
+																			(criterion, i) => (
+																				<li key={i}>{criterion}</li>
+																			),
+																		)}
+																	</ul>
+																</div>
+															)}
 													</div>
 												))}
 											</div>

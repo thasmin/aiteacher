@@ -491,12 +491,19 @@ export const adminRouter = createTRPCRouter({
 						name: scenarioResult.name,
 						slug: scenarioResult.name.toLowerCase().replace(/\s+/g, "-"),
 						scenario: scenarioResult.scenario,
+						coreConcepts: sql`${JSON.stringify(scenarioResult.coreConcepts)}::jsonb`,
+						keyLearningPoints: sql`${JSON.stringify(scenarioResult.keyLearningPoints)}::jsonb`,
 					})
 					.returning(["id", "name"])
 					.executeTakeFirstOrThrow();
 
 				// Insert LOs
-				const los: Array<{ id: number; num: number; name: string }> = [];
+				const los: Array<{
+					id: number;
+					num: number;
+					name: string;
+					successCriteria: string[];
+				}> = [];
 				for (let i = 0; i < scenarioResult.learningObjectives.length; i++) {
 					const lo = scenarioResult.learningObjectives[i];
 					const inserted = await trx
@@ -506,18 +513,33 @@ export const adminRouter = createTRPCRouter({
 							num: i + 1,
 							name: lo.name,
 							description: lo.description,
+							successCriteria: sql`${JSON.stringify(lo.successCriteria)}::text[]`,
 						})
 						.returning(["id", "num", "name"])
 						.executeTakeFirstOrThrow();
-					los.push(inserted);
+					los.push({ ...inserted, successCriteria: lo.successCriteria });
 				}
 
 				return { alu, los };
 			});
 
 			// Generate questions (separate call to avoid timeout)
+			// Format LOs with their success criteria for better question generation
 			const losFormatted = result.los
-				.map((lo) => `${lo.num}. ${lo.name}`)
+				.map((lo) => {
+					const criteriaList = lo.successCriteria
+						.map((c) => `   - ${c}`)
+						.join("\n");
+					return `${lo.num}. ${lo.name}\n   Success Criteria:\n${criteriaList}`;
+				})
+				.join("\n\n");
+
+			const coreConceptsFormatted = scenarioResult.coreConcepts
+				.map((c, i) => `${i + 1}. ${c}`)
+				.join("\n");
+
+			const keyLearningPointsFormatted = scenarioResult.keyLearningPoints
+				.map((p, i) => `${i + 1}. ${p}`)
 				.join("\n");
 
 			const questionsResult = await operations.parse.aluQuestions({
@@ -525,6 +547,8 @@ export const adminRouter = createTRPCRouter({
 				zoneName: zone.zoneName,
 				aluName: result.alu.name,
 				scenario: scenarioResult.scenario,
+				coreConcepts: coreConceptsFormatted,
+				keyLearningPoints: keyLearningPointsFormatted,
 				losFormatted,
 			});
 
@@ -664,6 +688,8 @@ export const adminRouter = createTRPCRouter({
 					"a.num",
 					"a.name",
 					"a.scenario",
+					"a.coreConcepts",
+					"a.keyLearningPoints",
 					"z.name as zoneName",
 					"t.name as titleName",
 				])
@@ -672,7 +698,7 @@ export const adminRouter = createTRPCRouter({
 
 			const los = await db
 				.selectFrom("aluLearningObjectives")
-				.select(["id", "num", "name", "description"])
+				.select(["id", "num", "name", "description", "successCriteria"])
 				.where("aluId", "=", aluId)
 				.orderBy("num")
 				.execute();
