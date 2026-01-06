@@ -424,7 +424,11 @@ export const adminRouter = createTRPCRouter({
 						.execute();
 				}
 
-				const zones: Array<{ id: number; name: string; suggestedAluCount: number }> = [];
+				const zones: Array<{
+					id: number;
+					name: string;
+					suggestedAluCount: number;
+				}> = [];
 				for (let i = 0; i < result.zones.length; i++) {
 					const zone = result.zones[i];
 					const inserted = await trx
@@ -435,10 +439,11 @@ export const adminRouter = createTRPCRouter({
 							name: zone.name,
 							slug: zone.name.toLowerCase().replace(/\s+/g, "-"),
 							description: zone.description,
+							suggestedAluCount: zone.suggestedAluCount,
 						})
-						.returning(["id", "name"])
+						.returning(["id", "name", "suggestedAluCount"])
 						.executeTakeFirstOrThrow();
-					zones.push({ ...inserted, suggestedAluCount: zone.suggestedAluCount });
+					zones.push(inserted);
 				}
 				return zones;
 			});
@@ -473,12 +478,15 @@ export const adminRouter = createTRPCRouter({
 			const aluNum = Number(aluCount.count) + 1;
 
 			// Generate ALU scenario and LOs
-			const scenarioResult = await operations.parse.aluScenario({
-				titleName: zone.titleName,
-				zoneName: zone.zoneName,
-				zoneDescription: zone.zoneDescription,
-				aluNum,
-			});
+			const scenarioResult = await operations.parse.aluScenario(
+				{
+					titleName: zone.titleName,
+					zoneName: zone.zoneName,
+					zoneDescription: zone.zoneDescription,
+					aluNum,
+				},
+				{ model: "gpt-5.2", reasoning: { effort: "medium" } },
+			);
 
 			// Insert ALU, LOs, and generate questions
 			const result = await db.transaction().execute(async (trx) => {
@@ -513,7 +521,7 @@ export const adminRouter = createTRPCRouter({
 							num: i + 1,
 							name: lo.name,
 							description: lo.description,
-							successCriteria: sql`${JSON.stringify(lo.successCriteria)}::text[]`,
+							successCriteria: lo.successCriteria,
 						})
 						.returning(["id", "num", "name"])
 						.executeTakeFirstOrThrow();
@@ -542,15 +550,18 @@ export const adminRouter = createTRPCRouter({
 				.map((p, i) => `${i + 1}. ${p}`)
 				.join("\n");
 
-			const questionsResult = await operations.parse.aluQuestions({
-				titleName: zone.titleName,
-				zoneName: zone.zoneName,
-				aluName: result.alu.name,
-				scenario: scenarioResult.scenario,
-				coreConcepts: coreConceptsFormatted,
-				keyLearningPoints: keyLearningPointsFormatted,
-				losFormatted,
-			});
+			const questionsResult = await operations.parse.aluQuestions(
+				{
+					titleName: zone.titleName,
+					zoneName: zone.zoneName,
+					aluName: result.alu.name,
+					scenario: scenarioResult.scenario,
+					coreConcepts: coreConceptsFormatted,
+					keyLearningPoints: keyLearningPointsFormatted,
+					losFormatted,
+				},
+				{ model: "gpt-5.2", reasoning: { effort: "medium" } },
+			);
 
 			// Insert questions and weights
 			await db.transaction().execute(async (trx) => {
@@ -632,6 +643,7 @@ export const adminRouter = createTRPCRouter({
 					"z.name",
 					"z.slug",
 					"z.description",
+					"z.suggestedAluCount",
 					"t.name as titleName",
 				])
 				.where("z.slug", "=", zoneSlug)
@@ -665,6 +677,7 @@ export const adminRouter = createTRPCRouter({
 					name: zone.name,
 					slug: zone.slug,
 					description: zone.description,
+					suggestedAluCount: zone.suggestedAluCount,
 					titleName: zone.titleName,
 				},
 				alus: alus.map((a) => ({
@@ -672,6 +685,159 @@ export const adminRouter = createTRPCRouter({
 					questionCount: Number(a.questionCount),
 					loCount: Number(a.loCount),
 				})),
+			};
+		}),
+
+	// Generate all ALUs for a zone
+	generateAllAlus: adminProcedure
+		.input(z.object({ zoneSlug: z.string() }))
+		.mutation(async ({ input: { zoneSlug } }) => {
+			// Get zone info
+			const zone = await db
+				.selectFrom("zones as z")
+				.innerJoin("titles as t", "z.titleId", "t.id")
+				.select([
+					"z.id",
+					"z.name",
+					"z.description",
+					"z.suggestedAluCount",
+					"t.name as titleName",
+				])
+				.where("z.slug", "=", zoneSlug)
+				.executeTakeFirstOrThrow();
+
+			// Check if ALUs already exist
+			const existingCount = await db
+				.selectFrom("alus")
+				.where("zoneId", "=", zone.id)
+				.select((eb) => eb.fn.countAll().as("count"))
+				.executeTakeFirstOrThrow();
+
+			if (Number(existingCount.count) > 0) {
+				throw new Error("ALUs already exist for this zone");
+			}
+
+			const aluCount = zone.suggestedAluCount;
+			const generatedAlus: Array<{ id: number; name: string }> = [];
+
+			// Generate each ALU sequentially
+			for (let aluNum = 1; aluNum <= aluCount; aluNum++) {
+				// Generate scenario with LOs
+				const scenarioResult = await operations.parse.aluScenario(
+					{
+						titleName: zone.titleName,
+						zoneName: zone.name,
+						zoneDescription: zone.description,
+						aluNum,
+					},
+					{ model: "gpt-5.2", reasoning: { effort: "medium" } },
+				);
+
+				// Insert ALU and LOs in transaction
+				const result = await db.transaction().execute(async (trx) => {
+					const alu = await trx
+						.insertInto("alus")
+						.values({
+							zoneId: zone.id,
+							num: aluNum,
+							name: scenarioResult.name,
+							slug: scenarioResult.name.toLowerCase().replace(/\s+/g, "-"),
+							scenario: scenarioResult.scenario,
+							coreConcepts: sql`${JSON.stringify(scenarioResult.coreConcepts)}::jsonb`,
+							keyLearningPoints: sql`${JSON.stringify(scenarioResult.keyLearningPoints)}::jsonb`,
+						})
+						.returning(["id", "name"])
+						.executeTakeFirstOrThrow();
+
+					// Insert LOs with success criteria
+					const los: Array<{
+						id: number;
+						num: number;
+						name: string;
+						successCriteria: string[];
+					}> = [];
+					for (let i = 0; i < scenarioResult.learningObjectives.length; i++) {
+						const lo = scenarioResult.learningObjectives[i];
+						const inserted = await trx
+							.insertInto("aluLearningObjectives")
+							.values({
+								aluId: alu.id,
+								num: i + 1,
+								name: lo.name,
+								description: lo.description,
+								successCriteria: lo.successCriteria,
+							})
+							.returning(["id", "num", "name"])
+							.executeTakeFirstOrThrow();
+						los.push({ ...inserted, successCriteria: lo.successCriteria });
+					}
+
+					return { alu, los };
+				});
+
+				// Generate questions
+				const losFormatted = result.los
+					.map((lo) => {
+						const criteriaList = lo.successCriteria
+							.map((c) => `   - ${c}`)
+							.join("\n");
+						return `${lo.num}. ${lo.name}\n   Success Criteria:\n${criteriaList}`;
+					})
+					.join("\n\n");
+
+				const questionsResult = await operations.parse.aluQuestions(
+					{
+						titleName: zone.titleName,
+						zoneName: zone.name,
+						aluName: result.alu.name,
+						scenario: scenarioResult.scenario,
+						coreConcepts: scenarioResult.coreConcepts.join(", "),
+						keyLearningPoints: scenarioResult.keyLearningPoints.join(", "),
+						losFormatted,
+					},
+					{ model: "gpt-5.2", reasoning: { effort: "medium" } },
+				);
+
+				// Insert questions and weights
+				await db.transaction().execute(async (trx) => {
+					for (let i = 0; i < questionsResult.questions.length; i++) {
+						const q = questionsResult.questions[i];
+						const question = await trx
+							.insertInto("aluQuestions")
+							.values({
+								aluId: result.alu.id,
+								num: i + 1,
+								text: q.text,
+								options: sql`${JSON.stringify(q.options)}::jsonb`,
+								correctOption: q.correctOption,
+							})
+							.returning("id")
+							.executeTakeFirstOrThrow();
+
+						// Insert LO weights
+						for (const weight of q.loWeights) {
+							const lo = result.los.find((l) => l.num === weight.loNum);
+							if (lo) {
+								await trx
+									.insertInto("questionLoWeights")
+									.values({
+										questionId: question.id,
+										loId: lo.id,
+										weight: weight.weight,
+									})
+									.execute();
+							}
+						}
+					}
+				});
+
+				generatedAlus.push(result.alu);
+			}
+
+			return {
+				success: true,
+				aluCount: generatedAlus.length,
+				alus: generatedAlus,
 			};
 		}),
 
@@ -720,14 +886,17 @@ export const adminRouter = createTRPCRouter({
 				.execute();
 
 			// Group weights by question
-			const questionMap = new Map<number, {
-				id: number;
-				num: number;
-				text: string;
-				options: string[];
-				correctOption: number;
-				loWeights: Array<{ loId: number; weight: number }>;
-			}>();
+			const questionMap = new Map<
+				number,
+				{
+					id: number;
+					num: number;
+					text: string;
+					options: string[];
+					correctOption: number;
+					loWeights: Array<{ loId: number; weight: number }>;
+				}
+			>();
 
 			for (const q of questions) {
 				if (!questionMap.has(q.id)) {

@@ -127,18 +127,18 @@ function RouteComponent() {
 							<h2 className="text-lg font-semibold">
 								Zones for {selectedTitle?.name}
 							</h2>
-							<button
-								type="button"
-								onClick={handleGenerateZones}
-								disabled={generateZonesMutation.isPending}
-								className="px-4 py-2 bg-sky-dark text-white rounded-lg hover:bg-sky-dark/90 disabled:opacity-50 transition-all"
-							>
-								{generateZonesMutation.isPending
-									? "Generating..."
-									: zonesQuery.data?.length
-										? "Regenerate Zones"
+							{!zonesQuery.data?.length && (
+								<button
+									type="button"
+									onClick={handleGenerateZones}
+									disabled={generateZonesMutation.isPending}
+									className="px-4 py-2 bg-sky-dark text-white rounded-lg hover:bg-sky-dark/90 disabled:opacity-50 transition-all"
+								>
+									{generateZonesMutation.isPending
+										? "Generating..."
 										: "Generate Zones with AI"}
-							</button>
+								</button>
+							)}
 						</div>
 
 						{zonesQuery.isLoading && (

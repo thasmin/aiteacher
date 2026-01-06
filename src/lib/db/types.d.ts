@@ -247,6 +247,7 @@ export interface Zones {
 	name: string;
 	slug: string;
 	description: Generated<string>;
+	suggestedAluCount: Generated<number>;
 	createdAt: GeneratedAlways<Timestamp>;
 }
 

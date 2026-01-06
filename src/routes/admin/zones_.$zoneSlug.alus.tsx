@@ -7,7 +7,7 @@ import Layout from "../../components/Layout";
 import { useToast } from "../../components/ToastContext";
 import { useTRPC } from "../../trpc/react";
 
-export const Route = createFileRoute("/admin/zones/$zoneSlug/alus")({
+export const Route = createFileRoute("/admin/zones_/$zoneSlug/alus")({
 	component: RouteComponent,
 	params: z.object({
 		zoneSlug: z.string(),
@@ -16,7 +16,7 @@ export const Route = createFileRoute("/admin/zones/$zoneSlug/alus")({
 		if (session?.role !== "admin") throw redirect({ to: "/" });
 		await queryClient.ensureQueryData(
 			trpc.admin.listAlus.queryOptions({ zoneSlug: params.zoneSlug }),
-		);
+		)
 	},
 });
 
@@ -33,18 +33,21 @@ function RouteComponent() {
 	const aluDetailsQuery = useQuery({
 		...trpc.admin.getAluDetails.queryOptions({ aluId: expandedAluId ?? 0 }),
 		enabled: expandedAluId !== null,
-	});
+	})
 
-	const generateAluMutation = useMutation(
-		trpc.admin.generateAlu.mutationOptions({
-			onSuccess: () => {
+	const generateAllAlusMutation = useMutation(
+		trpc.admin.generateAllAlus.mutationOptions({
+			onSuccess: (data) => {
 				queryClient.invalidateQueries({
 					queryKey: trpc.admin.listAlus.queryKey({ zoneSlug }),
 				});
-				toast.show("ALU generated successfully!", { type: "success" });
+				toast.show(`Generated ${data.aluCount} ALUs successfully!`, {
+					type: "success",
+				});
 			},
 			onError: (error) => {
-				toast.show(`Failed to generate ALU: ${error.message}`, {
+				console.error("Failed to generate ALUs:", error);
+				toast.show(`Failed to generate ALUs: ${error.message}`, {
 					type: "error",
 				});
 			},
@@ -54,8 +57,8 @@ function RouteComponent() {
 	const zone = alusQuery.data?.zone;
 	const alus = alusQuery.data?.alus ?? [];
 
-	const handleGenerateAlu = () => {
-		generateAluMutation.mutate({ zoneSlug });
+	const handleGenerateAllAlus = () => {
+		generateAllAlusMutation.mutate({ zoneSlug });
 	};
 
 	return (
@@ -76,18 +79,9 @@ function RouteComponent() {
 
 				<div className="flex items-center justify-between mb-4">
 					<h2 className="text-lg font-semibold">
-						Atomic Learning Units ({alus.length})
+						Atomic Learning Units ({alus.length}
+						{zone?.suggestedAluCount ? ` / ${zone.suggestedAluCount}` : ""})
 					</h2>
-					<button
-						type="button"
-						onClick={handleGenerateAlu}
-						disabled={generateAluMutation.isPending}
-						className="px-4 py-2 bg-sky-dark text-white rounded-lg hover:bg-sky-dark/90 disabled:opacity-50 transition-all"
-					>
-						{generateAluMutation.isPending
-							? "Generating..."
-							: "Generate New ALU"}
-					</button>
 				</div>
 
 				{alusQuery.isLoading && (
@@ -286,21 +280,27 @@ function RouteComponent() {
 				{!alusQuery.isLoading && alus.length === 0 && (
 					<div className="bg-gray-50 rounded-xl p-8 text-center">
 						<p className="text-gray-500 mb-4">
-							No ALUs in this zone yet. Generate your first ALU to get started.
+							No ALUs in this zone yet. Click below to generate{" "}
+							{zone?.suggestedAluCount || "all"} ALUs for this zone.
 						</p>
 						<button
 							type="button"
-							onClick={handleGenerateAlu}
-							disabled={generateAluMutation.isPending}
+							onClick={handleGenerateAllAlus}
+							disabled={generateAllAlusMutation.isPending}
 							className="px-6 py-3 bg-sky-dark text-white rounded-xl hover:bg-sky-dark/90 disabled:opacity-50 transition-all"
 						>
-							{generateAluMutation.isPending
-								? "Generating..."
-								: "Generate First ALU"}
+							{generateAllAlusMutation.isPending
+								? "Generating ALUs..."
+								: `Generate ${zone?.suggestedAluCount || ""} ALUs`}
 						</button>
+						{generateAllAlusMutation.isPending && (
+							<p className="text-sm text-gray-500 mt-4">
+								This may take a few minutes. Please don't close this page.
+							</p>
+						)}
 					</div>
 				)}
 			</div>
 		</Layout>
-	);
+	)
 }

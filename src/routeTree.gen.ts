@@ -32,8 +32,9 @@ import { Route as AdminLosRouteImport } from './routes/admin/los'
 import { Route as CertificationSlugProgressRouteImport } from './routes/certification.$slug_.progress'
 import { Route as ApiTrpcSplatRouteImport } from './routes/api/trpc.$'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth.$'
+import { Route as AdminTitleNewAluRouteImport } from './routes/admin/title.new-alu'
 import { Route as AdminTitleNewRouteImport } from './routes/admin/title.new'
-import { Route as AdminZonesZoneSlugAlusRouteImport } from './routes/admin/zones.$zoneSlug.alus'
+import { Route as AdminZonesZoneSlugAlusRouteImport } from './routes/admin/zones_.$zoneSlug.alus'
 import { Route as AdminUsersUserIdProgressRouteImport } from './routes/admin/users_.$userId.progress'
 import { Route as AdminUsersUserIdAnalyticsRouteImport } from './routes/admin/users_.$userId.analytics'
 import { Route as AdminTitleSlugEditRouteImport } from './routes/admin/title.$slug.edit'
@@ -165,15 +166,20 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminTitleNewAluRoute = AdminTitleNewAluRouteImport.update({
+  id: '/admin/title/new-alu',
+  path: '/admin/title/new-alu',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminTitleNewRoute = AdminTitleNewRouteImport.update({
   id: '/admin/title/new',
   path: '/admin/title/new',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminZonesZoneSlugAlusRoute = AdminZonesZoneSlugAlusRouteImport.update({
-  id: '/$zoneSlug/alus',
-  path: '/$zoneSlug/alus',
-  getParentRoute: () => AdminZonesRoute,
+  id: '/admin/zones_/$zoneSlug/alus',
+  path: '/admin/zones/$zoneSlug/alus',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const AdminUsersUserIdProgressRoute =
   AdminUsersUserIdProgressRouteImport.update({
@@ -264,11 +270,12 @@ export interface FileRoutesByFullPath {
   '/admin/playground': typeof AdminPlaygroundRoute
   '/admin/titles': typeof AdminTitlesRoute
   '/admin/users': typeof AdminUsersRoute
-  '/admin/zones': typeof AdminZonesRouteWithChildren
+  '/admin/zones': typeof AdminZonesRoute
   '/api/playground': typeof ApiPlaygroundRoute
   '/api/stripe-webhook': typeof ApiStripeWebhookRoute
   '/certification/$slug': typeof CertificationSlugRoute
   '/admin/title/new': typeof AdminTitleNewRoute
+  '/admin/title/new-alu': typeof AdminTitleNewAluRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/trpc/$': typeof ApiTrpcSplatRoute
   '/certification/$slug/progress': typeof CertificationSlugProgressRoute
@@ -303,11 +310,12 @@ export interface FileRoutesByTo {
   '/admin/playground': typeof AdminPlaygroundRoute
   '/admin/titles': typeof AdminTitlesRoute
   '/admin/users': typeof AdminUsersRoute
-  '/admin/zones': typeof AdminZonesRouteWithChildren
+  '/admin/zones': typeof AdminZonesRoute
   '/api/playground': typeof ApiPlaygroundRoute
   '/api/stripe-webhook': typeof ApiStripeWebhookRoute
   '/certification/$slug': typeof CertificationSlugRoute
   '/admin/title/new': typeof AdminTitleNewRoute
+  '/admin/title/new-alu': typeof AdminTitleNewAluRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/trpc/$': typeof ApiTrpcSplatRoute
   '/certification/$slug/progress': typeof CertificationSlugProgressRoute
@@ -343,18 +351,19 @@ export interface FileRoutesById {
   '/admin/playground': typeof AdminPlaygroundRoute
   '/admin/titles': typeof AdminTitlesRoute
   '/admin/users': typeof AdminUsersRoute
-  '/admin/zones': typeof AdminZonesRouteWithChildren
+  '/admin/zones': typeof AdminZonesRoute
   '/api/playground': typeof ApiPlaygroundRoute
   '/api/stripe-webhook': typeof ApiStripeWebhookRoute
   '/certification/$slug': typeof CertificationSlugRoute
   '/admin/title/new': typeof AdminTitleNewRoute
+  '/admin/title/new-alu': typeof AdminTitleNewAluRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/trpc/$': typeof ApiTrpcSplatRoute
   '/certification/$slug_/progress': typeof CertificationSlugProgressRoute
   '/admin/title/$slug/edit': typeof AdminTitleSlugEditRoute
   '/admin/users_/$userId/analytics': typeof AdminUsersUserIdAnalyticsRoute
   '/admin/users_/$userId/progress': typeof AdminUsersUserIdProgressRoute
-  '/admin/zones/$zoneSlug/alus': typeof AdminZonesZoneSlugAlusRoute
+  '/admin/zones_/$zoneSlug/alus': typeof AdminZonesZoneSlugAlusRoute
   '/certification/$titleSlug/chapter/$chapterSlug_/flashcards': typeof CertificationTitleSlugChapterChapterSlugFlashcardsRoute
   '/certification/$titleSlug/chapter/$chapterSlug_/review': typeof CertificationTitleSlugChapterChapterSlugReviewRoute
   '/certification/$titleSlug/chapter/$chapterSlug_/review-feedback': typeof CertificationTitleSlugChapterChapterSlugReviewFeedbackRoute
@@ -389,6 +398,7 @@ export interface FileRouteTypes {
     | '/api/stripe-webhook'
     | '/certification/$slug'
     | '/admin/title/new'
+    | '/admin/title/new-alu'
     | '/api/auth/$'
     | '/api/trpc/$'
     | '/certification/$slug/progress'
@@ -428,6 +438,7 @@ export interface FileRouteTypes {
     | '/api/stripe-webhook'
     | '/certification/$slug'
     | '/admin/title/new'
+    | '/admin/title/new-alu'
     | '/api/auth/$'
     | '/api/trpc/$'
     | '/certification/$slug/progress'
@@ -467,13 +478,14 @@ export interface FileRouteTypes {
     | '/api/stripe-webhook'
     | '/certification/$slug'
     | '/admin/title/new'
+    | '/admin/title/new-alu'
     | '/api/auth/$'
     | '/api/trpc/$'
     | '/certification/$slug_/progress'
     | '/admin/title/$slug/edit'
     | '/admin/users_/$userId/analytics'
     | '/admin/users_/$userId/progress'
-    | '/admin/zones/$zoneSlug/alus'
+    | '/admin/zones_/$zoneSlug/alus'
     | '/certification/$titleSlug/chapter/$chapterSlug_/flashcards'
     | '/certification/$titleSlug/chapter/$chapterSlug_/review'
     | '/certification/$titleSlug/chapter/$chapterSlug_/review-feedback'
@@ -502,17 +514,19 @@ export interface RootRouteChildren {
   AdminPlaygroundRoute: typeof AdminPlaygroundRoute
   AdminTitlesRoute: typeof AdminTitlesRoute
   AdminUsersRoute: typeof AdminUsersRoute
-  AdminZonesRoute: typeof AdminZonesRouteWithChildren
+  AdminZonesRoute: typeof AdminZonesRoute
   ApiPlaygroundRoute: typeof ApiPlaygroundRoute
   ApiStripeWebhookRoute: typeof ApiStripeWebhookRoute
   CertificationSlugRoute: typeof CertificationSlugRoute
   AdminTitleNewRoute: typeof AdminTitleNewRoute
+  AdminTitleNewAluRoute: typeof AdminTitleNewAluRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiTrpcSplatRoute: typeof ApiTrpcSplatRoute
   CertificationSlugProgressRoute: typeof CertificationSlugProgressRoute
   AdminTitleSlugEditRoute: typeof AdminTitleSlugEditRoute
   AdminUsersUserIdAnalyticsRoute: typeof AdminUsersUserIdAnalyticsRoute
   AdminUsersUserIdProgressRoute: typeof AdminUsersUserIdProgressRoute
+  AdminZonesZoneSlugAlusRoute: typeof AdminZonesZoneSlugAlusRoute
   CertificationTitleSlugChapterChapterSlugFlashcardsRoute: typeof CertificationTitleSlugChapterChapterSlugFlashcardsRoute
   CertificationTitleSlugChapterChapterSlugReviewRoute: typeof CertificationTitleSlugChapterChapterSlugReviewRoute
   CertificationTitleSlugChapterChapterSlugReviewFeedbackRoute: typeof CertificationTitleSlugChapterChapterSlugReviewFeedbackRoute
@@ -687,6 +701,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/title/new-alu': {
+      id: '/admin/title/new-alu'
+      path: '/admin/title/new-alu'
+      fullPath: '/admin/title/new-alu'
+      preLoaderRoute: typeof AdminTitleNewAluRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/title/new': {
       id: '/admin/title/new'
       path: '/admin/title/new'
@@ -694,12 +715,12 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminTitleNewRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/admin/zones/$zoneSlug/alus': {
-      id: '/admin/zones/$zoneSlug/alus'
-      path: '/$zoneSlug/alus'
+    '/admin/zones_/$zoneSlug/alus': {
+      id: '/admin/zones_/$zoneSlug/alus'
+      path: '/admin/zones/$zoneSlug/alus'
       fullPath: '/admin/zones/$zoneSlug/alus'
       preLoaderRoute: typeof AdminZonesZoneSlugAlusRouteImport
-      parentRoute: typeof AdminZonesRoute
+      parentRoute: typeof rootRouteImport
     }
     '/admin/users_/$userId/progress': {
       id: '/admin/users_/$userId/progress'
@@ -788,18 +809,6 @@ declare module '@tanstack/react-router' {
   }
 }
 
-interface AdminZonesRouteChildren {
-  AdminZonesZoneSlugAlusRoute: typeof AdminZonesZoneSlugAlusRoute
-}
-
-const AdminZonesRouteChildren: AdminZonesRouteChildren = {
-  AdminZonesZoneSlugAlusRoute: AdminZonesZoneSlugAlusRoute,
-}
-
-const AdminZonesRouteWithChildren = AdminZonesRoute._addFileChildren(
-  AdminZonesRouteChildren,
-)
-
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AccountRoute: AccountRoute,
@@ -817,17 +826,19 @@ const rootRouteChildren: RootRouteChildren = {
   AdminPlaygroundRoute: AdminPlaygroundRoute,
   AdminTitlesRoute: AdminTitlesRoute,
   AdminUsersRoute: AdminUsersRoute,
-  AdminZonesRoute: AdminZonesRouteWithChildren,
+  AdminZonesRoute: AdminZonesRoute,
   ApiPlaygroundRoute: ApiPlaygroundRoute,
   ApiStripeWebhookRoute: ApiStripeWebhookRoute,
   CertificationSlugRoute: CertificationSlugRoute,
   AdminTitleNewRoute: AdminTitleNewRoute,
+  AdminTitleNewAluRoute: AdminTitleNewAluRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiTrpcSplatRoute: ApiTrpcSplatRoute,
   CertificationSlugProgressRoute: CertificationSlugProgressRoute,
   AdminTitleSlugEditRoute: AdminTitleSlugEditRoute,
   AdminUsersUserIdAnalyticsRoute: AdminUsersUserIdAnalyticsRoute,
   AdminUsersUserIdProgressRoute: AdminUsersUserIdProgressRoute,
+  AdminZonesZoneSlugAlusRoute: AdminZonesZoneSlugAlusRoute,
   CertificationTitleSlugChapterChapterSlugFlashcardsRoute:
     CertificationTitleSlugChapterChapterSlugFlashcardsRoute,
   CertificationTitleSlugChapterChapterSlugReviewRoute:

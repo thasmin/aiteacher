@@ -19,12 +19,20 @@ function RouteComponent() {
 			<div className="flex flex-col items-start mb-4">
 				<h1 className="text-2xl mb-2">Titles</h1>
 
-				<Link
-					to="/admin/title/new"
-					className="rounded bg-blue-500 text-white px-4 py-2 hover:bg-blue-600"
-				>
-					Create New Title
-				</Link>
+				<div className="flex gap-3">
+					<Link
+						to="/admin/title/new"
+						className="rounded bg-gray-500 text-white px-4 py-2 hover:bg-gray-600"
+					>
+						Create Legacy Title
+					</Link>
+					<Link
+						to="/admin/title/new-alu"
+						className="rounded bg-blue-500 text-white px-4 py-2 hover:bg-blue-600"
+					>
+						Create ALU Title
+					</Link>
+				</div>
 
 				<ol className="flex flex-col gap-2 mt-4 rounded-xl p-5 bg-gray-700">
 					<h2 className="text-xl mb-2 text-white">Existing Titles</h2>
