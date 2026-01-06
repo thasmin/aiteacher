@@ -1,10 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createFileRoute, Link, redirect } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 import clsx from "clsx";
 import { useState } from "react";
 import * as z from "zod/v4";
 import Layout from "../../components/Layout";
-import { useToast } from "../../components/ToastContext";
 import { useTRPC } from "../../trpc/react";
 
 export const Route = createFileRoute("/admin/zones_/$zoneSlug/alus")({
@@ -16,15 +15,13 @@ export const Route = createFileRoute("/admin/zones_/$zoneSlug/alus")({
 		if (session?.role !== "admin") throw redirect({ to: "/" });
 		await queryClient.ensureQueryData(
 			trpc.admin.listAlus.queryOptions({ zoneSlug: params.zoneSlug }),
-		)
+		);
 	},
 });
 
 function RouteComponent() {
 	const { zoneSlug } = Route.useParams();
 	const trpc = useTRPC();
-	const queryClient = useQueryClient();
-	const toast = useToast();
 
 	const [expandedAluId, setExpandedAluId] = useState<number | null>(null);
 
@@ -33,38 +30,19 @@ function RouteComponent() {
 	const aluDetailsQuery = useQuery({
 		...trpc.admin.getAluDetails.queryOptions({ aluId: expandedAluId ?? 0 }),
 		enabled: expandedAluId !== null,
-	})
-
-	const generateAllAlusMutation = useMutation(
-		trpc.admin.generateAllAlus.mutationOptions({
-			onSuccess: (data) => {
-				queryClient.invalidateQueries({
-					queryKey: trpc.admin.listAlus.queryKey({ zoneSlug }),
-				});
-				toast.show(`Generated ${data.aluCount} ALUs successfully!`, {
-					type: "success",
-				});
-			},
-			onError: (error) => {
-				console.error("Failed to generate ALUs:", error);
-				toast.show(`Failed to generate ALUs: ${error.message}`, {
-					type: "error",
-				});
-			},
-		}),
-	);
+	});
 
 	const zone = alusQuery.data?.zone;
 	const alus = alusQuery.data?.alus ?? [];
 
-	const handleGenerateAllAlus = () => {
-		generateAllAlusMutation.mutate({ zoneSlug });
-	};
+	const backUrl = zone?.titleSlug
+		? `/admin/zones?title=${zone.titleSlug}`
+		: "/admin/zones";
 
 	return (
 		<Layout
 			title={zone ? `ALUs for Zone ${zone.num}: ${zone.name}` : "ALUs"}
-			backTo="/admin/zones"
+			backTo={backUrl as "/admin/zones"}
 		>
 			<div className="max-w-4xl mx-auto">
 				{zone && (
@@ -93,24 +71,43 @@ function RouteComponent() {
 						{alus.map((alu) => (
 							<div
 								key={alu.id}
-								className="bg-white rounded-xl shadow border border-gray-200 overflow-hidden"
+								className={clsx(
+									"bg-white rounded-xl shadow border overflow-hidden",
+									alu.isShell
+										? "border-orange-200 bg-orange-50"
+										: "border-gray-200",
+								)}
 							>
 								<button
 									type="button"
 									onClick={() =>
 										setExpandedAluId(expandedAluId === alu.id ? null : alu.id)
 									}
-									className="w-full p-4 text-left hover:bg-gray-50 transition-all"
+									className={clsx(
+										"w-full p-4 text-left transition-all",
+										alu.isShell ? "hover:bg-orange-100" : "hover:bg-gray-50",
+									)}
 								>
 									<div className="flex items-center justify-between">
 										<div>
 											<h3 className="font-medium">
 												ALU {alu.num}: {alu.name}
+												{alu.isShell && (
+													<span className="ml-2 text-xs px-2 py-0.5 bg-orange-200 text-orange-700 rounded">
+														Shell
+													</span>
+												)}
 											</h3>
-											<p className="text-sm text-gray-500 mt-1">
-												{alu.questionCount} questions, {alu.loCount} learning
-												objectives
-											</p>
+											{alu.isShell ? (
+												<p className="text-sm text-orange-600 mt-1">
+													Shell - content not yet generated
+												</p>
+											) : (
+												<p className="text-sm text-gray-500 mt-1">
+													{alu.questionCount} questions, {alu.loCount} learning
+													objectives
+												</p>
+											)}
 										</div>
 										<svg
 											className={clsx(
@@ -131,7 +128,24 @@ function RouteComponent() {
 									</div>
 								</button>
 
-								{expandedAluId === alu.id && aluDetailsQuery.data && (
+								{/* Shell details - show core concepts */}
+								{expandedAluId === alu.id && alu.isShell && (
+									<div className="border-t border-orange-200 p-4 bg-white">
+										<h4 className="font-medium text-sm text-gray-700 mb-2">
+											Core Concepts (will be used for content generation)
+										</h4>
+										<ul className="list-disc list-inside text-sm space-y-1">
+											{alu.coreConcepts.map((concept, i) => (
+												<li key={i} className="text-gray-700">
+													{concept}
+												</li>
+											))}
+										</ul>
+									</div>
+								)}
+
+								{/* Full ALU details */}
+								{expandedAluId === alu.id && !alu.isShell && aluDetailsQuery.data && (
 									<div className="border-t border-gray-200 p-4 bg-gray-50">
 										{/* Scenario */}
 										<div className="mb-4">
@@ -279,25 +293,9 @@ function RouteComponent() {
 
 				{!alusQuery.isLoading && alus.length === 0 && (
 					<div className="bg-gray-50 rounded-xl p-8 text-center">
-						<p className="text-gray-500 mb-4">
-							No ALUs in this zone yet. Click below to generate{" "}
-							{zone?.suggestedAluCount || "all"} ALUs for this zone.
+						<p className="text-gray-500">
+							No ALUs in this zone yet. Generate ALUs from the zones page.
 						</p>
-						<button
-							type="button"
-							onClick={handleGenerateAllAlus}
-							disabled={generateAllAlusMutation.isPending}
-							className="px-6 py-3 bg-sky-dark text-white rounded-xl hover:bg-sky-dark/90 disabled:opacity-50 transition-all"
-						>
-							{generateAllAlusMutation.isPending
-								? "Generating ALUs..."
-								: `Generate ${zone?.suggestedAluCount || ""} ALUs`}
-						</button>
-						{generateAllAlusMutation.isPending && (
-							<p className="text-sm text-gray-500 mt-4">
-								This may take a few minutes. Please don't close this page.
-							</p>
-						)}
 					</div>
 				)}
 			</div>

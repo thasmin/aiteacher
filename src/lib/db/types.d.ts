@@ -257,7 +257,7 @@ export interface Alus {
 	num: number;
 	name: string;
 	slug: string;
-	scenario: string;
+	scenario: string | null;
 	coreConcepts: Generated<string[]>;
 	keyLearningPoints: Generated<string[]>;
 	createdAt: GeneratedAlways<Timestamp>;

@@ -330,7 +330,11 @@ Each zone should:
 - Have minimal overlap with other zones
 - Have a clear name and description
 
-The zones should be ordered in a logical learning progression.
+For each zone, also define the ALUs it will contain. Each ALU needs:
+- A descriptive name
+- 3-5 core concepts that the ALU will cover
+
+The zones and ALUs should be ordered in a logical learning progression.
 `,
 	parameters: z.object({
 		titleName: z.string(),
@@ -340,7 +344,12 @@ The zones should be ordered in a logical learning progression.
 			z.object({
 				name: z.string(),
 				description: z.string(),
-				suggestedAluCount: z.number().min(2).max(10),
+				alus: z.array(
+					z.object({
+						name: z.string(),
+						coreConcepts: z.array(z.string()).min(3).max(5),
+					}),
+				).min(3).max(8),
 			}),
 		),
 	}),
@@ -351,13 +360,17 @@ const aluScenarioConfig = {
 	template: `
 You're creating content for a certification exam preparation course on {{titleName}}.
 Zone: {{zoneName}} - {{zoneDescription}}
-This is ALU #{{aluNum}} in this zone.
+ALU: {{aluName}}
+
+The ALU should cover these core concepts:
+{{coreConcepts}}
 
 Create a rich case study scenario that:
 1. Is realistic and engaging - like a real-world situation a professional might encounter
 2. Sets up a context that can be questioned from multiple angles
 3. Contains enough detail for 5 distinct questions
 4. Maps to 3-4 specific learning objectives
+5. Thoroughly covers all of the core concepts listed above
 
 The scenario should be 300-500 words and read like a real-world situation.
 It should include:
@@ -367,15 +380,12 @@ It should include:
 
 Also provide:
 
-1. 3-5 Core Concepts - The fundamental technical concepts that this scenario explores.
-   These should be specific terms, technologies, or principles from the certification domain.
-   Examples: "VPC peering", "IAM roles", "S3 bucket policies", "Auto Scaling groups"
-
-2. 3-5 Key Learning Points - The specific knowledge students should gain from this ALU.
+1. 3-5 Key Learning Points - The specific knowledge students should gain from this ALU.
    These should be actionable insights or important facts that could appear on the exam.
+   They should be derived from the core concepts.
    Examples: "VPC peering connections are not transitive", "IAM roles can be assumed cross-account"
 
-3. 3-4 Learning Objectives that this scenario teaches.
+2. 3-4 Learning Objectives that this scenario teaches.
    Each learning objective should have:
    - A clear name (e.g., "Configure VPC Peering")
    - A description explaining what the student will learn
@@ -395,16 +405,11 @@ Also provide:
 		titleName: z.string(),
 		zoneName: z.string(),
 		zoneDescription: z.string(),
-		aluNum: z.number(),
+		aluName: z.string(),
+		coreConcepts: z.string(),
 	}),
 	responseSchema: z.object({
-		name: z.string(),
 		scenario: z.string(),
-		coreConcepts: z
-			.array(z.string())
-			.min(3)
-			.max(5)
-			.describe("Fundamental technical concepts covered in this scenario"),
 		keyLearningPoints: z
 			.array(z.string())
 			.min(3)

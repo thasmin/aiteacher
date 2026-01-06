@@ -390,7 +390,7 @@ const queryChapterReview = async (job: ChapterReviewJob) => {
 };
 
 const handleAluFeedbackJob = async (job: AluFeedbackJob) => {
-	const { answerId, sessionId, userId } = job;
+	const { answerId, userId } = job;
 
 	log("Processing ALU feedback for answerId", answerId, "userId", userId);
 
@@ -423,33 +423,19 @@ const handleAluFeedbackJob = async (job: AluFeedbackJob) => {
 			return;
 		}
 
-		// Get learning objectives affected by this question
-		const questionLOs = await db
-			.selectFrom("questionLoWeights as qlw")
-			.innerJoin("aluLearningObjectives as alo", "qlw.loId", "alo.id")
-			.select(["alo.name as loName", "alo.description as loDescription"])
-			.where("qlw.questionId", "=", answerId)
-			.execute();
-
-		const loContext =
-			questionLOs.length > 0
-				? questionLOs
-						.map((lo) => `${lo.loName}: ${lo.loDescription}`)
-						.join("\n")
-				: "";
-
 		// Format options for display
 		const optionsArray = answerContext.options as string[];
 		const formattedOptions = optionsArray
 			.map((opt, i) => `${i + 1}. ${opt}`)
 			.join("\n");
 		const answerText = optionsArray[answerContext.selectedOption] ?? "Unknown";
-		const correctAnswer = optionsArray[answerContext.correctOption] ?? "Unknown";
+		const correctAnswer =
+			optionsArray[answerContext.correctOption] ?? "Unknown";
 
 		// Generate feedback using LLM
 		const feedback = await operations.parse.aluFeedback({
 			titleName: answerContext.titleName,
-			scenario: answerContext.scenario,
+			scenario: answerContext.scenario ?? "",
 			questionText: answerContext.questionText,
 			options: formattedOptions,
 			answerText,

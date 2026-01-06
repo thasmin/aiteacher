@@ -35,7 +35,6 @@ export const ChapterReviewJobDataSchema = z.object({
 export const AluFeedbackJobDataSchema = z.object({
 	query: z.literal("aluFeedback"),
 	answerId: z.number(),
-	sessionId: z.number(),
 	userId: z.string(),
 	timestamp: z.number(),
 });

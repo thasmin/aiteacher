@@ -2,10 +2,7 @@ import { TRPCError } from "@trpc/server";
 import { sql } from "kysely";
 import * as z from "zod/v4";
 import db from "../lib/db/db";
-import {
-	calculateKGS,
-	calculateKGSForAnswer,
-} from "../lib/kgs/calculateKGS";
+import { calculateKGSForAnswer } from "../lib/kgs/calculateKGS";
 import { createAluFeedbackJob } from "../workers/jobTypes";
 import { getBoss } from "../workers/pgBoss";
 import { authedProcedure } from "./common";
@@ -333,7 +330,6 @@ export const aluRouter = createTRPCRouter({
 			const boss = await getBoss();
 			const feedbackJob = createAluFeedbackJob({
 				answerId: answer.id,
-				sessionId: input.sessionId,
 				userId: session.userId,
 			});
 			await boss.send({ name: "llm-queue", data: feedbackJob });
@@ -473,26 +469,6 @@ export const aluRouter = createTRPCRouter({
 				.orderBy("z.num")
 				.execute();
 
-			// Get KGS summary - LOs with high gaps
-			const highGapLOs = await db
-				.selectFrom("knowledgeGapScores as kgs")
-				.innerJoin("aluLearningObjectives as alo", "kgs.loId", "alo.id")
-				.innerJoin("alus as a", "alo.aluId", "a.id")
-				.innerJoin("zones as z", "a.zoneId", "z.id")
-				.select([
-					"alo.id as loId",
-					"alo.name as loName",
-					"a.name as aluName",
-					"z.name as zoneName",
-					"kgs.score",
-				])
-				.where("z.titleId", "=", title.id)
-				.where("kgs.userId", "=", session.userId)
-				.where("kgs.score", ">", 0.5)
-				.orderBy("kgs.score", "desc")
-				.limit(10)
-				.execute();
-
 			// Get mastered LOs count
 			const masteredCount = await db
 				.selectFrom("knowledgeGapScores as kgs")
@@ -584,7 +560,12 @@ export const aluRouter = createTRPCRouter({
 				.selectFrom("alus as a")
 				.innerJoin("zones as z", "a.zoneId", "z.id")
 				.innerJoin("titles as t", "z.titleId", "t.id")
-				.select(["a.num", "z.id as zoneId", "z.num as zoneNum", "t.id as titleId"])
+				.select([
+					"a.num",
+					"z.id as zoneId",
+					"z.num as zoneNum",
+					"t.id as titleId",
+				])
 				.where("t.slug", "=", input.titleSlug)
 				.where("z.slug", "=", input.zoneSlug)
 				.where("a.slug", "=", input.currentAluSlug)
@@ -596,7 +577,11 @@ export const aluRouter = createTRPCRouter({
 			const nextInZone = await db
 				.selectFrom("alus as a")
 				.innerJoin("zones as z", "a.zoneId", "z.id")
-				.select(["a.slug as aluSlug", "a.name as aluName", "z.slug as zoneSlug"])
+				.select([
+					"a.slug as aluSlug",
+					"a.name as aluName",
+					"z.slug as zoneSlug",
+				])
 				.where("a.zoneId", "=", currentAlu.zoneId)
 				.where("a.num", ">", currentAlu.num)
 				.orderBy("a.num")
@@ -616,7 +601,12 @@ export const aluRouter = createTRPCRouter({
 			const nextZone = await db
 				.selectFrom("zones as z")
 				.innerJoin("alus as a", "a.zoneId", "z.id")
-				.select(["z.slug as zoneSlug", "z.name as zoneName", "a.slug as aluSlug", "a.name as aluName"])
+				.select([
+					"z.slug as zoneSlug",
+					"z.name as zoneName",
+					"a.slug as aluSlug",
+					"a.name as aluName",
+				])
 				.where("z.titleId", "=", currentAlu.titleId)
 				.where("z.num", ">", currentAlu.zoneNum)
 				.orderBy("z.num")

@@ -395,8 +395,6 @@ function RouteComponent() {
 		? answers.get(currentQuestion.id)
 		: null;
 
-	const allAnswered = allQuestions.every((q) => answers.get(q.id)?.isSubmitted);
-
 	return (
 		<Layout
 			title={`ALU ${alu.num}: ${alu.name}`}
@@ -433,8 +431,9 @@ function RouteComponent() {
 					</h2>
 					<div
 						className="prose prose-sm max-w-none"
-						// biome-ignore lint/security/noDangerouslySetInnerHtml: marked output
-						dangerouslySetInnerHTML={{ __html: marked.parse(alu.scenario) }}
+						dangerouslySetInnerHTML={{
+							__html: marked.parse(alu.scenario ?? ""),
+						}}
 					/>
 				</div>
 

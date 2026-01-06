@@ -1,6 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { createServerFn, useServerFn } from "@tanstack/react-start";
+import { sql } from "kysely";
 import * as z from "zod/v4";
 import Layout from "../../components/Layout";
 import { useToast } from "../../components/ToastContext";
@@ -22,7 +23,12 @@ const saveAluTitle = createServerFn({ method: "POST" })
 				z.object({
 					name: z.string(),
 					description: z.string(),
-					suggestedAluCount: z.number(),
+					alus: z.array(
+						z.object({
+							name: z.string(),
+							coreConcepts: z.array(z.string()),
+						}),
+					),
 				}),
 			),
 		}),
@@ -63,7 +69,7 @@ const saveAluTitle = createServerFn({ method: "POST" })
 			.executeTakeFirstOrThrow();
 		const nextOrd = ((maxTitleOrd.maxOrd as number) ?? 0) + 1;
 
-		// Create title and zones in transaction
+		// Create title, zones, and ALU shells in transaction
 		await db.transaction().execute(async (tx) => {
 			const title = await tx
 				.insertInto("titles")
@@ -80,10 +86,10 @@ const saveAluTitle = createServerFn({ method: "POST" })
 				.returning("id")
 				.executeTakeFirstOrThrow();
 
-			// Create zones
+			// Create zones and ALU shells
 			for (let i = 0; i < data.zones.length; i++) {
 				const zone = data.zones[i];
-				await tx
+				const insertedZone = await tx
 					.insertInto("zones")
 					.values({
 						titleId: title.id,
@@ -91,8 +97,27 @@ const saveAluTitle = createServerFn({ method: "POST" })
 						name: zone.name,
 						slug: zone.name.toLowerCase().replace(/\s+/g, "-"),
 						description: zone.description,
+						suggestedAluCount: zone.alus.length,
 					})
-					.execute();
+					.returning("id")
+					.executeTakeFirstOrThrow();
+
+				// Create ALU shells for this zone
+				for (let j = 0; j < zone.alus.length; j++) {
+					const aluShell = zone.alus[j];
+					await tx
+						.insertInto("alus")
+						.values({
+							zoneId: insertedZone.id,
+							num: j + 1,
+							name: aluShell.name,
+							slug: aluShell.name.toLowerCase().replace(/\s+/g, "-"),
+							scenario: null,
+							coreConcepts: sql`${JSON.stringify(aluShell.coreConcepts)}::jsonb`,
+							keyLearningPoints: sql`'[]'::jsonb`,
+						})
+						.execute();
+				}
 			}
 		});
 
@@ -111,12 +136,20 @@ function RouteComponent() {
 
 	const generateMutation = useMutation({
 		mutationFn: useServerFn(generateZones),
+		onError: (error) => {
+			console.error("Failed to generate zones:", error);
+			toast.show(`Failed to generate zones: ${error.message}`, { type: "error" });
+		},
 	});
 
 	const saveMutation = useMutation({
 		mutationFn: useServerFn(saveAluTitle),
 		onSuccess: (data: Awaited<ReturnType<typeof saveAluTitle>>) => {
 			toast.show(data.message, { type: data.success ? "success" : "error" });
+		},
+		onError: (error) => {
+			console.error("Failed to save title:", error);
+			toast.show(`Failed to save title: ${error.message}`, { type: "error" });
 		},
 	});
 
@@ -195,7 +228,7 @@ function RouteComponent() {
 												</p>
 											</div>
 											<span className="text-xs bg-gray-100 px-2 py-1 rounded">
-												~{zone.suggestedAluCount} ALUs
+												{zone.alus.length} ALU{zone.alus.length !== 1 ? "s" : ""}
 											</span>
 										</div>
 									</div>

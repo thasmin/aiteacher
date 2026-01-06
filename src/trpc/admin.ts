@@ -400,7 +400,7 @@ export const adminRouter = createTRPCRouter({
 
 	// ALU System Admin Endpoints
 
-	// Generate zones for a title
+	// Generate zones for a title (also creates ALU shells)
 	generateZones: adminProcedure
 		.input(z.object({ titleId: z.number() }))
 		.mutation(async ({ input: { titleId } }) => {
@@ -410,10 +410,13 @@ export const adminRouter = createTRPCRouter({
 				.where("id", "=", titleId)
 				.executeTakeFirstOrThrow();
 
-			// Generate zones using LLM
-			const result = await operations.parse.zones({ titleName: title.name });
+			// Generate zones using LLM (includes ALU shells)
+			const result = await operations.parse.zones(
+				{ titleName: title.name },
+				{ model: "gpt-5.2", reasoning: { effort: "medium" } },
+			);
 
-			// Insert zones
+			// Insert zones and ALU shells
 			const insertedZones = await db.transaction().execute(async (trx) => {
 				// Update title to ALU content model if not already
 				if (title.contentModel !== "alu") {
@@ -427,11 +430,11 @@ export const adminRouter = createTRPCRouter({
 				const zones: Array<{
 					id: number;
 					name: string;
-					suggestedAluCount: number;
+					aluCount: number;
 				}> = [];
 				for (let i = 0; i < result.zones.length; i++) {
 					const zone = result.zones[i];
-					const inserted = await trx
+					const insertedZone = await trx
 						.insertInto("zones")
 						.values({
 							titleId,
@@ -439,11 +442,33 @@ export const adminRouter = createTRPCRouter({
 							name: zone.name,
 							slug: zone.name.toLowerCase().replace(/\s+/g, "-"),
 							description: zone.description,
-							suggestedAluCount: zone.suggestedAluCount,
+							suggestedAluCount: zone.alus.length,
 						})
 						.returning(["id", "name", "suggestedAluCount"])
 						.executeTakeFirstOrThrow();
-					zones.push(inserted);
+
+					// Create ALU shells for this zone
+					for (let j = 0; j < zone.alus.length; j++) {
+						const aluShell = zone.alus[j];
+						await trx
+							.insertInto("alus")
+							.values({
+								zoneId: insertedZone.id,
+								num: j + 1,
+								name: aluShell.name,
+								slug: aluShell.name.toLowerCase().replace(/\s+/g, "-"),
+								scenario: null, // Shell - no scenario yet
+								coreConcepts: sql`${JSON.stringify(aluShell.coreConcepts)}::jsonb`,
+								keyLearningPoints: sql`'[]'::jsonb`, // Will be generated with content
+							})
+							.execute();
+					}
+
+					zones.push({
+						id: insertedZone.id,
+						name: insertedZone.name,
+						aluCount: zone.alus.length,
+					});
 				}
 				return zones;
 			});
@@ -451,59 +476,61 @@ export const adminRouter = createTRPCRouter({
 			return { success: true, zones: insertedZones };
 		}),
 
-	// Generate an ALU for a zone
+	// Generate content for an ALU shell (or create new ALU if no shell exists)
 	generateAlu: adminProcedure
-		.input(z.object({ zoneSlug: z.string() }))
-		.mutation(async ({ input: { zoneSlug } }) => {
-			// Get zone and title info
-			const zone = await db
-				.selectFrom("zones as z")
+		.input(z.object({ aluId: z.number() }))
+		.mutation(async ({ input: { aluId } }) => {
+			// Get ALU shell and zone/title info
+			const aluShell = await db
+				.selectFrom("alus as a")
+				.innerJoin("zones as z", "a.zoneId", "z.id")
 				.innerJoin("titles as t", "z.titleId", "t.id")
 				.select([
-					"z.id",
+					"a.id",
+					"a.name as aluName",
+					"a.scenario",
+					"a.coreConcepts",
 					"z.name as zoneName",
 					"z.description as zoneDescription",
 					"t.name as titleName",
 				])
-				.where("z.slug", "=", zoneSlug)
+				.where("a.id", "=", aluId)
 				.executeTakeFirstOrThrow();
 
-			// Get current ALU count to determine number
-			const aluCount = await db
-				.selectFrom("alus")
-				.select((eb) => eb.fn.count<number>("id").as("count"))
-				.where("zoneId", "=", zone.id)
-				.executeTakeFirstOrThrow();
+			// Check if already has content
+			if (aluShell.scenario) {
+				throw new Error("ALU already has content generated");
+			}
 
-			const aluNum = Number(aluCount.count) + 1;
+			// Format core concepts for the prompt
+			const coreConcepts = aluShell.coreConcepts as string[];
+			const coreConceptsFormatted = coreConcepts
+				.map((c, i) => `${i + 1}. ${c}`)
+				.join("\n");
 
-			// Generate ALU scenario and LOs
+			// Generate ALU scenario and LOs using shell's core concepts
 			const scenarioResult = await operations.parse.aluScenario(
 				{
-					titleName: zone.titleName,
-					zoneName: zone.zoneName,
-					zoneDescription: zone.zoneDescription,
-					aluNum,
+					titleName: aluShell.titleName,
+					zoneName: aluShell.zoneName,
+					zoneDescription: aluShell.zoneDescription,
+					aluName: aluShell.aluName,
+					coreConcepts: coreConceptsFormatted,
 				},
 				{ model: "gpt-5.2", reasoning: { effort: "medium" } },
 			);
 
-			// Insert ALU, LOs, and generate questions
+			// Update ALU and insert LOs
 			const result = await db.transaction().execute(async (trx) => {
-				// Insert ALU
-				const alu = await trx
-					.insertInto("alus")
-					.values({
-						zoneId: zone.id,
-						num: aluNum,
-						name: scenarioResult.name,
-						slug: scenarioResult.name.toLowerCase().replace(/\s+/g, "-"),
+				// Update ALU with generated content
+				await trx
+					.updateTable("alus")
+					.set({
 						scenario: scenarioResult.scenario,
-						coreConcepts: sql`${JSON.stringify(scenarioResult.coreConcepts)}::jsonb`,
 						keyLearningPoints: sql`${JSON.stringify(scenarioResult.keyLearningPoints)}::jsonb`,
 					})
-					.returning(["id", "name"])
-					.executeTakeFirstOrThrow();
+					.where("id", "=", aluId)
+					.execute();
 
 				// Insert LOs
 				const los: Array<{
@@ -517,7 +544,7 @@ export const adminRouter = createTRPCRouter({
 					const inserted = await trx
 						.insertInto("aluLearningObjectives")
 						.values({
-							aluId: alu.id,
+							aluId,
 							num: i + 1,
 							name: lo.name,
 							description: lo.description,
@@ -528,11 +555,10 @@ export const adminRouter = createTRPCRouter({
 					los.push({ ...inserted, successCriteria: lo.successCriteria });
 				}
 
-				return { alu, los };
+				return { los };
 			});
 
-			// Generate questions (separate call to avoid timeout)
-			// Format LOs with their success criteria for better question generation
+			// Generate questions
 			const losFormatted = result.los
 				.map((lo) => {
 					const criteriaList = lo.successCriteria
@@ -542,19 +568,15 @@ export const adminRouter = createTRPCRouter({
 				})
 				.join("\n\n");
 
-			const coreConceptsFormatted = scenarioResult.coreConcepts
-				.map((c, i) => `${i + 1}. ${c}`)
-				.join("\n");
-
 			const keyLearningPointsFormatted = scenarioResult.keyLearningPoints
 				.map((p, i) => `${i + 1}. ${p}`)
 				.join("\n");
 
 			const questionsResult = await operations.parse.aluQuestions(
 				{
-					titleName: zone.titleName,
-					zoneName: zone.zoneName,
-					aluName: result.alu.name,
+					titleName: aluShell.titleName,
+					zoneName: aluShell.zoneName,
+					aluName: aluShell.aluName,
 					scenario: scenarioResult.scenario,
 					coreConcepts: coreConceptsFormatted,
 					keyLearningPoints: keyLearningPointsFormatted,
@@ -569,7 +591,7 @@ export const adminRouter = createTRPCRouter({
 					const insertedQuestion = await trx
 						.insertInto("aluQuestions")
 						.values({
-							aluId: result.alu.id,
+							aluId,
 							num: question.num,
 							text: question.text,
 							options: sql`${JSON.stringify(question.options)}::jsonb`,
@@ -597,7 +619,7 @@ export const adminRouter = createTRPCRouter({
 
 			return {
 				success: true,
-				alu: result.alu,
+				aluId,
 				loCount: result.los.length,
 				questionCount: questionsResult.questions.length,
 			};
@@ -616,16 +638,37 @@ export const adminRouter = createTRPCRouter({
 					"z.name",
 					"z.slug",
 					"z.description",
+					"z.suggestedAluCount",
 					(eb) => eb.fn.count<number>("a.id").as("aluCount"),
+					(eb) =>
+						eb.fn
+							.count<number>(
+								eb
+									.case()
+									.when("a.scenario", "is not", null)
+									.then(eb.ref("a.id"))
+									.else(null)
+									.end(),
+							)
+							.as("completeAluCount"),
 				])
 				.where("z.titleId", "=", titleId)
-				.groupBy(["z.id", "z.num", "z.name", "z.slug", "z.description"])
+				.groupBy([
+					"z.id",
+					"z.num",
+					"z.name",
+					"z.slug",
+					"z.description",
+					"z.suggestedAluCount",
+				])
 				.orderBy("z.num")
 				.execute();
 
 			return zones.map((z) => ({
 				...z,
 				aluCount: Number(z.aluCount),
+				completeAluCount: Number(z.completeAluCount),
+				shellCount: Number(z.aluCount) - Number(z.completeAluCount),
 			}));
 		}),
 
@@ -645,6 +688,7 @@ export const adminRouter = createTRPCRouter({
 					"z.description",
 					"z.suggestedAluCount",
 					"t.name as titleName",
+					"t.slug as titleSlug",
 				])
 				.where("z.slug", "=", zoneSlug)
 				.executeTakeFirst();
@@ -662,11 +706,13 @@ export const adminRouter = createTRPCRouter({
 					"a.num",
 					"a.name",
 					"a.slug",
+					"a.scenario",
+					"a.coreConcepts",
 					(eb) => eb.fn.count<number>("q.id").distinct().as("questionCount"),
 					(eb) => eb.fn.count<number>("lo.id").distinct().as("loCount"),
 				])
 				.where("a.zoneId", "=", zone.id)
-				.groupBy(["a.id", "a.num", "a.name", "a.slug"])
+				.groupBy(["a.id", "a.num", "a.name", "a.slug", "a.scenario", "a.coreConcepts"])
 				.orderBy("a.num")
 				.execute();
 
@@ -679,16 +725,22 @@ export const adminRouter = createTRPCRouter({
 					description: zone.description,
 					suggestedAluCount: zone.suggestedAluCount,
 					titleName: zone.titleName,
+					titleSlug: zone.titleSlug,
 				},
 				alus: alus.map((a) => ({
-					...a,
+					id: a.id,
+					num: a.num,
+					name: a.name,
+					slug: a.slug,
+					isShell: a.scenario === null,
+					coreConcepts: a.coreConcepts as string[],
 					questionCount: Number(a.questionCount),
 					loCount: Number(a.loCount),
 				})),
 			};
 		}),
 
-	// Generate all ALUs for a zone
+	// Generate content for all ALU shells in a zone
 	generateAllAlus: adminProcedure
 		.input(z.object({ zoneSlug: z.string() }))
 		.mutation(async ({ input: { zoneSlug } }) => {
@@ -700,54 +752,56 @@ export const adminRouter = createTRPCRouter({
 					"z.id",
 					"z.name",
 					"z.description",
-					"z.suggestedAluCount",
 					"t.name as titleName",
 				])
 				.where("z.slug", "=", zoneSlug)
 				.executeTakeFirstOrThrow();
 
-			// Check if ALUs already exist
-			const existingCount = await db
+			// Get all ALU shells (those without scenarios)
+			const shells = await db
 				.selectFrom("alus")
+				.select(["id", "name", "coreConcepts"])
 				.where("zoneId", "=", zone.id)
-				.select((eb) => eb.fn.countAll().as("count"))
-				.executeTakeFirstOrThrow();
+				.where("scenario", "is", null)
+				.orderBy("num")
+				.execute();
 
-			if (Number(existingCount.count) > 0) {
-				throw new Error("ALUs already exist for this zone");
+			if (shells.length === 0) {
+				return { success: true, aluCount: 0, alus: [] };
 			}
 
-			const aluCount = zone.suggestedAluCount;
 			const generatedAlus: Array<{ id: number; name: string }> = [];
 
-			// Generate each ALU sequentially
-			for (let aluNum = 1; aluNum <= aluCount; aluNum++) {
-				// Generate scenario with LOs
+			// Generate content for each shell sequentially
+			for (const shell of shells) {
+				const coreConcepts = shell.coreConcepts as string[];
+				const coreConceptsFormatted = coreConcepts
+					.map((c, i) => `${i + 1}. ${c}`)
+					.join("\n");
+
+				// Generate scenario with LOs using shell's core concepts
 				const scenarioResult = await operations.parse.aluScenario(
 					{
 						titleName: zone.titleName,
 						zoneName: zone.name,
 						zoneDescription: zone.description,
-						aluNum,
+						aluName: shell.name,
+						coreConcepts: coreConceptsFormatted,
 					},
 					{ model: "gpt-5.2", reasoning: { effort: "medium" } },
 				);
 
-				// Insert ALU and LOs in transaction
+				// Update ALU and insert LOs in transaction
 				const result = await db.transaction().execute(async (trx) => {
-					const alu = await trx
-						.insertInto("alus")
-						.values({
-							zoneId: zone.id,
-							num: aluNum,
-							name: scenarioResult.name,
-							slug: scenarioResult.name.toLowerCase().replace(/\s+/g, "-"),
+					// Update ALU with generated content
+					await trx
+						.updateTable("alus")
+						.set({
 							scenario: scenarioResult.scenario,
-							coreConcepts: sql`${JSON.stringify(scenarioResult.coreConcepts)}::jsonb`,
 							keyLearningPoints: sql`${JSON.stringify(scenarioResult.keyLearningPoints)}::jsonb`,
 						})
-						.returning(["id", "name"])
-						.executeTakeFirstOrThrow();
+						.where("id", "=", shell.id)
+						.execute();
 
 					// Insert LOs with success criteria
 					const los: Array<{
@@ -761,7 +815,7 @@ export const adminRouter = createTRPCRouter({
 						const inserted = await trx
 							.insertInto("aluLearningObjectives")
 							.values({
-								aluId: alu.id,
+								aluId: shell.id,
 								num: i + 1,
 								name: lo.name,
 								description: lo.description,
@@ -772,7 +826,7 @@ export const adminRouter = createTRPCRouter({
 						los.push({ ...inserted, successCriteria: lo.successCriteria });
 					}
 
-					return { alu, los };
+					return { los };
 				});
 
 				// Generate questions
@@ -785,14 +839,18 @@ export const adminRouter = createTRPCRouter({
 					})
 					.join("\n\n");
 
+				const keyLearningPointsFormatted = scenarioResult.keyLearningPoints
+					.map((p, i) => `${i + 1}. ${p}`)
+					.join("\n");
+
 				const questionsResult = await operations.parse.aluQuestions(
 					{
 						titleName: zone.titleName,
 						zoneName: zone.name,
-						aluName: result.alu.name,
+						aluName: shell.name,
 						scenario: scenarioResult.scenario,
-						coreConcepts: scenarioResult.coreConcepts.join(", "),
-						keyLearningPoints: scenarioResult.keyLearningPoints.join(", "),
+						coreConcepts: coreConceptsFormatted,
+						keyLearningPoints: keyLearningPointsFormatted,
 						losFormatted,
 					},
 					{ model: "gpt-5.2", reasoning: { effort: "medium" } },
@@ -805,7 +863,7 @@ export const adminRouter = createTRPCRouter({
 						const question = await trx
 							.insertInto("aluQuestions")
 							.values({
-								aluId: result.alu.id,
+								aluId: shell.id,
 								num: i + 1,
 								text: q.text,
 								options: sql`${JSON.stringify(q.options)}::jsonb`,
@@ -831,7 +889,7 @@ export const adminRouter = createTRPCRouter({
 					}
 				});
 
-				generatedAlus.push(result.alu);
+				generatedAlus.push({ id: shell.id, name: shell.name });
 			}
 
 			return {
