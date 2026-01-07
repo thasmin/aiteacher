@@ -1,6 +1,6 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import clsx from "clsx";
 import { useCallback, useEffect, useState } from "react";
 import * as z from "zod/v4";
@@ -9,6 +9,21 @@ import Paywall from "../components/Paywall";
 import TitlePopupContent from "../components/TitlePopupContent";
 import { useStartLearning } from "../hooks/useStartLearning";
 import { useTRPC } from "../trpc/react";
+
+// KGS helpers
+function getKGSLabel(score: number): { label: string; color: string } {
+	if (score < 0.3) return { label: "Mastered", color: "text-green-600" };
+	if (score < 0.5) return { label: "Good", color: "text-sky-600" };
+	if (score < 0.7) return { label: "Needs Work", color: "text-amber-600" };
+	return { label: "Knowledge Gap", color: "text-red-600" };
+}
+
+function getKGSBarColor(score: number): string {
+	if (score < 0.3) return "bg-green-500";
+	if (score < 0.5) return "bg-sky-500";
+	if (score < 0.7) return "bg-amber-500";
+	return "bg-red-500";
+}
 
 export const Route = createFileRoute("/certification/$slug")({
 	component: RouteComponent,
@@ -221,6 +236,279 @@ function NextActionCard({ slug }: NextActionCardProps) {
 	);
 }
 
+// ALU-based title view
+interface AluTitleViewProps {
+	slug: string;
+}
+
+function AluTitleView({ slug }: AluTitleViewProps) {
+	const trpc = useTRPC();
+	const progressQuery = useQuery(
+		trpc.alu.getProgress.queryOptions({ titleSlug: slug }),
+	);
+
+	if (!progressQuery.data) {
+		return (
+			<div className="flex items-center justify-center py-12">
+				<div className="w-8 h-8 border-2 border-gray-300 border-t-gray-600 rounded-full animate-spin" />
+			</div>
+		);
+	}
+
+	const { zones, kgsStats, loScores } = progressQuery.data;
+	const totalAlus = zones.reduce((sum, z) => sum + z.totalAlus, 0);
+	const completedAlus = zones.reduce((sum, z) => sum + z.completedAlus, 0);
+
+	// Group LO scores by zone for display
+	const loScoresByZone = new Map<number, typeof loScores>();
+	for (const lo of loScores) {
+		const existing = loScoresByZone.get(lo.zoneId) ?? [];
+		existing.push(lo);
+		loScoresByZone.set(lo.zoneId, existing);
+	}
+
+	// Find next action - first zone that's in progress or not started
+	const inProgressZone = zones.find(
+		(z) => z.completedAlus > 0 && !z.isComplete,
+	);
+	const nextZone = inProgressZone ?? zones.find((z) => !z.isComplete);
+	const allComplete = zones.every((z) => z.isComplete);
+
+	return (
+		<div className="space-y-6">
+			{/* Next Steps Card */}
+			<div className="bg-gradient-to-r from-sky-50 to-sky-100 rounded-2xl p-6 border border-sky-200">
+				{allComplete ? (
+					<div className="text-center">
+						<div className="w-16 h-16 bg-green-500 rounded-full flex items-center justify-center mx-auto mb-4">
+							<svg
+								className="w-8 h-8 text-white"
+								fill="none"
+								viewBox="0 0 24 24"
+								stroke="currentColor"
+							>
+								<path
+									strokeLinecap="round"
+									strokeLinejoin="round"
+									strokeWidth={2}
+									d="M5 13l4 4L19 7"
+								/>
+							</svg>
+						</div>
+						<h2 className="text-xl font-bold text-green-800 mb-2">
+							All Zones Complete!
+						</h2>
+						<p className="text-green-600">
+							You've completed all ALUs in this certification. Review your
+							progress below.
+						</p>
+					</div>
+				) : nextZone ? (
+					<div className="flex items-center justify-between gap-4">
+						<div>
+							<h2 className="text-lg font-semibold text-gray-900 mb-1">
+								{inProgressZone ? "Continue Learning" : "Get Started"}
+							</h2>
+							<p className="text-gray-600 mb-1">
+								{inProgressZone
+									? `You're making progress in Zone ${nextZone.num}: ${nextZone.name}`
+									: `Start with Zone ${nextZone.num}: ${nextZone.name}`}
+							</p>
+							<p className="text-sm text-gray-500">
+								{nextZone.completedAlus} of {nextZone.totalAlus} ALUs completed
+							</p>
+						</div>
+						<Link
+							to="/certification/$titleSlug/zone/$zoneSlug"
+							params={{ titleSlug: slug, zoneSlug: nextZone.slug }}
+							className="px-6 py-3 bg-sky-dark text-white rounded-xl font-medium hover:bg-sky-dark/90 transition-all flex-shrink-0"
+						>
+							{inProgressZone ? "Continue" : "Start"}
+						</Link>
+					</div>
+				) : null}
+			</div>
+
+			{/* Overall Stats */}
+			<div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+				<div className="bg-white rounded-xl p-4 shadow-sm border border-gray-100">
+					<div className="text-3xl font-bold text-sky-dark">
+						{completedAlus}/{totalAlus}
+					</div>
+					<div className="text-sm text-gray-500">ALUs Completed</div>
+				</div>
+				<div className="bg-white rounded-xl p-4 shadow-sm border border-gray-100">
+					<div className="text-3xl font-bold text-green-600">
+						{kgsStats.masteredCount}
+					</div>
+					<div className="text-sm text-gray-500">Mastered Objectives</div>
+				</div>
+				<div className="bg-white rounded-xl p-4 shadow-sm border border-gray-100">
+					<div className="text-3xl font-bold text-red-600">
+						{kgsStats.gapCount}
+					</div>
+					<div className="text-sm text-gray-500">Knowledge Gaps</div>
+				</div>
+				<div className="bg-white rounded-xl p-4 shadow-sm border border-gray-100">
+					<div className="text-3xl font-bold text-gray-600">{zones.length}</div>
+					<div className="text-sm text-gray-500">Zones</div>
+				</div>
+			</div>
+
+			{/* Zone Cards */}
+			<div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+				{zones.map((zone) => {
+					const zoneLOs = loScoresByZone.get(zone.id) ?? [];
+					const avgScore =
+						zoneLOs.length > 0
+							? zoneLOs.reduce((sum, lo) => sum + lo.score, 0) / zoneLOs.length
+							: null;
+
+					return (
+						<Link
+							key={zone.id}
+							to="/certification/$titleSlug/zone/$zoneSlug"
+							params={{ titleSlug: slug, zoneSlug: zone.slug }}
+							className={clsx(
+								"block p-5 rounded-2xl border-2 transition-all hover:shadow-lg",
+								zone.isComplete
+									? "bg-green-50 border-green-200"
+									: zone.completedAlus > 0
+										? "bg-amber-50 border-amber-200"
+										: "bg-white border-gray-200 hover:border-sky",
+							)}
+						>
+							<div className="flex items-start justify-between mb-3">
+								<div>
+									<div className="text-xs text-gray-500 mb-1">
+										Zone {zone.num}
+									</div>
+									<h3 className="font-semibold">{zone.name}</h3>
+								</div>
+								{zone.isComplete && (
+									<div className="w-8 h-8 bg-green-500 rounded-full flex items-center justify-center">
+										<svg
+											className="w-5 h-5 text-white"
+											fill="none"
+											viewBox="0 0 24 24"
+											stroke="currentColor"
+										>
+											<path
+												strokeLinecap="round"
+												strokeLinejoin="round"
+												strokeWidth={2}
+												d="M5 13l4 4L19 7"
+											/>
+										</svg>
+									</div>
+								)}
+							</div>
+
+							{/* ALU Progress */}
+							<div className="mb-3">
+								<div className="flex justify-between text-sm text-gray-500 mb-1">
+									<span>ALUs</span>
+									<span>
+										{zone.completedAlus}/{zone.totalAlus}
+									</span>
+								</div>
+								<div className="h-2 bg-gray-100 rounded-full overflow-hidden">
+									<div
+										className="h-full bg-sky-dark transition-all"
+										style={{
+											width: `${zone.totalAlus > 0 ? (zone.completedAlus / zone.totalAlus) * 100 : 0}%`,
+										}}
+									/>
+								</div>
+							</div>
+
+							{/* Average KGS */}
+							{avgScore !== null && (
+								<div>
+									<div className="flex justify-between items-center">
+										<span className="text-sm text-gray-500">Avg. Mastery</span>
+										<span
+											className={clsx(
+												"text-sm font-medium",
+												getKGSLabel(avgScore).color,
+											)}
+										>
+											{Math.round((1 - avgScore) * 100)}%
+										</span>
+									</div>
+									<div className="mt-1 h-2 bg-gray-100 rounded-full overflow-hidden">
+										<div
+											className={clsx(
+												"h-full transition-all",
+												getKGSBarColor(avgScore),
+											)}
+											style={{ width: `${Math.round((1 - avgScore) * 100)}%` }}
+										/>
+									</div>
+								</div>
+							)}
+
+							{zoneLOs.length === 0 && (
+								<p className="text-sm text-gray-400 italic">Not started</p>
+							)}
+						</Link>
+					);
+				})}
+			</div>
+
+			{/* Learning Objectives Detail */}
+			{loScores.length > 0 && (
+				<div className="bg-white rounded-2xl shadow-lg p-6">
+					<h2 className="text-lg font-semibold mb-4">
+						Learning Objectives Progress
+					</h2>
+					<div className="space-y-3 max-h-[400px] overflow-y-auto">
+						{loScores.map((lo) => {
+							const kgsInfo = getKGSLabel(lo.score);
+							const masteryPercent = Math.round((1 - lo.score) * 100);
+
+							return (
+								<div
+									key={lo.loId}
+									className="flex items-center gap-4 p-3 bg-gray-50 rounded-lg"
+								>
+									<div className="flex-1 min-w-0">
+										<div className="text-sm font-medium truncate">
+											{lo.loName}
+										</div>
+										<div className="text-xs text-gray-500">
+											{lo.zoneName} &gt; {lo.aluName}
+										</div>
+									</div>
+									<div className="flex items-center gap-3 flex-shrink-0">
+										<div className="w-24 h-2 bg-gray-200 rounded-full overflow-hidden">
+											<div
+												className={clsx(
+													"h-full transition-all",
+													getKGSBarColor(lo.score),
+												)}
+												style={{ width: `${masteryPercent}%` }}
+											/>
+										</div>
+										<div
+											className={clsx(
+												"text-sm font-medium w-20 text-right",
+												kgsInfo.color,
+											)}
+										>
+											{kgsInfo.label}
+										</div>
+									</div>
+								</div>
+							);
+						})}
+					</div>
+				</div>
+			)}
+		</div>
+	);
+}
+
 function RouteComponent() {
 	const { slug } = Route.useParams();
 	const { session } = Route.useLoaderData();
@@ -261,6 +549,38 @@ function RouteComponent() {
 		selectedChapterSlug,
 	]);
 
+	// ALU-based title view
+	if (titleQuery.data?.contentModel === "alu") {
+		return (
+			<Layout title={titleQuery.data.name} backTo="/certifications">
+				{session ? (
+					<AluTitleView slug={slug} />
+				) : (
+					<div className="flex flex-wrap gap-5 md:gap-7 isolate justify-center md:justify-start">
+						<div
+							className="rounded-3xl border border-[#EAEAEA] shadow-lg w-[180px] md:w-[210px] h-[240px] md:h-[300px]"
+							style={{
+								background: `${titleQuery.data.color ?? "#fdf6f0"}50`,
+								viewTransitionName: `folder-title-${titleQuery.data.id}`,
+							}}
+						>
+							<div className="h-full rounded-3xl flex flex-col justify-end p-4 gap-2">
+								<p className="text-xs text-gray-600 uppercase tracking-wide font-medium">
+									{titleQuery.data.tags.join(", ")}
+								</p>
+								<p className="font-bold text-gray-900">
+									{titleQuery.data.name}
+								</p>
+							</div>
+						</div>
+						<AnonymousStartCard slug={slug} />
+					</div>
+				)}
+			</Layout>
+		);
+	}
+
+	// Chapter-based title view
 	return (
 		<Layout title={titleQuery.data?.name} backTo="/certifications">
 			<div className="flex flex-wrap gap-5 md:gap-7 isolate justify-center md:justify-start">

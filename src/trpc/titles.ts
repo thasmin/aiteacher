@@ -27,6 +27,7 @@ async function getTitle(slug: string) {
 			"price",
 			"currency",
 			"stripeProductId",
+			"contentModel",
 		])
 		.where("slug", "=", slug)
 		.executeTakeFirst();

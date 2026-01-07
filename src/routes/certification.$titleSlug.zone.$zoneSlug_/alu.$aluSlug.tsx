@@ -243,6 +243,221 @@ function QuestionCard({
 	);
 }
 
+function getKGSLabel(score: number): { label: string; color: string } {
+	if (score < 0.3) return { label: "Mastered", color: "text-green-600" };
+	if (score < 0.5) return { label: "Good", color: "text-sky-600" };
+	if (score < 0.7) return { label: "Needs Work", color: "text-amber-600" };
+	return { label: "Knowledge Gap", color: "text-red-600" };
+}
+
+function getKGSBarColor(score: number): string {
+	if (score < 0.3) return "bg-green-500";
+	if (score < 0.5) return "bg-sky-500";
+	if (score < 0.7) return "bg-amber-500";
+	return "bg-red-500";
+}
+
+interface AluCompletionViewProps {
+	alu: { num: number; name: string };
+	zone: { name: string; slug: string };
+	title: { name: string; slug: string };
+	learningObjectives: Array<{
+		id: number;
+		num: number;
+		name: string;
+		description: string;
+		kgs: { score: number; answerCount: number } | null;
+	}>;
+	answers: Map<
+		number,
+		{
+			selectedOption: number | null;
+			confidence: number | null;
+			isSubmitted: boolean;
+			isCorrect: boolean | null;
+			feedback: string | null;
+		}
+	>;
+	nextAlu: {
+		type: "same-zone" | "next-zone" | "complete";
+		zoneSlug?: string;
+		zoneName?: string;
+		aluSlug?: string;
+		aluName?: string;
+	} | null;
+	onNavigateToZone: () => void;
+	onNavigateToNextAlu: () => void;
+}
+
+function AluCompletionView({
+	alu,
+	zone,
+	title,
+	learningObjectives,
+	answers,
+	nextAlu,
+	onNavigateToZone,
+	onNavigateToNextAlu,
+}: AluCompletionViewProps) {
+	const totalAnswered = Array.from(answers.values()).filter(
+		(a) => a.isSubmitted,
+	).length;
+	const correctCount = Array.from(answers.values()).filter(
+		(a) => a.isCorrect,
+	).length;
+	const incorrectCount = totalAnswered - correctCount;
+
+	return (
+		<Layout
+			title={`ALU ${alu.num}: ${alu.name} - Complete`}
+			backTo={`/certification/${title.slug}/zone/${zone.slug}`}
+		>
+			<div className="max-w-3xl mx-auto">
+				{/* Completion Header */}
+				<motion.div
+					initial={{ opacity: 0, scale: 0.95 }}
+					animate={{ opacity: 1, scale: 1 }}
+					className="bg-gradient-to-br from-green-50 to-emerald-50 rounded-2xl p-6 mb-6 border border-green-200 text-center"
+				>
+					<div className="w-16 h-16 bg-green-500 rounded-full flex items-center justify-center mx-auto mb-4">
+						<svg
+							className="w-8 h-8 text-white"
+							fill="none"
+							viewBox="0 0 24 24"
+							stroke="currentColor"
+						>
+							<path
+								strokeLinecap="round"
+								strokeLinejoin="round"
+								strokeWidth={2}
+								d="M5 13l4 4L19 7"
+							/>
+						</svg>
+					</div>
+					<h1 className="text-2xl font-bold text-green-800 mb-2">
+						ALU Complete!
+					</h1>
+					<p className="text-green-600">
+						{title.name} &gt; Zone {zone.name} &gt; ALU {alu.num}
+					</p>
+				</motion.div>
+
+				{/* Summary Stats */}
+				<div className="grid grid-cols-2 gap-4 mb-6">
+					<div className="bg-white rounded-xl p-4 shadow-sm border border-gray-100">
+						<div className="text-3xl font-bold text-green-600">
+							{correctCount}
+						</div>
+						<div className="text-sm text-gray-500">Correct</div>
+					</div>
+					<div className="bg-white rounded-xl p-4 shadow-sm border border-gray-100">
+						<div className="text-3xl font-bold text-red-600">
+							{incorrectCount}
+						</div>
+						<div className="text-sm text-gray-500">Incorrect</div>
+					</div>
+				</div>
+
+				{/* Learning Objectives with KGS */}
+				<div className="bg-white rounded-2xl shadow-lg p-6 mb-6">
+					<h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
+						<svg
+							className="w-5 h-5 text-sky-dark"
+							fill="none"
+							viewBox="0 0 24 24"
+							stroke="currentColor"
+						>
+							<path
+								strokeLinecap="round"
+								strokeLinejoin="round"
+								strokeWidth={2}
+								d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"
+							/>
+						</svg>
+						Learning Objectives
+					</h2>
+
+					<div className="space-y-4">
+						{learningObjectives.map((lo) => {
+							const kgsInfo = lo.kgs
+								? getKGSLabel(lo.kgs.score)
+								: { label: "Not assessed", color: "text-gray-400" };
+							const barColor = lo.kgs
+								? getKGSBarColor(lo.kgs.score)
+								: "bg-gray-200";
+							// Invert for display: lower KGS = higher mastery
+							const masteryPercent = lo.kgs
+								? Math.round((1 - lo.kgs.score) * 100)
+								: 0;
+
+							return (
+								<div
+									key={lo.id}
+									className="border-l-4 border-sky pl-4 py-2"
+								>
+									<div className="flex items-start justify-between gap-4">
+										<div className="flex-1">
+											<h3 className="font-medium text-sm">{lo.name}</h3>
+											<p className="text-xs text-gray-500 mt-1">
+												{lo.description}
+											</p>
+										</div>
+										<div className="text-right flex-shrink-0">
+											<div className={clsx("text-sm font-medium", kgsInfo.color)}>
+												{kgsInfo.label}
+											</div>
+											{lo.kgs && (
+												<div className="text-xs text-gray-400">
+													{masteryPercent}% mastery
+												</div>
+											)}
+										</div>
+									</div>
+									{lo.kgs && (
+										<div className="mt-2 h-2 bg-gray-100 rounded-full overflow-hidden">
+											<div
+												className={clsx("h-full transition-all", barColor)}
+												style={{ width: `${masteryPercent}%` }}
+											/>
+										</div>
+									)}
+								</div>
+							);
+						})}
+					</div>
+				</div>
+
+				{/* Navigation */}
+				<div className="flex gap-3">
+					<button
+						type="button"
+						onClick={onNavigateToZone}
+						className="flex-1 py-3 bg-gray-100 text-gray-700 rounded-xl font-medium hover:bg-gray-200 transition-all"
+					>
+						Back to Zone
+					</button>
+					{nextAlu && nextAlu.type !== "complete" && (
+						<button
+							type="button"
+							onClick={onNavigateToNextAlu}
+							className="flex-1 py-3 bg-sky-dark text-white rounded-xl font-medium hover:bg-sky-dark/90 transition-all"
+						>
+							{nextAlu.type === "next-zone"
+								? `Next Zone: ${nextAlu.zoneName}`
+								: `Next: ${nextAlu.aluName}`}
+						</button>
+					)}
+					{nextAlu?.type === "complete" && (
+						<div className="flex-1 py-3 bg-green-100 text-green-700 rounded-xl font-medium text-center">
+							All ALUs Complete!
+						</div>
+					)}
+				</div>
+			</div>
+		</Layout>
+	);
+}
+
 function RouteComponent() {
 	const { titleSlug, zoneSlug, aluSlug } = Route.useParams();
 	const navigate = useNavigate();
@@ -253,6 +468,16 @@ function RouteComponent() {
 	const { data } = useQuery(
 		trpc.alu.getQuiz.queryOptions({ titleSlug, zoneSlug, aluSlug }),
 	);
+
+	// Get next ALU info for navigation after completion
+	const { data: nextAluData } = useQuery({
+		...trpc.alu.nextAlu.queryOptions({
+			titleSlug,
+			zoneSlug,
+			currentAluSlug: aluSlug,
+		}),
+		enabled: !!data?.session.isComplete,
+	});
 
 	const [showLesson, setShowLesson] = useState(false);
 	const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
@@ -409,14 +634,15 @@ function RouteComponent() {
 	const completeSessionMutation = useMutation(
 		trpc.alu.completeSession.mutationOptions({
 			onSuccess: () => {
+				// Invalidate queries to refresh data and show completion view
+				queryClient.invalidateQueries({
+					queryKey: trpc.alu.getQuiz.queryKey({ titleSlug, zoneSlug, aluSlug }),
+				});
 				queryClient.invalidateQueries({
 					queryKey: trpc.zones.detail.queryKey({ titleSlug, zoneSlug }),
 				});
 				toast.show("ALU completed!", { type: "success" });
-				navigate({
-					to: "/certification/$titleSlug/zone/$zoneSlug",
-					params: { titleSlug, zoneSlug },
-				});
+				// Stay on page - completion view will be shown automatically
 			},
 		}),
 	);
@@ -522,6 +748,38 @@ function RouteComponent() {
 	const currentAnswer = currentQuestion
 		? answers.get(currentQuestion.id)
 		: null;
+
+	// Show completion view when session is complete
+	if (session.isComplete) {
+		return (
+			<AluCompletionView
+				alu={alu}
+				zone={zone}
+				title={title}
+				learningObjectives={learningObjectives}
+				answers={answers}
+				nextAlu={nextAluData ?? null}
+				onNavigateToZone={() =>
+					navigate({
+						to: "/certification/$titleSlug/zone/$zoneSlug",
+						params: { titleSlug, zoneSlug },
+					})
+				}
+				onNavigateToNextAlu={() => {
+					if (nextAluData && nextAluData.type !== "complete") {
+						navigate({
+							to: "/certification/$titleSlug/zone/$zoneSlug/alu/$aluSlug",
+							params: {
+								titleSlug,
+								zoneSlug: nextAluData.zoneSlug ?? zoneSlug,
+								aluSlug: nextAluData.aluSlug ?? "",
+							},
+						});
+					}
+				}}
+			/>
+		);
+	}
 
 	return (
 		<Layout
@@ -719,14 +977,6 @@ function RouteComponent() {
 					</motion.div>
 				)}
 
-				{/* Session Complete */}
-				{session.isComplete && (
-					<div className="mt-6 p-4 bg-green-50 rounded-xl border border-green-200">
-						<p className="text-green-700 font-medium text-center">
-							You've already completed this ALU!
-						</p>
-					</div>
-				)}
 			</div>
 		</Layout>
 	);

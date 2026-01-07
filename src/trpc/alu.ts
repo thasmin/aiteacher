@@ -141,6 +141,24 @@ export const aluRouter = createTRPCRouter({
 				.orderBy("num")
 				.execute();
 
+			// Get KGS scores for this ALU's learning objectives
+			const loIds = learningObjectives.map((lo) => lo.id);
+			const kgsScores =
+				loIds.length > 0
+					? await db
+							.selectFrom("knowledgeGapScores")
+							.select(["loId", "score", "answerCount"])
+							.where("userId", "=", session.userId)
+							.where("loId", "in", loIds)
+							.execute()
+					: [];
+			const kgsMap = new Map(
+				kgsScores.map((k) => [
+					k.loId,
+					{ score: Number(k.score), answerCount: k.answerCount ?? 0 },
+				]),
+			);
+
 			// Get existing answers for this session
 			const existingAnswers = await db
 				.selectFrom("aluAnswers")
@@ -176,7 +194,10 @@ export const aluRouter = createTRPCRouter({
 					lessonViewed: aluSession.lessonViewedAt !== null,
 					isComplete: aluSession.completedAt !== null,
 				},
-				learningObjectives,
+				learningObjectives: learningObjectives.map((lo) => ({
+					...lo,
+					kgs: kgsMap.get(lo.id) ?? null,
+				})),
 				questions: {
 					alu: aluQuestions.map((q) => ({
 						...q,
