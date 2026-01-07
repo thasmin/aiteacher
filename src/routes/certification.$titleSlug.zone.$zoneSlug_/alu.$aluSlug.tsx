@@ -3,7 +3,7 @@ import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import clsx from "clsx";
 import { marked } from "marked";
 import { AnimatePresence, motion } from "motion/react";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import * as z from "zod/v4";
 import Layout from "../../components/Layout";
 import { useToast } from "../../components/ToastContext";
@@ -257,10 +257,93 @@ function RouteComponent() {
 			}
 		>
 	>(new Map());
+	const [hasInitializedAnswers, setHasInitializedAnswers] = useState(false);
+
+	// Initialize answers from existing answers when data loads
+	useEffect(() => {
+		if (!data || hasInitializedAnswers) return;
+
+		const existingAnswersMap = new Map<
+			number,
+			{
+				selectedOption: number | null;
+				confidence: number | null;
+				isSubmitted: boolean;
+				isCorrect: boolean | null;
+				feedback: string | null;
+			}
+		>();
+
+		for (const answer of data.existingAnswers) {
+			existingAnswersMap.set(answer.questionId, {
+				selectedOption: answer.selectedOption,
+				confidence: answer.confidence,
+				isSubmitted: true,
+				isCorrect: answer.isCorrect,
+				feedback: answer.feedback,
+			});
+		}
+
+		if (existingAnswersMap.size > 0) {
+			setAnswers(existingAnswersMap);
+
+			// Find the first unanswered question
+			const allQuestions = [
+				...data.questions.alu,
+				...data.questions.gapRecovery,
+				...data.questions.spacedRepetition,
+			];
+			const firstUnansweredIndex = allQuestions.findIndex(
+				(q) => !existingAnswersMap.has(q.id),
+			);
+
+			if (firstUnansweredIndex >= 0) {
+				setCurrentQuestionIndex(firstUnansweredIndex);
+			} else if (allQuestions.length > 0) {
+				// All answered - go to last question
+				setCurrentQuestionIndex(allQuestions.length - 1);
+			}
+		}
+
+		setHasInitializedAnswers(true);
+	}, [data, hasInitializedAnswers]);
+
+	// Ref to track when scenario bottom is visible
+	const scenarioEndRef = useRef<HTMLDivElement>(null);
+	const hasMarkedViewedRef = useRef(false);
 
 	const markLessonViewedMutation = useMutation(
 		trpc.alu.markLessonViewed.mutationOptions(),
 	);
+
+	// Mark lesson as viewed when the bottom of the scenario scrolls into view
+	useEffect(() => {
+		const sessionId = data?.session.id;
+		const alreadyViewed = data?.session.lessonViewed;
+
+		// Skip if already viewed or no session
+		if (!sessionId || alreadyViewed || hasMarkedViewedRef.current) return;
+
+		const observer = new IntersectionObserver(
+			(entries) => {
+				const entry = entries[0];
+				if (entry?.isIntersecting && !hasMarkedViewedRef.current) {
+					hasMarkedViewedRef.current = true;
+					markLessonViewedMutation.mutate({ sessionId });
+				}
+			},
+			{ threshold: 1.0 }, // Fully visible
+		);
+
+		const el = scenarioEndRef.current;
+		if (el) {
+			observer.observe(el);
+		}
+
+		return () => {
+			if (el) observer.unobserve(el);
+		};
+	}, [data?.session.id, data?.session.lessonViewed, markLessonViewedMutation]);
 
 	const submitAnswerMutation = useMutation(
 		trpc.alu.submitAnswer.mutationOptions({
@@ -276,6 +359,12 @@ function RouteComponent() {
 						});
 					}
 					return newAnswers;
+				});
+			},
+			onError: (error) => {
+				console.error("Failed to submit answer:", error);
+				toast.show(`Failed to submit answer: ${error.message}`, {
+					type: "error",
 				});
 			},
 		}),
@@ -297,11 +386,8 @@ function RouteComponent() {
 	);
 
 	const handleShowLesson = useCallback(() => {
-		if (data?.session.id) {
-			markLessonViewedMutation.mutate({ sessionId: data.session.id });
-		}
-		setShowLesson(true);
-	}, [data?.session.id, markLessonViewedMutation]);
+		setShowLesson((prev) => !prev);
+	}, []);
 
 	const handleSelectOption = useCallback(
 		(questionId: number, option: number) => {
@@ -360,6 +446,12 @@ function RouteComponent() {
 		},
 		[data?.session.id, answers, submitAnswerMutation],
 	);
+
+	const handlePreviousQuestion = useCallback(() => {
+		if (currentQuestionIndex > 0) {
+			setCurrentQuestionIndex((prev) => prev - 1);
+		}
+	}, [currentQuestionIndex]);
 
 	const handleNextQuestion = useCallback(() => {
 		if (!data) return;
@@ -435,6 +527,8 @@ function RouteComponent() {
 							__html: marked.parse(alu.scenario ?? ""),
 						}}
 					/>
+					{/* Invisible marker to detect when scenario bottom is visible */}
+					<div ref={scenarioEndRef} className="h-1" />
 				</div>
 
 				{/* Learning Objectives */}
@@ -454,9 +548,9 @@ function RouteComponent() {
 								<div>
 									<h3 className="font-medium">Learning Objectives</h3>
 									<p className="text-sm text-gray-500">
-										{showLesson || session.lessonViewed
-											? "Review the learning objectives"
-											: "Click to view learning objectives (this will be tracked)"}
+										{showLesson
+											? "Click to collapse"
+											: "Click to expand learning objectives"}
 									</p>
 								</div>
 								<svg
@@ -548,25 +642,39 @@ function RouteComponent() {
 					</AnimatePresence>
 				)}
 
-				{/* Next/Complete Button */}
-				{currentAnswer?.isSubmitted && (
+				{/* Navigation Buttons */}
+				{(currentAnswer?.isSubmitted || currentQuestionIndex > 0) && (
 					<motion.div
 						initial={{ opacity: 0, y: 20 }}
 						animate={{ opacity: 1, y: 0 }}
-						className="mt-6"
+						className="mt-6 flex gap-3"
 					>
-						<button
-							type="button"
-							onClick={handleNextQuestion}
-							disabled={completeSessionMutation.isPending}
-							className="w-full py-3 bg-sky-dark text-white rounded-xl font-medium hover:bg-sky-dark/90 transition-all"
-						>
-							{currentQuestionIndex < allQuestions.length - 1
-								? "Next Question"
-								: completeSessionMutation.isPending
-									? "Completing..."
-									: "Complete ALU"}
-						</button>
+						{currentQuestionIndex > 0 && (
+							<button
+								type="button"
+								onClick={handlePreviousQuestion}
+								className="flex-1 py-3 bg-gray-100 text-gray-700 rounded-xl font-medium hover:bg-gray-200 transition-all"
+							>
+								Previous
+							</button>
+						)}
+						{currentAnswer?.isSubmitted && (
+							<button
+								type="button"
+								onClick={handleNextQuestion}
+								disabled={completeSessionMutation.isPending}
+								className={clsx(
+									"py-3 bg-sky-dark text-white rounded-xl font-medium hover:bg-sky-dark/90 transition-all",
+									currentQuestionIndex > 0 ? "flex-1" : "w-full",
+								)}
+							>
+								{currentQuestionIndex < allQuestions.length - 1
+									? "Next Question"
+									: completeSessionMutation.isPending
+										? "Completing..."
+										: "Complete ALU"}
+							</button>
+						)}
 					</motion.div>
 				)}
 

@@ -38,7 +38,9 @@ interface TitleWithChapters {
 	name: string;
 	color: string;
 	tags: string[];
+	contentModel: string;
 	chapters: { id: number; name: string; num: number }[];
+	zones: { id: number; name: string; num: number; slug: string }[];
 	purchaseStatus?: {
 		purchased: boolean;
 		subscription: boolean;
@@ -48,7 +50,8 @@ interface TitleWithChapters {
 }
 
 async function listWithChapters() {
-	const chapters = await db
+	// Get legacy titles with chapters
+	const chaptersData = await db
 		.selectFrom("titles as t")
 		.innerJoin("chapters as c", "t.id", "c.titleId")
 		.select([
@@ -57,14 +60,57 @@ async function listWithChapters() {
 			"t.name",
 			"t.color",
 			"t.tags",
+			"t.contentModel",
+			"t.ord",
 			"c.id as chapterId",
 			"c.name as chapterName",
 			"c.num as chapterNum",
 		])
+		.where("t.contentModel", "!=", "alu")
 		.orderBy("t.ord")
 		.orderBy("c.num")
 		.execute();
-	return chapters.reduce<TitleWithChapters[]>((acc, c) => {
+
+	// Get ALU titles with zones (only zones that have complete ALUs)
+	const zonesData = await db
+		.selectFrom("titles as t")
+		.innerJoin("zones as z", "t.id", "z.titleId")
+		.innerJoin("alus as a", (join) =>
+			join.onRef("a.zoneId", "=", "z.id").on("a.scenario", "is not", null),
+		)
+		.select([
+			"t.id",
+			"t.slug",
+			"t.name",
+			"t.color",
+			"t.tags",
+			"t.contentModel",
+			"t.ord",
+			"z.id as zoneId",
+			"z.name as zoneName",
+			"z.num as zoneNum",
+			"z.slug as zoneSlug",
+		])
+		.where("t.contentModel", "=", "alu")
+		.groupBy([
+			"t.id",
+			"t.slug",
+			"t.name",
+			"t.color",
+			"t.tags",
+			"t.contentModel",
+			"t.ord",
+			"z.id",
+			"z.name",
+			"z.num",
+			"z.slug",
+		])
+		.orderBy("t.ord")
+		.orderBy("z.num")
+		.execute();
+
+	// Aggregate legacy titles
+	const legacyTitles = chaptersData.reduce<TitleWithChapters[]>((acc, c) => {
 		const chapter = {
 			id: c.chapterId,
 			name: c.chapterName,
@@ -78,13 +124,54 @@ async function listWithChapters() {
 				name: c.name,
 				color: c.color,
 				tags: c.tags,
+				contentModel: c.contentModel ?? "legacy",
 				chapters: [chapter],
+				zones: [],
 			});
 		} else {
 			title.chapters.push(chapter);
 		}
 		return acc;
 	}, []);
+
+	// Aggregate ALU titles
+	const aluTitles = zonesData.reduce<TitleWithChapters[]>((acc, z) => {
+		const zone = {
+			id: z.zoneId,
+			name: z.zoneName,
+			num: z.zoneNum,
+			slug: z.zoneSlug,
+		};
+		const title = acc.find((title) => title.id === z.id);
+		if (!title) {
+			acc.push({
+				id: z.id,
+				slug: z.slug,
+				name: z.name,
+				color: z.color,
+				tags: z.tags,
+				contentModel: z.contentModel ?? "alu",
+				chapters: [],
+				zones: [zone],
+			});
+		} else if (!title.zones.find((existingZone) => existingZone.id === zone.id)) {
+			title.zones.push(zone);
+		}
+		return acc;
+	}, []);
+
+	// Combine and sort by original order
+	return [...legacyTitles, ...aluTitles].sort((a, b) => {
+		const aOrd =
+			chaptersData.find((c) => c.id === a.id)?.ord ??
+			zonesData.find((z) => z.id === a.id)?.ord ??
+			0;
+		const bOrd =
+			chaptersData.find((c) => c.id === b.id)?.ord ??
+			zonesData.find((z) => z.id === b.id)?.ord ??
+			0;
+		return aOrd - bOrd;
+	});
 }
 
 async function getAssessmentsForUser(titleSlug: string, userId: string) {

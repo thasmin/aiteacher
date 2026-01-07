@@ -137,6 +137,19 @@ export const aluRouter = createTRPCRouter({
 				.orderBy("num")
 				.execute();
 
+			// Get existing answers for this session
+			const existingAnswers = await db
+				.selectFrom("aluAnswers")
+				.select([
+					"questionId",
+					"selectedOption",
+					"isCorrect",
+					"confidence",
+					"feedback",
+				])
+				.where("sessionId", "=", aluSession.id)
+				.execute();
+
 			return {
 				alu: {
 					id: alu.id,
@@ -185,6 +198,13 @@ export const aluRouter = createTRPCRouter({
 						sourceAluId: q.sourceAluId,
 					})),
 				},
+				existingAnswers: existingAnswers.map((a) => ({
+					questionId: a.questionId,
+					selectedOption: a.selectedOption,
+					isCorrect: a.isCorrect,
+					confidence: a.confidence,
+					feedback: a.feedback,
+				})),
 			};
 		}),
 
@@ -254,17 +274,20 @@ export const aluRouter = createTRPCRouter({
 				.where("qlw.questionId", "=", input.questionId)
 				.execute();
 
-			// Get previous KGS for each LO
-			const previousScores = await db
-				.selectFrom("knowledgeGapScores")
-				.select(["loId", "score"])
-				.where("userId", "=", session.userId)
-				.where(
-					"loId",
-					"in",
-					loWeights.map((w) => w.loId),
-				)
-				.execute();
+			// Get previous KGS for each LO (skip if no LO weights to avoid empty IN clause)
+			const previousScores =
+				loWeights.length > 0
+					? await db
+							.selectFrom("knowledgeGapScores")
+							.select(["loId", "score"])
+							.where("userId", "=", session.userId)
+							.where(
+								"loId",
+								"in",
+								loWeights.map((w) => w.loId),
+							)
+							.execute()
+					: [];
 
 			const previousScoreMap = new Map(
 				previousScores.map((s) => [s.loId, Number(s.score)]),
