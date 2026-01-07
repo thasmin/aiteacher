@@ -1,3 +1,4 @@
+import * as Dialog from "@radix-ui/react-dialog";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { useSubscription } from "@trpc/tanstack-react-query";
@@ -257,6 +258,194 @@ function getKGSBarColor(score: number): string {
 	return "bg-red-500";
 }
 
+// KGS History Modal Component
+interface KGSHistoryModalProps {
+	loId: number;
+	loName: string;
+	open: boolean;
+	onOpenChange: (open: boolean) => void;
+}
+
+function KGSHistoryModal({
+	loId,
+	loName,
+	open,
+	onOpenChange,
+}: KGSHistoryModalProps) {
+	const trpc = useTRPC();
+	const { data, isLoading } = useQuery({
+		...trpc.alu.getKGSHistory.queryOptions({ loId }),
+		enabled: open,
+	});
+
+	return (
+		<Dialog.Root open={open} onOpenChange={onOpenChange}>
+			<Dialog.Portal>
+				<Dialog.Overlay className="fixed inset-0 bg-black/50 backdrop-blur-sm" />
+				<Dialog.Content className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-white rounded-2xl shadow-xl max-w-2xl w-[90vw] max-h-[85vh] overflow-hidden">
+					<div className="p-6 border-b border-gray-100">
+						<Dialog.Title className="text-lg font-semibold">
+							Mastery Score History
+						</Dialog.Title>
+						<Dialog.Description className="text-sm text-gray-500 mt-1">
+							{loName}
+						</Dialog.Description>
+						<Dialog.Close className="absolute top-4 right-4 p-2 hover:bg-gray-100 rounded-lg transition-colors">
+							<svg
+								className="w-5 h-5 text-gray-500"
+								fill="none"
+								viewBox="0 0 24 24"
+								stroke="currentColor"
+							>
+								<path
+									strokeLinecap="round"
+									strokeLinejoin="round"
+									strokeWidth={2}
+									d="M6 18L18 6M6 6l12 12"
+								/>
+							</svg>
+						</Dialog.Close>
+					</div>
+
+					<div className="p-6 overflow-y-auto max-h-[60vh]">
+						{isLoading ? (
+							<div className="flex items-center justify-center py-8">
+								<div className="w-8 h-8 border-2 border-gray-300 border-t-gray-600 rounded-full animate-spin" />
+							</div>
+						) : data?.currentScore ? (
+							<div className="space-y-6">
+								{/* Current Score Summary */}
+								<div className="bg-gray-50 rounded-xl p-4">
+									<div className="flex items-center justify-between mb-2">
+										<span className="text-sm text-gray-600">Current Mastery</span>
+										<span
+											className={clsx(
+												"font-semibold",
+												getKGSLabel(data.currentScore.score).color,
+											)}
+										>
+											{Math.round((1 - data.currentScore.score) * 100)}%
+										</span>
+									</div>
+									<div className="h-3 bg-gray-200 rounded-full overflow-hidden">
+										<div
+											className={clsx(
+												"h-full transition-all",
+												getKGSBarColor(data.currentScore.score),
+											)}
+											style={{
+												width: `${Math.round((1 - data.currentScore.score) * 100)}%`,
+											}}
+										/>
+									</div>
+									<div className="flex justify-between mt-2 text-xs text-gray-500">
+										<span>{data.currentScore.answerCount} answers recorded</span>
+										<span className={getKGSLabel(data.currentScore.score).color}>
+											{getKGSLabel(data.currentScore.score).label}
+										</span>
+									</div>
+								</div>
+
+								{/* How it works explanation */}
+								<div className="bg-sky-50 rounded-xl p-4 text-sm">
+									<h4 className="font-medium text-sky-800 mb-2">
+										How your score is calculated
+									</h4>
+									<ul className="text-sky-700 space-y-1 text-xs">
+										<li>
+											• <strong>Correct + High confidence</strong> = Best score
+											(true recall)
+										</li>
+										<li>
+											• <strong>Correct + Low confidence</strong> = Good, but may
+											be lucky guess
+										</li>
+										<li>
+											• <strong>Incorrect + High confidence</strong> = Needs most
+											work (misconception)
+										</li>
+										<li>
+											• Each question contributes based on how much it tests this
+											objective
+										</li>
+										<li>
+											• Recent answers have more weight than older ones
+										</li>
+									</ul>
+								</div>
+
+								{/* History Timeline */}
+								{data.history.length > 0 ? (
+									<div>
+										<h4 className="font-medium mb-3">Answer History</h4>
+										<div className="space-y-3">
+											{data.history.map((entry) => (
+												<div
+													key={entry.id}
+													className={clsx(
+														"p-3 rounded-lg border-l-4",
+														entry.isCorrect
+															? "bg-green-50 border-green-500"
+															: "bg-red-50 border-red-500",
+													)}
+												>
+													<div className="flex items-start justify-between gap-2">
+														<p className="text-sm font-medium line-clamp-2">
+															{entry.questionText}
+														</p>
+														<span
+															className={clsx(
+																"text-xs px-2 py-1 rounded-full flex-shrink-0",
+																entry.isCorrect
+																	? "bg-green-100 text-green-700"
+																	: "bg-red-100 text-red-700",
+															)}
+														>
+															{entry.isCorrect ? "Correct" : "Incorrect"}
+														</span>
+													</div>
+													<div className="mt-2 grid grid-cols-2 md:grid-cols-4 gap-2 text-xs text-gray-600">
+														<div>
+															<span className="text-gray-400">Confidence:</span>{" "}
+															{entry.confidence}/5
+														</div>
+														<div>
+															<span className="text-gray-400">Weight:</span>{" "}
+															{Math.round(entry.questionWeight * 100)}%
+														</div>
+														<div>
+															<span className="text-gray-400">Before:</span>{" "}
+															{entry.previousKGS !== null
+																? `${Math.round((1 - entry.previousKGS) * 100)}%`
+																: "N/A"}
+														</div>
+														<div>
+															<span className="text-gray-400">After:</span>{" "}
+															{Math.round((1 - entry.newKGS) * 100)}%
+														</div>
+													</div>
+												</div>
+											))}
+										</div>
+									</div>
+								) : (
+									<p className="text-gray-500 text-center py-4">
+										No answer history yet
+									</p>
+								)}
+							</div>
+						) : (
+							<p className="text-gray-500 text-center py-8">
+								No score recorded for this learning objective yet
+							</p>
+						)}
+					</div>
+				</Dialog.Content>
+			</Dialog.Portal>
+		</Dialog.Root>
+	);
+}
+
 interface AluCompletionViewProps {
 	alu: { num: number; name: string };
 	zone: { name: string; slug: string };
@@ -299,6 +488,11 @@ function AluCompletionView({
 	onNavigateToZone,
 	onNavigateToNextAlu,
 }: AluCompletionViewProps) {
+	const [selectedLoForHistory, setSelectedLoForHistory] = useState<{
+		id: number;
+		name: string;
+	} | null>(null);
+
 	const totalAnswered = Array.from(answers.values()).filter(
 		(a) => a.isSubmitted,
 	).length;
@@ -402,14 +596,40 @@ function AluCompletionView({
 												{lo.description}
 											</p>
 										</div>
-										<div className="text-right flex-shrink-0">
-											<div className={clsx("text-sm font-medium", kgsInfo.color)}>
-												{kgsInfo.label}
+										<div className="text-right flex-shrink-0 flex items-start gap-2">
+											<div>
+												<div className={clsx("text-sm font-medium", kgsInfo.color)}>
+													{kgsInfo.label}
+												</div>
+												{lo.kgs && (
+													<div className="text-xs text-gray-400">
+														{masteryPercent}% mastery
+													</div>
+												)}
 											</div>
 											{lo.kgs && (
-												<div className="text-xs text-gray-400">
-													{masteryPercent}% mastery
-												</div>
+												<button
+													type="button"
+													onClick={() =>
+														setSelectedLoForHistory({ id: lo.id, name: lo.name })
+													}
+													className="p-1.5 hover:bg-gray-100 rounded-lg transition-colors"
+													title="View score history"
+												>
+													<svg
+														className="w-4 h-4 text-gray-400 hover:text-gray-600"
+														fill="none"
+														viewBox="0 0 24 24"
+														stroke="currentColor"
+													>
+														<path
+															strokeLinecap="round"
+															strokeLinejoin="round"
+															strokeWidth={2}
+															d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+														/>
+													</svg>
+												</button>
 											)}
 										</div>
 									</div>
@@ -454,6 +674,18 @@ function AluCompletionView({
 					)}
 				</div>
 			</div>
+
+			{/* KGS History Modal */}
+			{selectedLoForHistory && (
+				<KGSHistoryModal
+					loId={selectedLoForHistory.id}
+					loName={selectedLoForHistory.name}
+					open={selectedLoForHistory !== null}
+					onOpenChange={(open) => {
+						if (!open) setSelectedLoForHistory(null);
+					}}
+				/>
+			)}
 		</Layout>
 	);
 }
