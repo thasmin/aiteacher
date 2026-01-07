@@ -86,6 +86,22 @@ export function llmParse<
 			}
 
 			const promptText = renderPrompt<TParams>(template, validatedInput);
+
+			// For string responses, use plain text output; for objects, use structured output
+			if (responseSchema instanceof z.ZodString) {
+				const result = await openai.responses.create({
+					model: config.model,
+					input: promptText,
+					reasoning: config.reasoning,
+				});
+				const text = result.output_text;
+				if (!text) {
+					notifyBugsnag(`${name}: No response from OpenAI`);
+					throw new Error(`${name}: No response from OpenAI`);
+				}
+				return responseSchema.parse(text);
+			}
+
 			const text =
 				responseSchema instanceof z.ZodObject
 					? { format: zodTextFormat(responseSchema, name) }

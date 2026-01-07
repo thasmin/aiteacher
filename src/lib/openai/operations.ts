@@ -520,7 +520,7 @@ The options were:
 They answered: "{{answerText}}"
 The correct answer was: "{{correctAnswer}}"
 
-In twenty words or less, explain why their answer is {{correctness}}. Reference the scenario when relevant. Do not address the student directly.
+In twenty words or less, use the Socratic method to help them understand why their answer is incorrect. Ask a guiding question that leads them to discover why the correct answer is better. Reference the scenario when relevant.
 `,
 	parameters: z.object({
 		titleName: z.string(),
@@ -529,7 +529,6 @@ In twenty words or less, explain why their answer is {{correctness}}. Reference 
 		options: z.string(),
 		answerText: z.string(),
 		correctAnswer: z.string(),
-		correctness: z.enum(["correct", "incorrect"]),
 	}),
 	responseSchema: z.string(),
 };

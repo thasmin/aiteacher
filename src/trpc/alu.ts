@@ -3,6 +3,10 @@ import { sql } from "kysely";
 import * as z from "zod/v4";
 import db from "../lib/db/db";
 import { calculateKGSForAnswer } from "../lib/kgs/calculateKGS";
+import {
+	type AluFeedbackUpdate,
+	subscribeAluFeedbackUpdates,
+} from "../lib/redis";
 import { createAluFeedbackJob } from "../workers/jobTypes";
 import { getBoss } from "../workers/pgBoss";
 import { authedProcedure } from "./common";
@@ -368,6 +372,85 @@ export const aluRouter = createTRPCRouter({
 			};
 		}),
 
+	// Subscribe to feedback updates for a session
+	feedbackSubscription: authedProcedure
+		.input(z.object({ sessionId: z.number() }))
+		.subscription(async function* ({
+			ctx: { session },
+			input: { sessionId },
+			signal,
+		}) {
+			// Verify session belongs to user
+			const aluSession = await db
+				.selectFrom("aluSessions")
+				.select(["id", "userId"])
+				.where("id", "=", sessionId)
+				.executeTakeFirst();
+
+			if (!aluSession || aluSession.userId !== session.userId) {
+				throw new TRPCError({
+					code: "FORBIDDEN",
+					message: "You do not have access to this session",
+				});
+			}
+
+			// Get existing answers and yield them first
+			const existingAnswers = await db
+				.selectFrom("aluAnswers")
+				.select(["id", "questionId", "feedback", "isComplete"])
+				.where("sessionId", "=", sessionId)
+				.execute();
+
+			// Queue feedback jobs for answers that don't have feedback yet
+			const boss = await getBoss();
+			for (const answer of existingAnswers) {
+				yield {
+					answerId: answer.id,
+					questionId: answer.questionId,
+					feedback: answer.feedback,
+					isComplete: answer.isComplete ?? false,
+				};
+
+				// If answer doesn't have feedback, queue a job to generate it
+				if (!answer.feedback && !answer.isComplete) {
+					const feedbackJob = createAluFeedbackJob({
+						answerId: answer.id,
+						userId: session.userId,
+					});
+					await boss.send({ name: "llm-queue", data: feedbackJob });
+				}
+			}
+
+			// Subscribe to Redis for updates - keep listening for new answers
+			// since they can be submitted while on this page
+			const queue = new Map<number, AluFeedbackUpdate>();
+			const subscriber = await subscribeAluFeedbackUpdates(
+				sessionId,
+				(data) => {
+					// Only process updates for this session
+					if (data.sessionId !== sessionId) return;
+					queue.set(data.questionId, data);
+				},
+			);
+
+			try {
+				while (!signal?.aborted) {
+					for (const data of queue.values()) {
+						yield {
+							answerId: data.answerId,
+							questionId: data.questionId,
+							feedback: data.feedback,
+							isComplete: data.isComplete,
+						};
+					}
+					queue.clear();
+					await new Promise((resolve) => setTimeout(resolve, 50));
+				}
+			} finally {
+				subscriber?.close();
+			}
+		}),
+
 	// Complete ALU session
 	completeSession: authedProcedure
 		.input(z.object({ sessionId: z.number() }))
@@ -650,3 +733,10 @@ export const aluRouter = createTRPCRouter({
 			return { type: "complete" as const };
 		}),
 });
+
+export interface StreamedAluFeedback {
+	answerId: number;
+	questionId: number;
+	feedback: string | null;
+	isComplete: boolean;
+}

@@ -11,6 +11,7 @@ import { toError } from "../lib/errors";
 import generateFlashcardsForUser from "../lib/openai/generateFlashcardsForUser";
 import getAnswerFeedback from "../lib/openai/getAnswerFeedback";
 import operations from "../lib/openai/operations";
+import { publishAluFeedbackUpdate } from "../lib/redis";
 import { checkAllLearningObjectivesCompleted } from "../trpc/chapters";
 import {
 	type AluFeedbackJob,
@@ -404,6 +405,8 @@ const handleAluFeedbackJob = async (job: AluFeedbackJob) => {
 			.innerJoin("titles as t", "z.titleId", "t.id")
 			.select([
 				"aa.id as answerId",
+				"aa.sessionId",
+				"aa.questionId",
 				"aa.selectedOption",
 				"aa.isCorrect",
 				"aa.confidence",
@@ -423,6 +426,17 @@ const handleAluFeedbackJob = async (job: AluFeedbackJob) => {
 			return;
 		}
 
+		// Only generate feedback for incorrect answers
+		if (answerContext.isCorrect) {
+			await db
+				.updateTable("aluAnswers")
+				.set({ isComplete: true })
+				.where("id", "=", answerId)
+				.execute();
+			log("Skipping feedback for correct answer", answerId);
+			return;
+		}
+
 		// Format options for display
 		const optionsArray = answerContext.options as string[];
 		const formattedOptions = optionsArray
@@ -432,26 +446,59 @@ const handleAluFeedbackJob = async (job: AluFeedbackJob) => {
 		const correctAnswer =
 			optionsArray[answerContext.correctOption] ?? "Unknown";
 
-		// Generate feedback using LLM
-		const feedback = await operations.parse.aluFeedback({
+		// Generate feedback using LLM with streaming
+		const parameters = {
 			titleName: answerContext.titleName,
 			scenario: answerContext.scenario ?? "",
 			questionText: answerContext.questionText,
 			options: formattedOptions,
 			answerText,
 			correctAnswer,
-			correctness: answerContext.isCorrect ? "correct" : "incorrect",
-		});
+		};
 
-		// Update the answer with feedback
-		await db
-			.updateTable("aluAnswers")
-			.set({
-				feedback,
-				isComplete: true,
-			})
-			.where("id", "=", answerId)
-			.execute();
+		let streamedFeedback = "";
+
+		await operations.stream.aluFeedback(parameters, {
+			onDelta: (delta) => {
+				streamedFeedback += delta;
+				publishAluFeedbackUpdate({
+					answerId,
+					sessionId: answerContext.sessionId,
+					userId,
+					questionId: answerContext.questionId,
+					feedback: streamedFeedback,
+					isComplete: false,
+				});
+			},
+			onComplete: (fullText) => {
+				db.updateTable("aluAnswers")
+					.set({
+						feedback: fullText,
+						isComplete: true,
+					})
+					.where("id", "=", answerId)
+					.execute()
+					.then(() => {
+						publishAluFeedbackUpdate({
+							answerId,
+							sessionId: answerContext.sessionId,
+							userId,
+							questionId: answerContext.questionId,
+							feedback: fullText,
+							isComplete: true,
+						});
+					})
+					.catch((e) =>
+						notifyBugsnag(
+							`alu-feedback onComplete error for answerId ${answerId}:`,
+							toError(e),
+						),
+					);
+			},
+			onError: (error) => {
+				notifyBugsnag(`alu-feedback error for answerId ${answerId}:`, error);
+			},
+		});
 
 		log("Completed ALU feedback for answerId", answerId);
 	} catch (error) {

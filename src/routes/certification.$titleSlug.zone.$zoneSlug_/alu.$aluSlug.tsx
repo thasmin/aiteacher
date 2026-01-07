@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
+import { useSubscription } from "@trpc/tanstack-react-query";
 import clsx from "clsx";
 import { marked } from "marked";
 import { AnimatePresence, motion } from "motion/react";
@@ -91,6 +92,7 @@ interface QuestionCardProps {
 	isSubmitted: boolean;
 	isCorrect: boolean | null;
 	feedback: string | null;
+	isLoadingFeedback: boolean;
 	onSelectOption: (option: number) => void;
 	onSelectConfidence: (confidence: number) => void;
 	onSubmit: () => void;
@@ -106,6 +108,7 @@ function QuestionCard({
 	isSubmitted,
 	isCorrect,
 	feedback,
+	isLoadingFeedback,
 	onSelectOption,
 	onSelectConfidence,
 	onSubmit,
@@ -225,7 +228,15 @@ function QuestionCard({
 					>
 						{isCorrect ? "Correct!" : "Incorrect"}
 					</p>
-					{feedback && <p className="text-sm text-gray-600 mt-1">{feedback}</p>}
+					{isLoadingFeedback && (
+						<div className="flex items-center gap-2 mt-2">
+							<div className="w-4 h-4 border-2 border-gray-300 border-t-gray-600 rounded-full animate-spin" />
+							<span className="text-sm text-gray-500">
+								Generating feedback...
+							</span>
+						</div>
+					)}
+					{feedback && <p className="text-sm text-gray-600 mt-2">{feedback}</p>}
 				</div>
 			)}
 		</motion.div>
@@ -308,6 +319,30 @@ function RouteComponent() {
 		setHasInitializedAnswers(true);
 	}, [data, hasInitializedAnswers]);
 
+	// Subscribe to feedback updates for real-time streaming
+	useSubscription({
+		...trpc.alu.feedbackSubscription.subscriptionOptions(
+			{ sessionId: data?.session.id ?? -1 },
+			{
+				onData: (feedbackData) => {
+					if (!feedbackData) return;
+					setAnswers((prev) => {
+						const newAnswers = new Map(prev);
+						const current = newAnswers.get(feedbackData.questionId);
+						if (current && feedbackData.feedback) {
+							newAnswers.set(feedbackData.questionId, {
+								...current,
+								feedback: feedbackData.feedback,
+							});
+						}
+						return newAnswers;
+					});
+				},
+			},
+		),
+		enabled: !!data?.session.id,
+	});
+
 	// Ref to track when scenario bottom is visible
 	const scenarioEndRef = useRef<HTMLDivElement>(null);
 	const hasMarkedViewedRef = useRef(false);
@@ -360,6 +395,7 @@ function RouteComponent() {
 					}
 					return newAnswers;
 				});
+				// Feedback will be streamed via the subscription
 			},
 			onError: (error) => {
 				console.error("Failed to submit answer:", error);
@@ -630,6 +666,11 @@ function RouteComponent() {
 							isSubmitted={currentAnswer?.isSubmitted ?? false}
 							isCorrect={currentAnswer?.isCorrect ?? null}
 							feedback={currentAnswer?.feedback ?? null}
+							isLoadingFeedback={
+								(currentAnswer?.isSubmitted ?? false) &&
+								currentAnswer?.isCorrect === false &&
+								!currentAnswer?.feedback
+							}
 							onSelectOption={(option) =>
 								handleSelectOption(currentQuestion.id, option)
 							}

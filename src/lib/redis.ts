@@ -20,6 +20,15 @@ export interface ChapterCompletionUpdate {
 	isComplete: boolean;
 }
 
+export interface AluFeedbackUpdate {
+	answerId: number;
+	sessionId: number;
+	userId: string;
+	questionId: number;
+	feedback: string;
+	isComplete: boolean;
+}
+
 let publisher: RedisClient | null = null;
 
 const getRedisUrl = (): string => {
@@ -127,6 +136,46 @@ export const subscribeChapterCompletionUpdates = async (
 	} catch (error) {
 		notifyBugsnag(
 			"Failed to subscribe to chapter completion updates:",
+			toError(error),
+		);
+		throw error;
+	}
+};
+
+const aluFeedbackChannel = (sessionId: number) => `alu-feedback:${sessionId}`;
+
+export const publishAluFeedbackUpdate = async (data: AluFeedbackUpdate) => {
+	try {
+		const redis = getPublisher();
+		await redis.publish(aluFeedbackChannel(data.sessionId), JSON.stringify(data));
+	} catch (error) {
+		notifyBugsnag("Failed to publish ALU feedback update", toError(error));
+		throw error;
+	}
+};
+
+export const subscribeAluFeedbackUpdates = async (
+	sessionId: number,
+	callback: (data: AluFeedbackUpdate) => void,
+) => {
+	try {
+		const redisUrl = getRedisUrl();
+		const subscriber = new RedisClient(redisUrl);
+		await subscriber.subscribe(aluFeedbackChannel(sessionId), (message) => {
+			if (!message) return;
+			try {
+				callback(JSON.parse(message));
+			} catch (error) {
+				notifyBugsnag(
+					"Failed to parse ALU feedback update message",
+					toError(error),
+				);
+			}
+		});
+		return subscriber;
+	} catch (error) {
+		notifyBugsnag(
+			"Failed to subscribe to ALU feedback updates:",
 			toError(error),
 		);
 		throw error;
