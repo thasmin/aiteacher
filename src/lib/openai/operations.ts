@@ -426,6 +426,18 @@ It should include:
 - Key details that will be tested in the questions
 - Enough complexity to explore multiple concepts
 
+Structure the scenario as an array of nodes where each node is either:
+1. A text node containing markdown content
+2. An image node with a detailed description of a diagram that would help illustrate the concept
+
+For image nodes, provide clear, detailed descriptions suitable for image generation. The description should specify:
+- What the diagram should show (architecture diagram, flowchart, concept map, etc.)
+- Key elements and their relationships
+- Any labels or text that should appear in the image
+
+Include 1-2 image nodes where visual diagrams would enhance understanding of the scenario.
+Each text node should be a complete section of content, not split mid-paragraph.
+
 Also provide:
 
 1. 3-5 Key Learning Points - The specific knowledge students should gain from this ALU.
@@ -457,7 +469,19 @@ Also provide:
 		coreConcepts: z.string(),
 	}),
 	responseSchema: z.object({
-		scenario: z.string(),
+		scenarioNodes: z.array(
+			z.union([
+				z.object({
+					type: z.literal("text"),
+					content: z.string(),
+				}),
+				z.object({
+					type: z.literal("image"),
+					description: z.string(),
+					altText: z.string(),
+				}),
+			]),
+		),
 		keyLearningPoints: z
 			.array(z.string())
 			.min(3)

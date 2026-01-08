@@ -81,6 +81,41 @@ async function generateDefaultLessonAndQuestions(loId: number) {
 	};
 }
 
+/**
+ * Process scenario nodes (text + images) into final markdown.
+ * Generates images for image nodes and combines everything into a single markdown string.
+ */
+async function processScenarioNodes(
+	nodes: Array<
+		| { type: "text"; content: string }
+		| { type: "image"; description: string; altText: string }
+	>,
+): Promise<string> {
+	const processedNodes = await Promise.all(
+		nodes.map(async (node) => {
+			if (node.type === "image") {
+				try {
+					log(`generating diagram for ALU scenario: ${node.description}`);
+					// Generate image via OpenAI
+					const imageData = await generateDiagram(node.description);
+					// Upload to R2
+					const imageUrl = await uploadPngImage(imageData);
+					// Return markdown image reference
+					return `![${node.altText}](${imageUrl})`;
+				} catch (error) {
+					// If image generation fails, fall back to text description
+					notifyBugsnag("Failed to generate ALU scenario diagram:", toError(error));
+					return `_[Diagram: ${node.description}]_`;
+				}
+			} else {
+				return node.content;
+			}
+		}),
+	);
+
+	return processedNodes.join("\n\n");
+}
+
 export const adminRouter = createTRPCRouter({
 	loadAllUsers: adminProcedure.query(async () => {
 		return db
@@ -520,13 +555,16 @@ export const adminRouter = createTRPCRouter({
 				{ model: "gpt-5.2", reasoning: { effort: "medium" } },
 			);
 
+			// Process scenario nodes (text + images) into final markdown
+			const scenario = await processScenarioNodes(scenarioResult.scenarioNodes);
+
 			// Update ALU and insert LOs
 			const result = await db.transaction().execute(async (trx) => {
 				// Update ALU with generated content
 				await trx
 					.updateTable("alus")
 					.set({
-						scenario: scenarioResult.scenario,
+						scenario,
 						keyLearningPoints: sql`${JSON.stringify(scenarioResult.keyLearningPoints)}::jsonb`,
 					})
 					.where("id", "=", aluId)
@@ -577,7 +615,7 @@ export const adminRouter = createTRPCRouter({
 					titleName: aluShell.titleName,
 					zoneName: aluShell.zoneName,
 					aluName: aluShell.aluName,
-					scenario: scenarioResult.scenario,
+					scenario,
 					coreConcepts: coreConceptsFormatted,
 					keyLearningPoints: keyLearningPointsFormatted,
 					losFormatted,
@@ -791,13 +829,16 @@ export const adminRouter = createTRPCRouter({
 					{ model: "gpt-5.2", reasoning: { effort: "medium" } },
 				);
 
+				// Process scenario nodes (text + images) into final markdown
+				const scenario = await processScenarioNodes(scenarioResult.scenarioNodes);
+
 				// Update ALU and insert LOs in transaction
 				const result = await db.transaction().execute(async (trx) => {
 					// Update ALU with generated content
 					await trx
 						.updateTable("alus")
 						.set({
-							scenario: scenarioResult.scenario,
+							scenario,
 							keyLearningPoints: sql`${JSON.stringify(scenarioResult.keyLearningPoints)}::jsonb`,
 						})
 						.where("id", "=", shell.id)
@@ -848,7 +889,7 @@ export const adminRouter = createTRPCRouter({
 						titleName: zone.titleName,
 						zoneName: zone.name,
 						aluName: shell.name,
-						scenario: scenarioResult.scenario,
+						scenario,
 						coreConcepts: coreConceptsFormatted,
 						keyLearningPoints: keyLearningPointsFormatted,
 						losFormatted,

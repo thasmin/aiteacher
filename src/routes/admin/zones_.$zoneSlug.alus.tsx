@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import clsx from "clsx";
+import { marked } from "marked";
 import { useState } from "react";
 import * as z from "zod/v4";
 import Layout from "../../components/Layout";
@@ -152,9 +153,14 @@ function RouteComponent() {
 											<h4 className="font-medium text-sm text-gray-700 mb-2">
 												Scenario
 											</h4>
-											<div className="bg-white p-3 rounded-lg text-sm whitespace-pre-wrap">
-												{aluDetailsQuery.data.alu.scenario}
-											</div>
+											<div
+												className="bg-white p-3 rounded-lg text-sm prose prose-sm max-w-none"
+												dangerouslySetInnerHTML={{
+													__html: marked.parse(
+														aluDetailsQuery.data.alu.scenario ?? "",
+													),
+												}}
+											/>
 										</div>
 
 										{/* Core Concepts & Key Learning Points */}
