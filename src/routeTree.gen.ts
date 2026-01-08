@@ -44,9 +44,10 @@ import { Route as CertificationTitleSlugZoneZoneSlugProgressRouteImport } from '
 import { Route as CertificationTitleSlugChapterChapterSlugReviewFeedbackRouteImport } from './routes/certification.$titleSlug.chapter.$chapterSlug_/review-feedback'
 import { Route as CertificationTitleSlugChapterChapterSlugReviewRouteImport } from './routes/certification.$titleSlug.chapter.$chapterSlug_/review'
 import { Route as CertificationTitleSlugChapterChapterSlugFlashcardsRouteImport } from './routes/certification.$titleSlug.chapter.$chapterSlug_/flashcards'
-import { Route as CertificationTitleSlugZoneZoneSlugAluAluSlugRouteImport } from './routes/certification.$titleSlug.zone.$zoneSlug_/alu.$aluSlug'
 import { Route as CertificationTitleSlugChapterChapterSlugLessonLoSlugRouteImport } from './routes/certification.$titleSlug.chapter.$chapterSlug_/lesson.$loSlug'
 import { Route as CertificationTitleSlugChapterChapterSlugFeedbackLoSlugRouteImport } from './routes/certification.$titleSlug.chapter.$chapterSlug_/feedback.$loSlug'
+import { Route as CertificationTitleSlugZoneZoneSlugAluAluSlugIndexRouteImport } from './routes/certification.$titleSlug.zone.$zoneSlug_/alu.$aluSlug_/index'
+import { Route as CertificationTitleSlugZoneZoneSlugAluAluSlugFlashcardsRouteImport } from './routes/certification.$titleSlug.zone.$zoneSlug_/alu.$aluSlug_/flashcards'
 
 const TosRoute = TosRouteImport.update({
   id: '/tos',
@@ -234,12 +235,6 @@ const CertificationTitleSlugChapterChapterSlugFlashcardsRoute =
     path: '/certification/$titleSlug/chapter/$chapterSlug/flashcards',
     getParentRoute: () => rootRouteImport,
   } as any)
-const CertificationTitleSlugZoneZoneSlugAluAluSlugRoute =
-  CertificationTitleSlugZoneZoneSlugAluAluSlugRouteImport.update({
-    id: '/certification/$titleSlug/zone/$zoneSlug_/alu/$aluSlug',
-    path: '/certification/$titleSlug/zone/$zoneSlug/alu/$aluSlug',
-    getParentRoute: () => rootRouteImport,
-  } as any)
 const CertificationTitleSlugChapterChapterSlugLessonLoSlugRoute =
   CertificationTitleSlugChapterChapterSlugLessonLoSlugRouteImport.update({
     id: '/certification/$titleSlug/chapter/$chapterSlug_/lesson/$loSlug',
@@ -250,6 +245,18 @@ const CertificationTitleSlugChapterChapterSlugFeedbackLoSlugRoute =
   CertificationTitleSlugChapterChapterSlugFeedbackLoSlugRouteImport.update({
     id: '/certification/$titleSlug/chapter/$chapterSlug_/feedback/$loSlug',
     path: '/certification/$titleSlug/chapter/$chapterSlug/feedback/$loSlug',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const CertificationTitleSlugZoneZoneSlugAluAluSlugIndexRoute =
+  CertificationTitleSlugZoneZoneSlugAluAluSlugIndexRouteImport.update({
+    id: '/certification/$titleSlug/zone/$zoneSlug_/alu/$aluSlug_/',
+    path: '/certification/$titleSlug/zone/$zoneSlug/alu/$aluSlug/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const CertificationTitleSlugZoneZoneSlugAluAluSlugFlashcardsRoute =
+  CertificationTitleSlugZoneZoneSlugAluAluSlugFlashcardsRouteImport.update({
+    id: '/certification/$titleSlug/zone/$zoneSlug_/alu/$aluSlug_/flashcards',
+    path: '/certification/$titleSlug/zone/$zoneSlug/alu/$aluSlug/flashcards',
     getParentRoute: () => rootRouteImport,
   } as any)
 
@@ -291,7 +298,8 @@ export interface FileRoutesByFullPath {
   '/certification/$titleSlug/zone/$zoneSlug': typeof CertificationTitleSlugZoneZoneSlugIndexRoute
   '/certification/$titleSlug/chapter/$chapterSlug/feedback/$loSlug': typeof CertificationTitleSlugChapterChapterSlugFeedbackLoSlugRoute
   '/certification/$titleSlug/chapter/$chapterSlug/lesson/$loSlug': typeof CertificationTitleSlugChapterChapterSlugLessonLoSlugRoute
-  '/certification/$titleSlug/zone/$zoneSlug/alu/$aluSlug': typeof CertificationTitleSlugZoneZoneSlugAluAluSlugRoute
+  '/certification/$titleSlug/zone/$zoneSlug/alu/$aluSlug/flashcards': typeof CertificationTitleSlugZoneZoneSlugAluAluSlugFlashcardsRoute
+  '/certification/$titleSlug/zone/$zoneSlug/alu/$aluSlug': typeof CertificationTitleSlugZoneZoneSlugAluAluSlugIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -331,7 +339,8 @@ export interface FileRoutesByTo {
   '/certification/$titleSlug/zone/$zoneSlug': typeof CertificationTitleSlugZoneZoneSlugIndexRoute
   '/certification/$titleSlug/chapter/$chapterSlug/feedback/$loSlug': typeof CertificationTitleSlugChapterChapterSlugFeedbackLoSlugRoute
   '/certification/$titleSlug/chapter/$chapterSlug/lesson/$loSlug': typeof CertificationTitleSlugChapterChapterSlugLessonLoSlugRoute
-  '/certification/$titleSlug/zone/$zoneSlug/alu/$aluSlug': typeof CertificationTitleSlugZoneZoneSlugAluAluSlugRoute
+  '/certification/$titleSlug/zone/$zoneSlug/alu/$aluSlug/flashcards': typeof CertificationTitleSlugZoneZoneSlugAluAluSlugFlashcardsRoute
+  '/certification/$titleSlug/zone/$zoneSlug/alu/$aluSlug': typeof CertificationTitleSlugZoneZoneSlugAluAluSlugIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -372,7 +381,8 @@ export interface FileRoutesById {
   '/certification/$titleSlug/zone/$zoneSlug_/': typeof CertificationTitleSlugZoneZoneSlugIndexRoute
   '/certification/$titleSlug/chapter/$chapterSlug_/feedback/$loSlug': typeof CertificationTitleSlugChapterChapterSlugFeedbackLoSlugRoute
   '/certification/$titleSlug/chapter/$chapterSlug_/lesson/$loSlug': typeof CertificationTitleSlugChapterChapterSlugLessonLoSlugRoute
-  '/certification/$titleSlug/zone/$zoneSlug_/alu/$aluSlug': typeof CertificationTitleSlugZoneZoneSlugAluAluSlugRoute
+  '/certification/$titleSlug/zone/$zoneSlug_/alu/$aluSlug_/flashcards': typeof CertificationTitleSlugZoneZoneSlugAluAluSlugFlashcardsRoute
+  '/certification/$titleSlug/zone/$zoneSlug_/alu/$aluSlug_/': typeof CertificationTitleSlugZoneZoneSlugAluAluSlugIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -414,6 +424,7 @@ export interface FileRouteTypes {
     | '/certification/$titleSlug/zone/$zoneSlug'
     | '/certification/$titleSlug/chapter/$chapterSlug/feedback/$loSlug'
     | '/certification/$titleSlug/chapter/$chapterSlug/lesson/$loSlug'
+    | '/certification/$titleSlug/zone/$zoneSlug/alu/$aluSlug/flashcards'
     | '/certification/$titleSlug/zone/$zoneSlug/alu/$aluSlug'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -454,6 +465,7 @@ export interface FileRouteTypes {
     | '/certification/$titleSlug/zone/$zoneSlug'
     | '/certification/$titleSlug/chapter/$chapterSlug/feedback/$loSlug'
     | '/certification/$titleSlug/chapter/$chapterSlug/lesson/$loSlug'
+    | '/certification/$titleSlug/zone/$zoneSlug/alu/$aluSlug/flashcards'
     | '/certification/$titleSlug/zone/$zoneSlug/alu/$aluSlug'
   id:
     | '__root__'
@@ -494,7 +506,8 @@ export interface FileRouteTypes {
     | '/certification/$titleSlug/zone/$zoneSlug_/'
     | '/certification/$titleSlug/chapter/$chapterSlug_/feedback/$loSlug'
     | '/certification/$titleSlug/chapter/$chapterSlug_/lesson/$loSlug'
-    | '/certification/$titleSlug/zone/$zoneSlug_/alu/$aluSlug'
+    | '/certification/$titleSlug/zone/$zoneSlug_/alu/$aluSlug_/flashcards'
+    | '/certification/$titleSlug/zone/$zoneSlug_/alu/$aluSlug_/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -535,7 +548,8 @@ export interface RootRouteChildren {
   CertificationTitleSlugZoneZoneSlugIndexRoute: typeof CertificationTitleSlugZoneZoneSlugIndexRoute
   CertificationTitleSlugChapterChapterSlugFeedbackLoSlugRoute: typeof CertificationTitleSlugChapterChapterSlugFeedbackLoSlugRoute
   CertificationTitleSlugChapterChapterSlugLessonLoSlugRoute: typeof CertificationTitleSlugChapterChapterSlugLessonLoSlugRoute
-  CertificationTitleSlugZoneZoneSlugAluAluSlugRoute: typeof CertificationTitleSlugZoneZoneSlugAluAluSlugRoute
+  CertificationTitleSlugZoneZoneSlugAluAluSlugFlashcardsRoute: typeof CertificationTitleSlugZoneZoneSlugAluAluSlugFlashcardsRoute
+  CertificationTitleSlugZoneZoneSlugAluAluSlugIndexRoute: typeof CertificationTitleSlugZoneZoneSlugAluAluSlugIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -785,13 +799,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CertificationTitleSlugChapterChapterSlugFlashcardsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/certification/$titleSlug/zone/$zoneSlug_/alu/$aluSlug': {
-      id: '/certification/$titleSlug/zone/$zoneSlug_/alu/$aluSlug'
-      path: '/certification/$titleSlug/zone/$zoneSlug/alu/$aluSlug'
-      fullPath: '/certification/$titleSlug/zone/$zoneSlug/alu/$aluSlug'
-      preLoaderRoute: typeof CertificationTitleSlugZoneZoneSlugAluAluSlugRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/certification/$titleSlug/chapter/$chapterSlug_/lesson/$loSlug': {
       id: '/certification/$titleSlug/chapter/$chapterSlug_/lesson/$loSlug'
       path: '/certification/$titleSlug/chapter/$chapterSlug/lesson/$loSlug'
@@ -804,6 +811,20 @@ declare module '@tanstack/react-router' {
       path: '/certification/$titleSlug/chapter/$chapterSlug/feedback/$loSlug'
       fullPath: '/certification/$titleSlug/chapter/$chapterSlug/feedback/$loSlug'
       preLoaderRoute: typeof CertificationTitleSlugChapterChapterSlugFeedbackLoSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/certification/$titleSlug/zone/$zoneSlug_/alu/$aluSlug_/': {
+      id: '/certification/$titleSlug/zone/$zoneSlug_/alu/$aluSlug_/'
+      path: '/certification/$titleSlug/zone/$zoneSlug/alu/$aluSlug'
+      fullPath: '/certification/$titleSlug/zone/$zoneSlug/alu/$aluSlug'
+      preLoaderRoute: typeof CertificationTitleSlugZoneZoneSlugAluAluSlugIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/certification/$titleSlug/zone/$zoneSlug_/alu/$aluSlug_/flashcards': {
+      id: '/certification/$titleSlug/zone/$zoneSlug_/alu/$aluSlug_/flashcards'
+      path: '/certification/$titleSlug/zone/$zoneSlug/alu/$aluSlug/flashcards'
+      fullPath: '/certification/$titleSlug/zone/$zoneSlug/alu/$aluSlug/flashcards'
+      preLoaderRoute: typeof CertificationTitleSlugZoneZoneSlugAluAluSlugFlashcardsRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -855,8 +876,10 @@ const rootRouteChildren: RootRouteChildren = {
     CertificationTitleSlugChapterChapterSlugFeedbackLoSlugRoute,
   CertificationTitleSlugChapterChapterSlugLessonLoSlugRoute:
     CertificationTitleSlugChapterChapterSlugLessonLoSlugRoute,
-  CertificationTitleSlugZoneZoneSlugAluAluSlugRoute:
-    CertificationTitleSlugZoneZoneSlugAluAluSlugRoute,
+  CertificationTitleSlugZoneZoneSlugAluAluSlugFlashcardsRoute:
+    CertificationTitleSlugZoneZoneSlugAluAluSlugFlashcardsRoute,
+  CertificationTitleSlugZoneZoneSlugAluAluSlugIndexRoute:
+    CertificationTitleSlugZoneZoneSlugAluAluSlugIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

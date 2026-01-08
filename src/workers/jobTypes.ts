@@ -39,6 +39,13 @@ export const AluFeedbackJobDataSchema = z.object({
 	timestamp: z.number(),
 });
 
+export const AluFlashcardsJobDataSchema = z.object({
+	query: z.literal("aluFlashcards"),
+	aluId: z.number(),
+	userId: z.string(),
+	timestamp: z.number(),
+});
+
 // Job type definitions using tagged unions
 export type FlashcardsJob = z.infer<typeof FlashcardsJobDataSchema>;
 export type FeedbackJob = z.infer<typeof FeedbackJobDataSchema>;
@@ -47,6 +54,7 @@ export type EvaluationKnowledgeGapJob = z.infer<
 >;
 export type ChapterReviewJob = z.infer<typeof ChapterReviewJobDataSchema>;
 export type AluFeedbackJob = z.infer<typeof AluFeedbackJobDataSchema>;
+export type AluFlashcardsJob = z.infer<typeof AluFlashcardsJobDataSchema>;
 
 // Tagged union of all job types
 export type QueueJob =
@@ -54,7 +62,8 @@ export type QueueJob =
 	| FeedbackJob
 	| EvaluationKnowledgeGapJob
 	| ChapterReviewJob
-	| AluFeedbackJob;
+	| AluFeedbackJob
+	| AluFlashcardsJob;
 
 // Type guards for runtime type checking
 export const isFlashcardsJob = (job: QueueJob): job is FlashcardsJob =>
@@ -68,6 +77,8 @@ export const isChapterReviewJob = (job: QueueJob): job is ChapterReviewJob =>
 	job.query === "chapterReview";
 export const isAluFeedbackJob = (job: QueueJob): job is AluFeedbackJob =>
 	job.query === "aluFeedback";
+export const isAluFlashcardsJob = (job: QueueJob): job is AluFlashcardsJob =>
+	job.query === "aluFlashcards";
 
 // Schema for validating incoming jobs from pg-boss
 export const QueueJobSchema = z.object({
@@ -78,6 +89,7 @@ export const QueueJobSchema = z.object({
 		EvaluationKnowledgeGapJobDataSchema,
 		ChapterReviewJobDataSchema,
 		AluFeedbackJobDataSchema,
+		AluFlashcardsJobDataSchema,
 	]),
 });
 export type JobSchema = z.infer<typeof QueueJobSchema>["data"];
@@ -122,5 +134,13 @@ export const createAluFeedbackJob = (
 ): AluFeedbackJob => ({
 	...data,
 	query: "aluFeedback",
+	timestamp: Date.now(),
+});
+
+export const createAluFlashcardsJob = (
+	data: Omit<z.infer<typeof AluFlashcardsJobDataSchema>, "query" | "timestamp">,
+): AluFlashcardsJob => ({
+	...data,
+	query: "aluFlashcards",
 	timestamp: Date.now(),
 });

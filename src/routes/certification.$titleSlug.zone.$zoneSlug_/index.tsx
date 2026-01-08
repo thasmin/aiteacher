@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute, Link, redirect } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
 import clsx from "clsx";
 import * as z from "zod/v4";
 import Layout from "../../components/Layout";
@@ -32,6 +32,7 @@ export const Route = createFileRoute(
 function RouteComponent() {
 	const { titleSlug, zoneSlug } = Route.useParams();
 	const trpc = useTRPC();
+	const navigate = useNavigate();
 
 	const { data } = useQuery(
 		trpc.zones.detail.queryOptions({ titleSlug, zoneSlug }),
@@ -61,68 +62,88 @@ function RouteComponent() {
 					<h2 className="font-semibold text-lg">Learning Units</h2>
 
 					{alus.map((alu) => (
-						<Link
+						<div
 							key={alu.id}
-							to="/certification/$titleSlug/zone/$zoneSlug/alu/$aluSlug"
-							params={{
-								titleSlug,
-								zoneSlug,
-								aluSlug: alu.slug,
-							}}
 							className={clsx(
-								"block p-4 rounded-xl border transition-all hover:shadow-md",
+								"p-4 rounded-xl border transition-all",
 								alu.isComplete
 									? "bg-green-50 border-green-200"
 									: alu.isStarted
 										? "bg-amber-50 border-amber-200"
-										: "bg-white border-gray-200 hover:border-sky",
+										: "bg-white border-gray-200",
 							)}
 						>
 							<div className="flex items-center justify-between">
-								<div>
+								<Link
+									to="/certification/$titleSlug/zone/$zoneSlug/alu/$aluSlug"
+									params={{
+										titleSlug,
+										zoneSlug,
+										aluSlug: alu.slug,
+									}}
+									className="flex-1 hover:opacity-70 transition-opacity"
+								>
 									<span className="text-sm text-gray-500">ALU {alu.num}</span>
 									<h3 className="font-medium">{alu.name}</h3>
-								</div>
-								<div className="flex items-center gap-2">
+								</Link>
+								<div className="flex items-center gap-2 shrink-0">
 									{alu.isComplete && (
-										<span className="text-green-600 text-sm font-medium flex items-center gap-1">
-											<svg
-												className="w-5 h-5"
-												fill="none"
-												viewBox="0 0 24 24"
-												stroke="currentColor"
+										<>
+											<span className="text-green-600 text-sm font-medium flex items-center gap-1">
+												<svg
+													className="w-5 h-5"
+													fill="none"
+													viewBox="0 0 24 24"
+													stroke="currentColor"
+												>
+													<path
+														strokeLinecap="round"
+														strokeLinejoin="round"
+														strokeWidth={2}
+														d="M5 13l4 4L19 7"
+													/>
+												</svg>
+												Complete
+											</span>
+											<button
+												type="button"
+												onClick={(e) => {
+													e.preventDefault();
+													e.stopPropagation();
+													navigate({
+														to: "/certification/$titleSlug/zone/$zoneSlug/alu/$aluSlug/flashcards",
+														params: {
+															titleSlug,
+															zoneSlug,
+															aluSlug: alu.slug,
+														},
+													});
+												}}
+												className="px-3 py-1.5 bg-amber-100 text-amber-700 rounded-lg hover:bg-amber-200 transition-colors relative z-10 text-sm font-medium"
 											>
-												<path
-													strokeLinecap="round"
-													strokeLinejoin="round"
-													strokeWidth={2}
-													d="M5 13l4 4L19 7"
-												/>
-											</svg>
-											Complete
-										</span>
+												Flashcards
+											</button>
+										</>
 									)}
 									{alu.isStarted && !alu.isComplete && (
 										<span className="text-amber-600 text-sm font-medium">
 											In Progress
 										</span>
 									)}
-									<svg
-										className="w-5 h-5 text-gray-400"
-										fill="none"
-										viewBox="0 0 24 24"
-										stroke="currentColor"
+									<Link
+										to="/certification/$titleSlug/zone/$zoneSlug/alu/$aluSlug"
+										params={{
+											titleSlug,
+											zoneSlug,
+											aluSlug: alu.slug,
+										}}
+										className="px-3 py-1.5 bg-gray-100 text-gray-600 rounded-lg hover:bg-gray-200 transition-colors text-sm font-medium"
 									>
-										<path
-											strokeLinecap="round"
-											strokeLinejoin="round"
-											strokeWidth={2}
-											d="M9 5l7 7-7 7"
-										/>
-									</svg>
+										{alu.isComplete ? "Review" : alu.isStarted ? "Continue" : "Start"}
+									</Link>
 								</div>
 							</div>
-						</Link>
+						</div>
 					))}
 
 					{alus.length === 0 && (

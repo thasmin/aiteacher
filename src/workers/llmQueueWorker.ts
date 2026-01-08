@@ -8,6 +8,7 @@ import {
 } from "../../postgres/utils";
 import db from "../lib/db/db";
 import { toError } from "../lib/errors";
+import generateFlashcardsForAlu from "../lib/openai/generateFlashcardsForAlu";
 import generateFlashcardsForUser from "../lib/openai/generateFlashcardsForUser";
 import getAnswerFeedback from "../lib/openai/getAnswerFeedback";
 import operations from "../lib/openai/operations";
@@ -15,12 +16,14 @@ import { publishAluFeedbackUpdate } from "../lib/redis";
 import { checkAllLearningObjectivesCompleted } from "../trpc/chapters";
 import {
 	type AluFeedbackJob,
+	type AluFlashcardsJob,
 	type ChapterReviewJob,
 	createChapterReviewJob,
 	createFlashcardsJob,
 	type FeedbackJob,
 	type FlashcardsJob,
 	isAluFeedbackJob,
+	isAluFlashcardsJob,
 	isChapterReviewJob,
 	isEvaluationKnowledgeGapJob,
 	isFeedbackJob,
@@ -510,6 +513,43 @@ const handleAluFeedbackJob = async (job: AluFeedbackJob) => {
 	}
 };
 
+const handleAluFlashcardsJob = async (job: AluFlashcardsJob) => {
+	const { aluId, userId, timestamp } = job;
+
+	log("Processing ALU flashcards for aluId", aluId, "userId", userId);
+
+	try {
+		// Check for newer completed sessions to skip stale jobs
+		const newerSessions = await db
+			.selectFrom("aluSessions as s")
+			.where("s.aluId", "=", aluId)
+			.where("s.userId", "=", userId)
+			.where("s.completedAt", ">", new Date(timestamp))
+			.select("s.id")
+			.execute();
+
+		if (newerSessions.length > 0) {
+			log(
+				"Skipping ALU flashcard generation for aluId",
+				aluId,
+				"userId",
+				userId,
+				"due to newer sessions",
+			);
+			return;
+		}
+
+		await generateFlashcardsForAlu(aluId, userId);
+		log("Generated ALU flashcards for aluId", aluId, "userId", userId);
+	} catch (error) {
+		notifyBugsnag(
+			`Error processing ALU flashcards for aluId ${aluId}:`,
+			toError(error),
+		);
+		throw error;
+	}
+};
+
 export async function handleJob(job: unknown): Promise<void> {
 	try {
 		// Parse and validate the job data using our schema
@@ -530,6 +570,9 @@ export async function handleJob(job: unknown): Promise<void> {
 		}
 		if (isAluFeedbackJob(parsedJob.data)) {
 			return await handleAluFeedbackJob(parsedJob.data);
+		}
+		if (isAluFlashcardsJob(parsedJob.data)) {
+			return await handleAluFlashcardsJob(parsedJob.data);
 		}
 	} catch (error) {
 		notifyBugsnag(

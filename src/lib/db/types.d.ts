@@ -71,7 +71,8 @@ export interface Evaluations {
 }
 
 export interface Flashcards {
-	chapterId: number;
+	chapterId: number | null;
+	aluId: number | null;
 	back: string;
 	front: string;
 	justification: Generated<string>;

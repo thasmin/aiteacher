@@ -2,12 +2,13 @@ import { TRPCError } from "@trpc/server";
 import { sql } from "kysely";
 import * as z from "zod/v4";
 import db from "../lib/db/db";
+import { getAluFlashcards } from "../lib/db/flashcards";
 import { calculateKGSForAnswer } from "../lib/kgs/calculateKGS";
 import {
 	type AluFeedbackUpdate,
 	subscribeAluFeedbackUpdates,
 } from "../lib/redis";
-import { createAluFeedbackJob } from "../workers/jobTypes";
+import { createAluFeedbackJob, createAluFlashcardsJob } from "../workers/jobTypes";
 import { getBoss } from "../workers/pgBoss";
 import { authedProcedure } from "./common";
 import { createTRPCRouter } from "./init";
@@ -476,16 +477,34 @@ export const aluRouter = createTRPCRouter({
 	completeSession: authedProcedure
 		.input(z.object({ sessionId: z.number() }))
 		.mutation(async ({ ctx: { session }, input: { sessionId } }) => {
-			const result = await db
-				.updateTable("aluSessions")
-				.set({ completedAt: new Date() })
+			// Get aluId before updating
+			const aluSession = await db
+				.selectFrom("aluSessions")
+				.select(["id", "aluId"])
 				.where("id", "=", sessionId)
 				.where("userId", "=", session.userId)
 				.where("completedAt", "is", null)
-				.returning("id")
 				.executeTakeFirst();
 
-			return { completed: result !== undefined };
+			if (!aluSession) {
+				return { completed: false };
+			}
+
+			await db
+				.updateTable("aluSessions")
+				.set({ completedAt: new Date() })
+				.where("id", "=", sessionId)
+				.execute();
+
+			// Queue flashcard generation job
+			const boss = await getBoss();
+			const flashcardsJob = createAluFlashcardsJob({
+				aluId: aluSession.aluId,
+				userId: session.userId,
+			});
+			await boss.send({ name: "llm-queue", data: flashcardsJob });
+
+			return { completed: true };
 		}),
 
 	// Get KGS audit trail for student transparency
@@ -752,6 +771,170 @@ export const aluRouter = createTRPCRouter({
 			}
 
 			return { type: "complete" as const };
+		}),
+
+	// Get flashcards for a completed ALU
+	getFlashcards: authedProcedure
+		.input(
+			z.object({
+				titleSlug: z.string(),
+				zoneSlug: z.string(),
+				aluSlug: z.string(),
+			}),
+		)
+		.query(async ({ ctx: { session }, input }) => {
+			// Get ALU with zone and title info
+			const alu = await db
+				.selectFrom("alus as a")
+				.innerJoin("zones as z", "a.zoneId", "z.id")
+				.innerJoin("titles as t", "z.titleId", "t.id")
+				.select([
+					"a.id",
+					"a.name",
+					"z.name as zoneName",
+					"z.slug as zoneSlug",
+					"t.name as titleName",
+					"t.slug as titleSlug",
+				])
+				.where("t.slug", "=", input.titleSlug)
+				.where("z.slug", "=", input.zoneSlug)
+				.where("a.slug", "=", input.aluSlug)
+				.executeTakeFirst();
+
+			if (!alu) {
+				throw new TRPCError({ code: "NOT_FOUND", message: "ALU not found" });
+			}
+
+			// Check if user has completed this ALU
+			const completedSession = await db
+				.selectFrom("aluSessions")
+				.select("id")
+				.where("aluId", "=", alu.id)
+				.where("userId", "=", session.userId)
+				.where("completedAt", "is not", null)
+				.executeTakeFirst();
+
+			const isComplete = !!completedSession;
+
+			// Get flashcards for this ALU (only if complete)
+			const flashcards = isComplete
+				? await getAluFlashcards(alu.id, session.userId)
+				: [];
+
+			// Check if there's a pending flashcard generation job
+			let isGenerating = false;
+			if (isComplete && flashcards.length === 0) {
+				const pendingJob = await db
+					.selectFrom("pgboss.job")
+					.select("id")
+					.where("name", "=", "llm-queue")
+					.where("state", "in", ["created", "retry", "active"])
+					.where(
+						sql`data->>'query'`,
+						"=",
+						"aluFlashcards",
+					)
+					.where(sql`(data->>'aluId')::int`, "=", alu.id)
+					.where(sql`data->>'userId'`, "=", session.userId)
+					.executeTakeFirst();
+				isGenerating = !!pendingJob;
+			}
+
+			return {
+				alu: {
+					id: alu.id,
+					name: alu.name,
+				},
+				zone: {
+					name: alu.zoneName,
+					slug: alu.zoneSlug,
+				},
+				title: {
+					name: alu.titleName,
+					slug: alu.titleSlug,
+				},
+				isComplete,
+				isGenerating,
+				flashcards: flashcards.map((f) => ({
+					id: f.flashcardId,
+					front: f.front,
+					back: f.back,
+					justification: f.justification,
+				})),
+			};
+		}),
+
+	// Trigger flashcard generation for a completed ALU
+	generateFlashcards: authedProcedure
+		.input(
+			z.object({
+				titleSlug: z.string(),
+				zoneSlug: z.string(),
+				aluSlug: z.string(),
+			}),
+		)
+		.mutation(async ({ ctx: { session }, input }) => {
+			// Get ALU
+			const alu = await db
+				.selectFrom("alus as a")
+				.innerJoin("zones as z", "a.zoneId", "z.id")
+				.innerJoin("titles as t", "z.titleId", "t.id")
+				.select(["a.id"])
+				.where("t.slug", "=", input.titleSlug)
+				.where("z.slug", "=", input.zoneSlug)
+				.where("a.slug", "=", input.aluSlug)
+				.executeTakeFirst();
+
+			if (!alu) {
+				throw new TRPCError({ code: "NOT_FOUND", message: "ALU not found" });
+			}
+
+			// Check if user has completed this ALU
+			const completedSession = await db
+				.selectFrom("aluSessions")
+				.select("id")
+				.where("aluId", "=", alu.id)
+				.where("userId", "=", session.userId)
+				.where("completedAt", "is not", null)
+				.executeTakeFirst();
+
+			if (!completedSession) {
+				throw new TRPCError({
+					code: "PRECONDITION_FAILED",
+					message: "ALU must be completed before generating flashcards",
+				});
+			}
+
+			// Check if flashcards already exist
+			const existingFlashcards = await getAluFlashcards(alu.id, session.userId);
+			if (existingFlashcards.length > 0) {
+				return { success: true, message: "Flashcards already exist" };
+			}
+
+			// Check if there's already a pending job
+			const pendingJob = await db
+				.selectFrom("pgboss.job")
+				.select("id")
+				.where("name", "=", "llm-queue")
+				.where("state", "in", ["created", "retry", "active"])
+				.where(sql`data->>'query'`, "=", "aluFlashcards")
+				.where(sql`(data->>'aluId')::int`, "=", alu.id)
+				.where(sql`data->>'userId'`, "=", session.userId)
+				.executeTakeFirst();
+
+			if (pendingJob) {
+				return { success: true, message: "Generation already in progress" };
+			}
+
+			// Queue the flashcard generation job
+			const boss = await getBoss();
+			const flashcardsJob = createAluFlashcardsJob({
+				aluId: alu.id,
+				userId: session.userId,
+			});
+			await boss.send({ name: "llm-queue", data: flashcardsJob });
+
+			return { success: true, message: "Flashcard generation started" };
 		}),
 });
 

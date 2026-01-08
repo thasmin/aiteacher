@@ -1,18 +1,23 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
+import {
+	createFileRoute,
+	Link,
+	redirect,
+	useNavigate,
+} from "@tanstack/react-router";
 import { useSubscription } from "@trpc/tanstack-react-query";
 import clsx from "clsx";
 import { marked } from "marked";
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import * as z from "zod/v4";
-import Layout from "../../components/Layout";
-import { useToast } from "../../components/ToastContext";
-import { useTRPC } from "../../trpc/react";
+import Layout from "../../../components/Layout";
+import { useToast } from "../../../components/ToastContext";
+import { useTRPC } from "../../../trpc/react";
 
 export const Route = createFileRoute(
-	"/certification/$titleSlug/zone/$zoneSlug_/alu/$aluSlug",
+	"/certification/$titleSlug/zone/$zoneSlug_/alu/$aluSlug_/",
 )({
 	component: RouteComponent,
 	params: z.object({
@@ -317,7 +322,9 @@ function KGSHistoryModal({
 								{/* Current Score Summary */}
 								<div className="bg-gray-50 rounded-xl p-4">
 									<div className="flex items-center justify-between mb-2">
-										<span className="text-sm text-gray-600">Current Mastery</span>
+										<span className="text-sm text-gray-600">
+											Current Mastery
+										</span>
 										<span
 											className={clsx(
 												"font-semibold",
@@ -339,8 +346,12 @@ function KGSHistoryModal({
 										/>
 									</div>
 									<div className="flex justify-between mt-2 text-xs text-gray-500">
-										<span>{data.currentScore.answerCount} answers recorded</span>
-										<span className={getKGSLabel(data.currentScore.score).color}>
+										<span>
+											{data.currentScore.answerCount} answers recorded
+										</span>
+										<span
+											className={getKGSLabel(data.currentScore.score).color}
+										>
 											{getKGSLabel(data.currentScore.score).label}
 										</span>
 									</div>
@@ -357,20 +368,18 @@ function KGSHistoryModal({
 											(true recall)
 										</li>
 										<li>
-											• <strong>Correct + Low confidence</strong> = Good, but may
-											be lucky guess
+											• <strong>Correct + Low confidence</strong> = Good, but
+											may be lucky guess
 										</li>
 										<li>
-											• <strong>Incorrect + High confidence</strong> = Needs most
-											work (misconception)
+											• <strong>Incorrect + High confidence</strong> = Needs
+											most work (misconception)
 										</li>
 										<li>
-											• Each question contributes based on how much it tests this
-											objective
+											• Each question contributes based on how much it tests
+											this objective
 										</li>
-										<li>
-											• Recent answers have more weight than older ones
-										</li>
+										<li>• Recent answers have more weight than older ones</li>
 									</ul>
 								</div>
 
@@ -447,7 +456,7 @@ function KGSHistoryModal({
 }
 
 interface AluCompletionViewProps {
-	alu: { num: number; name: string };
+	alu: { num: number; name: string; slug: string };
 	zone: { name: string; slug: string };
 	title: { name: string; slug: string };
 	learningObjectives: Array<{
@@ -585,10 +594,7 @@ function AluCompletionView({
 								: 0;
 
 							return (
-								<div
-									key={lo.id}
-									className="border-l-4 border-sky pl-4 py-2"
-								>
+								<div key={lo.id} className="border-l-4 border-sky pl-4 py-2">
 									<div className="flex items-start justify-between gap-4">
 										<div className="flex-1">
 											<h3 className="font-medium text-sm">{lo.name}</h3>
@@ -598,7 +604,9 @@ function AluCompletionView({
 										</div>
 										<div className="text-right flex-shrink-0 flex items-start gap-2">
 											<div>
-												<div className={clsx("text-sm font-medium", kgsInfo.color)}>
+												<div
+													className={clsx("text-sm font-medium", kgsInfo.color)}
+												>
 													{kgsInfo.label}
 												</div>
 												{lo.kgs && (
@@ -611,7 +619,10 @@ function AluCompletionView({
 												<button
 													type="button"
 													onClick={() =>
-														setSelectedLoForHistory({ id: lo.id, name: lo.name })
+														setSelectedLoForHistory({
+															id: lo.id,
+															name: lo.name,
+														})
 													}
 													className="p-1.5 hover:bg-gray-100 rounded-lg transition-colors"
 													title="View score history"
@@ -648,30 +659,56 @@ function AluCompletionView({
 				</div>
 
 				{/* Navigation */}
-				<div className="flex gap-3">
-					<button
-						type="button"
-						onClick={onNavigateToZone}
-						className="flex-1 py-3 bg-gray-100 text-gray-700 rounded-xl font-medium hover:bg-gray-200 transition-all"
-					>
-						Back to Zone
-					</button>
-					{nextAlu && nextAlu.type !== "complete" && (
+				<div className="flex flex-col gap-3">
+					<div className="flex gap-3">
 						<button
 							type="button"
-							onClick={onNavigateToNextAlu}
-							className="flex-1 py-3 bg-sky-dark text-white rounded-xl font-medium hover:bg-sky-dark/90 transition-all"
+							onClick={onNavigateToZone}
+							className="flex-1 py-3 bg-gray-100 text-gray-700 rounded-xl font-medium hover:bg-gray-200 transition-all"
 						>
-							{nextAlu.type === "next-zone"
-								? `Next Zone: ${nextAlu.zoneName}`
-								: `Next: ${nextAlu.aluName}`}
+							Back to Zone
 						</button>
-					)}
-					{nextAlu?.type === "complete" && (
-						<div className="flex-1 py-3 bg-green-100 text-green-700 rounded-xl font-medium text-center">
-							All ALUs Complete!
-						</div>
-					)}
+						{nextAlu && nextAlu.type !== "complete" && (
+							<button
+								type="button"
+								onClick={onNavigateToNextAlu}
+								className="flex-1 py-3 bg-sky-dark text-white rounded-xl font-medium hover:bg-sky-dark/90 transition-all"
+							>
+								{nextAlu.type === "next-zone"
+									? `Next Zone: ${nextAlu.zoneName}`
+									: `Next: ${nextAlu.aluName}`}
+							</button>
+						)}
+						{nextAlu?.type === "complete" && (
+							<div className="flex-1 py-3 bg-green-100 text-green-700 rounded-xl font-medium text-center">
+								All ALUs Complete!
+							</div>
+						)}
+					</div>
+					<Link
+						to="/certification/$titleSlug/zone/$zoneSlug/alu/$aluSlug/flashcards"
+						params={{
+							titleSlug: title.slug,
+							zoneSlug: zone.slug,
+							aluSlug: alu.slug,
+						}}
+						className="w-full py-3 bg-amber-100 text-amber-700 rounded-xl font-medium hover:bg-amber-200 transition-all text-center flex items-center justify-center gap-2"
+					>
+						<svg
+							className="w-5 h-5"
+							fill="none"
+							viewBox="0 0 24 24"
+							stroke="currentColor"
+						>
+							<path
+								strokeLinecap="round"
+								strokeLinejoin="round"
+								strokeWidth={2}
+								d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"
+							/>
+						</svg>
+						View Flashcards
+					</Link>
 				</div>
 			</div>
 
@@ -985,7 +1022,7 @@ function RouteComponent() {
 	if (session.isComplete) {
 		return (
 			<AluCompletionView
-				alu={alu}
+				alu={{ ...alu, slug: aluSlug }}
 				zone={zone}
 				title={title}
 				learningObjectives={learningObjectives}
@@ -1208,7 +1245,6 @@ function RouteComponent() {
 						)}
 					</motion.div>
 				)}
-
 			</div>
 		</Layout>
 	);

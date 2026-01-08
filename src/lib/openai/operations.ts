@@ -199,6 +199,54 @@ Each side of the flashcard can only have markdown formatted text. Do not make al
 	}),
 };
 
+const aluFlashcardsConfig = {
+	name: "alu-flashcards",
+	template: `
+You are preparing a student to take an exam on {{titleName}}. You are an expert in this field.
+The student has completed an Atomic Learning Unit (ALU) called "{{aluName}}".
+
+The scenario they studied was:
+{{scenario}}
+
+Core concepts covered:
+{{coreConcepts}}
+
+Key learning points:
+{{keyLearningPoints}}
+
+They have completed their study of this ALU and answered all the questions. Now they would like flashcards to reinforce what they learned, with extra focus on areas where they struggled.
+
+Here are the questions they got wrong:
+{{wrongAnswerDescription}}
+
+Please create 5-10 flashcards that:
+1. Cover the key concepts and learning points from this ALU
+2. Give extra attention to the areas where the student struggled
+3. Include a brief justification for each flashcard explaining why it was included
+
+Each side of the flashcard and the justification can only have markdown formatted text. Do not make the entirety of the text bold.
+The front should be a question similar to what might appear on the exam.
+The back should be a clear, concise answer.
+`,
+	parameters: z.object({
+		titleName: z.string(),
+		aluName: z.string(),
+		scenario: z.string(),
+		coreConcepts: z.string(),
+		keyLearningPoints: z.string(),
+		wrongAnswerDescription: z.string(),
+	}),
+	responseSchema: z.object({
+		flashcards: z.array(
+			z.object({
+				front: z.string(),
+				back: z.string(),
+				justification: z.string(),
+			}),
+		),
+	}),
+};
+
 // Score calculation removed - replaced with knowledge gap tracking
 
 const knowledgeGapFromAnswersConfig = {
@@ -605,6 +653,7 @@ export default {
 		title: llmParse(titleConfig),
 		personalizedFlashcards: llmParse(personalizedFlashcardsConfig),
 		generalFlashcards: llmParse(generalFlashcardsConfig),
+		aluFlashcards: llmParse(aluFlashcardsConfig),
 		defaultContent: llmParse(defaultContentConfig),
 		chapter0Content: llmParse(chapter0ContentConfig),
 		// ALU System Operations
