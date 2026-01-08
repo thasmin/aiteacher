@@ -666,3 +666,60 @@ export async function createTestKnowledgeGapScore(
 
 	return result;
 }
+
+export async function createTestAluFlashcard(
+	aluId: number,
+	userId?: string,
+	overrides: Partial<{
+		front: string;
+		back: string;
+		justification: string;
+	}> = {},
+) {
+	const uniqueId = getUniqueId();
+	const defaultFlashcard = {
+		aluId,
+		chapterId: null,
+		userId: userId || null,
+		front: `Test ALU flashcard front ${uniqueId}`,
+		back: `Test ALU flashcard back ${uniqueId}`,
+		justification: "Test justification",
+		...overrides,
+	};
+
+	const result = await testDb
+		.insertInto("flashcards")
+		.values(defaultFlashcard)
+		.returningAll()
+		.executeTakeFirstOrThrow();
+
+	return result;
+}
+
+export async function createTestAluAnswer(
+	sessionId: number,
+	questionId: number,
+	overrides: Partial<{
+		selectedOption: number;
+		isCorrect: boolean;
+		confidence: number;
+		feedback: string | null;
+		isComplete: boolean;
+	}> = {},
+) {
+	const result = await testDb
+		.insertInto("aluAnswers")
+		.values({
+			sessionId,
+			questionId,
+			selectedOption: overrides.selectedOption ?? 0,
+			isCorrect: overrides.isCorrect ?? false,
+			confidence: overrides.confidence ?? 3,
+			feedback: overrides.feedback ?? null,
+			isComplete: overrides.isComplete ?? false,
+		})
+		.returningAll()
+		.executeTakeFirstOrThrow();
+
+	return result;
+}
