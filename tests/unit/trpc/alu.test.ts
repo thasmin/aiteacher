@@ -1042,4 +1042,315 @@ describe("ALU Router", () => {
 			expect(result.history).toHaveLength(0);
 		});
 	});
+
+	describe("getProgress", () => {
+		it("should return zones with ALU completion counts", async () => {
+			const { aluRouter } = await import("../../../src/trpc/alu");
+			const user = await createTestUser();
+			const title = await createTestTitle();
+			await testDb
+				.updateTable("titles")
+				.set({ contentModel: "alu" })
+				.where("id", "=", title.id)
+				.execute();
+			const zone1 = await createTestZone(title.id, { num: 1, name: "Zone 1" });
+			const zone2 = await createTestZone(title.id, { num: 2, name: "Zone 2" });
+			const alu1 = await createTestAlu(zone1.id, { num: 1 });
+			const alu2 = await createTestAlu(zone1.id, { num: 2 });
+			await createTestAlu(zone2.id, { num: 1 });
+
+			// Complete one ALU in zone1
+			await createTestAluSession(alu1.id, user.id, {
+				completedAt: new Date(),
+			});
+
+			const { auth } = await import("../../../src/lib/auth");
+			const session = await createTestSession(user);
+			vi.mocked(auth.api.getSession).mockResolvedValue(
+				mockSession(session, user),
+			);
+
+			const ctx = { session: { userId: user.id } };
+			const caller = aluRouter.createCaller(ctx);
+
+			const result = await caller.getProgress({ titleSlug: title.slug });
+
+			expect(result.title.id).toBe(title.id);
+			expect(result.zones).toHaveLength(2);
+			expect(result.zones[0].name).toBe("Zone 1");
+			expect(result.zones[0].totalAlus).toBe(2);
+			expect(result.zones[0].completedAlus).toBe(1);
+			expect(result.zones[0].isComplete).toBe(false);
+			expect(result.zones[1].name).toBe("Zone 2");
+			expect(result.zones[1].totalAlus).toBe(1);
+			expect(result.zones[1].completedAlus).toBe(0);
+		});
+
+		it("should return mastered LO count (KGS < 0.3)", async () => {
+			const { aluRouter } = await import("../../../src/trpc/alu");
+			const user = await createTestUser();
+			const title = await createTestTitle();
+			await testDb
+				.updateTable("titles")
+				.set({ contentModel: "alu" })
+				.where("id", "=", title.id)
+				.execute();
+			const zone = await createTestZone(title.id);
+			const alu = await createTestAlu(zone.id);
+			const lo1 = await createTestAluLO(alu.id, { num: 1 });
+			const lo2 = await createTestAluLO(alu.id, { num: 2 });
+			const lo3 = await createTestAluLO(alu.id, { num: 3 });
+
+			// lo1 and lo2 are mastered (< 0.3), lo3 is not
+			await createTestKnowledgeGapScore(user.id, lo1.id, { score: 0.1 });
+			await createTestKnowledgeGapScore(user.id, lo2.id, { score: 0.2 });
+			await createTestKnowledgeGapScore(user.id, lo3.id, { score: 0.5 });
+
+			const { auth } = await import("../../../src/lib/auth");
+			const session = await createTestSession(user);
+			vi.mocked(auth.api.getSession).mockResolvedValue(
+				mockSession(session, user),
+			);
+
+			const ctx = { session: { userId: user.id } };
+			const caller = aluRouter.createCaller(ctx);
+
+			const result = await caller.getProgress({ titleSlug: title.slug });
+
+			expect(result.kgsStats.masteredCount).toBe(2);
+		});
+
+		it("should return gap LO count (KGS >= 0.7)", async () => {
+			const { aluRouter } = await import("../../../src/trpc/alu");
+			const user = await createTestUser();
+			const title = await createTestTitle();
+			await testDb
+				.updateTable("titles")
+				.set({ contentModel: "alu" })
+				.where("id", "=", title.id)
+				.execute();
+			const zone = await createTestZone(title.id);
+			const alu = await createTestAlu(zone.id);
+			const lo1 = await createTestAluLO(alu.id, { num: 1 });
+			const lo2 = await createTestAluLO(alu.id, { num: 2 });
+			const lo3 = await createTestAluLO(alu.id, { num: 3 });
+
+			// lo1 is a gap (>= 0.7), lo2 and lo3 are not
+			await createTestKnowledgeGapScore(user.id, lo1.id, { score: 0.8 });
+			await createTestKnowledgeGapScore(user.id, lo2.id, { score: 0.5 });
+			await createTestKnowledgeGapScore(user.id, lo3.id, { score: 0.2 });
+
+			const { auth } = await import("../../../src/lib/auth");
+			const session = await createTestSession(user);
+			vi.mocked(auth.api.getSession).mockResolvedValue(
+				mockSession(session, user),
+			);
+
+			const ctx = { session: { userId: user.id } };
+			const caller = aluRouter.createCaller(ctx);
+
+			const result = await caller.getProgress({ titleSlug: title.slug });
+
+			expect(result.kgsStats.gapCount).toBe(1);
+		});
+
+		it("should return all LO scores grouped by zone/ALU", async () => {
+			const { aluRouter } = await import("../../../src/trpc/alu");
+			const user = await createTestUser();
+			const title = await createTestTitle();
+			await testDb
+				.updateTable("titles")
+				.set({ contentModel: "alu" })
+				.where("id", "=", title.id)
+				.execute();
+			const zone = await createTestZone(title.id, { name: "Test Zone" });
+			const alu = await createTestAlu(zone.id, { name: "Test ALU" });
+			const lo = await createTestAluLO(alu.id, { name: "Test LO" });
+
+			await createTestKnowledgeGapScore(user.id, lo.id, {
+				score: 0.35,
+				answerCount: 5,
+			});
+
+			const { auth } = await import("../../../src/lib/auth");
+			const session = await createTestSession(user);
+			vi.mocked(auth.api.getSession).mockResolvedValue(
+				mockSession(session, user),
+			);
+
+			const ctx = { session: { userId: user.id } };
+			const caller = aluRouter.createCaller(ctx);
+
+			const result = await caller.getProgress({ titleSlug: title.slug });
+
+			expect(result.loScores).toHaveLength(1);
+			expect(result.loScores[0]).toMatchObject({
+				loId: lo.id,
+				loName: "Test LO",
+				aluId: alu.id,
+				aluName: "Test ALU",
+				zoneId: zone.id,
+				zoneName: "Test Zone",
+				score: 0.35,
+				answerCount: 5,
+			});
+		});
+
+		it("should throw NOT_FOUND for non-ALU titles", async () => {
+			const { aluRouter } = await import("../../../src/trpc/alu");
+			const user = await createTestUser();
+			const title = await createTestTitle();
+			// Default contentModel is not 'alu'
+
+			const { auth } = await import("../../../src/lib/auth");
+			const session = await createTestSession(user);
+			vi.mocked(auth.api.getSession).mockResolvedValue(
+				mockSession(session, user),
+			);
+
+			const ctx = { session: { userId: user.id } };
+			const caller = aluRouter.createCaller(ctx);
+
+			await expect(
+				caller.getProgress({ titleSlug: title.slug }),
+			).rejects.toThrow("ALU-based title not found");
+		});
+	});
+
+	describe("nextAlu", () => {
+		it("should return next ALU in same zone if available", async () => {
+			const { aluRouter } = await import("../../../src/trpc/alu");
+			const user = await createTestUser();
+			const title = await createTestTitle();
+			await testDb
+				.updateTable("titles")
+				.set({ contentModel: "alu" })
+				.where("id", "=", title.id)
+				.execute();
+			const zone = await createTestZone(title.id);
+			const alu1 = await createTestAlu(zone.id, { num: 1, name: "ALU 1" });
+			const alu2 = await createTestAlu(zone.id, { num: 2, name: "ALU 2" });
+
+			const { auth } = await import("../../../src/lib/auth");
+			const session = await createTestSession(user);
+			vi.mocked(auth.api.getSession).mockResolvedValue(
+				mockSession(session, user),
+			);
+
+			const ctx = { session: { userId: user.id } };
+			const caller = aluRouter.createCaller(ctx);
+
+			const result = await caller.nextAlu({
+				titleSlug: title.slug,
+				zoneSlug: zone.slug,
+				currentAluSlug: alu1.slug,
+			});
+
+			expect(result).not.toBeNull();
+			expect(result?.type).toBe("same-zone");
+			expect(result?.aluSlug).toBe(alu2.slug);
+			expect(result?.aluName).toBe("ALU 2");
+		});
+
+		it("should return first ALU in next zone if current zone is complete", async () => {
+			const { aluRouter } = await import("../../../src/trpc/alu");
+			const user = await createTestUser();
+			const title = await createTestTitle();
+			await testDb
+				.updateTable("titles")
+				.set({ contentModel: "alu" })
+				.where("id", "=", title.id)
+				.execute();
+			const zone1 = await createTestZone(title.id, {
+				num: 1,
+				name: "Zone 1",
+			});
+			const zone2 = await createTestZone(title.id, {
+				num: 2,
+				name: "Zone 2",
+			});
+			const alu1 = await createTestAlu(zone1.id, {
+				num: 1,
+				name: "Zone 1 ALU 1",
+			});
+			const alu2 = await createTestAlu(zone2.id, {
+				num: 1,
+				name: "Zone 2 ALU 1",
+			});
+
+			const { auth } = await import("../../../src/lib/auth");
+			const session = await createTestSession(user);
+			vi.mocked(auth.api.getSession).mockResolvedValue(
+				mockSession(session, user),
+			);
+
+			const ctx = { session: { userId: user.id } };
+			const caller = aluRouter.createCaller(ctx);
+
+			const result = await caller.nextAlu({
+				titleSlug: title.slug,
+				zoneSlug: zone1.slug,
+				currentAluSlug: alu1.slug,
+			});
+
+			expect(result).not.toBeNull();
+			expect(result?.type).toBe("next-zone");
+			expect(result?.zoneSlug).toBe(zone2.slug);
+			expect(result?.zoneName).toBe("Zone 2");
+			expect(result?.aluSlug).toBe(alu2.slug);
+			expect(result?.aluName).toBe("Zone 2 ALU 1");
+		});
+
+		it("should return complete type if all zones are done", async () => {
+			const { aluRouter } = await import("../../../src/trpc/alu");
+			const user = await createTestUser();
+			const title = await createTestTitle();
+			await testDb
+				.updateTable("titles")
+				.set({ contentModel: "alu" })
+				.where("id", "=", title.id)
+				.execute();
+			const zone = await createTestZone(title.id, { num: 1 });
+			const alu = await createTestAlu(zone.id, { num: 1 });
+
+			const { auth } = await import("../../../src/lib/auth");
+			const session = await createTestSession(user);
+			vi.mocked(auth.api.getSession).mockResolvedValue(
+				mockSession(session, user),
+			);
+
+			const ctx = { session: { userId: user.id } };
+			const caller = aluRouter.createCaller(ctx);
+
+			const result = await caller.nextAlu({
+				titleSlug: title.slug,
+				zoneSlug: zone.slug,
+				currentAluSlug: alu.slug,
+			});
+
+			expect(result).toMatchObject({ type: "complete" });
+		});
+
+		it("should return null for invalid slugs", async () => {
+			const { aluRouter } = await import("../../../src/trpc/alu");
+			const user = await createTestUser();
+
+			const { auth } = await import("../../../src/lib/auth");
+			const session = await createTestSession(user);
+			vi.mocked(auth.api.getSession).mockResolvedValue(
+				mockSession(session, user),
+			);
+
+			const ctx = { session: { userId: user.id } };
+			const caller = aluRouter.createCaller(ctx);
+
+			const result = await caller.nextAlu({
+				titleSlug: "non-existent",
+				zoneSlug: "non-existent",
+				currentAluSlug: "non-existent",
+			});
+
+			expect(result).toBeNull();
+		});
+	});
 });
