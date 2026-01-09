@@ -280,6 +280,7 @@ export interface AluQuestions {
 	text: string;
 	options: string[];
 	correctOption: number;
+	hint: string | null;
 }
 
 export interface QuestionLoWeights {
@@ -308,6 +309,7 @@ export interface AluAnswers {
 	answeredAt: GeneratedAlways<Timestamp>;
 	feedback: string | null;
 	isComplete: Generated<boolean>;
+	hintUsed: Generated<boolean>;
 }
 
 export interface KnowledgeGapScores {
@@ -329,6 +331,7 @@ export interface KgsAuditLog {
 	isCorrect: boolean;
 	confidence: number;
 	lessonViewed: boolean;
+	hintUsed: Generated<boolean>;
 	rawScore: number;
 	weightedScore: number;
 	previousKgs: number | null;

@@ -146,152 +146,171 @@ function RouteComponent() {
 								)}
 
 								{/* Full ALU details */}
-								{expandedAluId === alu.id && !alu.isShell && aluDetailsQuery.data && (
-									<div className="border-t border-gray-200 p-4 bg-gray-50">
-										{/* Scenario */}
-										<div className="mb-4">
-											<h4 className="font-medium text-sm text-gray-700 mb-2">
-												Scenario
-											</h4>
-											<div
-												className="bg-white p-3 rounded-lg text-sm prose prose-sm max-w-none"
-												dangerouslySetInnerHTML={{
-													__html: marked.parse(
-														aluDetailsQuery.data.alu.scenario ?? "",
-													),
-												}}
-											/>
-										</div>
+								{expandedAluId === alu.id &&
+									!alu.isShell &&
+									aluDetailsQuery.data && (
+										<div className="border-t border-gray-200 p-4 bg-gray-50">
+											{/* Scenario */}
+											<div className="mb-4">
+												<h4 className="font-medium text-sm text-gray-700 mb-2">
+													Scenario
+												</h4>
+												<div
+													className="bg-white p-3 rounded-lg text-sm prose prose-sm max-w-none"
+													dangerouslySetInnerHTML={{
+														__html: marked.parse(
+															aluDetailsQuery.data.alu.scenario ?? "",
+														),
+													}}
+												/>
+											</div>
 
-										{/* Core Concepts & Key Learning Points */}
-										<div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-											{/* Core Concepts */}
-											{aluDetailsQuery.data.alu.coreConcepts &&
-												(aluDetailsQuery.data.alu.coreConcepts as string[])
-													.length > 0 && (
-													<div>
-														<h4 className="font-medium text-sm text-gray-700 mb-2">
-															Core Concepts
-														</h4>
-														<div className="bg-white p-3 rounded-lg">
-															<ul className="list-disc list-inside text-sm space-y-1">
-																{(
-																	aluDetailsQuery.data.alu
-																		.coreConcepts as string[]
-																).map((concept, i) => (
-																	<li key={i} className="text-gray-700">
-																		{concept}
-																	</li>
-																))}
-															</ul>
+											{/* Core Concepts & Key Learning Points */}
+											<div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+												{/* Core Concepts */}
+												{aluDetailsQuery.data.alu.coreConcepts &&
+													(aluDetailsQuery.data.alu.coreConcepts as string[])
+														.length > 0 && (
+														<div>
+															<h4 className="font-medium text-sm text-gray-700 mb-2">
+																Core Concepts
+															</h4>
+															<div className="bg-white p-3 rounded-lg">
+																<ul className="list-disc list-inside text-sm space-y-1">
+																	{(
+																		aluDetailsQuery.data.alu
+																			.coreConcepts as string[]
+																	).map((concept, i) => (
+																		<li key={i} className="text-gray-700">
+																			{concept}
+																		</li>
+																	))}
+																</ul>
+															</div>
 														</div>
-													</div>
-												)}
+													)}
 
-											{/* Key Learning Points */}
-											{aluDetailsQuery.data.alu.keyLearningPoints &&
-												(aluDetailsQuery.data.alu.keyLearningPoints as string[])
-													.length > 0 && (
-													<div>
-														<h4 className="font-medium text-sm text-gray-700 mb-2">
-															Key Learning Points
-														</h4>
-														<div className="bg-white p-3 rounded-lg">
-															<ul className="list-disc list-inside text-sm space-y-1">
-																{(
-																	aluDetailsQuery.data.alu
-																		.keyLearningPoints as string[]
-																).map((point, i) => (
-																	<li key={i} className="text-gray-700">
-																		{point}
-																	</li>
-																))}
-															</ul>
+												{/* Key Learning Points */}
+												{aluDetailsQuery.data.alu.keyLearningPoints &&
+													(
+														aluDetailsQuery.data.alu
+															.keyLearningPoints as string[]
+													).length > 0 && (
+														<div>
+															<h4 className="font-medium text-sm text-gray-700 mb-2">
+																Key Learning Points
+															</h4>
+															<div className="bg-white p-3 rounded-lg">
+																<ul className="list-disc list-inside text-sm space-y-1">
+																	{(
+																		aluDetailsQuery.data.alu
+																			.keyLearningPoints as string[]
+																	).map((point, i) => (
+																		<li key={i} className="text-gray-700">
+																			{point}
+																		</li>
+																	))}
+																</ul>
+															</div>
 														</div>
-													</div>
-												)}
-										</div>
+													)}
+											</div>
 
-										{/* Learning Objectives */}
-										<div className="mb-4">
-											<h4 className="font-medium text-sm text-gray-700 mb-2">
-												Learning Objectives (
-												{aluDetailsQuery.data.learningObjectives.length})
-											</h4>
-											<div className="space-y-2">
-												{aluDetailsQuery.data.learningObjectives.map((lo) => (
-													<div
-														key={lo.id}
-														className="bg-white p-3 rounded-lg text-sm"
-													>
-														<span className="font-medium">{lo.name}</span>
-														<p className="text-gray-600">{lo.description}</p>
-														{lo.successCriteria &&
-															(lo.successCriteria as string[]).length > 0 && (
-																<div className="mt-2">
-																	<span className="text-xs font-medium text-gray-500">
-																		Success Criteria:
-																	</span>
-																	<ul className="list-disc list-inside text-xs text-gray-600 mt-1">
-																		{(lo.successCriteria as string[]).map(
-																			(criterion, i) => (
-																				<li key={i}>{criterion}</li>
-																			),
+											{/* Learning Objectives */}
+											<div className="mb-4">
+												<h4 className="font-medium text-sm text-gray-700 mb-2">
+													Learning Objectives (
+													{aluDetailsQuery.data.learningObjectives.length})
+												</h4>
+												<div className="space-y-2">
+													{aluDetailsQuery.data.learningObjectives.map((lo) => (
+														<div
+															key={lo.id}
+															className="bg-white p-3 rounded-lg text-sm"
+														>
+															<span className="font-medium">{lo.name}</span>
+															<p className="text-gray-600">{lo.description}</p>
+															{lo.successCriteria &&
+																(lo.successCriteria as string[]).length > 0 && (
+																	<div className="mt-2">
+																		<span className="text-xs font-medium text-gray-500">
+																			Success Criteria:
+																		</span>
+																		<ul className="list-disc list-inside text-xs text-gray-600 mt-1">
+																			{(lo.successCriteria as string[]).map(
+																				(criterion, i) => (
+																					<li key={i}>{criterion}</li>
+																				),
+																			)}
+																		</ul>
+																	</div>
+																)}
+														</div>
+													))}
+												</div>
+											</div>
+
+											{/* Questions */}
+											<div>
+												<h4 className="font-medium text-sm text-gray-700 mb-2">
+													Questions ({aluDetailsQuery.data.questions.length})
+												</h4>
+												<div className="space-y-3">
+													{aluDetailsQuery.data.questions.map((q) => (
+														<div
+															key={q.id}
+															className="bg-white p-3 rounded-lg text-sm"
+														>
+															<p
+																className="font-medium mb-2"
+																dangerouslySetInnerHTML={{
+																	__html: `Q${q.num}: ${marked.parse(
+																		aluDetailsQuery.data.alu.scenario ?? "",
+																	)}`,
+																}}
+															/>
+															<div className="grid grid-cols-2 gap-2">
+																{(q.options as string[]).map((opt, i) => (
+																	<div
+																		key={i}
+																		className={clsx(
+																			"p-2 rounded",
+																			i === q.correctOption
+																				? "bg-green-100 text-green-800"
+																				: "bg-gray-100",
 																		)}
-																	</ul>
+																	>
+																		{String.fromCharCode(65 + i)}. {opt}
+																	</div>
+																))}
+															</div>
+															{q.loWeights.length > 0 && (
+																<p className="text-xs text-gray-500 mt-2">
+																	LO weights:{" "}
+																	{q.loWeights
+																		.map(
+																			(w) =>
+																				`LO${aluDetailsQuery.data.learningObjectives.findIndex((lo) => lo.id === w.loId) + 1}: ${(w.weight * 100).toFixed(0)}%`,
+																		)
+																		.join(", ")}
+																</p>
+															)}
+															{q.hint && (
+																<div className="mt-2 p-2 bg-amber-50 rounded border border-amber-200">
+																	<span className="text-xs font-medium text-amber-700">
+																		Hint:{" "}
+																	</span>
+																	<span className="text-xs text-amber-600">
+																		{q.hint}
+																	</span>
 																</div>
 															)}
-													</div>
-												))}
-											</div>
-										</div>
-
-										{/* Questions */}
-										<div>
-											<h4 className="font-medium text-sm text-gray-700 mb-2">
-												Questions ({aluDetailsQuery.data.questions.length})
-											</h4>
-											<div className="space-y-3">
-												{aluDetailsQuery.data.questions.map((q) => (
-													<div
-														key={q.id}
-														className="bg-white p-3 rounded-lg text-sm"
-													>
-														<p className="font-medium mb-2">
-															Q{q.num}: {q.text}
-														</p>
-														<div className="grid grid-cols-2 gap-2">
-															{(q.options as string[]).map((opt, i) => (
-																<div
-																	key={i}
-																	className={clsx(
-																		"p-2 rounded",
-																		i === q.correctOption
-																			? "bg-green-100 text-green-800"
-																			: "bg-gray-100",
-																	)}
-																>
-																	{String.fromCharCode(65 + i)}. {opt}
-																</div>
-															))}
 														</div>
-														{q.loWeights.length > 0 && (
-															<p className="text-xs text-gray-500 mt-2">
-																LO weights:{" "}
-																{q.loWeights
-																	.map(
-																		(w) =>
-																			`LO${aluDetailsQuery.data.learningObjectives.findIndex((lo) => lo.id === w.loId) + 1}: ${(w.weight * 100).toFixed(0)}%`,
-																	)
-																	.join(", ")}
-															</p>
-														)}
-													</div>
-												))}
+													))}
+												</div>
 											</div>
 										</div>
-									</div>
-								)}
+									)}
 							</div>
 						))}
 					</div>
@@ -306,5 +325,5 @@ function RouteComponent() {
 				)}
 			</div>
 		</Layout>
-	)
+	);
 }

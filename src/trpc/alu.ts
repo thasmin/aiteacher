@@ -74,7 +74,7 @@ export const aluRouter = createTRPCRouter({
 			// Get ALU's 5 questions
 			const aluQuestions = await db
 				.selectFrom("aluQuestions")
-				.select(["id", "num", "text", "options", "correctOption"])
+				.select(["id", "num", "text", "options", "correctOption", "hint"])
 				.where("aluId", "=", alu.id)
 				.orderBy("num")
 				.execute();
@@ -97,6 +97,7 @@ export const aluRouter = createTRPCRouter({
 					"q.text",
 					"q.options",
 					"q.correctOption",
+					"q.hint",
 					"alo.aluId as sourceAluId",
 				])
 				.where("kgs.userId", "=", session.userId)
@@ -124,6 +125,7 @@ export const aluRouter = createTRPCRouter({
 					"q.text",
 					"q.options",
 					"q.correctOption",
+					"q.hint",
 					"alo.aluId as sourceAluId",
 				])
 				.where("kgs.userId", "=", session.userId)
@@ -169,6 +171,7 @@ export const aluRouter = createTRPCRouter({
 					"isCorrect",
 					"confidence",
 					"feedback",
+					"hintUsed",
 				])
 				.where("sessionId", "=", aluSession.id)
 				.execute();
@@ -211,6 +214,7 @@ export const aluRouter = createTRPCRouter({
 						text: q.text,
 						options: q.options,
 						correctOption: q.correctOption,
+						hint: q.hint,
 						type: "gap_recovery" as const,
 						sourceAluId: q.sourceAluId,
 					})),
@@ -220,6 +224,7 @@ export const aluRouter = createTRPCRouter({
 						text: q.text,
 						options: q.options,
 						correctOption: q.correctOption,
+						hint: q.hint,
 						type: "spaced_repetition" as const,
 						sourceAluId: q.sourceAluId,
 					})),
@@ -230,6 +235,7 @@ export const aluRouter = createTRPCRouter({
 					isCorrect: a.isCorrect,
 					confidence: a.confidence,
 					feedback: a.feedback,
+					hintUsed: a.hintUsed,
 				})),
 			};
 		}),
@@ -258,6 +264,7 @@ export const aluRouter = createTRPCRouter({
 				questionId: z.number(),
 				selectedOption: z.number(),
 				confidence: z.number().min(1).max(5),
+				hintUsed: z.boolean().default(false),
 			}),
 		)
 		.mutation(async ({ ctx: { session }, input }) => {
@@ -288,6 +295,7 @@ export const aluRouter = createTRPCRouter({
 					selectedOption: input.selectedOption,
 					isCorrect,
 					confidence: input.confidence,
+					hintUsed: input.hintUsed,
 				})
 				.returning("id")
 				.executeTakeFirstOrThrow();
@@ -324,6 +332,7 @@ export const aluRouter = createTRPCRouter({
 				isCorrect,
 				input.confidence,
 				lessonViewed,
+				input.hintUsed,
 				loWeights.map((w) => ({
 					loId: w.loId,
 					weight: Number(w.weight),
@@ -366,6 +375,7 @@ export const aluRouter = createTRPCRouter({
 						isCorrect,
 						confidence: input.confidence,
 						lessonViewed,
+						hintUsed: input.hintUsed,
 						rawScore: result.rawScore,
 						weightedScore: result.weightedScore,
 						previousKgs: previousKGS,

@@ -89,6 +89,7 @@ interface QuestionCardProps {
 		num: number;
 		text: string;
 		options: unknown;
+		hint: string | null;
 		type: "alu" | "gap_recovery" | "spaced_repetition";
 	};
 	questionIndex: number;
@@ -99,8 +100,10 @@ interface QuestionCardProps {
 	isCorrect: boolean | null;
 	feedback: string | null;
 	isLoadingFeedback: boolean;
+	hintShown: boolean;
 	onSelectOption: (option: number) => void;
 	onSelectConfidence: (confidence: number) => void;
+	onShowHint: () => void;
 	onSubmit: () => void;
 	isSubmitting: boolean;
 }
@@ -115,8 +118,10 @@ function QuestionCard({
 	isCorrect,
 	feedback,
 	isLoadingFeedback,
+	hintShown,
 	onSelectOption,
 	onSelectConfidence,
+	onShowHint,
 	onSubmit,
 	isSubmitting,
 }: QuestionCardProps) {
@@ -194,6 +199,56 @@ function QuestionCard({
 					</button>
 				))}
 			</div>
+
+			{/* Hint section - show before submission if hint is available */}
+			{!isSubmitted && question.hint && (
+				<div className="mb-4">
+					{!hintShown ? (
+						<button
+							type="button"
+							onClick={onShowHint}
+							className="flex items-center gap-2 text-sm text-amber-600 hover:text-amber-700 transition-colors"
+						>
+							<svg
+								className="w-4 h-4"
+								fill="none"
+								viewBox="0 0 24 24"
+								stroke="currentColor"
+							>
+								<path
+									strokeLinecap="round"
+									strokeLinejoin="round"
+									strokeWidth={2}
+									d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"
+								/>
+							</svg>
+							Need a hint?
+						</button>
+					) : (
+						<div className="bg-amber-50 border border-amber-200 rounded-xl p-4">
+							<div className="flex items-start gap-2">
+								<svg
+									className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5"
+									fill="none"
+									viewBox="0 0 24 24"
+									stroke="currentColor"
+								>
+									<path
+										strokeLinecap="round"
+										strokeLinejoin="round"
+										strokeWidth={2}
+										d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"
+									/>
+								</svg>
+								<div>
+									<p className="text-sm font-medium text-amber-800">Hint</p>
+									<p className="text-sm text-amber-700 mt-1">{question.hint}</p>
+								</div>
+							</div>
+						</div>
+					)}
+				</div>
+			)}
 
 			{!isSubmitted && selectedOption !== null && (
 				<div className="space-y-4">
@@ -759,6 +814,7 @@ function RouteComponent() {
 				isSubmitted: boolean;
 				isCorrect: boolean | null;
 				feedback: string | null;
+				hintShown: boolean;
 			}
 		>
 	>(new Map());
@@ -776,6 +832,7 @@ function RouteComponent() {
 				isSubmitted: boolean;
 				isCorrect: boolean | null;
 				feedback: string | null;
+				hintShown: boolean;
 			}
 		>();
 
@@ -786,6 +843,7 @@ function RouteComponent() {
 				isSubmitted: true,
 				isCorrect: answer.isCorrect,
 				feedback: answer.feedback,
+				hintShown: answer.hintUsed,
 			});
 		}
 
@@ -930,6 +988,7 @@ function RouteComponent() {
 					isSubmitted: false,
 					isCorrect: null,
 					feedback: null,
+					hintShown: false,
 				};
 				newAnswers.set(questionId, { ...current, selectedOption: option });
 				return newAnswers;
@@ -948,6 +1007,7 @@ function RouteComponent() {
 					isSubmitted: false,
 					isCorrect: null,
 					feedback: null,
+					hintShown: false,
 				};
 				newAnswers.set(questionId, { ...current, confidence });
 				return newAnswers;
@@ -955,6 +1015,22 @@ function RouteComponent() {
 		},
 		[],
 	);
+
+	const handleShowHint = useCallback((questionId: number) => {
+		setAnswers((prev) => {
+			const newAnswers = new Map(prev);
+			const current = newAnswers.get(questionId) || {
+				selectedOption: null,
+				confidence: null,
+				isSubmitted: false,
+				isCorrect: null,
+				feedback: null,
+				hintShown: false,
+			};
+			newAnswers.set(questionId, { ...current, hintShown: true });
+			return newAnswers;
+		});
+	}, []);
 
 	const handleSubmitAnswer = useCallback(
 		(questionId: number) => {
@@ -973,6 +1049,7 @@ function RouteComponent() {
 				questionId,
 				selectedOption: answer.selectedOption,
 				confidence: answer.confidence,
+				hintUsed: answer.hintShown ?? false,
 			});
 		},
 		[data?.session.id, answers, submitAnswerMutation],
@@ -1198,12 +1275,14 @@ function RouteComponent() {
 								currentAnswer?.isCorrect === false &&
 								!currentAnswer?.feedback
 							}
+							hintShown={currentAnswer?.hintShown ?? false}
 							onSelectOption={(option) =>
 								handleSelectOption(currentQuestion.id, option)
 							}
 							onSelectConfidence={(confidence) =>
 								handleSelectConfidence(currentQuestion.id, confidence)
 							}
+							onShowHint={() => handleShowHint(currentQuestion.id)}
 							onSubmit={() => handleSubmitAnswer(currentQuestion.id)}
 							isSubmitting={submitAnswerMutation.isPending}
 						/>

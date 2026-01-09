@@ -634,6 +634,7 @@ export const adminRouter = createTRPCRouter({
 							text: question.text,
 							options: sql`${JSON.stringify(question.options)}::jsonb`,
 							correctOption: question.correctOption,
+							hint: question.hint,
 						})
 						.returning("id")
 						.executeTakeFirstOrThrow();
@@ -909,6 +910,7 @@ export const adminRouter = createTRPCRouter({
 								text: q.text,
 								options: sql`${JSON.stringify(q.options)}::jsonb`,
 								correctOption: q.correctOption,
+								hint: q.hint,
 							})
 							.returning("id")
 							.executeTakeFirstOrThrow();
@@ -977,6 +979,7 @@ export const adminRouter = createTRPCRouter({
 					"q.text",
 					"q.options",
 					"q.correctOption",
+					"q.hint",
 					"w.loId",
 					"w.weight",
 				])
@@ -993,6 +996,7 @@ export const adminRouter = createTRPCRouter({
 					text: string;
 					options: string[];
 					correctOption: number;
+					hint: string | null;
 					loWeights: Array<{ loId: number; weight: number }>;
 				}
 			>();
@@ -1005,6 +1009,7 @@ export const adminRouter = createTRPCRouter({
 						text: q.text,
 						options: q.options as string[],
 						correctOption: q.correctOption,
+						hint: q.hint,
 						loWeights: [],
 					});
 				}

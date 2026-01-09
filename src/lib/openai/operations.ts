@@ -533,6 +533,7 @@ Each question should:
 3. Test knowledge of the core concepts and key learning points
 4. Have 4 options with one correct answer
 5. Be challenging to someone who hasn't mastered the material
+6. Include a hint that guides students toward the answer without giving it away
 
 CRITICAL: Each question MUST directly test at least one success criterion from the learning objectives.
 The success criteria tell you exactly what students need to demonstrate - use them to craft precise questions.
@@ -545,6 +546,16 @@ The total weights per question should sum to approximately 1.0.
 The correct option should be indicated with a zero-based index (0-3).
 The correct option should not always be in the same position.
 Incorrect options should be plausible but clearly wrong to someone who has mastered the material.
+
+HINTS: Each question must have a hint that:
+- Uses the Socratic method to guide thinking without revealing the answer
+- Points to relevant concepts or asks a clarifying question
+- Helps students who have partial knowledge reach the correct answer
+- Is 1-2 sentences maximum
+Example hints:
+- "Consider what happens when network traffic needs to cross VPC boundaries."
+- "Think about which service is responsible for DNS resolution in this architecture."
+- "What are the implications of the 'least privilege' principle here?"
 
 IMPORTANT: Use the core concepts and key learning points to ensure questions test the most important knowledge.
 Questions should verify that students understand the specific insights in the key learning points.
@@ -565,6 +576,7 @@ Questions should verify that students understand the specific insights in the ke
 				text: z.string(),
 				options: z.array(z.string()).length(4),
 				correctOption: z.number().min(0).max(3),
+				hint: z.string().describe("Socratic hint to guide students without giving away the answer"),
 				loWeights: z.array(
 					z.object({
 						loNum: z.number(),
