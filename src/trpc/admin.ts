@@ -104,7 +104,10 @@ async function processScenarioNodes(
 					return `![${node.altText}](${imageUrl})`;
 				} catch (error) {
 					// If image generation fails, fall back to text description
-					notifyBugsnag("Failed to generate ALU scenario diagram:", toError(error));
+					notifyBugsnag(
+						"Failed to generate ALU scenario diagram:",
+						toError(error),
+					);
 					return `_[Diagram: ${node.description}]_`;
 				}
 			} else {
@@ -751,7 +754,14 @@ export const adminRouter = createTRPCRouter({
 					(eb) => eb.fn.count<number>("lo.id").distinct().as("loCount"),
 				])
 				.where("a.zoneId", "=", zone.id)
-				.groupBy(["a.id", "a.num", "a.name", "a.slug", "a.scenario", "a.coreConcepts"])
+				.groupBy([
+					"a.id",
+					"a.num",
+					"a.name",
+					"a.slug",
+					"a.scenario",
+					"a.coreConcepts",
+				])
 				.orderBy("a.num")
 				.execute();
 
@@ -787,12 +797,7 @@ export const adminRouter = createTRPCRouter({
 			const zone = await db
 				.selectFrom("zones as z")
 				.innerJoin("titles as t", "z.titleId", "t.id")
-				.select([
-					"z.id",
-					"z.name",
-					"z.description",
-					"t.name as titleName",
-				])
+				.select(["z.id", "z.name", "z.description", "t.name as titleName"])
 				.where("z.slug", "=", zoneSlug)
 				.executeTakeFirstOrThrow();
 
@@ -831,7 +836,9 @@ export const adminRouter = createTRPCRouter({
 				);
 
 				// Process scenario nodes (text + images) into final markdown
-				const scenario = await processScenarioNodes(scenarioResult.scenarioNodes);
+				const scenario = await processScenarioNodes(
+					scenarioResult.scenarioNodes,
+				);
 
 				// Update ALU and insert LOs in transaction
 				const result = await db.transaction().execute(async (trx) => {

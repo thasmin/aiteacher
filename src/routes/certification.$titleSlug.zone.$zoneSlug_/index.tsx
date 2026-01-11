@@ -1,5 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
+import {
+	createFileRoute,
+	Link,
+	redirect,
+	useNavigate,
+} from "@tanstack/react-router";
 import clsx from "clsx";
 import * as z from "zod/v4";
 import Layout from "../../components/Layout";
@@ -139,7 +144,11 @@ function RouteComponent() {
 										}}
 										className="px-3 py-1.5 bg-gray-100 text-gray-600 rounded-lg hover:bg-gray-200 transition-colors text-sm font-medium"
 									>
-										{alu.isComplete ? "Review" : alu.isStarted ? "Continue" : "Start"}
+										{alu.isComplete
+											? "Review"
+											: alu.isStarted
+												? "Continue"
+												: "Start"}
 									</Link>
 								</div>
 							</div>

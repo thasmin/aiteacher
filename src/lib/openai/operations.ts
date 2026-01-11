@@ -392,12 +392,15 @@ The zones and ALUs should be ordered in a logical learning progression.
 			z.object({
 				name: z.string(),
 				description: z.string(),
-				alus: z.array(
-					z.object({
-						name: z.string(),
-						coreConcepts: z.array(z.string()).min(3).max(5),
-					}),
-				).min(3).max(8),
+				alus: z
+					.array(
+						z.object({
+							name: z.string(),
+							coreConcepts: z.array(z.string()).min(3).max(5),
+						}),
+					)
+					.min(3)
+					.max(8),
 			}),
 		),
 	}),
@@ -576,7 +579,11 @@ Questions should verify that students understand the specific insights in the ke
 				text: z.string(),
 				options: z.array(z.string()).length(4),
 				correctOption: z.number().min(0).max(3),
-				hint: z.string().describe("Socratic hint to guide students without giving away the answer"),
+				hint: z
+					.string()
+					.describe(
+						"Socratic hint to guide students without giving away the answer",
+					),
 				loWeights: z.array(
 					z.object({
 						loNum: z.number(),

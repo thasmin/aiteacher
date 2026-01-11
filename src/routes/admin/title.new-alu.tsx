@@ -121,7 +121,11 @@ const saveAluTitle = createServerFn({ method: "POST" })
 			}
 		});
 
-		return { success: true as const, message: "Title and zones created!", slug };
+		return {
+			success: true as const,
+			message: "Title and zones created!",
+			slug,
+		};
 	});
 
 export const Route = createFileRoute("/admin/title/new-alu")({
@@ -138,7 +142,9 @@ function RouteComponent() {
 		mutationFn: useServerFn(generateZones),
 		onError: (error) => {
 			console.error("Failed to generate zones:", error);
-			toast.show(`Failed to generate zones: ${error.message}`, { type: "error" });
+			toast.show(`Failed to generate zones: ${error.message}`, {
+				type: "error",
+			});
 		},
 	});
 
@@ -228,7 +234,8 @@ function RouteComponent() {
 												</p>
 											</div>
 											<span className="text-xs bg-gray-100 px-2 py-1 rounded">
-												{zone.alus.length} ALU{zone.alus.length !== 1 ? "s" : ""}
+												{zone.alus.length} ALU
+												{zone.alus.length !== 1 ? "s" : ""}
 											</span>
 										</div>
 									</div>
@@ -264,17 +271,17 @@ function RouteComponent() {
 						{saveMutation.isSuccess &&
 							(saveMutation.data as Awaited<ReturnType<typeof saveAluTitle>>)
 								.success && (
-							<div className="p-4 bg-green-50 text-green-700 rounded-lg">
-								Title created!{" "}
-								<Link
-									to="/admin/zones"
-									className="underline hover:no-underline"
-								>
-									Go to Zones
-								</Link>{" "}
-								to start generating ALUs.
-							</div>
-						)}
+								<div className="p-4 bg-green-50 text-green-700 rounded-lg">
+									Title created!{" "}
+									<Link
+										to="/admin/zones"
+										className="underline hover:no-underline"
+									>
+										Go to Zones
+									</Link>{" "}
+									to start generating ALUs.
+								</div>
+							)}
 					</div>
 				)}
 			</div>

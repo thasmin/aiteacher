@@ -155,7 +155,9 @@ async function listWithChapters() {
 				chapters: [],
 				zones: [zone],
 			});
-		} else if (!title.zones.find((existingZone) => existingZone.id === zone.id)) {
+		} else if (
+			!title.zones.find((existingZone) => existingZone.id === zone.id)
+		) {
 			title.zones.push(zone);
 		}
 		return acc;

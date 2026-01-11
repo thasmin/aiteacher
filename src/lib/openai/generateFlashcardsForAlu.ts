@@ -28,12 +28,7 @@ export default async function generateFlashcardsForAlu(
 		.where("s.userId", "=", userId)
 		.where("ans.isCorrect", "=", false)
 		.orderBy("s.startedAt", "desc")
-		.select([
-			"q.text",
-			"q.options",
-			"q.correctOption",
-			"ans.selectedOption",
-		]);
+		.select(["q.text", "q.options", "q.correctOption", "ans.selectedOption"]);
 
 	const [alu, wrongAnswers] = await Promise.all([
 		aluQuery.executeTakeFirst(),

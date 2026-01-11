@@ -94,14 +94,16 @@ function RouteComponent() {
 
 	// Get LO scores for ALUs in this zone
 	const zoneAluIds = alus.map((a) => a.id);
-	const zoneLOScores = loScores.filter((lo: typeof loScores[number]) =>
+	const zoneLOScores = loScores.filter((lo: (typeof loScores)[number]) =>
 		zoneAluIds.includes(lo.aluId),
 	);
 
 	// Group LO scores by ALU
 	const losByAlu = alus.map((alu) => ({
 		alu,
-		los: zoneLOScores.filter((lo: typeof loScores[number]) => lo.aluId === alu.id),
+		los: zoneLOScores.filter(
+			(lo: (typeof loScores)[number]) => lo.aluId === alu.id,
+		),
 	}));
 
 	return (
@@ -130,7 +132,9 @@ function RouteComponent() {
 						<div className="text-3xl font-bold text-green-600">
 							{kgsStats.masteredCount}
 						</div>
-						<div className="text-sm text-gray-500">Learning Objectives Mastered</div>
+						<div className="text-sm text-gray-500">
+							Learning Objectives Mastered
+						</div>
 					</div>
 					<div className="bg-white rounded-xl p-4 shadow border border-gray-100">
 						<div className="text-3xl font-bold text-orange-600">
@@ -232,8 +236,8 @@ function RouteComponent() {
 					</div>
 					<p className="mt-3 text-xs text-gray-500">
 						Knowledge Gap Scores are calculated based on your answers,
-						confidence level, and whether you viewed the lesson before answering.
-						Lower scores indicate better mastery.
+						confidence level, and whether you viewed the lesson before
+						answering. Lower scores indicate better mastery.
 					</p>
 				</div>
 			</div>

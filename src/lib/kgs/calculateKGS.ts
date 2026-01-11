@@ -62,7 +62,7 @@ export function calculateRawKGS(
 	isCorrect: boolean,
 	confidence: number,
 	lessonViewed: boolean,
-	hintUsed: boolean = false,
+	hintUsed = false,
 ): number {
 	if (confidence < 1 || confidence > 5) {
 		throw new Error(`Invalid confidence level: ${confidence}. Must be 1-5.`);
@@ -170,7 +170,11 @@ export function calculateKGSForAnswer(
 	confidence: number,
 	lessonViewed: boolean,
 	hintUsed: boolean,
-	loWeights: Array<{ loId: number; weight: number; previousKGS: number | null }>,
+	loWeights: Array<{
+		loId: number;
+		weight: number;
+		previousKGS: number | null;
+	}>,
 ): Array<{ loId: number; result: KGSResult }> {
 	return loWeights.map(({ loId, weight, previousKGS }) => ({
 		loId,

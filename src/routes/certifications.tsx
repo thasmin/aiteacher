@@ -62,7 +62,8 @@ function RouteComponent() {
 								</p>
 								{isAlu && (
 									<p className="text-xs text-gray-500">
-										{title.zones.length} zone{title.zones.length !== 1 ? "s" : ""}
+										{title.zones.length} zone
+										{title.zones.length !== 1 ? "s" : ""}
 									</p>
 								)}
 							</div>

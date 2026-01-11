@@ -61,7 +61,7 @@ export async function getAluQuestions(aluId: number): Promise<QuizQuestion[]> {
 export async function getGapRecoveryQuestions(
 	userId: string,
 	currentAluId: number,
-	limit: number = 2,
+	limit = 2,
 ): Promise<QuizQuestion[]> {
 	const questions = await db
 		.selectFrom("knowledgeGapScores as kgs")
@@ -108,8 +108,8 @@ export async function getGapRecoveryQuestions(
 export async function getSpacedRepetitionQuestions(
 	userId: string,
 	currentAluId: number,
-	limit: number = 2,
-	staleDays: number = 7,
+	limit = 2,
+	staleDays = 7,
 ): Promise<QuizQuestion[]> {
 	const questions = await db
 		.selectFrom("knowledgeGapScores as kgs")

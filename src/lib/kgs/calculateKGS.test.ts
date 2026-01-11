@@ -102,7 +102,9 @@ describe("applyQuestionWeight", () => {
 	});
 
 	it("throws for invalid weight", () => {
-		expect(() => applyQuestionWeight(0.5, 0)).toThrow("Invalid question weight");
+		expect(() => applyQuestionWeight(0.5, 0)).toThrow(
+			"Invalid question weight",
+		);
 		expect(() => applyQuestionWeight(0.5, -0.1)).toThrow(
 			"Invalid question weight",
 		);
@@ -375,7 +377,9 @@ describe("KGS boundary value tests", () => {
 		});
 
 		it("weight exactly 0 is invalid", () => {
-			expect(() => applyQuestionWeight(0.5, 0)).toThrow("Invalid question weight");
+			expect(() => applyQuestionWeight(0.5, 0)).toThrow(
+				"Invalid question weight",
+			);
 		});
 
 		it("weight exactly 1.0 is valid", () => {

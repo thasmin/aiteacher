@@ -236,7 +236,8 @@ function RouteComponent() {
 														{zone.description}
 													</p>
 													<p className="text-xs text-gray-400 mt-1">
-														{zone.completeAluCount} / {zone.aluCount} ALUs complete
+														{zone.completeAluCount} / {zone.aluCount} ALUs
+														complete
 														{zone.shellCount > 0 && (
 															<span className="ml-2 text-orange-600">
 																({zone.shellCount} shell

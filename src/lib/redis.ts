@@ -147,7 +147,10 @@ const aluFeedbackChannel = (sessionId: number) => `alu-feedback:${sessionId}`;
 export const publishAluFeedbackUpdate = async (data: AluFeedbackUpdate) => {
 	try {
 		const redis = getPublisher();
-		await redis.publish(aluFeedbackChannel(data.sessionId), JSON.stringify(data));
+		await redis.publish(
+			aluFeedbackChannel(data.sessionId),
+			JSON.stringify(data),
+		);
 	} catch (error) {
 		notifyBugsnag("Failed to publish ALU feedback update", toError(error));
 		throw error;

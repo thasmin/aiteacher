@@ -8,7 +8,10 @@ import {
 	type AluFeedbackUpdate,
 	subscribeAluFeedbackUpdates,
 } from "../lib/redis";
-import { createAluFeedbackJob, createAluFlashcardsJob } from "../workers/jobTypes";
+import {
+	createAluFeedbackJob,
+	createAluFlashcardsJob,
+} from "../workers/jobTypes";
 import { getBoss } from "../workers/pgBoss";
 import { authedProcedure } from "./common";
 import { createTRPCRouter } from "./init";
@@ -839,11 +842,7 @@ export const aluRouter = createTRPCRouter({
 					.select("id")
 					.where("name", "=", "llm-queue")
 					.where("state", "in", ["created", "retry", "active"])
-					.where(
-						sql`data->>'query'`,
-						"=",
-						"aluFlashcards",
-					)
+					.where(sql`data->>'query'`, "=", "aluFlashcards")
 					.where(sql`(data->>'aluId')::int`, "=", alu.id)
 					.where(sql`data->>'userId'`, "=", session.userId)
 					.executeTakeFirst();
