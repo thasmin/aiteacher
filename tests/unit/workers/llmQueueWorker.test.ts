@@ -474,6 +474,173 @@ describe("LLM Queue Worker - ALU Handlers", () => {
 			// Should not call the streaming operation
 			expect(mockStreamAluFeedback).not.toHaveBeenCalled();
 		});
+
+		it("should publish multiple updates during streaming deltas", async () => {
+			const user = await createTestUser();
+			const title = await createTestTitle();
+			const zone = await createTestZone(title.id);
+			const alu = await createTestAlu(zone.id, {
+				scenario: "Test scenario for streaming",
+			});
+			const question = await createTestAluQuestion(alu.id, {
+				num: 1,
+				text: "Streaming test question?",
+				options: ["A", "B", "C", "D"],
+				correctOption: 0,
+			});
+			const session = await createTestAluSession(alu.id, user.id);
+			const answer = await createTestAluAnswer(session.id, question.id, {
+				selectedOption: 2, // Wrong answer
+				isCorrect: false,
+				confidence: 3,
+			});
+
+			// Mock streaming with multiple delta calls
+			mockStreamAluFeedback.mockImplementation(async (_params, callbacks) => {
+				callbacks.onDelta?.("First ");
+				callbacks.onDelta?.("second ");
+				callbacks.onDelta?.("third.");
+				callbacks.onComplete?.("First second third.");
+			});
+
+			const job = {
+				name: "llm-queue",
+				data: {
+					query: "aluFeedback" as const,
+					answerId: answer.id,
+					userId: user.id,
+					timestamp: Date.now(),
+				},
+			};
+
+			await handleJob(job);
+
+			// Verify publish was called for each delta AND the final complete
+			// 3 deltas + 1 complete = 4 calls (but onComplete is async so might be 3)
+			expect(mockPublishAluFeedbackUpdate.mock.calls.length).toBeGreaterThanOrEqual(3);
+
+			// Verify progressive feedback accumulation in publish calls
+			const calls = mockPublishAluFeedbackUpdate.mock.calls;
+			expect(calls[0][0]).toMatchObject({
+				answerId: answer.id,
+				feedback: "First ",
+				isComplete: false,
+			});
+			expect(calls[1][0]).toMatchObject({
+				answerId: answer.id,
+				feedback: "First second ",
+				isComplete: false,
+			});
+			expect(calls[2][0]).toMatchObject({
+				answerId: answer.id,
+				feedback: "First second third.",
+				isComplete: false,
+			});
+		});
+
+		it("should handle streaming error callback gracefully", async () => {
+			const user = await createTestUser();
+			const title = await createTestTitle();
+			const zone = await createTestZone(title.id);
+			const alu = await createTestAlu(zone.id, {
+				scenario: "Error test scenario",
+			});
+			const question = await createTestAluQuestion(alu.id, {
+				num: 1,
+				text: "Error test question?",
+				options: ["A", "B", "C", "D"],
+				correctOption: 0,
+			});
+			const session = await createTestAluSession(alu.id, user.id);
+			const answer = await createTestAluAnswer(session.id, question.id, {
+				selectedOption: 1,
+				isCorrect: false,
+				confidence: 4,
+			});
+
+			// Mock streaming that calls error callback
+			mockStreamAluFeedback.mockImplementation(async (_params, callbacks) => {
+				callbacks.onDelta?.("Partial feedback before ");
+				callbacks.onError?.(new Error("LLM streaming failed"));
+			});
+
+			const job = {
+				name: "llm-queue",
+				data: {
+					query: "aluFeedback" as const,
+					answerId: answer.id,
+					userId: user.id,
+					timestamp: Date.now(),
+				},
+			};
+
+			// Should not throw - error is handled via callback
+			await expect(handleJob(job)).resolves.not.toThrow();
+
+			// Verify partial feedback was published before error
+			expect(mockPublishAluFeedbackUpdate).toHaveBeenCalledWith(
+				expect.objectContaining({
+					answerId: answer.id,
+					feedback: "Partial feedback before ",
+					isComplete: false,
+				}),
+			);
+		});
+
+		it("should update database with feedback on streaming complete", async () => {
+			const user = await createTestUser();
+			const title = await createTestTitle();
+			const zone = await createTestZone(title.id);
+			const alu = await createTestAlu(zone.id, {
+				scenario: "DB update test scenario",
+			});
+			const question = await createTestAluQuestion(alu.id, {
+				num: 1,
+				text: "DB update question?",
+				options: ["A", "B", "C", "D"],
+				correctOption: 0,
+			});
+			const session = await createTestAluSession(alu.id, user.id);
+			const answer = await createTestAluAnswer(session.id, question.id, {
+				selectedOption: 3,
+				isCorrect: false,
+				confidence: 2,
+			});
+
+			const expectedFeedback = "Complete feedback text for database storage.";
+
+			// Mock streaming with complete callback
+			mockStreamAluFeedback.mockImplementation(async (_params, callbacks) => {
+				callbacks.onDelta?.("Complete feedback text ");
+				callbacks.onDelta?.("for database storage.");
+				callbacks.onComplete?.(expectedFeedback);
+			});
+
+			const job = {
+				name: "llm-queue",
+				data: {
+					query: "aluFeedback" as const,
+					answerId: answer.id,
+					userId: user.id,
+					timestamp: Date.now(),
+				},
+			};
+
+			await handleJob(job);
+
+			// Wait for async onComplete to finish
+			await new Promise((resolve) => setTimeout(resolve, 100));
+
+			// Verify database was updated with feedback
+			const updatedAnswer = await testDb
+				.selectFrom("aluAnswers")
+				.select(["feedback", "isComplete"])
+				.where("id", "=", answer.id)
+				.executeTakeFirst();
+
+			expect(updatedAnswer?.feedback).toBe(expectedFeedback);
+			expect(updatedAnswer?.isComplete).toBe(true);
+		});
 	});
 
 	describe("handleAluFlashcardsJob", () => {

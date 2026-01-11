@@ -1706,6 +1706,191 @@ describe("Admin tRPC Router", () => {
 
 			await expect(caller.generateAlu({ aluId: 99999 })).rejects.toThrow();
 		});
+
+		it("should handle LLM scenario generation failure gracefully", async () => {
+			const admin = await createTestUser({ role: "admin" });
+			const session = await createTestSession(admin);
+			const title = await createTestTitle();
+			await testDb
+				.updateTable("titles")
+				.set({ contentModel: "alu" })
+				.where("id", "=", title.id)
+				.execute();
+			const zone = await createTestZone(title.id);
+
+			// Create ALU shell
+			const aluShell = await testDb
+				.insertInto("alus")
+				.values({
+					zoneId: zone.id,
+					num: 1,
+					name: "Failing ALU Shell",
+					slug: "failing-alu-shell",
+					scenario: null,
+					coreConcepts: sql`${JSON.stringify(["Concept 1", "Concept 2", "Concept 3"])}::jsonb`,
+				})
+				.returningAll()
+				.executeTakeFirstOrThrow();
+
+			const { default: operations } = await import(
+				"../../../src/lib/openai/operations"
+			);
+			vi.mocked(operations.parse.aluScenario).mockRejectedValue(
+				new Error("LLM API rate limit exceeded"),
+			);
+
+			const { auth } = await import("../../../src/lib/auth");
+			vi.mocked(auth.api.getSession).mockResolvedValue(
+				mockSession(session, admin),
+			);
+
+			const caller = adminRouter.createCaller({});
+
+			await expect(caller.generateAlu({ aluId: aluShell.id })).rejects.toThrow(
+				"LLM API rate limit exceeded",
+			);
+
+			// Verify ALU was not modified (still a shell)
+			const unchangedAlu = await testDb
+				.selectFrom("alus")
+				.select("scenario")
+				.where("id", "=", aluShell.id)
+				.executeTakeFirst();
+			expect(unchangedAlu?.scenario).toBeNull();
+		});
+
+		it("should handle LLM questions generation failure gracefully", async () => {
+			const admin = await createTestUser({ role: "admin" });
+			const session = await createTestSession(admin);
+			const title = await createTestTitle();
+			await testDb
+				.updateTable("titles")
+				.set({ contentModel: "alu" })
+				.where("id", "=", title.id)
+				.execute();
+			const zone = await createTestZone(title.id);
+
+			// Create ALU shell
+			const aluShell = await testDb
+				.insertInto("alus")
+				.values({
+					zoneId: zone.id,
+					num: 1,
+					name: "Questions Fail Shell",
+					slug: "questions-fail-shell",
+					scenario: null,
+					coreConcepts: sql`${JSON.stringify(["Concept A", "Concept B", "Concept C"])}::jsonb`,
+				})
+				.returningAll()
+				.executeTakeFirstOrThrow();
+
+			const { default: operations } = await import(
+				"../../../src/lib/openai/operations"
+			);
+			// Scenario succeeds
+			vi.mocked(operations.parse.aluScenario).mockResolvedValue({
+				scenarioNodes: [{ type: "text", content: "Scenario text." }],
+				keyLearningPoints: ["Point 1"],
+				learningObjectives: [
+					{
+						name: "LO 1",
+						description: "Description",
+						successCriteria: ["C1"],
+					},
+				],
+			});
+			// Questions fail
+			vi.mocked(operations.parse.aluQuestions).mockRejectedValue(
+				new Error("LLM connection timeout"),
+			);
+
+			const { auth } = await import("../../../src/lib/auth");
+			vi.mocked(auth.api.getSession).mockResolvedValue(
+				mockSession(session, admin),
+			);
+
+			const caller = adminRouter.createCaller({});
+
+			await expect(caller.generateAlu({ aluId: aluShell.id })).rejects.toThrow(
+				"LLM connection timeout",
+			);
+
+			// Note: LOs are committed in a separate transaction before questions generation,
+			// so they will persist even if questions fail. This is expected behavior.
+			// The scenario and LOs are committed first, then questions in a separate transaction.
+			const los = await testDb
+				.selectFrom("aluLearningObjectives")
+				.select("id")
+				.where("aluId", "=", aluShell.id)
+				.execute();
+			expect(los).toHaveLength(1); // LO was committed before questions generation failed
+
+			// Questions should NOT be created since the second transaction failed
+			const questions = await testDb
+				.selectFrom("aluQuestions")
+				.select("id")
+				.where("aluId", "=", aluShell.id)
+				.execute();
+			expect(questions).toHaveLength(0);
+		});
+	});
+
+	describe("generateZones mutation - error scenarios", () => {
+		it("should handle LLM zones generation failure", async () => {
+			const admin = await createTestUser({ role: "admin" });
+			const session = await createTestSession(admin);
+			const title = await createTestTitle();
+
+			const { default: operations } = await import(
+				"../../../src/lib/openai/operations"
+			);
+			vi.mocked(operations.parse.zones).mockRejectedValue(
+				new Error("OpenAI service unavailable"),
+			);
+
+			const { auth } = await import("../../../src/lib/auth");
+			vi.mocked(auth.api.getSession).mockResolvedValue(
+				mockSession(session, admin),
+			);
+
+			const caller = adminRouter.createCaller({});
+
+			await expect(caller.generateZones({ titleId: title.id })).rejects.toThrow(
+				"OpenAI service unavailable",
+			);
+
+			// Verify no zones were created
+			const zones = await testDb
+				.selectFrom("zones")
+				.select("id")
+				.where("titleId", "=", title.id)
+				.execute();
+			expect(zones).toHaveLength(0);
+
+			// Verify contentModel was not changed from default 'legacy'
+			const unchangedTitle = await testDb
+				.selectFrom("titles")
+				.select("contentModel")
+				.where("id", "=", title.id)
+				.executeTakeFirst();
+			expect(unchangedTitle?.contentModel).toBe("legacy");
+		});
+
+		it("should throw error for non-existent title", async () => {
+			const admin = await createTestUser({ role: "admin" });
+			const session = await createTestSession(admin);
+
+			const { auth } = await import("../../../src/lib/auth");
+			vi.mocked(auth.api.getSession).mockResolvedValue(
+				mockSession(session, admin),
+			);
+
+			const caller = adminRouter.createCaller({});
+
+			await expect(
+				caller.generateZones({ titleId: 99999 }),
+			).rejects.toThrow();
+		});
 	});
 
 	describe("listZones query", () => {
