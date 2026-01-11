@@ -87,7 +87,7 @@ describe("ALU Router", () => {
 			const alu = await createTestAlu(zone.id, {
 				scenario: "Test scenario content",
 			});
-			const question = await createTestAluQuestion(alu.id, {
+			await createTestAluQuestion(alu.id, {
 				num: 1,
 				text: "Test question?",
 			});
@@ -1056,7 +1056,7 @@ describe("ALU Router", () => {
 			const zone1 = await createTestZone(title.id, { num: 1, name: "Zone 1" });
 			const zone2 = await createTestZone(title.id, { num: 2, name: "Zone 2" });
 			const alu1 = await createTestAlu(zone1.id, { num: 1 });
-			const alu2 = await createTestAlu(zone1.id, { num: 2 });
+			await createTestAlu(zone1.id, { num: 2 });
 			await createTestAlu(zone2.id, { num: 1 });
 
 			// Complete one ALU in zone1
@@ -1214,6 +1214,541 @@ describe("ALU Router", () => {
 			await expect(
 				caller.getProgress({ titleSlug: title.slug }),
 			).rejects.toThrow("ALU-based title not found");
+		});
+	});
+
+	describe("generateFlashcards", () => {
+		it.skip("should trigger flashcard generation for completed ALU (requires pgboss schema)", async () => {
+			const { aluRouter } = await import("../../../src/trpc/alu");
+			const user = await createTestUser();
+			const title = await createTestTitle();
+			await testDb
+				.updateTable("titles")
+				.set({ contentModel: "alu" })
+				.where("id", "=", title.id)
+				.execute();
+			const zone = await createTestZone(title.id);
+			const alu = await createTestAlu(zone.id);
+			await createTestAluSession(alu.id, user.id, {
+				completedAt: new Date(),
+			});
+
+			const { auth } = await import("../../../src/lib/auth");
+			const session = await createTestSession(user);
+			vi.mocked(auth.api.getSession).mockResolvedValue(
+				mockSession(session, user),
+			);
+
+			const ctx = { session: { userId: user.id } };
+			const caller = aluRouter.createCaller(ctx);
+
+			const result = await caller.generateFlashcards({
+				titleSlug: title.slug,
+				zoneSlug: zone.slug,
+				aluSlug: alu.slug,
+			});
+
+			expect(result.success).toBe(true);
+			expect(mockBossSend).toHaveBeenCalledWith(
+				expect.objectContaining({
+					name: "llm-queue",
+					data: expect.objectContaining({
+						query: "aluFlashcards",
+						aluId: alu.id,
+						userId: user.id,
+					}),
+				}),
+			);
+		});
+
+		it("should throw PRECONDITION_FAILED if ALU not completed", async () => {
+			const { aluRouter } = await import("../../../src/trpc/alu");
+			const user = await createTestUser();
+			const title = await createTestTitle();
+			await testDb
+				.updateTable("titles")
+				.set({ contentModel: "alu" })
+				.where("id", "=", title.id)
+				.execute();
+			const zone = await createTestZone(title.id);
+			const alu = await createTestAlu(zone.id);
+			// No completed session
+
+			const { auth } = await import("../../../src/lib/auth");
+			const session = await createTestSession(user);
+			vi.mocked(auth.api.getSession).mockResolvedValue(
+				mockSession(session, user),
+			);
+
+			const ctx = { session: { userId: user.id } };
+			const caller = aluRouter.createCaller(ctx);
+
+			await expect(
+				caller.generateFlashcards({
+					titleSlug: title.slug,
+					zoneSlug: zone.slug,
+					aluSlug: alu.slug,
+				}),
+			).rejects.toThrow("ALU must be completed before generating flashcards");
+		});
+
+		it("should return success if flashcards already exist", async () => {
+			const { aluRouter } = await import("../../../src/trpc/alu");
+			const user = await createTestUser();
+			const title = await createTestTitle();
+			await testDb
+				.updateTable("titles")
+				.set({ contentModel: "alu" })
+				.where("id", "=", title.id)
+				.execute();
+			const zone = await createTestZone(title.id);
+			const alu = await createTestAlu(zone.id);
+			await createTestAluSession(alu.id, user.id, {
+				completedAt: new Date(),
+			});
+			await createTestAluFlashcard(alu.id, user.id, {
+				front: "Existing flashcard",
+				back: "Answer",
+			});
+
+			const { auth } = await import("../../../src/lib/auth");
+			const session = await createTestSession(user);
+			vi.mocked(auth.api.getSession).mockResolvedValue(
+				mockSession(session, user),
+			);
+
+			const ctx = { session: { userId: user.id } };
+			const caller = aluRouter.createCaller(ctx);
+
+			const result = await caller.generateFlashcards({
+				titleSlug: title.slug,
+				zoneSlug: zone.slug,
+				aluSlug: alu.slug,
+			});
+
+			expect(result.success).toBe(true);
+			expect(result.message).toBe("Flashcards already exist");
+			// Should not queue a new job
+			expect(mockBossSend).not.toHaveBeenCalled();
+		});
+
+		it("should throw NOT_FOUND for invalid slugs", async () => {
+			const { aluRouter } = await import("../../../src/trpc/alu");
+			const user = await createTestUser();
+
+			const { auth } = await import("../../../src/lib/auth");
+			const session = await createTestSession(user);
+			vi.mocked(auth.api.getSession).mockResolvedValue(
+				mockSession(session, user),
+			);
+
+			const ctx = { session: { userId: user.id } };
+			const caller = aluRouter.createCaller(ctx);
+
+			await expect(
+				caller.generateFlashcards({
+					titleSlug: "non-existent",
+					zoneSlug: "non-existent",
+					aluSlug: "non-existent",
+				}),
+			).rejects.toThrow("ALU not found");
+		});
+	});
+
+	describe("submitAnswer - error handling", () => {
+		it("should throw error for non-existent session", async () => {
+			const { aluRouter } = await import("../../../src/trpc/alu");
+			const user = await createTestUser();
+			const title = await createTestTitle();
+			const zone = await createTestZone(title.id);
+			const alu = await createTestAlu(zone.id);
+			const question = await createTestAluQuestion(alu.id, { num: 1 });
+
+			const { auth } = await import("../../../src/lib/auth");
+			const session = await createTestSession(user);
+			vi.mocked(auth.api.getSession).mockResolvedValue(
+				mockSession(session, user),
+			);
+
+			const ctx = { session: { userId: user.id } };
+			const caller = aluRouter.createCaller(ctx);
+
+			await expect(
+				caller.submitAnswer({
+					sessionId: 99999, // Non-existent session
+					questionId: question.id,
+					selectedOption: 0,
+					confidence: 3,
+				}),
+			).rejects.toThrow();
+		});
+
+		it("should throw error when submitting to another user's session", async () => {
+			const { aluRouter } = await import("../../../src/trpc/alu");
+			const user1 = await createTestUser();
+			const user2 = await createTestUser();
+			const title = await createTestTitle();
+			const zone = await createTestZone(title.id);
+			const alu = await createTestAlu(zone.id);
+			const question = await createTestAluQuestion(alu.id, { num: 1 });
+			const user2Session = await createTestAluSession(alu.id, user2.id);
+
+			const { auth } = await import("../../../src/lib/auth");
+			const session = await createTestSession(user1);
+			vi.mocked(auth.api.getSession).mockResolvedValue(
+				mockSession(session, user1),
+			);
+
+			const ctx = { session: { userId: user1.id } };
+			const caller = aluRouter.createCaller(ctx);
+
+			// User1 tries to submit to User2's session
+			await expect(
+				caller.submitAnswer({
+					sessionId: user2Session.id,
+					questionId: question.id,
+					selectedOption: 0,
+					confidence: 3,
+				}),
+			).rejects.toThrow();
+		});
+
+		it("should throw error for non-existent question", async () => {
+			const { aluRouter } = await import("../../../src/trpc/alu");
+			const user = await createTestUser();
+			const title = await createTestTitle();
+			const zone = await createTestZone(title.id);
+			const alu = await createTestAlu(zone.id);
+			const aluSession = await createTestAluSession(alu.id, user.id);
+
+			const { auth } = await import("../../../src/lib/auth");
+			const session = await createTestSession(user);
+			vi.mocked(auth.api.getSession).mockResolvedValue(
+				mockSession(session, user),
+			);
+
+			const ctx = { session: { userId: user.id } };
+			const caller = aluRouter.createCaller(ctx);
+
+			await expect(
+				caller.submitAnswer({
+					sessionId: aluSession.id,
+					questionId: 99999, // Non-existent question
+					selectedOption: 0,
+					confidence: 3,
+				}),
+			).rejects.toThrow();
+		});
+
+		it("should handle duplicate answer submission gracefully", async () => {
+			const { aluRouter } = await import("../../../src/trpc/alu");
+			const user = await createTestUser();
+			const title = await createTestTitle();
+			const zone = await createTestZone(title.id);
+			const alu = await createTestAlu(zone.id);
+			const question = await createTestAluQuestion(alu.id, {
+				num: 1,
+				correctOption: 0,
+			});
+			const aluSession = await createTestAluSession(alu.id, user.id);
+
+			// Create an existing answer
+			await createTestAluAnswer(aluSession.id, question.id, {
+				selectedOption: 0,
+				isCorrect: true,
+				confidence: 4,
+			});
+
+			const { auth } = await import("../../../src/lib/auth");
+			const session = await createTestSession(user);
+			vi.mocked(auth.api.getSession).mockResolvedValue(
+				mockSession(session, user),
+			);
+
+			const ctx = { session: { userId: user.id } };
+			const caller = aluRouter.createCaller(ctx);
+
+			// Try to submit another answer for the same question
+			await expect(
+				caller.submitAnswer({
+					sessionId: aluSession.id,
+					questionId: question.id,
+					selectedOption: 1,
+					confidence: 3,
+				}),
+			).rejects.toThrow(); // Should fail due to unique constraint
+		});
+
+		it("should handle hintUsed parameter correctly", async () => {
+			const { aluRouter } = await import("../../../src/trpc/alu");
+			const user = await createTestUser();
+			const title = await createTestTitle();
+			const zone = await createTestZone(title.id);
+			const alu = await createTestAlu(zone.id);
+			const question = await createTestAluQuestion(alu.id, {
+				num: 1,
+				correctOption: 0,
+			});
+			const aluSession = await createTestAluSession(alu.id, user.id);
+
+			const { auth } = await import("../../../src/lib/auth");
+			const session = await createTestSession(user);
+			vi.mocked(auth.api.getSession).mockResolvedValue(
+				mockSession(session, user),
+			);
+
+			const ctx = { session: { userId: user.id } };
+			const caller = aluRouter.createCaller(ctx);
+
+			const result = await caller.submitAnswer({
+				sessionId: aluSession.id,
+				questionId: question.id,
+				selectedOption: 0,
+				confidence: 5,
+				hintUsed: true,
+			});
+
+			expect(result.isCorrect).toBe(true);
+
+			// Verify hintUsed was recorded in DB
+			const answer = await testDb
+				.selectFrom("aluAnswers")
+				.selectAll()
+				.where("id", "=", result.answerId)
+				.executeTakeFirst();
+
+			expect(answer?.hintUsed).toBe(true);
+		});
+
+		it("should reject invalid confidence values", async () => {
+			const { aluRouter } = await import("../../../src/trpc/alu");
+			const user = await createTestUser();
+			const title = await createTestTitle();
+			const zone = await createTestZone(title.id);
+			const alu = await createTestAlu(zone.id);
+			const question = await createTestAluQuestion(alu.id, { num: 1 });
+			const aluSession = await createTestAluSession(alu.id, user.id);
+
+			const { auth } = await import("../../../src/lib/auth");
+			const session = await createTestSession(user);
+			vi.mocked(auth.api.getSession).mockResolvedValue(
+				mockSession(session, user),
+			);
+
+			const ctx = { session: { userId: user.id } };
+			const caller = aluRouter.createCaller(ctx);
+
+			// Confidence too low
+			await expect(
+				caller.submitAnswer({
+					sessionId: aluSession.id,
+					questionId: question.id,
+					selectedOption: 0,
+					confidence: 0,
+				}),
+			).rejects.toThrow();
+
+			// Confidence too high
+			await expect(
+				caller.submitAnswer({
+					sessionId: aluSession.id,
+					questionId: question.id,
+					selectedOption: 0,
+					confidence: 6,
+				}),
+			).rejects.toThrow();
+		});
+	});
+
+	describe("submitAnswer - concurrent operations", () => {
+		it("should handle rapid sequential answer submissions to different questions", async () => {
+			const { aluRouter } = await import("../../../src/trpc/alu");
+			const user = await createTestUser();
+			const title = await createTestTitle();
+			const zone = await createTestZone(title.id);
+			const alu = await createTestAlu(zone.id);
+			const question1 = await createTestAluQuestion(alu.id, {
+				num: 1,
+				correctOption: 0,
+			});
+			const question2 = await createTestAluQuestion(alu.id, {
+				num: 2,
+				correctOption: 1,
+			});
+			const question3 = await createTestAluQuestion(alu.id, {
+				num: 3,
+				correctOption: 2,
+			});
+			const aluSession = await createTestAluSession(alu.id, user.id);
+
+			const { auth } = await import("../../../src/lib/auth");
+			const session = await createTestSession(user);
+			vi.mocked(auth.api.getSession).mockResolvedValue(
+				mockSession(session, user),
+			);
+
+			const ctx = { session: { userId: user.id } };
+			const caller = aluRouter.createCaller(ctx);
+
+			// Submit answers in rapid succession (sequentially, but quickly)
+			const results = await Promise.all([
+				caller.submitAnswer({
+					sessionId: aluSession.id,
+					questionId: question1.id,
+					selectedOption: 0,
+					confidence: 3,
+				}),
+				caller.submitAnswer({
+					sessionId: aluSession.id,
+					questionId: question2.id,
+					selectedOption: 1,
+					confidence: 4,
+				}),
+				caller.submitAnswer({
+					sessionId: aluSession.id,
+					questionId: question3.id,
+					selectedOption: 2,
+					confidence: 5,
+				}),
+			]);
+
+			// All should succeed
+			expect(results).toHaveLength(3);
+			expect(results[0].isCorrect).toBe(true);
+			expect(results[1].isCorrect).toBe(true);
+			expect(results[2].isCorrect).toBe(true);
+
+			// Verify all answers were recorded correctly
+			const answers = await testDb
+				.selectFrom("aluAnswers")
+				.selectAll()
+				.where("sessionId", "=", aluSession.id)
+				.execute();
+
+			expect(answers).toHaveLength(3);
+		});
+
+		it("should properly isolate sessions from different users", async () => {
+			const { aluRouter } = await import("../../../src/trpc/alu");
+			const user1 = await createTestUser();
+			const user2 = await createTestUser();
+			const title = await createTestTitle();
+			const zone = await createTestZone(title.id);
+			const alu = await createTestAlu(zone.id);
+			const question = await createTestAluQuestion(alu.id, {
+				num: 1,
+				correctOption: 0,
+			});
+
+			// Create sessions for both users
+			const session1 = await createTestAluSession(alu.id, user1.id);
+			const session2 = await createTestAluSession(alu.id, user2.id);
+
+			const { auth } = await import("../../../src/lib/auth");
+
+			// User 1 submits
+			const authSession1 = await createTestSession(user1);
+			vi.mocked(auth.api.getSession).mockResolvedValue(
+				mockSession(authSession1, user1),
+			);
+			const caller1 = aluRouter.createCaller({ session: { userId: user1.id } });
+
+			const result1 = await caller1.submitAnswer({
+				sessionId: session1.id,
+				questionId: question.id,
+				selectedOption: 0,
+				confidence: 5,
+			});
+
+			// User 2 submits
+			const authSession2 = await createTestSession(user2);
+			vi.mocked(auth.api.getSession).mockResolvedValue(
+				mockSession(authSession2, user2),
+			);
+			const caller2 = aluRouter.createCaller({ session: { userId: user2.id } });
+
+			const result2 = await caller2.submitAnswer({
+				sessionId: session2.id,
+				questionId: question.id,
+				selectedOption: 1, // Different answer
+				confidence: 3,
+			});
+
+			// Both should complete independently
+			expect(result1.isCorrect).toBe(true);
+			expect(result2.isCorrect).toBe(false);
+
+			// Verify answers are in separate sessions
+			const answers1 = await testDb
+				.selectFrom("aluAnswers")
+				.selectAll()
+				.where("sessionId", "=", session1.id)
+				.execute();
+
+			const answers2 = await testDb
+				.selectFrom("aluAnswers")
+				.selectAll()
+				.where("sessionId", "=", session2.id)
+				.execute();
+
+			expect(answers1).toHaveLength(1);
+			expect(answers2).toHaveLength(1);
+			expect(answers1[0].selectedOption).toBe(0);
+			expect(answers2[0].selectedOption).toBe(1);
+		});
+
+		it("should handle completeSession during concurrent operations", async () => {
+			const { aluRouter } = await import("../../../src/trpc/alu");
+			const user = await createTestUser();
+			const title = await createTestTitle();
+			const zone = await createTestZone(title.id);
+			const alu = await createTestAlu(zone.id);
+			const question1 = await createTestAluQuestion(alu.id, { num: 1 });
+			const question2 = await createTestAluQuestion(alu.id, { num: 2 });
+			const aluSession = await createTestAluSession(alu.id, user.id);
+
+			// Add one answer manually
+			await createTestAluAnswer(aluSession.id, question1.id, {
+				isCorrect: true,
+			});
+
+			const { auth } = await import("../../../src/lib/auth");
+			const session = await createTestSession(user);
+			vi.mocked(auth.api.getSession).mockResolvedValue(
+				mockSession(session, user),
+			);
+
+			const ctx = { session: { userId: user.id } };
+			const caller = aluRouter.createCaller(ctx);
+
+			// Submit second answer and complete session at roughly the same time
+			const [submitResult, completeResult] = await Promise.all([
+				caller.submitAnswer({
+					sessionId: aluSession.id,
+					questionId: question2.id,
+					selectedOption: 0,
+					confidence: 4,
+				}),
+				// Small delay before completing to ensure answer goes first
+				new Promise((resolve) => setTimeout(resolve, 10)).then(() =>
+					caller.completeSession({ sessionId: aluSession.id }),
+				),
+			]);
+
+			// Verify submit succeeded
+			expect(submitResult.answerId).toBeDefined();
+
+			// Verify complete succeeded
+			expect(completeResult.completed).toBe(true);
+
+			// Verify session is completed
+			const completedSession = await testDb
+				.selectFrom("aluSessions")
+				.select("completedAt")
+				.where("id", "=", aluSession.id)
+				.executeTakeFirst();
+
+			expect(completedSession?.completedAt).not.toBeNull();
 		});
 	});
 

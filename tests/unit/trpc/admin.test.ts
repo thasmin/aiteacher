@@ -3,12 +3,16 @@ import { sql } from "kysely";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { adminRouter } from "../../../src/trpc/admin";
 import {
+	createTestAlu,
+	createTestAluLO,
+	createTestAluQuestion,
 	createTestChapter,
 	createTestEvaluation,
 	createTestLearningObjective,
 	createTestSession,
 	createTestTitle,
 	createTestUser,
+	createTestZone,
 } from "../../db/helpers";
 import { setupTestDatabase } from "../../db/setup-test-db";
 import { testDb } from "../../db/test-db";
@@ -20,6 +24,9 @@ vi.mock("../../../src/lib/openai/operations", () => ({
 		parse: {
 			defaultContent: vi.fn(),
 			chapter0Content: vi.fn(),
+			zones: vi.fn(),
+			aluScenario: vi.fn(),
+			aluQuestions: vi.fn(),
 		},
 	},
 }));
@@ -1197,9 +1204,9 @@ describe("Admin tRPC Router", () => {
 
 			const caller = adminRouter.createCaller({});
 
-			await expect(caller.createChapter0({ titleId: title.id })).rejects.toThrow(
-				/Admin access required/,
-			);
+			await expect(
+				caller.createChapter0({ titleId: title.id }),
+			).rejects.toThrow(/Admin access required/);
 		});
 
 		it("should create Chapter 0 with learning objective for title", async () => {
@@ -1227,12 +1234,13 @@ describe("Admin tRPC Router", () => {
 			expect(chapter).toBeDefined();
 			expect(chapter?.name).toBe("Getting Started");
 			expect(chapter?.slug).toBe("getting-started");
+			if (!chapter) return;
 
 			// Verify learning objective was created
 			const lo = await testDb
 				.selectFrom("learningObjectives")
 				.selectAll()
-				.where("chapterId", "=", chapter!.id)
+				.where("chapterId", "=", chapter.id)
 				.executeTakeFirst();
 
 			expect(lo).toBeDefined();
@@ -1255,9 +1263,9 @@ describe("Admin tRPC Router", () => {
 
 			const caller = adminRouter.createCaller({});
 
-			await expect(caller.createChapter0({ titleId: title.id })).rejects.toThrow(
-				/Chapter 0 already exists/,
-			);
+			await expect(
+				caller.createChapter0({ titleId: title.id }),
+			).rejects.toThrow(/Chapter 0 already exists/);
 		});
 	});
 
@@ -1292,7 +1300,8 @@ describe("Admin tRPC Router", () => {
 			);
 			const mockOperations = vi.mocked(operations.parse.chapter0Content);
 			mockOperations.mockResolvedValue({
-				lesson: "# Welcome to Knowledge Gap Guide\n\nThis is the onboarding lesson.",
+				lesson:
+					"# Welcome to Knowledge Gap Guide\n\nThis is the onboarding lesson.",
 				multipleChoiceQuestions: [
 					{
 						text: "What happens after you answer a question?",
@@ -1340,7 +1349,9 @@ describe("Admin tRPC Router", () => {
 				.where("id", "=", lo.id)
 				.executeTakeFirst();
 
-			expect(updatedLO?.defaultLesson).toContain("Welcome to Knowledge Gap Guide");
+			expect(updatedLO?.defaultLesson).toContain(
+				"Welcome to Knowledge Gap Guide",
+			);
 
 			// Verify questions were created
 			const questions = await testDb
@@ -1351,8 +1362,12 @@ describe("Admin tRPC Router", () => {
 				.execute();
 
 			expect(questions).toHaveLength(3);
-			expect(questions[0].text).toBe("What happens after you answer a question?");
-			expect(questions[1].text).toBe("What do you get after completing a chapter?");
+			expect(questions[0].text).toBe(
+				"What happens after you answer a question?",
+			);
+			expect(questions[1].text).toBe(
+				"What do you get after completing a chapter?",
+			);
 			expect(questions[2].text).toBe("What is cloud computing?");
 		});
 
@@ -1421,6 +1436,485 @@ describe("Admin tRPC Router", () => {
 			await expect(
 				caller.generateChapter0Content({ titleSlug: title.slug }),
 			).rejects.toThrow();
+		});
+	});
+
+	describe("generateZones mutation", () => {
+		it("should generate zones and ALU shells for a title", async () => {
+			const admin = await createTestUser({ role: "admin" });
+			const session = await createTestSession(admin);
+			const title = await createTestTitle();
+
+			const { default: operations } = await import(
+				"../../../src/lib/openai/operations"
+			);
+			vi.mocked(operations.parse.zones).mockResolvedValue({
+				zones: [
+					{
+						name: "Test Zone 1",
+						description: "Description for zone 1",
+						alus: [
+							{
+								name: "ALU 1-1",
+								coreConcepts: ["Concept A", "Concept B", "Concept C"],
+							},
+							{
+								name: "ALU 1-2",
+								coreConcepts: ["Concept D", "Concept E", "Concept F"],
+							},
+						],
+					},
+					{
+						name: "Test Zone 2",
+						description: "Description for zone 2",
+						alus: [
+							{
+								name: "ALU 2-1",
+								coreConcepts: ["Concept G", "Concept H", "Concept I"],
+							},
+						],
+					},
+				],
+			});
+
+			const { auth } = await import("../../../src/lib/auth");
+			vi.mocked(auth.api.getSession).mockResolvedValue(
+				mockSession(session, admin),
+			);
+
+			const caller = adminRouter.createCaller({});
+			const result = await caller.generateZones({ titleId: title.id });
+
+			expect(result.success).toBe(true);
+			expect(result.zones).toHaveLength(2);
+			expect(result.zones[0].name).toBe("Test Zone 1");
+			expect(result.zones[0].aluCount).toBe(2);
+			expect(result.zones[1].name).toBe("Test Zone 2");
+			expect(result.zones[1].aluCount).toBe(1);
+
+			// Verify zones were created in DB
+			const dbZones = await testDb
+				.selectFrom("zones")
+				.selectAll()
+				.where("titleId", "=", title.id)
+				.orderBy("num")
+				.execute();
+
+			expect(dbZones).toHaveLength(2);
+			expect(dbZones[0].name).toBe("Test Zone 1");
+			expect(dbZones[0].num).toBe(1);
+
+			// Verify ALU shells were created
+			const dbAlus = await testDb
+				.selectFrom("alus")
+				.selectAll()
+				.where("zoneId", "=", dbZones[0].id)
+				.orderBy("num")
+				.execute();
+
+			expect(dbAlus).toHaveLength(2);
+			expect(dbAlus[0].name).toBe("ALU 1-1");
+			expect(dbAlus[0].scenario).toBeNull(); // Shell - no scenario yet
+		});
+
+		it("should update title contentModel to alu", async () => {
+			const admin = await createTestUser({ role: "admin" });
+			const session = await createTestSession(admin);
+			const title = await createTestTitle();
+
+			const { default: operations } = await import(
+				"../../../src/lib/openai/operations"
+			);
+			vi.mocked(operations.parse.zones).mockResolvedValue({
+				zones: [
+					{
+						name: "Zone",
+						description: "Description",
+						alus: [{ name: "ALU", coreConcepts: ["A", "B", "C"] }],
+					},
+				],
+			});
+
+			const { auth } = await import("../../../src/lib/auth");
+			vi.mocked(auth.api.getSession).mockResolvedValue(
+				mockSession(session, admin),
+			);
+
+			const caller = adminRouter.createCaller({});
+			await caller.generateZones({ titleId: title.id });
+
+			// Verify contentModel was updated
+			const updatedTitle = await testDb
+				.selectFrom("titles")
+				.select("contentModel")
+				.where("id", "=", title.id)
+				.executeTakeFirst();
+			expect(updatedTitle?.contentModel).toBe("alu");
+		});
+	});
+
+	describe("generateAlu mutation", () => {
+		it("should generate content for an ALU shell", async () => {
+			const admin = await createTestUser({ role: "admin" });
+			const session = await createTestSession(admin);
+			const title = await createTestTitle();
+			await testDb
+				.updateTable("titles")
+				.set({ contentModel: "alu" })
+				.where("id", "=", title.id)
+				.execute();
+			const zone = await createTestZone(title.id);
+
+			// Create ALU shell (no scenario)
+			const aluShell = await testDb
+				.insertInto("alus")
+				.values({
+					zoneId: zone.id,
+					num: 1,
+					name: "Test ALU Shell",
+					slug: "test-alu-shell",
+					scenario: null,
+					coreConcepts: sql`${JSON.stringify(["Concept 1", "Concept 2", "Concept 3"])}::jsonb`,
+				})
+				.returningAll()
+				.executeTakeFirstOrThrow();
+
+			const { default: operations } = await import(
+				"../../../src/lib/openai/operations"
+			);
+			vi.mocked(operations.parse.aluScenario).mockResolvedValue({
+				scenarioNodes: [{ type: "text", content: "This is a test scenario." }],
+				keyLearningPoints: ["Point 1", "Point 2", "Point 3"],
+				learningObjectives: [
+					{
+						name: "Test LO 1",
+						description: "Description 1",
+						successCriteria: ["C1", "C2"],
+					},
+					{
+						name: "Test LO 2",
+						description: "Description 2",
+						successCriteria: ["C3", "C4"],
+					},
+				],
+			});
+			vi.mocked(operations.parse.aluQuestions).mockResolvedValue({
+				questions: [
+					{
+						num: 1,
+						text: "Test question 1?",
+						options: ["A", "B", "C", "D"],
+						correctOption: 0,
+						hint: "Hint 1",
+						loWeights: [
+							{ loNum: 1, weight: 0.7 },
+							{ loNum: 2, weight: 0.3 },
+						],
+					},
+					{
+						num: 2,
+						text: "Test question 2?",
+						options: ["A", "B", "C", "D"],
+						correctOption: 1,
+						hint: "Hint 2",
+						loWeights: [{ loNum: 2, weight: 1.0 }],
+					},
+				],
+			});
+
+			const { auth } = await import("../../../src/lib/auth");
+			vi.mocked(auth.api.getSession).mockResolvedValue(
+				mockSession(session, admin),
+			);
+
+			const caller = adminRouter.createCaller({});
+			const result = await caller.generateAlu({ aluId: aluShell.id });
+
+			expect(result.success).toBe(true);
+			expect(result.aluId).toBe(aluShell.id);
+			expect(result.loCount).toBe(2);
+			expect(result.questionCount).toBe(2);
+
+			// Verify ALU was updated with scenario
+			const updatedAlu = await testDb
+				.selectFrom("alus")
+				.selectAll()
+				.where("id", "=", aluShell.id)
+				.executeTakeFirst();
+
+			expect(updatedAlu?.scenario).toBe("This is a test scenario.");
+
+			// Verify LOs were created
+			const los = await testDb
+				.selectFrom("aluLearningObjectives")
+				.selectAll()
+				.where("aluId", "=", aluShell.id)
+				.orderBy("num")
+				.execute();
+
+			expect(los).toHaveLength(2);
+			expect(los[0].name).toBe("Test LO 1");
+
+			// Verify questions were created
+			const questions = await testDb
+				.selectFrom("aluQuestions")
+				.selectAll()
+				.where("aluId", "=", aluShell.id)
+				.orderBy("num")
+				.execute();
+
+			expect(questions).toHaveLength(2);
+			expect(questions[0].text).toBe("Test question 1?");
+		});
+
+		it("should throw error if ALU already has content", async () => {
+			const admin = await createTestUser({ role: "admin" });
+			const session = await createTestSession(admin);
+			const title = await createTestTitle();
+			await testDb
+				.updateTable("titles")
+				.set({ contentModel: "alu" })
+				.where("id", "=", title.id)
+				.execute();
+			const zone = await createTestZone(title.id);
+			const alu = await createTestAlu(zone.id, {
+				scenario: "Existing scenario content",
+			});
+
+			const { auth } = await import("../../../src/lib/auth");
+			vi.mocked(auth.api.getSession).mockResolvedValue(
+				mockSession(session, admin),
+			);
+
+			const caller = adminRouter.createCaller({});
+
+			await expect(caller.generateAlu({ aluId: alu.id })).rejects.toThrow(
+				"ALU already has content generated",
+			);
+		});
+
+		it("should throw error for non-existent ALU", async () => {
+			const admin = await createTestUser({ role: "admin" });
+			const session = await createTestSession(admin);
+
+			const { auth } = await import("../../../src/lib/auth");
+			vi.mocked(auth.api.getSession).mockResolvedValue(
+				mockSession(session, admin),
+			);
+
+			const caller = adminRouter.createCaller({});
+
+			await expect(caller.generateAlu({ aluId: 99999 })).rejects.toThrow();
+		});
+	});
+
+	describe("listZones query", () => {
+		it("should list zones with ALU counts", async () => {
+			const admin = await createTestUser({ role: "admin" });
+			const session = await createTestSession(admin);
+			const title = await createTestTitle();
+			await testDb
+				.updateTable("titles")
+				.set({ contentModel: "alu" })
+				.where("id", "=", title.id)
+				.execute();
+
+			const zone1 = await createTestZone(title.id, { num: 1, name: "Zone 1" });
+			const zone2 = await createTestZone(title.id, { num: 2, name: "Zone 2" });
+
+			// Add ALUs to zone1 (2 with content, 1 shell)
+			await createTestAlu(zone1.id, { num: 1, scenario: "Scenario 1" });
+			await createTestAlu(zone1.id, { num: 2, scenario: "Scenario 2" });
+			await testDb
+				.insertInto("alus")
+				.values({
+					zoneId: zone1.id,
+					num: 3,
+					name: "Shell ALU",
+					slug: "shell-alu",
+					scenario: null,
+				})
+				.execute();
+
+			// Add 1 ALU to zone2
+			await createTestAlu(zone2.id, { num: 1, scenario: "Scenario 3" });
+
+			const { auth } = await import("../../../src/lib/auth");
+			vi.mocked(auth.api.getSession).mockResolvedValue(
+				mockSession(session, admin),
+			);
+
+			const caller = adminRouter.createCaller({});
+			const result = await caller.listZones({ titleId: title.id });
+
+			expect(result).toHaveLength(2);
+			expect(result[0].name).toBe("Zone 1");
+			expect(result[0].aluCount).toBe(3);
+			expect(result[0].completeAluCount).toBe(2);
+			expect(result[0].shellCount).toBe(1);
+			expect(result[1].name).toBe("Zone 2");
+			expect(result[1].aluCount).toBe(1);
+			expect(result[1].completeAluCount).toBe(1);
+		});
+
+		it("should return empty array for title with no zones", async () => {
+			const admin = await createTestUser({ role: "admin" });
+			const session = await createTestSession(admin);
+			const title = await createTestTitle();
+
+			const { auth } = await import("../../../src/lib/auth");
+			vi.mocked(auth.api.getSession).mockResolvedValue(
+				mockSession(session, admin),
+			);
+
+			const caller = adminRouter.createCaller({});
+			const result = await caller.listZones({ titleId: title.id });
+
+			expect(result).toHaveLength(0);
+		});
+	});
+
+	describe("listAlus query", () => {
+		it("should list ALUs for a zone with details", async () => {
+			const admin = await createTestUser({ role: "admin" });
+			const session = await createTestSession(admin);
+			const title = await createTestTitle();
+			await testDb
+				.updateTable("titles")
+				.set({ contentModel: "alu" })
+				.where("id", "=", title.id)
+				.execute();
+			const zone = await createTestZone(title.id);
+
+			const alu1 = await createTestAlu(zone.id, {
+				num: 1,
+				scenario: "Scenario 1",
+			});
+			await testDb
+				.insertInto("alus")
+				.values({
+					zoneId: zone.id,
+					num: 2,
+					name: "Shell ALU",
+					slug: "shell-alu",
+					scenario: null,
+					coreConcepts: sql`${JSON.stringify(["Concept A", "Concept B", "Concept C"])}::jsonb`,
+				})
+				.execute();
+
+			// Add questions and LOs to alu1
+			await createTestAluQuestion(alu1.id, { num: 1 });
+			await createTestAluQuestion(alu1.id, { num: 2 });
+			await createTestAluLO(alu1.id, { num: 1 });
+
+			const { auth } = await import("../../../src/lib/auth");
+			vi.mocked(auth.api.getSession).mockResolvedValue(
+				mockSession(session, admin),
+			);
+
+			const caller = adminRouter.createCaller({});
+			const result = await caller.listAlus({ zoneSlug: zone.slug });
+
+			expect(result.zone).not.toBeNull();
+			expect(result.zone?.name).toBe(zone.name);
+			expect(result.alus).toHaveLength(2);
+			expect(result.alus[0].isShell).toBe(false);
+			expect(result.alus[0].questionCount).toBe(2);
+			expect(result.alus[0].loCount).toBe(1);
+			expect(result.alus[1].isShell).toBe(true);
+			expect(result.alus[1].coreConcepts).toEqual([
+				"Concept A",
+				"Concept B",
+				"Concept C",
+			]);
+		});
+
+		it("should return null zone for non-existent zone slug", async () => {
+			const admin = await createTestUser({ role: "admin" });
+			const session = await createTestSession(admin);
+
+			const { auth } = await import("../../../src/lib/auth");
+			vi.mocked(auth.api.getSession).mockResolvedValue(
+				mockSession(session, admin),
+			);
+
+			const caller = adminRouter.createCaller({});
+			const result = await caller.listAlus({ zoneSlug: "non-existent" });
+
+			expect(result.zone).toBeNull();
+			expect(result.alus).toHaveLength(0);
+		});
+	});
+
+	describe("getAluDetails query", () => {
+		it("should return detailed ALU info with LOs and questions", async () => {
+			const admin = await createTestUser({ role: "admin" });
+			const session = await createTestSession(admin);
+			const title = await createTestTitle();
+			await testDb
+				.updateTable("titles")
+				.set({ contentModel: "alu" })
+				.where("id", "=", title.id)
+				.execute();
+			const zone = await createTestZone(title.id);
+			const alu = await createTestAlu(zone.id, {
+				scenario: "Detailed scenario content",
+			});
+
+			const lo1 = await createTestAluLO(alu.id, { num: 1, name: "LO 1" });
+			const lo2 = await createTestAluLO(alu.id, { num: 2, name: "LO 2" });
+
+			const question1 = await createTestAluQuestion(alu.id, {
+				num: 1,
+				text: "Question 1?",
+			});
+			const question2 = await createTestAluQuestion(alu.id, {
+				num: 2,
+				text: "Question 2?",
+			});
+
+			// Add question-LO weights
+			await testDb
+				.insertInto("questionLoWeights")
+				.values([
+					{ questionId: question1.id, loId: lo1.id, weight: 0.8 },
+					{ questionId: question1.id, loId: lo2.id, weight: 0.2 },
+					{ questionId: question2.id, loId: lo2.id, weight: 1.0 },
+				])
+				.execute();
+
+			const { auth } = await import("../../../src/lib/auth");
+			vi.mocked(auth.api.getSession).mockResolvedValue(
+				mockSession(session, admin),
+			);
+
+			const caller = adminRouter.createCaller({});
+			const result = await caller.getAluDetails({ aluId: alu.id });
+
+			expect(result.alu.scenario).toBe("Detailed scenario content");
+			expect(result.learningObjectives).toHaveLength(2);
+			expect(result.learningObjectives[0].name).toBe("LO 1");
+			expect(result.questions).toHaveLength(2);
+			expect(result.questions[0].text).toBe("Question 1?");
+			expect(result.questions[0].loWeights).toHaveLength(2);
+			expect(result.questions[0].loWeights[0]).toEqual({
+				loId: lo1.id,
+				weight: 0.8,
+			});
+		});
+
+		it("should throw error for non-existent ALU", async () => {
+			const admin = await createTestUser({ role: "admin" });
+			const session = await createTestSession(admin);
+
+			const { auth } = await import("../../../src/lib/auth");
+			vi.mocked(auth.api.getSession).mockResolvedValue(
+				mockSession(session, admin),
+			);
+
+			const caller = adminRouter.createCaller({});
+
+			await expect(caller.getAluDetails({ aluId: 99999 })).rejects.toThrow();
 		});
 	});
 });

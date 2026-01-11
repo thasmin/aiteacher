@@ -4,13 +4,19 @@ import {
 	createFlashcardsJob,
 } from "../../../src/workers/jobTypes";
 import {
+	createTestAlu,
+	createTestAluAnswer,
+	createTestAluQuestion,
+	createTestAluSession,
 	createTestChapter,
 	createTestEvaluation,
 	createTestLearningObjective,
 	createTestTitle,
 	createTestUser,
+	createTestZone,
 } from "../../db/helpers";
 import { setupTestDatabase } from "../../db/setup-test-db";
+import { testDb } from "../../db/test-db";
 
 const mockGenerateFlashcardsForUser = vi.fn();
 const mockCheckAllLearningObjectivesCompleted = vi.fn();
@@ -27,6 +33,26 @@ vi.mock("../../../src/lib/openai/getQuestion", () => ({
 const mockGetAnswerFeedback = vi.fn();
 vi.mock("../../../src/lib/openai/getAnswerFeedback", () => ({
 	default: mockGetAnswerFeedback,
+}));
+const mockGenerateFlashcardsForAlu = vi.fn();
+vi.mock("../../../src/lib/openai/generateFlashcardsForAlu", () => ({
+	default: mockGenerateFlashcardsForAlu,
+}));
+const mockPublishAluFeedbackUpdate = vi.fn();
+vi.mock("../../../src/lib/redis", () => ({
+	publishAluFeedbackUpdate: mockPublishAluFeedbackUpdate,
+}));
+const mockStreamAluFeedback = vi.fn();
+vi.mock("../../../src/lib/openai/operations", () => ({
+	default: {
+		stream: {
+			aluFeedback: mockStreamAluFeedback,
+		},
+		parse: {
+			knowledgeGapFromAnswers: vi.fn(),
+			chapterReviewContent: vi.fn(),
+		},
+	},
 }));
 const mockSend = vi.fn();
 const mockGetBoss = vi.fn().mockResolvedValue({
@@ -293,6 +319,275 @@ describe("LLM Queue Worker - Flashcard Jobs", () => {
 				},
 			};
 			await expect(handleJob(invalidJob)).rejects.toThrow();
+		});
+	});
+});
+
+// Check if ALU tables exist before running ALU-specific tests
+async function checkAluTablesExist(): Promise<boolean> {
+	try {
+		await testDb.selectFrom("alus").select("id").limit(1).execute();
+		return true;
+	} catch {
+		return false;
+	}
+}
+
+const aluTablesExistPromise = checkAluTablesExist();
+
+describe("LLM Queue Worker - ALU Handlers", () => {
+	beforeAll(async () => {
+		const aluTablesExist = await aluTablesExistPromise;
+		if (aluTablesExist) {
+			await setupTestDatabase();
+		}
+	});
+
+	beforeEach(async ({ skip }) => {
+		const aluTablesExist = await aluTablesExistPromise;
+		if (!aluTablesExist) {
+			skip();
+			return;
+		}
+		vi.clearAllMocks();
+	});
+
+	describe("handleAluFeedbackJob", () => {
+		it("should generate feedback for incorrect answer", async () => {
+			const user = await createTestUser();
+			const title = await createTestTitle();
+			const zone = await createTestZone(title.id);
+			const alu = await createTestAlu(zone.id, {
+				scenario: "Test scenario for feedback",
+			});
+			const question = await createTestAluQuestion(alu.id, {
+				num: 1,
+				text: "Test question?",
+				options: ["A", "B", "C", "D"],
+				correctOption: 0,
+			});
+			const session = await createTestAluSession(alu.id, user.id);
+			const answer = await createTestAluAnswer(session.id, question.id, {
+				selectedOption: 1, // Wrong answer
+				isCorrect: false,
+				confidence: 4,
+			});
+
+			// Mock the streaming operation
+			mockStreamAluFeedback.mockImplementation(async (_params, callbacks) => {
+				callbacks.onDelta?.("Test ");
+				callbacks.onDelta?.("feedback");
+				callbacks.onComplete?.("Test feedback");
+			});
+
+			const job = {
+				name: "llm-queue",
+				data: {
+					query: "aluFeedback" as const,
+					answerId: answer.id,
+					userId: user.id,
+					timestamp: Date.now(),
+				},
+			};
+
+			await handleJob(job);
+
+			// Verify streaming was called with correct parameters
+			expect(mockStreamAluFeedback).toHaveBeenCalledWith(
+				expect.objectContaining({
+					titleName: title.name,
+					questionText: "Test question?",
+					answerText: "B",
+					correctAnswer: "A",
+				}),
+				expect.objectContaining({
+					onDelta: expect.any(Function),
+					onComplete: expect.any(Function),
+					onError: expect.any(Function),
+				}),
+			);
+
+			// Verify publish was called during streaming
+			expect(mockPublishAluFeedbackUpdate).toHaveBeenCalled();
+		});
+
+		it("should skip feedback for correct answer and mark as complete", async () => {
+			const user = await createTestUser();
+			const title = await createTestTitle();
+			const zone = await createTestZone(title.id);
+			const alu = await createTestAlu(zone.id, {
+				scenario: "Test scenario",
+			});
+			const question = await createTestAluQuestion(alu.id, {
+				num: 1,
+				text: "Test question?",
+				correctOption: 0,
+			});
+			const session = await createTestAluSession(alu.id, user.id);
+			const answer = await createTestAluAnswer(session.id, question.id, {
+				selectedOption: 0, // Correct answer
+				isCorrect: true,
+				confidence: 5,
+			});
+
+			const job = {
+				name: "llm-queue",
+				data: {
+					query: "aluFeedback" as const,
+					answerId: answer.id,
+					userId: user.id,
+					timestamp: Date.now(),
+				},
+			};
+
+			await handleJob(job);
+
+			// Should not call the streaming operation for correct answers
+			expect(mockStreamAluFeedback).not.toHaveBeenCalled();
+
+			// Should mark as complete
+			const updatedAnswer = await testDb
+				.selectFrom("aluAnswers")
+				.select("isComplete")
+				.where("id", "=", answer.id)
+				.executeTakeFirst();
+
+			expect(updatedAnswer?.isComplete).toBe(true);
+		});
+
+		it("should handle non-existent answer gracefully", async () => {
+			const user = await createTestUser();
+
+			const job = {
+				name: "llm-queue",
+				data: {
+					query: "aluFeedback" as const,
+					answerId: 99999, // Non-existent
+					userId: user.id,
+					timestamp: Date.now(),
+				},
+			};
+
+			// Should not throw
+			await expect(handleJob(job)).resolves.not.toThrow();
+
+			// Should not call the streaming operation
+			expect(mockStreamAluFeedback).not.toHaveBeenCalled();
+		});
+	});
+
+	describe("handleAluFlashcardsJob", () => {
+		it("should generate flashcards for ALU", async () => {
+			const user = await createTestUser();
+			const title = await createTestTitle();
+			const zone = await createTestZone(title.id);
+			const alu = await createTestAlu(zone.id);
+			await createTestAluSession(alu.id, user.id, {
+				completedAt: new Date(),
+			});
+
+			const timestamp = Date.now();
+
+			const job = {
+				name: "llm-queue",
+				data: {
+					query: "aluFlashcards" as const,
+					aluId: alu.id,
+					userId: user.id,
+					timestamp,
+				},
+			};
+
+			await handleJob(job);
+
+			// Verify flashcard generation was called
+			expect(mockGenerateFlashcardsForAlu).toHaveBeenCalledWith(
+				alu.id,
+				user.id,
+			);
+		});
+
+		it("should skip flashcard generation if newer session exists", async () => {
+			const user = await createTestUser();
+			const title = await createTestTitle();
+			const zone = await createTestZone(title.id);
+			const alu = await createTestAlu(zone.id);
+
+			// Create a session with an older completedAt
+			const oldTimestamp = Date.now() - 10000;
+			const session = await createTestAluSession(alu.id, user.id, {
+				completedAt: new Date(oldTimestamp),
+			});
+
+			// Update the session to have a newer completedAt (simulates newer completion)
+			const newerTimestamp = Date.now();
+			await testDb
+				.updateTable("aluSessions")
+				.set({ completedAt: new Date(newerTimestamp) })
+				.where("id", "=", session.id)
+				.execute();
+
+			const job = {
+				name: "llm-queue",
+				data: {
+					query: "aluFlashcards" as const,
+					aluId: alu.id,
+					userId: user.id,
+					timestamp: oldTimestamp, // Job created before session was completed at newerTimestamp
+				},
+			};
+
+			await handleJob(job);
+
+			// Should not generate flashcards because session's completedAt is newer than job timestamp
+			expect(mockGenerateFlashcardsForAlu).not.toHaveBeenCalled();
+		});
+	});
+
+	describe("handleJob - ALU job routing", () => {
+		it("should route aluFeedback jobs correctly", async () => {
+			const user = await createTestUser();
+			const title = await createTestTitle();
+			const zone = await createTestZone(title.id);
+			const alu = await createTestAlu(zone.id);
+			const question = await createTestAluQuestion(alu.id, { num: 1 });
+			const session = await createTestAluSession(alu.id, user.id);
+			const answer = await createTestAluAnswer(session.id, question.id, {
+				isCorrect: true,
+			});
+
+			const job = {
+				name: "llm-queue",
+				data: {
+					query: "aluFeedback" as const,
+					answerId: answer.id,
+					userId: user.id,
+					timestamp: Date.now(),
+				},
+			};
+
+			// Should not throw
+			await expect(handleJob(job)).resolves.not.toThrow();
+		});
+
+		it("should route aluFlashcards jobs correctly", async () => {
+			const user = await createTestUser();
+			const title = await createTestTitle();
+			const zone = await createTestZone(title.id);
+			const alu = await createTestAlu(zone.id);
+
+			const job = {
+				name: "llm-queue",
+				data: {
+					query: "aluFlashcards" as const,
+					aluId: alu.id,
+					userId: user.id,
+					timestamp: Date.now(),
+				},
+			};
+
+			// Should not throw
+			await expect(handleJob(job)).resolves.not.toThrow();
 		});
 	});
 });

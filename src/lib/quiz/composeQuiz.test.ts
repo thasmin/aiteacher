@@ -5,7 +5,6 @@
  * Run migrations before running these tests.
  */
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { testDb } from "../../../tests/db/test-db";
 import {
 	createTestAlu,
 	createTestAluLO,
@@ -18,6 +17,7 @@ import {
 	createTestZone,
 } from "../../../tests/db/helpers";
 import { setupTestDatabase } from "../../../tests/db/setup-test-db";
+import { testDb } from "../../../tests/db/test-db";
 import {
 	composeQuiz,
 	getAluQuestions,
@@ -25,7 +25,6 @@ import {
 	getKGSStats,
 	getSpacedRepetitionQuestions,
 	hasCompletedAlu,
-	type QuizQuestion,
 } from "./composeQuiz";
 
 // Mock the db module to use testDb
@@ -66,7 +65,6 @@ describe("Quiz Composition", () => {
 
 	describe("getAluQuestions", () => {
 		it("should return questions for an ALU ordered by num", async () => {
-			const user = await createTestUser();
 			const title = await createTestTitle();
 			const zone = await createTestZone(title.id);
 			const alu = await createTestAlu(zone.id);
@@ -142,7 +140,11 @@ describe("Quiz Composition", () => {
 			// Create current ALU (not completed)
 			const currentAlu = await createTestAlu(zone.id, { num: 2 });
 
-			const questions = await getGapRecoveryQuestions(user.id, currentAlu.id, 2);
+			const questions = await getGapRecoveryQuestions(
+				user.id,
+				currentAlu.id,
+				2,
+			);
 
 			expect(questions.length).toBeGreaterThanOrEqual(1);
 			expect(questions[0].questionType).toBe("gap_recovery");
@@ -164,7 +166,11 @@ describe("Quiz Composition", () => {
 			});
 			await createTestKnowledgeGapScore(user.id, lo.id, { score: 0.8 });
 
-			const questions = await getGapRecoveryQuestions(user.id, currentAlu.id, 2);
+			const questions = await getGapRecoveryQuestions(
+				user.id,
+				currentAlu.id,
+				2,
+			);
 
 			// Should not include questions from current ALU
 			for (const q of questions) {
@@ -180,7 +186,9 @@ describe("Quiz Composition", () => {
 			// Create ALU that is NOT completed (no completedAt)
 			const incompleteAlu = await createTestAlu(zone.id, { num: 1 });
 			const lo = await createTestAluLO(incompleteAlu.id, { num: 1 });
-			const question = await createTestAluQuestion(incompleteAlu.id, { num: 1 });
+			const question = await createTestAluQuestion(incompleteAlu.id, {
+				num: 1,
+			});
 			await createTestQuestionLoWeight(question.id, lo.id, 1.0);
 			await createTestAluSession(incompleteAlu.id, user.id, {
 				completedAt: null, // Not completed
@@ -190,7 +198,11 @@ describe("Quiz Composition", () => {
 			// Create current ALU
 			const currentAlu = await createTestAlu(zone.id, { num: 2 });
 
-			const questions = await getGapRecoveryQuestions(user.id, currentAlu.id, 2);
+			const questions = await getGapRecoveryQuestions(
+				user.id,
+				currentAlu.id,
+				2,
+			);
 
 			// Should not include questions from incomplete ALU
 			for (const q of questions) {
@@ -221,7 +233,11 @@ describe("Quiz Composition", () => {
 			// Current ALU
 			const currentAlu = await createTestAlu(zone.id, { num: 3 });
 
-			const questions = await getGapRecoveryQuestions(user.id, currentAlu.id, 10);
+			const questions = await getGapRecoveryQuestions(
+				user.id,
+				currentAlu.id,
+				10,
+			);
 
 			// Higher gap should come first
 			const alu2Index = questions.findIndex((q) => q.sourceAluId === alu2.id);
@@ -375,7 +391,9 @@ describe("Quiz Composition", () => {
 
 			// Should have at least the 5 ALU questions
 			expect(result.aluQuestionCount).toBe(5);
-			expect(result.questions.filter((q) => q.questionType === "alu")).toHaveLength(5);
+			expect(
+				result.questions.filter((q) => q.questionType === "alu"),
+			).toHaveLength(5);
 
 			// Gap recovery and spaced rep counts depend on user's history
 			expect(result.gapRecoveryCount).toBeGreaterThanOrEqual(0);
@@ -487,6 +505,336 @@ describe("Quiz Composition", () => {
 			expect(stats.masteredCount).toBe(0);
 			expect(stats.gapCount).toBe(0);
 			expect(stats.averageScore).toBe(0);
+		});
+	});
+
+	describe("composeQuiz - deduplication and edge cases", () => {
+		it("should not include duplicate questions across gap recovery and spaced repetition", async () => {
+			const user = await createTestUser();
+			const title = await createTestTitle();
+			const zone = await createTestZone(title.id);
+
+			// Create completed ALU with a question that qualifies for BOTH gap recovery and spaced repetition
+			const completedAlu = await createTestAlu(zone.id, { num: 1 });
+			const lo = await createTestAluLO(completedAlu.id, { num: 1 });
+			const question = await createTestAluQuestion(completedAlu.id, {
+				num: 1,
+				text: "Shared question",
+			});
+			await createTestQuestionLoWeight(question.id, lo.id, 1.0);
+			await createTestAluSession(completedAlu.id, user.id, {
+				completedAt: new Date(),
+			});
+
+			// Score that could qualify for both: medium gap (for gap_recovery) and answered long ago (for spaced_rep)
+			const tenDaysAgo = new Date();
+			tenDaysAgo.setDate(tenDaysAgo.getDate() - 10);
+			await createTestKnowledgeGapScore(user.id, lo.id, {
+				score: 0.4, // Medium score - could be gap or spaced
+				lastAnsweredAt: tenDaysAgo,
+			});
+
+			// Create current ALU
+			const currentAlu = await createTestAlu(zone.id, { num: 2 });
+			await createTestAluQuestion(currentAlu.id, {
+				num: 1,
+				text: "Current question",
+			});
+
+			const result = await composeQuiz({
+				aluId: currentAlu.id,
+				userId: user.id,
+			});
+
+			// Count occurrences of the shared question
+			const sharedQuestionCount = result.questions.filter(
+				(q) => q.id === question.id,
+			).length;
+
+			// Question should appear at most once
+			expect(sharedQuestionCount).toBeLessThanOrEqual(1);
+
+			// All question IDs should be unique
+			const questionIds = result.questions.map((q) => q.id);
+			const uniqueIds = new Set(questionIds);
+			expect(uniqueIds.size).toBe(questionIds.length);
+		});
+
+		it("should return empty arrays when requesting more questions than available", async () => {
+			const user = await createTestUser();
+			const title = await createTestTitle();
+			const zone = await createTestZone(title.id);
+			const alu = await createTestAlu(zone.id);
+
+			// Only create 2 questions
+			await createTestAluQuestion(alu.id, { num: 1 });
+			await createTestAluQuestion(alu.id, { num: 2 });
+
+			const result = await composeQuiz({
+				aluId: alu.id,
+				userId: user.id,
+			});
+
+			// Should only return the 2 available questions
+			expect(result.aluQuestionCount).toBe(2);
+			expect(
+				result.questions.filter((q) => q.questionType === "alu"),
+			).toHaveLength(2);
+		});
+
+		it("should handle ALU with no questions gracefully", async () => {
+			const user = await createTestUser();
+			const title = await createTestTitle();
+			const zone = await createTestZone(title.id);
+			const alu = await createTestAlu(zone.id);
+			// No questions created for this ALU
+
+			const result = await composeQuiz({
+				aluId: alu.id,
+				userId: user.id,
+			});
+
+			expect(result.aluQuestionCount).toBe(0);
+			expect(
+				result.questions.filter((q) => q.questionType === "alu"),
+			).toHaveLength(0);
+		});
+
+		it("should maintain question type labels correctly", async () => {
+			const user = await createTestUser();
+			const title = await createTestTitle();
+			const zone = await createTestZone(title.id);
+
+			// Create completed ALU with high-gap LO for gap recovery
+			const completedAlu = await createTestAlu(zone.id, { num: 1 });
+			const lo = await createTestAluLO(completedAlu.id, { num: 1 });
+			const gapQuestion = await createTestAluQuestion(completedAlu.id, {
+				num: 1,
+				text: "Gap recovery question",
+			});
+			await createTestQuestionLoWeight(gapQuestion.id, lo.id, 1.0);
+			await createTestAluSession(completedAlu.id, user.id, {
+				completedAt: new Date(),
+			});
+			await createTestKnowledgeGapScore(user.id, lo.id, { score: 0.8 }); // High gap
+
+			// Create current ALU
+			const currentAlu = await createTestAlu(zone.id, { num: 2 });
+			await createTestAluQuestion(currentAlu.id, {
+				num: 1,
+				text: "Current ALU question",
+			});
+
+			const result = await composeQuiz({
+				aluId: currentAlu.id,
+				userId: user.id,
+			});
+
+			// Verify question types are correctly assigned
+			const aluQuestions = result.questions.filter(
+				(q) => q.questionType === "alu",
+			);
+			const gapRecoveryQuestions = result.questions.filter(
+				(q) => q.questionType === "gap_recovery",
+			);
+
+			for (const q of aluQuestions) {
+				expect(q.sourceAluId).toBe(currentAlu.id);
+			}
+
+			for (const q of gapRecoveryQuestions) {
+				expect(q.sourceAluId).not.toBe(currentAlu.id);
+			}
+		});
+
+		it("should respect limit parameters for gap recovery and spaced repetition", async () => {
+			const user = await createTestUser();
+			const title = await createTestTitle();
+			const zone = await createTestZone(title.id);
+
+			// Create multiple completed ALUs with high-gap LOs
+			for (let i = 1; i <= 5; i++) {
+				const completedAlu = await createTestAlu(zone.id, { num: i });
+				const lo = await createTestAluLO(completedAlu.id, { num: 1 });
+				const question = await createTestAluQuestion(completedAlu.id, {
+					num: 1,
+				});
+				await createTestQuestionLoWeight(question.id, lo.id, 1.0);
+				await createTestAluSession(completedAlu.id, user.id, {
+					completedAt: new Date(),
+				});
+				await createTestKnowledgeGapScore(user.id, lo.id, { score: 0.9 });
+			}
+
+			// Create current ALU
+			const currentAlu = await createTestAlu(zone.id, { num: 6 });
+			await createTestAluQuestion(currentAlu.id, { num: 1 });
+
+			// Get limited gap recovery questions
+			const gapQuestions = await getGapRecoveryQuestions(
+				user.id,
+				currentAlu.id,
+				2,
+			);
+
+			// Should not exceed the limit
+			expect(gapQuestions.length).toBeLessThanOrEqual(2);
+		});
+	});
+
+	describe("edge cases - threshold boundaries", () => {
+		it("should NOT include questions at gap threshold boundary (0.5) - requires > 0.5", async () => {
+			const user = await createTestUser();
+			const title = await createTestTitle();
+			const zone = await createTestZone(title.id);
+
+			const completedAlu = await createTestAlu(zone.id, { num: 1 });
+			const lo = await createTestAluLO(completedAlu.id, { num: 1 });
+			const question = await createTestAluQuestion(completedAlu.id, { num: 1 });
+			await createTestQuestionLoWeight(question.id, lo.id, 1.0);
+			await createTestAluSession(completedAlu.id, user.id, {
+				completedAt: new Date(),
+			});
+			await createTestKnowledgeGapScore(user.id, lo.id, { score: 0.5 }); // Exactly at boundary
+
+			const currentAlu = await createTestAlu(zone.id, { num: 2 });
+
+			const gapQuestions = await getGapRecoveryQuestions(
+				user.id,
+				currentAlu.id,
+				5,
+			);
+
+			// Score of exactly 0.5 should NOT be included (query uses > 0.5)
+			const foundQuestion = gapQuestions.find((q) => q.id === question.id);
+			expect(foundQuestion).toBeUndefined();
+		});
+
+		it("should include questions just above gap threshold (0.51)", async () => {
+			const user = await createTestUser();
+			const title = await createTestTitle();
+			const zone = await createTestZone(title.id);
+
+			const completedAlu = await createTestAlu(zone.id, { num: 1 });
+			const lo = await createTestAluLO(completedAlu.id, { num: 1 });
+			const question = await createTestAluQuestion(completedAlu.id, { num: 1 });
+			await createTestQuestionLoWeight(question.id, lo.id, 1.0);
+			await createTestAluSession(completedAlu.id, user.id, {
+				completedAt: new Date(),
+			});
+			await createTestKnowledgeGapScore(user.id, lo.id, { score: 0.51 }); // Just above boundary
+
+			const currentAlu = await createTestAlu(zone.id, { num: 2 });
+
+			const gapQuestions = await getGapRecoveryQuestions(
+				user.id,
+				currentAlu.id,
+				5,
+			);
+
+			// Score of 0.51 should be included (> 0.5)
+			const foundQuestion = gapQuestions.find((q) => q.id === question.id);
+			expect(foundQuestion).toBeDefined();
+		});
+
+		it("should NOT include questions at mastery threshold boundary (0.3) - requires < 0.3", async () => {
+			const user = await createTestUser();
+			const title = await createTestTitle();
+			const zone = await createTestZone(title.id);
+
+			const completedAlu = await createTestAlu(zone.id, { num: 1 });
+			const lo = await createTestAluLO(completedAlu.id, { num: 1 });
+			const question = await createTestAluQuestion(completedAlu.id, { num: 1 });
+			await createTestQuestionLoWeight(question.id, lo.id, 1.0);
+			await createTestAluSession(completedAlu.id, user.id, {
+				completedAt: new Date(),
+			});
+
+			const eightDaysAgo = new Date();
+			eightDaysAgo.setDate(eightDaysAgo.getDate() - 8);
+			await createTestKnowledgeGapScore(user.id, lo.id, {
+				score: 0.3, // Exactly at mastery boundary
+				lastAnsweredAt: eightDaysAgo,
+			});
+
+			const currentAlu = await createTestAlu(zone.id, { num: 2 });
+
+			const spacedQuestions = await getSpacedRepetitionQuestions(
+				user.id,
+				currentAlu.id,
+				5,
+			);
+
+			// Score of exactly 0.3 should NOT be included (query uses < 0.3)
+			const foundQuestion = spacedQuestions.find((q) => q.id === question.id);
+			expect(foundQuestion).toBeUndefined();
+		});
+
+		it("should include questions just below mastery threshold (0.29)", async () => {
+			const user = await createTestUser();
+			const title = await createTestTitle();
+			const zone = await createTestZone(title.id);
+
+			const completedAlu = await createTestAlu(zone.id, { num: 1 });
+			const lo = await createTestAluLO(completedAlu.id, { num: 1 });
+			const question = await createTestAluQuestion(completedAlu.id, { num: 1 });
+			await createTestQuestionLoWeight(question.id, lo.id, 1.0);
+			await createTestAluSession(completedAlu.id, user.id, {
+				completedAt: new Date(),
+			});
+
+			const eightDaysAgo = new Date();
+			eightDaysAgo.setDate(eightDaysAgo.getDate() - 8);
+			await createTestKnowledgeGapScore(user.id, lo.id, {
+				score: 0.29, // Just below mastery boundary
+				lastAnsweredAt: eightDaysAgo,
+			});
+
+			const currentAlu = await createTestAlu(zone.id, { num: 2 });
+
+			const spacedQuestions = await getSpacedRepetitionQuestions(
+				user.id,
+				currentAlu.id,
+				5,
+			);
+
+			// Score of 0.29 should be included (< 0.3)
+			const foundQuestion = spacedQuestions.find((q) => q.id === question.id);
+			expect(foundQuestion).toBeDefined();
+		});
+
+		it("should include questions answered more than 7 days ago for spaced repetition", async () => {
+			const user = await createTestUser();
+			const title = await createTestTitle();
+			const zone = await createTestZone(title.id);
+
+			const completedAlu = await createTestAlu(zone.id, { num: 1 });
+			const lo = await createTestAluLO(completedAlu.id, { num: 1 });
+			const question = await createTestAluQuestion(completedAlu.id, { num: 1 });
+			await createTestQuestionLoWeight(question.id, lo.id, 1.0);
+			await createTestAluSession(completedAlu.id, user.id, {
+				completedAt: new Date(),
+			});
+
+			// 8 days ago (more than 7)
+			const eightDaysAgo = new Date();
+			eightDaysAgo.setDate(eightDaysAgo.getDate() - 8);
+			await createTestKnowledgeGapScore(user.id, lo.id, {
+				score: 0.2,
+				lastAnsweredAt: eightDaysAgo,
+			});
+
+			const currentAlu = await createTestAlu(zone.id, { num: 2 });
+
+			const spacedQuestions = await getSpacedRepetitionQuestions(
+				user.id,
+				currentAlu.id,
+				5,
+			);
+
+			// More than 7 days ago should be included
+			const foundQuestion = spacedQuestions.find((q) => q.id === question.id);
+			expect(foundQuestion).toBeDefined();
 		});
 	});
 });

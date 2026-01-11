@@ -305,3 +305,220 @@ describe("KGS score ordering", () => {
 		expect(uncertainWrong).toBeGreaterThan(scaffolded);
 	});
 });
+
+describe("KGS boundary value tests", () => {
+	describe("confidence level boundaries", () => {
+		it("confidence 3 is the boundary between low and medium confidence for correct", () => {
+			// Confidence 3 should be in the "uncertain" category (0.3)
+			// Confidence 4 should be in the "high confidence" category (0.0 or 0.2)
+			const conf3Correct = calculateRawKGS(true, 3, false, false);
+			const conf4Correct = calculateRawKGS(true, 4, false, false);
+
+			expect(conf3Correct).toBe(0.3); // Medium confidence - uncertain
+			expect(conf4Correct).toBe(0.0); // High confidence - true recall
+			expect(conf3Correct).toBeGreaterThan(conf4Correct);
+		});
+
+		it("confidence 3 is the boundary for incorrect answers", () => {
+			// Confidence 3 should return 0.75 (somewhat confident wrong)
+			// Confidence 2 should return 0.6 (uncertain wrong)
+			// Confidence 4 should return 0.95 (confident wrong)
+			const conf2Wrong = calculateRawKGS(false, 2, false, false);
+			const conf3Wrong = calculateRawKGS(false, 3, false, false);
+			const conf4Wrong = calculateRawKGS(false, 4, false, false);
+
+			expect(conf2Wrong).toBe(0.6);
+			expect(conf3Wrong).toBe(0.75);
+			expect(conf4Wrong).toBe(0.95);
+		});
+
+		it("valid confidence boundaries 1 and 5", () => {
+			// Should not throw for min and max valid confidence
+			expect(() => calculateRawKGS(true, 1, false, false)).not.toThrow();
+			expect(() => calculateRawKGS(true, 5, false, false)).not.toThrow();
+
+			// Should throw for just outside the boundaries
+			expect(() => calculateRawKGS(true, 0, false, false)).toThrow();
+			expect(() => calculateRawKGS(true, 6, false, false)).toThrow();
+		});
+	});
+
+	describe("question weight boundaries", () => {
+		it("weight exactly 1.0 applies full score", () => {
+			const result = calculateKGS({
+				isCorrect: false,
+				confidence: 5,
+				lessonViewed: false,
+				hintUsed: false,
+				questionWeight: 1.0,
+				previousKGS: 0.5,
+			});
+
+			expect(result.weightedScore).toBe(0.95);
+		});
+
+		it("weight exactly at minimum valid (0.01) works", () => {
+			const result = calculateKGS({
+				isCorrect: false,
+				confidence: 5,
+				lessonViewed: false,
+				hintUsed: false,
+				questionWeight: 0.01,
+				previousKGS: 0.5,
+			});
+
+			expect(result.weightedScore).toBeCloseTo(0.0095);
+		});
+
+		it("weight just above 0 is valid", () => {
+			expect(() => applyQuestionWeight(0.5, 0.001)).not.toThrow();
+		});
+
+		it("weight exactly 0 is invalid", () => {
+			expect(() => applyQuestionWeight(0.5, 0)).toThrow("Invalid question weight");
+		});
+
+		it("weight exactly 1.0 is valid", () => {
+			expect(() => applyQuestionWeight(0.5, 1.0)).not.toThrow();
+		});
+
+		it("weight just above 1.0 is invalid", () => {
+			expect(() => applyQuestionWeight(0.5, 1.001)).toThrow(
+				"Invalid question weight",
+			);
+		});
+	});
+
+	describe("KGS score boundaries", () => {
+		it("KGS score cannot exceed 1.0", () => {
+			// Even with worst case scenario (confident wrong, weight 1.0)
+			const result = calculateKGS({
+				isCorrect: false,
+				confidence: 5,
+				lessonViewed: false,
+				hintUsed: false,
+				questionWeight: 1.0,
+				previousKGS: 1.0,
+			});
+
+			expect(result.newKGS).toBeLessThanOrEqual(1.0);
+			expect(result.newKGS).toBeCloseTo(0.98); // 0.4*0.95 + 0.6*1.0 = 0.98
+		});
+
+		it("KGS score cannot go below 0.0", () => {
+			// Best case scenario (confident correct, weight 1.0)
+			const result = calculateKGS({
+				isCorrect: true,
+				confidence: 5,
+				lessonViewed: false,
+				hintUsed: false,
+				questionWeight: 1.0,
+				previousKGS: 0.0,
+			});
+
+			expect(result.newKGS).toBeGreaterThanOrEqual(0.0);
+			expect(result.newKGS).toBe(0.0);
+		});
+
+		it("previousKGS of 0 allows score to grow", () => {
+			const result = calculateKGS({
+				isCorrect: false,
+				confidence: 5,
+				lessonViewed: false,
+				hintUsed: false,
+				questionWeight: 1.0,
+				previousKGS: 0.0,
+			});
+
+			expect(result.newKGS).toBeCloseTo(0.38); // 0.4*0.95 + 0.6*0 = 0.38
+		});
+
+		it("previousKGS of 1.0 allows score to shrink", () => {
+			const result = calculateKGS({
+				isCorrect: true,
+				confidence: 5,
+				lessonViewed: false,
+				hintUsed: false,
+				questionWeight: 1.0,
+				previousKGS: 1.0,
+			});
+
+			expect(result.newKGS).toBeCloseTo(0.6); // 0.4*0 + 0.6*1.0 = 0.6
+		});
+	});
+
+	describe("EMA convergence with high answer counts", () => {
+		it("converges to 0 with repeated perfect answers", () => {
+			let kgs = 1.0; // Start at maximum gap
+			// Simulate 20 perfect answers (confident, correct, no hint)
+			for (let i = 0; i < 20; i++) {
+				kgs = calculateNewKGS(kgs, 0.0);
+			}
+
+			// After 20 iterations, should be very close to 0
+			expect(kgs).toBeLessThan(0.01);
+		});
+
+		it("converges to 0.95 with repeated confident wrong answers", () => {
+			let kgs = 0.0; // Start at minimum gap
+			// Simulate 20 confident wrong answers
+			for (let i = 0; i < 20; i++) {
+				kgs = calculateNewKGS(kgs, 0.95);
+			}
+
+			// After 20 iterations, should be very close to 0.95
+			expect(kgs).toBeGreaterThan(0.94);
+		});
+
+		it("half-life: score moves halfway after ~2 observations", () => {
+			// With alpha=0.4, score should move about halfway to target after ~2 observations
+			// Math: after n observations, old contribution = (1-alpha)^n = 0.6^n
+			// After 2: 0.6^2 = 0.36, so ~64% new value
+			let kgs = 1.0;
+			kgs = calculateNewKGS(kgs, 0.0);
+			kgs = calculateNewKGS(kgs, 0.0);
+
+			// 1.0 -> 0.6 -> 0.36
+			expect(kgs).toBeCloseTo(0.36);
+			expect(kgs).toBeLessThan(0.5); // More than halfway
+		});
+	});
+
+	describe("raw score output values", () => {
+		it("produces only defined score values (0.0, 0.2, 0.3, 0.35, 0.4, 0.6, 0.75, 0.95)", () => {
+			const validScores = new Set([0.0, 0.2, 0.3, 0.35, 0.4, 0.6, 0.75, 0.95]);
+			const allCombinations: Array<{
+				isCorrect: boolean;
+				confidence: number;
+				lessonViewed: boolean;
+				hintUsed: boolean;
+			}> = [];
+
+			// Generate all valid combinations
+			for (const isCorrect of [true, false]) {
+				for (const confidence of [1, 2, 3, 4, 5]) {
+					for (const lessonViewed of [true, false]) {
+						for (const hintUsed of [true, false]) {
+							allCombinations.push({
+								isCorrect,
+								confidence,
+								lessonViewed,
+								hintUsed,
+							});
+						}
+					}
+				}
+			}
+
+			for (const combo of allCombinations) {
+				const score = calculateRawKGS(
+					combo.isCorrect,
+					combo.confidence,
+					combo.lessonViewed,
+					combo.hintUsed,
+				);
+				expect(validScores.has(score)).toBe(true);
+			}
+		});
+	});
+});
