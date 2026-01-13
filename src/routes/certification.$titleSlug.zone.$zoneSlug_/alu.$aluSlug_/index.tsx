@@ -55,7 +55,7 @@ function ConfidenceSelector({
 	const labels = ["Not sure", "Slightly", "Somewhat", "Fairly", "Very sure"];
 
 	return (
-		<div className="space-y-2">
+		<div className="space-y-2" data-testid="confidence-selector">
 			<p className="text-sm font-medium text-gray-700">
 				How confident are you in your answer?
 			</p>
@@ -66,6 +66,7 @@ function ConfidenceSelector({
 						type="button"
 						disabled={disabled}
 						onClick={() => onChange(level)}
+						data-testid={`confidence-${level}`}
 						className={clsx(
 							"flex-1 py-2 px-3 rounded-lg text-sm font-medium transition-all",
 							value === level
@@ -160,13 +161,14 @@ function QuestionCard({
 
 			<h3 className="text-lg font-medium mb-4">{question.text}</h3>
 
-			<div className="space-y-3 mb-6">
+			<div className="space-y-3 mb-6" data-testid="question-options">
 				{options.map((option, index) => (
 					<button
 						key={index}
 						type="button"
 						disabled={isSubmitted}
 						onClick={() => onSelectOption(index)}
+						data-testid={`question-option-${index}`}
 						className={clsx(
 							"w-full p-4 rounded-xl text-left transition-all border-2",
 							selectedOption === index
@@ -262,6 +264,7 @@ function QuestionCard({
 						type="button"
 						disabled={confidence === null || isSubmitting}
 						onClick={onSubmit}
+						data-testid="submit-answer-button"
 						className={clsx(
 							"w-full py-3 rounded-xl font-medium transition-all",
 							confidence !== null
@@ -276,12 +279,14 @@ function QuestionCard({
 
 			{isSubmitted && (
 				<div
+					data-testid="answer-result"
 					className={clsx(
 						"p-4 rounded-xl",
 						isCorrect ? "bg-green-50" : "bg-red-50",
 					)}
 				>
 					<p
+						data-testid={isCorrect ? "result-correct" : "result-incorrect"}
 						className={clsx(
 							"font-medium",
 							isCorrect ? "text-green-700" : "text-red-700",
@@ -290,14 +295,24 @@ function QuestionCard({
 						{isCorrect ? "Correct!" : "Incorrect"}
 					</p>
 					{isLoadingFeedback && (
-						<div className="flex items-center gap-2 mt-2">
+						<div
+							className="flex items-center gap-2 mt-2"
+							data-testid="feedback-loading"
+						>
 							<div className="w-4 h-4 border-2 border-gray-300 border-t-gray-600 rounded-full animate-spin" />
 							<span className="text-sm text-gray-500">
 								Generating feedback...
 							</span>
 						</div>
 					)}
-					{feedback && <p className="text-sm text-gray-600 mt-2">{feedback}</p>}
+					{feedback && (
+						<p
+							className="text-sm text-gray-600 mt-2"
+							data-testid="feedback-text"
+						>
+							{feedback}
+						</p>
+					)}
 				</div>
 			)}
 		</motion.div>
@@ -576,6 +591,7 @@ function AluCompletionView({
 					initial={{ opacity: 0, scale: 0.95 }}
 					animate={{ opacity: 1, scale: 1 }}
 					className="bg-gradient-to-br from-green-50 to-emerald-50 rounded-2xl p-6 mb-6 border border-green-200 text-center"
+					data-testid="alu-completion-header"
 				>
 					<div className="w-16 h-16 bg-green-500 rounded-full flex items-center justify-center mx-auto mb-4">
 						<svg
@@ -592,7 +608,10 @@ function AluCompletionView({
 							/>
 						</svg>
 					</div>
-					<h1 className="text-2xl font-bold text-green-800 mb-2">
+					<h1
+						className="text-2xl font-bold text-green-800 mb-2"
+						data-testid="alu-complete-title"
+					>
 						ALU Complete!
 					</h1>
 					<p className="text-green-600">
@@ -1295,11 +1314,13 @@ function RouteComponent() {
 						initial={{ opacity: 0, y: 20 }}
 						animate={{ opacity: 1, y: 0 }}
 						className="mt-6 flex gap-3"
+						data-testid="navigation-buttons"
 					>
 						{currentQuestionIndex > 0 && (
 							<button
 								type="button"
 								onClick={handlePreviousQuestion}
+								data-testid="previous-question-button"
 								className="flex-1 py-3 bg-gray-100 text-gray-700 rounded-xl font-medium hover:bg-gray-200 transition-all"
 							>
 								Previous
@@ -1310,6 +1331,11 @@ function RouteComponent() {
 								type="button"
 								onClick={handleNextQuestion}
 								disabled={completeSessionMutation.isPending}
+								data-testid={
+									currentQuestionIndex < allQuestions.length - 1
+										? "next-question-button"
+										: "complete-alu-button"
+								}
 								className={clsx(
 									"py-3 bg-sky-dark text-white rounded-xl font-medium hover:bg-sky-dark/90 transition-all",
 									currentQuestionIndex > 0 ? "flex-1" : "w-full",

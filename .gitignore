@@ -32,3 +32,4 @@ coverage
 tmp
 test-results
 .beads
+.playwright-mcp
