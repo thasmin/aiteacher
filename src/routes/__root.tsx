@@ -1,4 +1,5 @@
-import type { QueryClient } from "@tanstack/react-query";
+import Bugsnag from "@bugsnag/js";
+import { type QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import {
 	createRootRouteWithContext,
@@ -11,7 +12,7 @@ import { createIsomorphicFn } from "@tanstack/react-start";
 import { getRequestHeaders } from "@tanstack/react-start/server";
 import type { TRPCOptionsProxy } from "@trpc/tanstack-react-query";
 import type { ReactNode } from "react";
-import { useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { DefaultCatchBoundary } from "../components/DefaultCatchBoundary";
 import FeedbackButton, { FeedbackProvider } from "../components/FeedbackButton";
 import { NotFound } from "../components/NotFound";
@@ -20,6 +21,7 @@ import { auth } from "../lib/auth";
 import { authClient } from "../lib/authClient";
 import appCss from "../lib/global.css?url";
 import { identifyUser, initTracking } from "../lib/tracking";
+import { TRPCProvider, trpcClient } from "../trpc/react";
 import type { TRPCRouter } from "../trpc/router";
 
 export const toUser = (
@@ -118,7 +120,13 @@ function RootComponent() {
 	);
 }
 
+const BugsnagErrorBoundary =
+	import.meta.env.PROD && typeof window !== "undefined"
+		? (Bugsnag.getPlugin("react")?.createErrorBoundary(React) ?? React.Fragment)
+		: React.Fragment;
+
 function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
+	const { queryClient } = Route.useRouteContext();
 	const [feedbackOpen, setFeedbackOpen] = useState(false);
 
 	return (
@@ -127,13 +135,22 @@ function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
 				<HeadContent />
 			</head>
 			<body className="text-[#1A1D20]">
-				<TanStackRouterDevtools position="bottom-right" />
-				<ReactQueryDevtools buttonPosition="bottom-right" />
-				<FeedbackProvider openFeedback={() => setFeedbackOpen(true)}>
-					<ToastProvider>{children}</ToastProvider>
-					<FeedbackButton open={feedbackOpen} onOpenChange={setFeedbackOpen} />
-				</FeedbackProvider>
-				<Scripts />
+				<BugsnagErrorBoundary>
+					<QueryClientProvider client={queryClient}>
+						<TanStackRouterDevtools position="bottom-right" />
+						<ReactQueryDevtools buttonPosition="bottom-right" />
+						<TRPCProvider queryClient={queryClient} trpcClient={trpcClient}>
+							<FeedbackProvider openFeedback={() => setFeedbackOpen(true)}>
+								<ToastProvider>{children}</ToastProvider>
+								<FeedbackButton
+									open={feedbackOpen}
+									onOpenChange={setFeedbackOpen}
+								/>
+							</FeedbackProvider>
+						</TRPCProvider>
+						<Scripts />
+					</QueryClientProvider>
+				</BugsnagErrorBoundary>
 			</body>
 		</html>
 	);

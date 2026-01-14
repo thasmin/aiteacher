@@ -1,7 +1,8 @@
 import * as Dialog from "@radix-ui/react-dialog";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import clsx from "clsx";
 import { createContext, useContext, useState } from "react";
+import { Route } from "../routes/__root";
 import { useTRPC } from "../trpc/react";
 
 interface FeedbackContextType {
@@ -55,8 +56,7 @@ export default function FeedbackButton({
 	const [error, setError] = useState("");
 
 	const trpc = useTRPC();
-	const sessionQuery = useQuery(trpc.session.getSession.queryOptions());
-	const session = sessionQuery.data;
+	const { session } = Route.useRouteContext();
 	const feedbackMutation = useMutation(
 		trpc.feedback.sendFeedback.mutationOptions({
 			onSuccess: () => {
@@ -182,13 +182,8 @@ export default function FeedbackButton({
 							)}
 
 							<div className="flex gap-3">
-								<Dialog.Close asChild>
-									<button
-										type="button"
-										className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
-									>
-										Cancel
-									</button>
+								<Dialog.Close className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors">
+									Cancel
 								</Dialog.Close>
 								<button
 									type="submit"

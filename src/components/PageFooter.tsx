@@ -1,14 +1,8 @@
-import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { authClient } from "../lib/authClient";
-import { useTRPC } from "../trpc/react";
+import { Route } from "../routes/__root";
 
 const PageFooter = () => {
-	const trpc = useTRPC();
-	const session = useQuery({
-		queryKey: trpc.session.getSession.queryKey(),
-		queryFn: () => authClient.getSession().then((s) => s.data),
-	});
+	const { session } = Route.useRouteContext();
 
 	return (
 		<footer className="border-t border-[#EAEAEA] mt-10">
@@ -21,7 +15,7 @@ const PageFooter = () => {
 				</div>
 				<div className="flex flex-col items-center md:items-end gap-3">
 					<div className="flex gap-10 mb-2 font-semibold">
-						{!session.data && (
+						{!session && (
 							<Link
 								to="/login"
 								viewTransition

@@ -1,15 +1,9 @@
-import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { authClient } from "../lib/authClient";
-import { useTRPC } from "../trpc/react";
+import { Route } from "../routes/__root";
 import NavMenu from "./NavMenu";
 
 const PageHeader = () => {
-	const trpc = useTRPC();
-	const session = useQuery({
-		queryKey: trpc.session.getSession.queryKey(),
-		queryFn: () => authClient.getSession().then((s) => s.data),
-	});
+	const { session } = Route.useRouteContext();
 
 	return (
 		<header className="max-w-6xl mx-auto flex flex-row gap-2 justify-between items-center py-4 md:py-8 px-4 sm:px-0">
@@ -17,8 +11,7 @@ const PageHeader = () => {
 				<b>Knowledge Gap</b> Guide
 			</div>
 			<div className="flex gap-5 md:gap-10 items-center">
-				{session.isLoading && <div className="py-2">&nbsp;</div>}
-				{!session.isLoading && !session.data && (
+				{!session && (
 					<Link
 						to="/login"
 						viewTransition
@@ -27,7 +20,7 @@ const PageHeader = () => {
 						Login
 					</Link>
 				)}
-				{!session.isLoading && session.data && <NavMenu />}
+				{session && <NavMenu />}
 			</div>
 		</header>
 	);
