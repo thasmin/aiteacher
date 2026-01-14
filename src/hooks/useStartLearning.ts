@@ -16,7 +16,6 @@ interface UseStartLearningOptions {
 
 export function useStartLearning({
 	titleSlug,
-	chapters,
 }: UseStartLearningOptions) {
 	const navigate = useNavigate();
 	const toast = useToast();
@@ -34,19 +33,12 @@ export function useStartLearning({
 		try {
 			setIsStarting(true);
 
-			const firstChapter = chapters?.find((chapter) => chapter.hasAccess);
-			if (!firstChapter) {
-				toast.show("No accessible chapter found", { type: "error" });
-				return;
-			}
-
 			await authClient.oneStepSignUp({ email });
 
 			navigate({
-				to: "/certification/$titleSlug/chapter/$chapterSlug",
+				to: "/certification/$slug",
 				params: {
-					titleSlug,
-					chapterSlug: firstChapter.slug,
+					slug: titleSlug,
 				},
 			});
 		} catch (error) {

@@ -1,12 +1,10 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import clsx from "clsx";
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import * as z from "zod/v4";
 import Layout from "../components/Layout";
-import Paywall from "../components/Paywall";
-import TitlePopupContent from "../components/TitlePopupContent";
 import { useStartLearning } from "../hooks/useStartLearning";
 import { useTRPC } from "../trpc/react";
 
@@ -27,19 +25,11 @@ function getKGSBarColor(score: number): string {
 
 export const Route = createFileRoute("/certification/$slug")({
 	component: RouteComponent,
-	validateSearch: z.object({
-		chapter: z.string().optional(),
-	}),
 	params: z.object({ slug: z.string() }),
 	loader: async ({ context: { queryClient, trpc, session }, params }) => {
-		await Promise.all([
-			queryClient.ensureQueryData(
-				trpc.titles.bySlug.queryOptions({ slug: params.slug }),
-			),
-			queryClient.ensureQueryData(
-				trpc.titles.assessments.queryOptions({ slug: params.slug }),
-			),
-		]);
+		await queryClient.ensureQueryData(
+			trpc.titles.bySlug.queryOptions({ slug: params.slug }),
+		);
 		return { session };
 	},
 });
@@ -51,14 +41,11 @@ interface AnonymousStartCardProps {
 function AnonymousStartCard({ slug }: AnonymousStartCardProps) {
 	const trpc = useTRPC();
 	const titleQuery = useQuery(trpc.titles.bySlug.queryOptions({ slug }));
-	const assessmentsQuery = useQuery(
-		trpc.titles.assessments.queryOptions({ slug }),
-	);
 
 	const { email, setEmail, isStarting, handleStartLearning } = useStartLearning(
 		{
 			titleSlug: slug,
-			chapters: assessmentsQuery.data,
+			chapters: undefined,
 		},
 	);
 
@@ -133,110 +120,6 @@ function AnonymousStartCard({ slug }: AnonymousStartCardProps) {
 	);
 }
 
-interface NextActionCardProps {
-	slug: string;
-}
-
-function NextActionCard({ slug }: NextActionCardProps) {
-	const navigate = useNavigate();
-	const trpc = useTRPC();
-	const progressQuery = useQuery(trpc.titles.progress.queryOptions({ slug }));
-	const titleQuery = useQuery(trpc.titles.bySlug.queryOptions({ slug }));
-
-	const assessmentsQuery = useQuery(
-		trpc.titles.assessments.queryOptions({ slug }),
-	);
-
-	const getNextAction = useCallback(() => {
-		if (!progressQuery.data) return null;
-
-		switch (progressQuery.data.status) {
-			case "suggest-lo":
-				return {
-					type: "learning-objective" as const,
-					chapterSlug: progressQuery.data.chapterSlug,
-					chapterName: progressQuery.data.chapterName,
-					chapterNum: progressQuery.data.chapterNum,
-					loSlug: progressQuery.data.loSlug,
-					loName: progressQuery.data.loName,
-					message: `Learn about "${progressQuery.data.loName}"`,
-				};
-			case "all-done":
-				return {
-					type: "complete" as const,
-					message: "Congratulations! You've completed all chapters.",
-				};
-			default:
-				return null;
-		}
-	}, [progressQuery.data]);
-
-	const chapter1 = assessmentsQuery.data?.find((c) => c.num === 1);
-	const nextAction = getNextAction();
-	if (!nextAction) return null;
-
-	return (
-		<div
-			className="w-full md:w-auto md:flex-1 md:min-w-[300px] md:max-w-[400px] h-[240px] md:h-[300px] rounded-3xl border-2 shadow-lg order-first md:order-none p-6"
-			style={{
-				backgroundColor: `${titleQuery.data?.color ?? "#fdf6f0"}30`,
-				borderColor: `${titleQuery.data?.color ?? "#fdf6f0"}`,
-			}}
-		>
-			<div className="flex items-start gap-3 h-full">
-				<div className="flex-1 flex flex-col justify-center">
-					<h3 className="font-semibold mb-1 text-lg">Next Steps</h3>
-					<p className="text-sm mb-1">{nextAction.message}</p>
-					{nextAction.type === "learning-objective" && (
-						<p className="text-sm mb-3">(from {nextAction.chapterName})</p>
-					)}
-					{nextAction.type === "learning-objective" && (
-						<div className="flex flex-col gap-2">
-							<button
-								type="button"
-								onClick={() =>
-									navigate({
-										to: "/certification/$titleSlug/chapter/$chapterSlug/lesson/$loSlug",
-										params: {
-											titleSlug: slug,
-											chapterSlug: nextAction.chapterSlug,
-											loSlug: nextAction.loSlug,
-										},
-									})
-								}
-								className="hover:scale-105 text-black px-4 py-2 rounded-lg text-sm font-medium transition-all"
-								style={{
-									backgroundColor: titleQuery.data?.color ?? "#fdf6f0",
-								}}
-							>
-								Continue Learning
-							</button>
-							{nextAction.chapterNum === 0 && chapter1 && (
-								<button
-									type="button"
-									onClick={() =>
-										navigate({
-											to: "/certification/$titleSlug/chapter/$chapterSlug",
-											params: {
-												titleSlug: slug,
-												chapterSlug: chapter1.slug,
-											},
-										})
-									}
-									className="text-sm text-gray-500 underline hover:text-gray-700"
-								>
-									Skip to Chapter 1
-								</button>
-							)}
-						</div>
-					)}
-				</div>
-			</div>
-		</div>
-	);
-}
-
-// ALU-based title view
 interface AluTitleViewProps {
 	slug: string;
 }
@@ -512,215 +395,35 @@ function AluTitleView({ slug }: AluTitleViewProps) {
 function RouteComponent() {
 	const { slug } = Route.useParams();
 	const { session } = Route.useLoaderData();
-	const navigate = Route.useNavigate();
 
 	const trpc = useTRPC();
 	const titleQuery = useQuery(trpc.titles.bySlug.queryOptions({ slug }));
-	const assessmentsQuery = useQuery(
-		trpc.titles.assessments.queryOptions({ slug }),
-	);
 
-	const [showPaywall, setShowPaywall] = useState(false);
-
-	const [selectedChapterSlug, setSelectedChapterSlug] = useState("");
-	const [chapterRect, setChapterRect] = useState<DOMRect | null>(null);
-	const handleSelectChapter = useCallback((chapterSlug: string) => {
-		setSelectedChapterSlug(chapterSlug);
-		const el = document.getElementById(`chapter-${chapterSlug}`);
-		if (!el) return;
-		setChapterRect(el.getBoundingClientRect());
-	}, []);
-
-	const { chapter: startChapterSlug } = Route.useSearch();
-	useEffect(() => {
-		if (!startChapterSlug || selectedChapterSlug !== "") return;
-		handleSelectChapter(startChapterSlug);
-		navigate({
-			to: "/certification/$slug",
-			params: { slug },
-			search: {},
-			replace: true,
-		});
-	}, [
-		slug,
-		navigate,
-		startChapterSlug,
-		handleSelectChapter,
-		selectedChapterSlug,
-	]);
-
-	// ALU-based title view
-	if (titleQuery.data?.contentModel === "alu") {
-		return (
-			<Layout title={titleQuery.data.name} backTo="/certifications">
-				{session ? (
-					<AluTitleView slug={slug} />
-				) : (
-					<div className="flex flex-wrap gap-5 md:gap-7 isolate justify-center md:justify-start">
-						<div
-							className="rounded-3xl border border-[#EAEAEA] shadow-lg w-[180px] md:w-[210px] h-[240px] md:h-[300px]"
-							style={{
-								background: `${titleQuery.data.color ?? "#fdf6f0"}50`,
-								viewTransitionName: `folder-title-${titleQuery.data.id}`,
-							}}
-						>
-							<div className="h-full rounded-3xl flex flex-col justify-end p-4 gap-2">
-								<p className="text-xs text-gray-600 uppercase tracking-wide font-medium">
-									{titleQuery.data.tags.join(", ")}
-								</p>
-								<p className="font-bold text-gray-900">
-									{titleQuery.data.name}
-								</p>
-							</div>
-						</div>
-						<AnonymousStartCard slug={slug} />
-					</div>
-				)}
-			</Layout>
-		);
-	}
-
-	// Chapter-based title view
 	return (
 		<Layout title={titleQuery.data?.name} backTo="/certifications">
-			<div className="flex flex-wrap gap-5 md:gap-7 isolate justify-center md:justify-start">
-				<div
-					className="rounded-3xl border border-[#EAEAEA] shadow-lg w-[180px] md:w-[210px] h-[240px] md:h-[300px]"
-					style={{
-						background: `${titleQuery.data?.color ?? "#fdf6f0"}50`,
-						viewTransitionName: `folder-title-${titleQuery.data?.id}`,
-					}}
-				>
-					<div className="h-full rounded-3xl flex flex-col justify-end p-4 gap-2">
-						<p className="text-xs text-gray-600 uppercase tracking-wide font-medium">
-							{titleQuery.data?.tags.join(", ")}
-						</p>
-						<p className="font-bold text-gray-900">{titleQuery.data?.name}</p>
-					</div>
-				</div>
-
-				{session ? (
-					<NextActionCard slug={slug} />
-				) : (
-					<AnonymousStartCard slug={slug} />
-				)}
-
-				{assessmentsQuery.data?.map((chapter) => (
-					<Dialog.Root
-						key={chapter.id}
-						open={selectedChapterSlug === chapter.slug}
-						onOpenChange={(open) => {
-							if (!open) {
-								setSelectedChapterSlug("");
-								setChapterRect(null);
-							}
+			{session ? (
+				<AluTitleView slug={slug} />
+			) : (
+				<div className="flex flex-wrap gap-5 md:gap-7 isolate justify-center md:justify-start">
+					<div
+						className="rounded-3xl border border-[#EAEAEA] shadow-lg w-[180px] md:w-[210px] h-[240px] md:h-[300px]"
+						style={{
+							background: `${titleQuery.data?.color ?? "#fdf6f0"}50`,
+							viewTransitionName: `folder-title-${titleQuery.data?.id}`,
 						}}
 					>
-						<Dialog.Trigger
-							onClick={() => handleSelectChapter(chapter.slug)}
-							id={`chapter-${chapter.slug}`}
-							style={{
-								background: `${titleQuery.data?.color ?? "#fdf6f0"}50`,
-								viewTransitionName: `chapter-${chapter.id}`,
-							}}
-							className="rounded-3xl border border-[#EAEAEA] shadow-lg w-[180px] md:w-[210px] h-[240px] md:h-[300px] transition-all duration-300 hover:scale-105"
-						>
-							<div
-								className={clsx(
-									"p-2.5 pt-10 h-full rounded-3xl",
-									"text-left flex flex-col gap-2 relative justify-end",
-									{ "opacity-0": selectedChapterSlug === chapter.slug },
-								)}
-							>
-								{!chapter.hasAccess && (
-									<div className="absolute top-2 right-2 w-11 h-11 rounded-full text-2xl bg-[#F1F1F1] flex items-center justify-center">
-										<svg className="w-5 h-5 fill-none" viewBox="0 0 20 21">
-											<title>lock icon</title>
-											<path
-												d="M5.5 7.83315V7.07124C5.5 4.53882 7.50714 2.49982 10 2.49982C12.4929 2.49982 14.5 4.53882 14.5 7.07124V7.83315M5.5 7.83315C4.675 7.83315 4 8.51886 4 9.35696V16.976C4 17.8141 4.675 18.4998 5.5 18.4998H14.5C15.325 18.4998 16 17.8141 16 16.976V9.35696C16 8.51886 15.325 7.83315 14.5 7.83315M5.5 7.83315H14.5M10 13.9998V11.9998"
-												stroke="#262626"
-												strokeWidth="1.66667"
-												strokeLinecap="round"
-											/>
-										</svg>
-									</div>
-								)}
-								{chapter.hasAccess &&
-									chapter.los.every((lo) => lo.isCompleted) && (
-										<div
-											className="absolute top-2 right-2 w-11 h-11 rounded-full text-2xl flex items-center justify-center"
-											style={{
-												backgroundColor: `${titleQuery.data?.color ?? "#fdf6f0"}40`,
-											}}
-										>
-											<svg className="w-8 h-8 fill-none" viewBox="0 0 24 24">
-												<path
-													d="M6 12.5L10 16.5L18 8.5"
-													stroke="currentColor"
-													strokeWidth="2"
-													strokeLinecap="round"
-													strokeLinejoin="round"
-												/>
-											</svg>
-										</div>
-									)}
-								{chapter.hasAccess &&
-									!chapter.los.every((lo) => lo.isCompleted) &&
-									chapter.los.some((lo) => lo.isCompleted) && (
-										<div
-											className="absolute top-2 right-2 w-11 h-11 rounded-full text-2xl flex items-center justify-center"
-											style={{
-												backgroundColor: `${titleQuery.data?.color ?? "#fdf6f0"}40`,
-											}}
-										>
-											<svg className="w-8 h-8 fill-none" viewBox="0 0 24 24">
-												<path
-													d="M12 5v10 M8 15l4 4 4-4"
-													stroke="currentColor"
-													strokeWidth="2"
-													strokeLinecap="round"
-												/>
-											</svg>
-										</div>
-									)}
-								<div className="text-xs">
-									{chapter.num === 0
-										? "Getting Started"
-										: `Chapter ${chapter.num}`}
-								</div>
-								<div className="font-semibold text-sm">{chapter.name}</div>
-								<div className="grow" />
-								<div className="my-2 text-sm line-clamp-5 lg:line-clamp-7">
-									{chapter.description}
-								</div>
-							</div>
-						</Dialog.Trigger>
-						<Dialog.Portal>
-							<Dialog.Overlay className="fixed inset-0 bg-black/10 backdrop-blur" />
-							<Dialog.Content>
-								<Dialog.Title className="sr-only">Chapter details</Dialog.Title>
-								<Dialog.Description className="sr-only">
-									A description of the chapter, its learning objects, and your
-									progress.
-								</Dialog.Description>
-								<TitlePopupContent
-									session={session}
-									chapter={chapter}
-									sourceRect={chapterRect}
-									onShowPaywall={() => setShowPaywall(true)}
-									titleColor={titleQuery.data?.color}
-								/>
-							</Dialog.Content>
-						</Dialog.Portal>
-					</Dialog.Root>
-				))}
-			</div>
-
-			<Paywall
-				show={showPaywall}
-				onClose={() => setShowPaywall(false)}
-				title={titleQuery.data}
-			/>
+						<div className="h-full rounded-3xl flex flex-col justify-end p-4 gap-2">
+							<p className="text-xs text-gray-600 uppercase tracking-wide font-medium">
+								{titleQuery.data?.tags.join(", ")}
+							</p>
+							<p className="font-bold text-gray-900">
+								{titleQuery.data?.name}
+							</p>
+						</div>
+					</div>
+					<AnonymousStartCard slug={slug} />
+				</div>
+			)}
 		</Layout>
 	);
 }

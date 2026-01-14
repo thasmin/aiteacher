@@ -161,12 +161,6 @@ function RouteComponent() {
 										Zones
 									</Link>
 									<Link
-										to="/admin/los"
-										className="bg-[#5599B4] text-white rounded-full px-4 py-2 font-semibold"
-									>
-										Learning Objectives
-									</Link>
-									<Link
 										to="/admin/users"
 										className="bg-[#5599B4] text-white rounded-full px-4 py-2 font-semibold"
 									>

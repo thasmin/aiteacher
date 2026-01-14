@@ -1,8 +1,8 @@
 import Bugsnag from "@bugsnag/js";
 import { PgBoss } from "pg-boss";
-import { log, logError } from "../../postgres/utils";
+import { logError } from "../../postgres/utils";
 import db from "../lib/db/db";
-import type { JobSchema, QueueJob } from "./jobTypes";
+import type { AluFeedbackJob, AluFlashcardsJob, QueueJob } from "./jobTypes";
 
 const connectionString = process.env.POSTGRES_URL;
 if (!connectionString) {
@@ -19,110 +19,6 @@ export const getBoss = async (): Promise<PgBoss> => {
 	return boss;
 };
 
-export const queueFlashcardsJob = async (
-	chapterId: number,
-	titleId: number,
-	userId: string,
-) => {
-	log(
-		`queueing flashcards job with data ${JSON.stringify({ chapterId, titleId, userId })}`,
-	);
-	return getBoss().then((boss) => {
-		return boss.send({
-			name: "llm-queue",
-			data: {
-				query: "flashcards",
-				chapterId,
-				titleId,
-				userId,
-				timestamp: Date.now(),
-			},
-		});
-	});
-};
-
-export const queueFeedbackJob = async (
-	evalId: number,
-	answerIds: number[],
-	userId: string,
-) => {
-	log(
-		`queueing feedback job with data ${JSON.stringify({ evalId, answerIds, userId })}`,
-	);
-	return getBoss().then((boss) => {
-		return boss.send({
-			name: "llm-queue",
-			data: {
-				query: "feedback",
-				evalId,
-				answerIds,
-				userId,
-				timestamp: Date.now(),
-			},
-		});
-	});
-};
-
-export const queueEvaluationLessonJob = async (
-	evalId: number,
-	userId: string,
-) => {
-	log(
-		`queueing evaluation lesson job with data ${JSON.stringify({ evalId, userId })}`,
-	);
-	return getBoss().then((boss) => {
-		return boss.send({
-			name: "llm-queue",
-			data: {
-				query: "evaluation-lesson",
-				evalId,
-				userId,
-				timestamp: Date.now(),
-			},
-		});
-	});
-};
-
-export const queueEvaluationKnowledgeGapJob = async (
-	evalId: number,
-	userId: string,
-) => {
-	log(
-		`queueing evaluation knowledge gap job with data ${JSON.stringify({ evalId, userId })}`,
-	);
-	return getBoss().then((boss) => {
-		return boss.send({
-			name: "llm-queue",
-			data: {
-				query: "evaluationKnowledgeGap",
-				evalId,
-				userId,
-				timestamp: Date.now(),
-			},
-		});
-	});
-};
-
-export const queueChapterReviewJob = async (
-	chapterId: number,
-	userId: string,
-) => {
-	log(
-		`queueing chapter review job with data ${JSON.stringify({ chapterId, userId })}`,
-	);
-	return getBoss().then((boss) => {
-		return boss.send({
-			name: "llm-queue",
-			data: {
-				query: "chapterReview",
-				chapterId,
-				userId,
-				timestamp: Date.now(),
-			},
-		});
-	});
-};
-
 export const findJob = async (id: string) => {
 	return db
 		.selectFrom("pgboss.job as j")
@@ -131,7 +27,11 @@ export const findJob = async (id: string) => {
 		.executeTakeFirst();
 };
 
-const findActiveJob = async (args: Omit<JobSchema, "timestamp">) => {
+type JobQueryArgs =
+	| Omit<AluFeedbackJob, "timestamp">
+	| Omit<AluFlashcardsJob, "timestamp">;
+
+const findActiveJob = async (args: JobQueryArgs) => {
 	const jobs = await db
 		.selectFrom("pgboss.job as j")
 		.select(["id", "data", "state"])
@@ -146,7 +46,7 @@ const findActiveJob = async (args: Omit<JobSchema, "timestamp">) => {
 		// Deep comparison of data objects
 		return Object.entries(args).every(([k, v]) => {
 			const jobValue = jobData[k as keyof QueueJob];
-			// Handle array comparison for answerIds
+			// Handle array comparison
 			if (Array.isArray(v) && Array.isArray(jobValue)) {
 				return (
 					v.length === jobValue.length &&
@@ -160,34 +60,24 @@ const findActiveJob = async (args: Omit<JobSchema, "timestamp">) => {
 	return { id: existingJob.id, state: existingJob.state };
 };
 
-export const findActiveFlashcardsJob = async (
-	chapterId: number,
-	titleId: number,
+export const findActiveAluFeedbackJob = async (
+	answerId: number,
 	userId: string,
 ) => {
 	return findActiveJob({
-		query: "flashcards",
-		...{ chapterId, titleId, userId },
+		query: "aluFeedback",
+		answerId,
+		userId,
 	});
 };
 
-export const findActiveFeedbackJob = async (
-	evalId: number,
-	answerIds: number[],
+export const findActiveAluFlashcardsJob = async (
+	aluId: number,
 	userId: string,
 ) => {
 	return findActiveJob({
-		query: "feedback",
-		...{ evalId, answerIds, userId },
-	});
-};
-
-export const findActiveChapterReviewJob = async (
-	chapterId: number,
-	userId: string,
-) => {
-	return findActiveJob({
-		query: "chapterReview",
-		...{ chapterId, userId },
+		query: "aluFlashcards",
+		aluId,
+		userId,
 	});
 };

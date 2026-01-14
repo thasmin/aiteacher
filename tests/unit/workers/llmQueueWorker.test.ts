@@ -1,16 +1,9 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-	createFeedbackJob,
-	createFlashcardsJob,
-} from "../../../src/workers/jobTypes";
-import {
 	createTestAlu,
 	createTestAluAnswer,
 	createTestAluQuestion,
 	createTestAluSession,
-	createTestChapter,
-	createTestEvaluation,
-	createTestLearningObjective,
 	createTestTitle,
 	createTestUser,
 	createTestZone,
@@ -18,22 +11,6 @@ import {
 import { setupTestDatabase } from "../../db/setup-test-db";
 import { testDb } from "../../db/test-db";
 
-const mockGenerateFlashcardsForUser = vi.fn();
-const mockCheckAllLearningObjectivesCompleted = vi.fn();
-vi.mock("../../../src/lib/openai/generateFlashcardsForUser", () => ({
-	default: mockGenerateFlashcardsForUser,
-}));
-vi.mock("../../../src/trpc/chapters", () => ({
-	checkAllLearningObjectivesCompleted: mockCheckAllLearningObjectivesCompleted,
-}));
-const mockGenerateQuestions = vi.fn();
-vi.mock("../../../src/lib/openai/getQuestion", () => ({
-	default: mockGenerateQuestions,
-}));
-const mockGetAnswerFeedback = vi.fn();
-vi.mock("../../../src/lib/openai/getAnswerFeedback", () => ({
-	default: mockGetAnswerFeedback,
-}));
 const mockGenerateFlashcardsForAlu = vi.fn();
 vi.mock("../../../src/lib/openai/generateFlashcardsForAlu", () => ({
 	default: mockGenerateFlashcardsForAlu,
@@ -48,307 +25,24 @@ vi.mock("../../../src/lib/openai/operations", () => ({
 		stream: {
 			aluFeedback: mockStreamAluFeedback,
 		},
-		parse: {
-			knowledgeGapFromAnswers: vi.fn(),
-			chapterReviewContent: vi.fn(),
-		},
 	},
 }));
 const mockSend = vi.fn();
 const mockGetBoss = vi.fn().mockResolvedValue({
 	send: mockSend,
 });
-const mockQueueEvaluationLessonJob = vi.fn();
 vi.mock("../../../src/workers/pgBoss", () => ({
 	getBoss: mockGetBoss,
-	queueEvaluationLessonJob: mockQueueEvaluationLessonJob,
 }));
 
 const { handleJob } = await import("../../../src/workers/llmQueueWorker");
 
-describe("LLM Queue Worker - Flashcard Jobs", () => {
+describe("LLM Queue Worker - ALU Handlers", () => {
 	beforeAll(async () => {
 		await setupTestDatabase();
 	});
 
 	beforeEach(async () => {
-		vi.clearAllMocks();
-		mockSend.mockResolvedValue("job-id");
-		mockQueueEvaluationLessonJob.mockResolvedValue("job-id");
-	});
-
-	describe("Job Processing with New Types", () => {
-		it("should process flashcards job with proper validation", async () => {
-			const user = await createTestUser();
-			const title = await createTestTitle();
-			const chapter = await createTestChapter(title.id);
-
-			const job = createFlashcardsJob({
-				chapterId: chapter.id,
-				titleId: title.id,
-				userId: user.id,
-			});
-
-			await handleJob({ name: "llm-queue", data: job });
-
-			expect(mockGenerateFlashcardsForUser).toHaveBeenCalledWith(
-				title.id,
-				chapter.id,
-				user.id,
-			);
-		});
-
-		it("should skip flashcard generation when newer evaluations exist", async () => {
-			const user = await createTestUser();
-			const title = await createTestTitle();
-			const chapter = await createTestChapter(title.id);
-			const lo = await createTestLearningObjective(chapter.id);
-
-			const futureDate = new Date(Date.now() + 10000); // 10 seconds in the future
-			await createTestEvaluation(user.id, lo.id, {
-				completedAt: futureDate,
-			});
-
-			const job = createFlashcardsJob({
-				chapterId: chapter.id,
-				titleId: title.id,
-				userId: user.id,
-			});
-			// Set timestamp to past to simulate older job
-			job.timestamp = Date.now() - 5000;
-
-			await handleJob({ name: "llm-queue", data: job });
-
-			expect(mockGenerateFlashcardsForUser).not.toHaveBeenCalled();
-		});
-
-		it("should process feedback job with proper validation", async () => {
-			const user = await createTestUser();
-			const title = await createTestTitle();
-			const chapter = await createTestChapter(title.id);
-			const lo = await createTestLearningObjective(chapter.id);
-			const evaluation = await createTestEvaluation(user.id, lo.id);
-
-			const job = createFeedbackJob({
-				evalId: evaluation.id,
-				answerIds: [1, 2, 3],
-				userId: user.id,
-			});
-
-			await handleJob({ name: "llm-queue", data: job });
-
-			expect(mockGetAnswerFeedback).toHaveBeenCalledTimes(3);
-			expect(mockGetAnswerFeedback).toHaveBeenCalledWith(1);
-			expect(mockGetAnswerFeedback).toHaveBeenCalledWith(2);
-			expect(mockGetAnswerFeedback).toHaveBeenCalledWith(3);
-		});
-
-		it("should queue flashcard generation when all learning objectives are completed", async () => {
-			const user = await createTestUser();
-			const title = await createTestTitle();
-			const chapter = await createTestChapter(title.id);
-			const lo = await createTestLearningObjective(chapter.id);
-			const evaluation = await createTestEvaluation(user.id, lo.id);
-
-			mockCheckAllLearningObjectivesCompleted.mockResolvedValue(true);
-			const mockSend = vi.fn().mockResolvedValue(undefined);
-			mockGetBoss.mockResolvedValue({ send: mockSend });
-
-			const job = createFeedbackJob({
-				evalId: evaluation.id,
-				answerIds: [1],
-				userId: user.id,
-			});
-
-			await handleJob({ name: "llm-queue", data: job });
-
-			expect(mockCheckAllLearningObjectivesCompleted).toHaveBeenCalledWith(
-				chapter.id,
-				user.id,
-			);
-			expect(mockSend).toHaveBeenCalledWith({
-				name: "llm-queue",
-				data: expect.objectContaining({
-					query: "flashcards",
-					chapterId: chapter.id,
-					titleId: title.id,
-					userId: user.id,
-					timestamp: expect.any(Number),
-				}),
-			});
-		});
-
-		it("should process feedback without queueing lesson generation", async () => {
-			const user = await createTestUser();
-			const title = await createTestTitle();
-			const chapter = await createTestChapter(title.id);
-			const lo = await createTestLearningObjective(chapter.id);
-			const evaluation = await createTestEvaluation(user.id, lo.id);
-
-			const job = createFeedbackJob({
-				evalId: evaluation.id,
-				answerIds: [1],
-				userId: user.id,
-			});
-
-			await handleJob({ name: "llm-queue", data: job });
-
-			// Feedback processing no longer queues evaluation lesson jobs
-			// Knowledge gap generation happens in submitAnswersForStreaming instead
-			expect(mockGetAnswerFeedback).toHaveBeenCalledWith(1);
-		});
-
-		it("should handle errors gracefully and continue processing", async () => {
-			const user = await createTestUser();
-			const title = await createTestTitle();
-			const chapter = await createTestChapter(title.id);
-			const lo = await createTestLearningObjective(chapter.id);
-			const evaluation = await createTestEvaluation(user.id, lo.id);
-
-			// Mock flashcard generation to fail
-			mockCheckAllLearningObjectivesCompleted.mockRejectedValue(
-				new Error("Flashcard error"),
-			);
-			const mockSend = vi.fn().mockResolvedValue(undefined);
-			mockGetBoss.mockResolvedValue({ send: mockSend });
-
-			const job = createFeedbackJob({
-				evalId: evaluation.id,
-				answerIds: [1],
-				userId: user.id,
-			});
-
-			// Should not throw despite flashcard error
-			await expect(
-				handleJob({ name: "llm-queue", data: job }),
-			).resolves.not.toThrow();
-
-			// Should still process feedback
-			expect(mockGetAnswerFeedback).toHaveBeenCalledWith(1);
-		});
-
-		it("should throw error when feedback processing fails", async () => {
-			const user = await createTestUser();
-			const title = await createTestTitle();
-			const chapter = await createTestChapter(title.id);
-			const lo = await createTestLearningObjective(chapter.id);
-			const evaluation = await createTestEvaluation(user.id, lo.id);
-
-			mockGetAnswerFeedback.mockRejectedValue(
-				new Error("Feedback processing failed"),
-			);
-
-			const job = createFeedbackJob({
-				evalId: evaluation.id,
-				answerIds: [1],
-				userId: user.id,
-			});
-
-			await expect(handleJob({ name: "llm-queue", data: job })).rejects.toThrow(
-				"Feedback processing failed",
-			);
-		});
-	});
-
-	describe("handleJob", () => {
-		it("should route flashcard jobs correctly with new types", async () => {
-			const user = await createTestUser();
-			const title = await createTestTitle();
-			const chapter = await createTestChapter(title.id);
-
-			const job = createFlashcardsJob({
-				chapterId: chapter.id,
-				titleId: title.id,
-				userId: user.id,
-			});
-
-			await handleJob({ name: "llm-queue", data: job });
-
-			expect(mockGenerateFlashcardsForUser).toHaveBeenCalledWith(
-				title.id,
-				chapter.id,
-				user.id,
-			);
-		});
-
-		it("should route feedback jobs correctly with new types", async () => {
-			const user = await createTestUser();
-			const title = await createTestTitle();
-			const chapter = await createTestChapter(title.id);
-			const lo = await createTestLearningObjective(chapter.id);
-			const evaluation = await createTestEvaluation(user.id, lo.id);
-
-			mockGetAnswerFeedback.mockResolvedValue({
-				answerId: 1,
-				text: "Test answer",
-				feedback: "Good answer",
-				isComplete: true,
-			});
-
-			const job = createFeedbackJob({
-				evalId: evaluation.id,
-				answerIds: [1, 2],
-				userId: user.id,
-			});
-
-			await handleJob({ name: "llm-queue", data: job });
-
-			expect(mockGetAnswerFeedback).toHaveBeenCalledTimes(2);
-			expect(mockGetAnswerFeedback).toHaveBeenCalledWith(1);
-			expect(mockGetAnswerFeedback).toHaveBeenCalledWith(2);
-		});
-
-		it("should throw error for invalid job data", async () => {
-			const invalidJob = {
-				name: "llm-queue",
-				data: {
-					query: "unknown",
-					someData: "value",
-					timestamp: Date.now(),
-				},
-			};
-			await expect(handleJob(invalidJob)).rejects.toThrow();
-		});
-
-		it("should validate job structure with Zod schema", async () => {
-			const invalidJob = {
-				name: "llm-queue",
-				data: {
-					// Missing required fields
-					query: "lessons",
-				},
-			};
-			await expect(handleJob(invalidJob)).rejects.toThrow();
-		});
-	});
-});
-
-// Check if ALU tables exist before running ALU-specific tests
-async function checkAluTablesExist(): Promise<boolean> {
-	try {
-		await testDb.selectFrom("alus").select("id").limit(1).execute();
-		return true;
-	} catch {
-		return false;
-	}
-}
-
-const aluTablesExistPromise = checkAluTablesExist();
-
-describe("LLM Queue Worker - ALU Handlers", () => {
-	beforeAll(async () => {
-		const aluTablesExist = await aluTablesExistPromise;
-		if (aluTablesExist) {
-			await setupTestDatabase();
-		}
-	});
-
-	beforeEach(async ({ skip }) => {
-		const aluTablesExist = await aluTablesExistPromise;
-		if (!aluTablesExist) {
-			skip();
-			return;
-		}
 		vi.clearAllMocks();
 	});
 
@@ -755,6 +449,18 @@ describe("LLM Queue Worker - ALU Handlers", () => {
 
 			// Should not throw
 			await expect(handleJob(job)).resolves.not.toThrow();
+		});
+
+		it("should throw error for invalid job data", async () => {
+			const invalidJob = {
+				name: "llm-queue",
+				data: {
+					query: "unknown",
+					someData: "value",
+					timestamp: Date.now(),
+				},
+			};
+			await expect(handleJob(invalidJob)).rejects.toThrow();
 		});
 	});
 });

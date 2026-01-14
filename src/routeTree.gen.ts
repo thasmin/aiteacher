@@ -28,8 +28,6 @@ import { Route as AdminZonesRouteImport } from './routes/admin/zones'
 import { Route as AdminUsersRouteImport } from './routes/admin/users'
 import { Route as AdminTitlesRouteImport } from './routes/admin/titles'
 import { Route as AdminPlaygroundRouteImport } from './routes/admin/playground'
-import { Route as AdminLosRouteImport } from './routes/admin/los'
-import { Route as CertificationSlugProgressRouteImport } from './routes/certification.$slug_.progress'
 import { Route as ApiTrpcSplatRouteImport } from './routes/api/trpc.$'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth.$'
 import { Route as AdminTitleNewAluRouteImport } from './routes/admin/title.new-alu'
@@ -39,13 +37,7 @@ import { Route as AdminUsersUserIdProgressRouteImport } from './routes/admin/use
 import { Route as AdminUsersUserIdAnalyticsRouteImport } from './routes/admin/users_.$userId.analytics'
 import { Route as AdminTitleSlugEditRouteImport } from './routes/admin/title.$slug.edit'
 import { Route as CertificationTitleSlugZoneZoneSlugIndexRouteImport } from './routes/certification.$titleSlug.zone.$zoneSlug_/index'
-import { Route as CertificationTitleSlugChapterChapterSlugIndexRouteImport } from './routes/certification.$titleSlug.chapter.$chapterSlug_/index'
 import { Route as CertificationTitleSlugZoneZoneSlugProgressRouteImport } from './routes/certification.$titleSlug.zone.$zoneSlug_/progress'
-import { Route as CertificationTitleSlugChapterChapterSlugReviewFeedbackRouteImport } from './routes/certification.$titleSlug.chapter.$chapterSlug_/review-feedback'
-import { Route as CertificationTitleSlugChapterChapterSlugReviewRouteImport } from './routes/certification.$titleSlug.chapter.$chapterSlug_/review'
-import { Route as CertificationTitleSlugChapterChapterSlugFlashcardsRouteImport } from './routes/certification.$titleSlug.chapter.$chapterSlug_/flashcards'
-import { Route as CertificationTitleSlugChapterChapterSlugLessonLoSlugRouteImport } from './routes/certification.$titleSlug.chapter.$chapterSlug_/lesson.$loSlug'
-import { Route as CertificationTitleSlugChapterChapterSlugFeedbackLoSlugRouteImport } from './routes/certification.$titleSlug.chapter.$chapterSlug_/feedback.$loSlug'
 import { Route as CertificationTitleSlugZoneZoneSlugAluAluSlugIndexRouteImport } from './routes/certification.$titleSlug.zone.$zoneSlug_/alu.$aluSlug_/index'
 import { Route as CertificationTitleSlugZoneZoneSlugAluAluSlugFlashcardsRouteImport } from './routes/certification.$titleSlug.zone.$zoneSlug_/alu.$aluSlug_/flashcards'
 
@@ -146,17 +138,6 @@ const AdminPlaygroundRoute = AdminPlaygroundRouteImport.update({
   path: '/admin/playground',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AdminLosRoute = AdminLosRouteImport.update({
-  id: '/admin/los',
-  path: '/admin/los',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CertificationSlugProgressRoute =
-  CertificationSlugProgressRouteImport.update({
-    id: '/certification/$slug_/progress',
-    path: '/certification/$slug/progress',
-    getParentRoute: () => rootRouteImport,
-  } as any)
 const ApiTrpcSplatRoute = ApiTrpcSplatRouteImport.update({
   id: '/api/trpc/$',
   path: '/api/trpc/$',
@@ -205,46 +186,10 @@ const CertificationTitleSlugZoneZoneSlugIndexRoute =
     path: '/certification/$titleSlug/zone/$zoneSlug/',
     getParentRoute: () => rootRouteImport,
   } as any)
-const CertificationTitleSlugChapterChapterSlugIndexRoute =
-  CertificationTitleSlugChapterChapterSlugIndexRouteImport.update({
-    id: '/certification/$titleSlug/chapter/$chapterSlug_/',
-    path: '/certification/$titleSlug/chapter/$chapterSlug/',
-    getParentRoute: () => rootRouteImport,
-  } as any)
 const CertificationTitleSlugZoneZoneSlugProgressRoute =
   CertificationTitleSlugZoneZoneSlugProgressRouteImport.update({
     id: '/certification/$titleSlug/zone/$zoneSlug_/progress',
     path: '/certification/$titleSlug/zone/$zoneSlug/progress',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const CertificationTitleSlugChapterChapterSlugReviewFeedbackRoute =
-  CertificationTitleSlugChapterChapterSlugReviewFeedbackRouteImport.update({
-    id: '/certification/$titleSlug/chapter/$chapterSlug_/review-feedback',
-    path: '/certification/$titleSlug/chapter/$chapterSlug/review-feedback',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const CertificationTitleSlugChapterChapterSlugReviewRoute =
-  CertificationTitleSlugChapterChapterSlugReviewRouteImport.update({
-    id: '/certification/$titleSlug/chapter/$chapterSlug_/review',
-    path: '/certification/$titleSlug/chapter/$chapterSlug/review',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const CertificationTitleSlugChapterChapterSlugFlashcardsRoute =
-  CertificationTitleSlugChapterChapterSlugFlashcardsRouteImport.update({
-    id: '/certification/$titleSlug/chapter/$chapterSlug_/flashcards',
-    path: '/certification/$titleSlug/chapter/$chapterSlug/flashcards',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const CertificationTitleSlugChapterChapterSlugLessonLoSlugRoute =
-  CertificationTitleSlugChapterChapterSlugLessonLoSlugRouteImport.update({
-    id: '/certification/$titleSlug/chapter/$chapterSlug_/lesson/$loSlug',
-    path: '/certification/$titleSlug/chapter/$chapterSlug/lesson/$loSlug',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const CertificationTitleSlugChapterChapterSlugFeedbackLoSlugRoute =
-  CertificationTitleSlugChapterChapterSlugFeedbackLoSlugRouteImport.update({
-    id: '/certification/$titleSlug/chapter/$chapterSlug_/feedback/$loSlug',
-    path: '/certification/$titleSlug/chapter/$chapterSlug/feedback/$loSlug',
     getParentRoute: () => rootRouteImport,
   } as any)
 const CertificationTitleSlugZoneZoneSlugAluAluSlugIndexRoute =
@@ -273,7 +218,6 @@ export interface FileRoutesByFullPath {
   '/thank-you': typeof ThankYouRoute
   '/todo': typeof TodoRoute
   '/tos': typeof TosRoute
-  '/admin/los': typeof AdminLosRoute
   '/admin/playground': typeof AdminPlaygroundRoute
   '/admin/titles': typeof AdminTitlesRoute
   '/admin/users': typeof AdminUsersRoute
@@ -285,19 +229,12 @@ export interface FileRoutesByFullPath {
   '/admin/title/new-alu': typeof AdminTitleNewAluRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/trpc/$': typeof ApiTrpcSplatRoute
-  '/certification/$slug/progress': typeof CertificationSlugProgressRoute
   '/admin/title/$slug/edit': typeof AdminTitleSlugEditRoute
   '/admin/users/$userId/analytics': typeof AdminUsersUserIdAnalyticsRoute
   '/admin/users/$userId/progress': typeof AdminUsersUserIdProgressRoute
   '/admin/zones/$zoneSlug/alus': typeof AdminZonesZoneSlugAlusRoute
-  '/certification/$titleSlug/chapter/$chapterSlug/flashcards': typeof CertificationTitleSlugChapterChapterSlugFlashcardsRoute
-  '/certification/$titleSlug/chapter/$chapterSlug/review': typeof CertificationTitleSlugChapterChapterSlugReviewRoute
-  '/certification/$titleSlug/chapter/$chapterSlug/review-feedback': typeof CertificationTitleSlugChapterChapterSlugReviewFeedbackRoute
   '/certification/$titleSlug/zone/$zoneSlug/progress': typeof CertificationTitleSlugZoneZoneSlugProgressRoute
-  '/certification/$titleSlug/chapter/$chapterSlug': typeof CertificationTitleSlugChapterChapterSlugIndexRoute
   '/certification/$titleSlug/zone/$zoneSlug': typeof CertificationTitleSlugZoneZoneSlugIndexRoute
-  '/certification/$titleSlug/chapter/$chapterSlug/feedback/$loSlug': typeof CertificationTitleSlugChapterChapterSlugFeedbackLoSlugRoute
-  '/certification/$titleSlug/chapter/$chapterSlug/lesson/$loSlug': typeof CertificationTitleSlugChapterChapterSlugLessonLoSlugRoute
   '/certification/$titleSlug/zone/$zoneSlug/alu/$aluSlug/flashcards': typeof CertificationTitleSlugZoneZoneSlugAluAluSlugFlashcardsRoute
   '/certification/$titleSlug/zone/$zoneSlug/alu/$aluSlug': typeof CertificationTitleSlugZoneZoneSlugAluAluSlugIndexRoute
 }
@@ -314,7 +251,6 @@ export interface FileRoutesByTo {
   '/thank-you': typeof ThankYouRoute
   '/todo': typeof TodoRoute
   '/tos': typeof TosRoute
-  '/admin/los': typeof AdminLosRoute
   '/admin/playground': typeof AdminPlaygroundRoute
   '/admin/titles': typeof AdminTitlesRoute
   '/admin/users': typeof AdminUsersRoute
@@ -326,19 +262,12 @@ export interface FileRoutesByTo {
   '/admin/title/new-alu': typeof AdminTitleNewAluRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/trpc/$': typeof ApiTrpcSplatRoute
-  '/certification/$slug/progress': typeof CertificationSlugProgressRoute
   '/admin/title/$slug/edit': typeof AdminTitleSlugEditRoute
   '/admin/users/$userId/analytics': typeof AdminUsersUserIdAnalyticsRoute
   '/admin/users/$userId/progress': typeof AdminUsersUserIdProgressRoute
   '/admin/zones/$zoneSlug/alus': typeof AdminZonesZoneSlugAlusRoute
-  '/certification/$titleSlug/chapter/$chapterSlug/flashcards': typeof CertificationTitleSlugChapterChapterSlugFlashcardsRoute
-  '/certification/$titleSlug/chapter/$chapterSlug/review': typeof CertificationTitleSlugChapterChapterSlugReviewRoute
-  '/certification/$titleSlug/chapter/$chapterSlug/review-feedback': typeof CertificationTitleSlugChapterChapterSlugReviewFeedbackRoute
   '/certification/$titleSlug/zone/$zoneSlug/progress': typeof CertificationTitleSlugZoneZoneSlugProgressRoute
-  '/certification/$titleSlug/chapter/$chapterSlug': typeof CertificationTitleSlugChapterChapterSlugIndexRoute
   '/certification/$titleSlug/zone/$zoneSlug': typeof CertificationTitleSlugZoneZoneSlugIndexRoute
-  '/certification/$titleSlug/chapter/$chapterSlug/feedback/$loSlug': typeof CertificationTitleSlugChapterChapterSlugFeedbackLoSlugRoute
-  '/certification/$titleSlug/chapter/$chapterSlug/lesson/$loSlug': typeof CertificationTitleSlugChapterChapterSlugLessonLoSlugRoute
   '/certification/$titleSlug/zone/$zoneSlug/alu/$aluSlug/flashcards': typeof CertificationTitleSlugZoneZoneSlugAluAluSlugFlashcardsRoute
   '/certification/$titleSlug/zone/$zoneSlug/alu/$aluSlug': typeof CertificationTitleSlugZoneZoneSlugAluAluSlugIndexRoute
 }
@@ -356,7 +285,6 @@ export interface FileRoutesById {
   '/thank-you': typeof ThankYouRoute
   '/todo': typeof TodoRoute
   '/tos': typeof TosRoute
-  '/admin/los': typeof AdminLosRoute
   '/admin/playground': typeof AdminPlaygroundRoute
   '/admin/titles': typeof AdminTitlesRoute
   '/admin/users': typeof AdminUsersRoute
@@ -368,19 +296,12 @@ export interface FileRoutesById {
   '/admin/title/new-alu': typeof AdminTitleNewAluRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/trpc/$': typeof ApiTrpcSplatRoute
-  '/certification/$slug_/progress': typeof CertificationSlugProgressRoute
   '/admin/title/$slug/edit': typeof AdminTitleSlugEditRoute
   '/admin/users_/$userId/analytics': typeof AdminUsersUserIdAnalyticsRoute
   '/admin/users_/$userId/progress': typeof AdminUsersUserIdProgressRoute
   '/admin/zones_/$zoneSlug/alus': typeof AdminZonesZoneSlugAlusRoute
-  '/certification/$titleSlug/chapter/$chapterSlug_/flashcards': typeof CertificationTitleSlugChapterChapterSlugFlashcardsRoute
-  '/certification/$titleSlug/chapter/$chapterSlug_/review': typeof CertificationTitleSlugChapterChapterSlugReviewRoute
-  '/certification/$titleSlug/chapter/$chapterSlug_/review-feedback': typeof CertificationTitleSlugChapterChapterSlugReviewFeedbackRoute
   '/certification/$titleSlug/zone/$zoneSlug_/progress': typeof CertificationTitleSlugZoneZoneSlugProgressRoute
-  '/certification/$titleSlug/chapter/$chapterSlug_/': typeof CertificationTitleSlugChapterChapterSlugIndexRoute
   '/certification/$titleSlug/zone/$zoneSlug_/': typeof CertificationTitleSlugZoneZoneSlugIndexRoute
-  '/certification/$titleSlug/chapter/$chapterSlug_/feedback/$loSlug': typeof CertificationTitleSlugChapterChapterSlugFeedbackLoSlugRoute
-  '/certification/$titleSlug/chapter/$chapterSlug_/lesson/$loSlug': typeof CertificationTitleSlugChapterChapterSlugLessonLoSlugRoute
   '/certification/$titleSlug/zone/$zoneSlug_/alu/$aluSlug_/flashcards': typeof CertificationTitleSlugZoneZoneSlugAluAluSlugFlashcardsRoute
   '/certification/$titleSlug/zone/$zoneSlug_/alu/$aluSlug_/': typeof CertificationTitleSlugZoneZoneSlugAluAluSlugIndexRoute
 }
@@ -399,7 +320,6 @@ export interface FileRouteTypes {
     | '/thank-you'
     | '/todo'
     | '/tos'
-    | '/admin/los'
     | '/admin/playground'
     | '/admin/titles'
     | '/admin/users'
@@ -411,19 +331,12 @@ export interface FileRouteTypes {
     | '/admin/title/new-alu'
     | '/api/auth/$'
     | '/api/trpc/$'
-    | '/certification/$slug/progress'
     | '/admin/title/$slug/edit'
     | '/admin/users/$userId/analytics'
     | '/admin/users/$userId/progress'
     | '/admin/zones/$zoneSlug/alus'
-    | '/certification/$titleSlug/chapter/$chapterSlug/flashcards'
-    | '/certification/$titleSlug/chapter/$chapterSlug/review'
-    | '/certification/$titleSlug/chapter/$chapterSlug/review-feedback'
     | '/certification/$titleSlug/zone/$zoneSlug/progress'
-    | '/certification/$titleSlug/chapter/$chapterSlug'
     | '/certification/$titleSlug/zone/$zoneSlug'
-    | '/certification/$titleSlug/chapter/$chapterSlug/feedback/$loSlug'
-    | '/certification/$titleSlug/chapter/$chapterSlug/lesson/$loSlug'
     | '/certification/$titleSlug/zone/$zoneSlug/alu/$aluSlug/flashcards'
     | '/certification/$titleSlug/zone/$zoneSlug/alu/$aluSlug'
   fileRoutesByTo: FileRoutesByTo
@@ -440,7 +353,6 @@ export interface FileRouteTypes {
     | '/thank-you'
     | '/todo'
     | '/tos'
-    | '/admin/los'
     | '/admin/playground'
     | '/admin/titles'
     | '/admin/users'
@@ -452,19 +364,12 @@ export interface FileRouteTypes {
     | '/admin/title/new-alu'
     | '/api/auth/$'
     | '/api/trpc/$'
-    | '/certification/$slug/progress'
     | '/admin/title/$slug/edit'
     | '/admin/users/$userId/analytics'
     | '/admin/users/$userId/progress'
     | '/admin/zones/$zoneSlug/alus'
-    | '/certification/$titleSlug/chapter/$chapterSlug/flashcards'
-    | '/certification/$titleSlug/chapter/$chapterSlug/review'
-    | '/certification/$titleSlug/chapter/$chapterSlug/review-feedback'
     | '/certification/$titleSlug/zone/$zoneSlug/progress'
-    | '/certification/$titleSlug/chapter/$chapterSlug'
     | '/certification/$titleSlug/zone/$zoneSlug'
-    | '/certification/$titleSlug/chapter/$chapterSlug/feedback/$loSlug'
-    | '/certification/$titleSlug/chapter/$chapterSlug/lesson/$loSlug'
     | '/certification/$titleSlug/zone/$zoneSlug/alu/$aluSlug/flashcards'
     | '/certification/$titleSlug/zone/$zoneSlug/alu/$aluSlug'
   id:
@@ -481,7 +386,6 @@ export interface FileRouteTypes {
     | '/thank-you'
     | '/todo'
     | '/tos'
-    | '/admin/los'
     | '/admin/playground'
     | '/admin/titles'
     | '/admin/users'
@@ -493,19 +397,12 @@ export interface FileRouteTypes {
     | '/admin/title/new-alu'
     | '/api/auth/$'
     | '/api/trpc/$'
-    | '/certification/$slug_/progress'
     | '/admin/title/$slug/edit'
     | '/admin/users_/$userId/analytics'
     | '/admin/users_/$userId/progress'
     | '/admin/zones_/$zoneSlug/alus'
-    | '/certification/$titleSlug/chapter/$chapterSlug_/flashcards'
-    | '/certification/$titleSlug/chapter/$chapterSlug_/review'
-    | '/certification/$titleSlug/chapter/$chapterSlug_/review-feedback'
     | '/certification/$titleSlug/zone/$zoneSlug_/progress'
-    | '/certification/$titleSlug/chapter/$chapterSlug_/'
     | '/certification/$titleSlug/zone/$zoneSlug_/'
-    | '/certification/$titleSlug/chapter/$chapterSlug_/feedback/$loSlug'
-    | '/certification/$titleSlug/chapter/$chapterSlug_/lesson/$loSlug'
     | '/certification/$titleSlug/zone/$zoneSlug_/alu/$aluSlug_/flashcards'
     | '/certification/$titleSlug/zone/$zoneSlug_/alu/$aluSlug_/'
   fileRoutesById: FileRoutesById
@@ -523,7 +420,6 @@ export interface RootRouteChildren {
   ThankYouRoute: typeof ThankYouRoute
   TodoRoute: typeof TodoRoute
   TosRoute: typeof TosRoute
-  AdminLosRoute: typeof AdminLosRoute
   AdminPlaygroundRoute: typeof AdminPlaygroundRoute
   AdminTitlesRoute: typeof AdminTitlesRoute
   AdminUsersRoute: typeof AdminUsersRoute
@@ -535,19 +431,12 @@ export interface RootRouteChildren {
   AdminTitleNewAluRoute: typeof AdminTitleNewAluRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiTrpcSplatRoute: typeof ApiTrpcSplatRoute
-  CertificationSlugProgressRoute: typeof CertificationSlugProgressRoute
   AdminTitleSlugEditRoute: typeof AdminTitleSlugEditRoute
   AdminUsersUserIdAnalyticsRoute: typeof AdminUsersUserIdAnalyticsRoute
   AdminUsersUserIdProgressRoute: typeof AdminUsersUserIdProgressRoute
   AdminZonesZoneSlugAlusRoute: typeof AdminZonesZoneSlugAlusRoute
-  CertificationTitleSlugChapterChapterSlugFlashcardsRoute: typeof CertificationTitleSlugChapterChapterSlugFlashcardsRoute
-  CertificationTitleSlugChapterChapterSlugReviewRoute: typeof CertificationTitleSlugChapterChapterSlugReviewRoute
-  CertificationTitleSlugChapterChapterSlugReviewFeedbackRoute: typeof CertificationTitleSlugChapterChapterSlugReviewFeedbackRoute
   CertificationTitleSlugZoneZoneSlugProgressRoute: typeof CertificationTitleSlugZoneZoneSlugProgressRoute
-  CertificationTitleSlugChapterChapterSlugIndexRoute: typeof CertificationTitleSlugChapterChapterSlugIndexRoute
   CertificationTitleSlugZoneZoneSlugIndexRoute: typeof CertificationTitleSlugZoneZoneSlugIndexRoute
-  CertificationTitleSlugChapterChapterSlugFeedbackLoSlugRoute: typeof CertificationTitleSlugChapterChapterSlugFeedbackLoSlugRoute
-  CertificationTitleSlugChapterChapterSlugLessonLoSlugRoute: typeof CertificationTitleSlugChapterChapterSlugLessonLoSlugRoute
   CertificationTitleSlugZoneZoneSlugAluAluSlugFlashcardsRoute: typeof CertificationTitleSlugZoneZoneSlugAluAluSlugFlashcardsRoute
   CertificationTitleSlugZoneZoneSlugAluAluSlugIndexRoute: typeof CertificationTitleSlugZoneZoneSlugAluAluSlugIndexRoute
 }
@@ -687,20 +576,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminPlaygroundRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/admin/los': {
-      id: '/admin/los'
-      path: '/admin/los'
-      fullPath: '/admin/los'
-      preLoaderRoute: typeof AdminLosRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/certification/$slug_/progress': {
-      id: '/certification/$slug_/progress'
-      path: '/certification/$slug/progress'
-      fullPath: '/certification/$slug/progress'
-      preLoaderRoute: typeof CertificationSlugProgressRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api/trpc/$': {
       id: '/api/trpc/$'
       path: '/api/trpc/$'
@@ -764,53 +639,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CertificationTitleSlugZoneZoneSlugIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/certification/$titleSlug/chapter/$chapterSlug_/': {
-      id: '/certification/$titleSlug/chapter/$chapterSlug_/'
-      path: '/certification/$titleSlug/chapter/$chapterSlug'
-      fullPath: '/certification/$titleSlug/chapter/$chapterSlug'
-      preLoaderRoute: typeof CertificationTitleSlugChapterChapterSlugIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/certification/$titleSlug/zone/$zoneSlug_/progress': {
       id: '/certification/$titleSlug/zone/$zoneSlug_/progress'
       path: '/certification/$titleSlug/zone/$zoneSlug/progress'
       fullPath: '/certification/$titleSlug/zone/$zoneSlug/progress'
       preLoaderRoute: typeof CertificationTitleSlugZoneZoneSlugProgressRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/certification/$titleSlug/chapter/$chapterSlug_/review-feedback': {
-      id: '/certification/$titleSlug/chapter/$chapterSlug_/review-feedback'
-      path: '/certification/$titleSlug/chapter/$chapterSlug/review-feedback'
-      fullPath: '/certification/$titleSlug/chapter/$chapterSlug/review-feedback'
-      preLoaderRoute: typeof CertificationTitleSlugChapterChapterSlugReviewFeedbackRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/certification/$titleSlug/chapter/$chapterSlug_/review': {
-      id: '/certification/$titleSlug/chapter/$chapterSlug_/review'
-      path: '/certification/$titleSlug/chapter/$chapterSlug/review'
-      fullPath: '/certification/$titleSlug/chapter/$chapterSlug/review'
-      preLoaderRoute: typeof CertificationTitleSlugChapterChapterSlugReviewRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/certification/$titleSlug/chapter/$chapterSlug_/flashcards': {
-      id: '/certification/$titleSlug/chapter/$chapterSlug_/flashcards'
-      path: '/certification/$titleSlug/chapter/$chapterSlug/flashcards'
-      fullPath: '/certification/$titleSlug/chapter/$chapterSlug/flashcards'
-      preLoaderRoute: typeof CertificationTitleSlugChapterChapterSlugFlashcardsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/certification/$titleSlug/chapter/$chapterSlug_/lesson/$loSlug': {
-      id: '/certification/$titleSlug/chapter/$chapterSlug_/lesson/$loSlug'
-      path: '/certification/$titleSlug/chapter/$chapterSlug/lesson/$loSlug'
-      fullPath: '/certification/$titleSlug/chapter/$chapterSlug/lesson/$loSlug'
-      preLoaderRoute: typeof CertificationTitleSlugChapterChapterSlugLessonLoSlugRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/certification/$titleSlug/chapter/$chapterSlug_/feedback/$loSlug': {
-      id: '/certification/$titleSlug/chapter/$chapterSlug_/feedback/$loSlug'
-      path: '/certification/$titleSlug/chapter/$chapterSlug/feedback/$loSlug'
-      fullPath: '/certification/$titleSlug/chapter/$chapterSlug/feedback/$loSlug'
-      preLoaderRoute: typeof CertificationTitleSlugChapterChapterSlugFeedbackLoSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/certification/$titleSlug/zone/$zoneSlug_/alu/$aluSlug_/': {
@@ -843,7 +676,6 @@ const rootRouteChildren: RootRouteChildren = {
   ThankYouRoute: ThankYouRoute,
   TodoRoute: TodoRoute,
   TosRoute: TosRoute,
-  AdminLosRoute: AdminLosRoute,
   AdminPlaygroundRoute: AdminPlaygroundRoute,
   AdminTitlesRoute: AdminTitlesRoute,
   AdminUsersRoute: AdminUsersRoute,
@@ -855,27 +687,14 @@ const rootRouteChildren: RootRouteChildren = {
   AdminTitleNewAluRoute: AdminTitleNewAluRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiTrpcSplatRoute: ApiTrpcSplatRoute,
-  CertificationSlugProgressRoute: CertificationSlugProgressRoute,
   AdminTitleSlugEditRoute: AdminTitleSlugEditRoute,
   AdminUsersUserIdAnalyticsRoute: AdminUsersUserIdAnalyticsRoute,
   AdminUsersUserIdProgressRoute: AdminUsersUserIdProgressRoute,
   AdminZonesZoneSlugAlusRoute: AdminZonesZoneSlugAlusRoute,
-  CertificationTitleSlugChapterChapterSlugFlashcardsRoute:
-    CertificationTitleSlugChapterChapterSlugFlashcardsRoute,
-  CertificationTitleSlugChapterChapterSlugReviewRoute:
-    CertificationTitleSlugChapterChapterSlugReviewRoute,
-  CertificationTitleSlugChapterChapterSlugReviewFeedbackRoute:
-    CertificationTitleSlugChapterChapterSlugReviewFeedbackRoute,
   CertificationTitleSlugZoneZoneSlugProgressRoute:
     CertificationTitleSlugZoneZoneSlugProgressRoute,
-  CertificationTitleSlugChapterChapterSlugIndexRoute:
-    CertificationTitleSlugChapterChapterSlugIndexRoute,
   CertificationTitleSlugZoneZoneSlugIndexRoute:
     CertificationTitleSlugZoneZoneSlugIndexRoute,
-  CertificationTitleSlugChapterChapterSlugFeedbackLoSlugRoute:
-    CertificationTitleSlugChapterChapterSlugFeedbackLoSlugRoute,
-  CertificationTitleSlugChapterChapterSlugLessonLoSlugRoute:
-    CertificationTitleSlugChapterChapterSlugLessonLoSlugRoute,
   CertificationTitleSlugZoneZoneSlugAluAluSlugFlashcardsRoute:
     CertificationTitleSlugZoneZoneSlugAluAluSlugFlashcardsRoute,
   CertificationTitleSlugZoneZoneSlugAluAluSlugIndexRoute:
