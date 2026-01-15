@@ -8,7 +8,6 @@ import {
 import clsx from "clsx";
 import dayjs from "dayjs";
 import React, { Fragment, useState } from "react";
-import { notifyBugsnag } from "../../postgres/utils";
 import GoalsDialog from "../components/GoalsDialog";
 import Layout from "../components/Layout";
 import LoadingModal from "../components/LoadingModal";
@@ -19,30 +18,93 @@ const CalendarLineChart = React.lazy(
 	() => import("../components/CalendarLineChart"),
 );
 
+// Type for ALU-based progress
+type AluProgress = {
+	status: "ok";
+	contentModel: "alu";
+	title: { id: number; slug: string; name: string; price: number };
+	zones: {
+		id: number;
+		num: number;
+		name: string;
+		slug: string;
+		alus: {
+			id: number;
+			num: number;
+			name: string;
+			slug: string;
+			completedAt: Date | null;
+			startedAt: Date | null;
+		}[];
+	}[];
+};
+
 export const Route = createFileRoute("/todo")({
 	component: RouteComponent,
 	loader: async ({ context: { session, queryClient, trpc } }) => {
 		if (!session) throw redirect({ to: "/login" });
 
-		const progress = await queryClient.fetchQuery(
-			trpc.session.getProgress.queryOptions(),
+		// Get list of all titles to find an ALU one
+		const titles = await queryClient.fetchQuery(
+			trpc.titles.listWithChapters.queryOptions(),
 		);
-		if (progress.status === "no-session") throw redirect({ to: "/login" });
-		if (progress.status === "no-title")
-			throw redirect({ to: "/certifications" });
-		if (progress.status === "no-chapters") {
-			notifyBugsnag(
-				`latest title has no chapters for user id + ${session.userId}`,
-			);
+		const aluTitle = titles.find(
+			(t) => t.contentModel === "alu" && t.zones.length > 0,
+		);
+
+		if (!aluTitle) {
+			// No ALU titles available
 			throw redirect({ to: "/certifications" });
 		}
+
+		// Get zones with completion status for the ALU title
+		const zonesData = await queryClient.fetchQuery(
+			trpc.zones.byTitle.queryOptions({ titleSlug: aluTitle.slug }),
+		);
+
+		// Get detailed zone info with ALUs
+		const zonesWithAlus = await Promise.all(
+			zonesData.zones.map((zone) =>
+				queryClient.fetchQuery(
+					trpc.zones.detail.queryOptions({
+						titleSlug: aluTitle.slug,
+						zoneSlug: zone.slug,
+					}),
+				),
+			),
+		);
+
+		const progress: AluProgress = {
+			status: "ok",
+			contentModel: "alu",
+			title: {
+				id: aluTitle.id,
+				slug: aluTitle.slug,
+				name: aluTitle.name,
+				price: 0, // Not needed for display
+			},
+			zones: zonesWithAlus.map((zd) => ({
+				id: zd.zone.id,
+				num: zd.zone.num,
+				name: zd.zone.name,
+				slug: zd.zone.slug,
+				alus: zd.alus.map((alu) => ({
+					id: alu.id,
+					num: alu.num,
+					name: alu.name,
+					slug: alu.slug,
+					completedAt: alu.isComplete ? new Date() : null,
+					startedAt: alu.isStarted ? new Date() : null,
+				})),
+			})),
+		};
 
 		await Promise.all([
 			queryClient.ensureQueryData(
 				trpc.goals.getGoal.queryOptions({ titleId: progress.title.id }),
 			),
 			queryClient.ensureQueryData(
-				trpc.session.getHistory.queryOptions({ titleId: progress.title.id }),
+				trpc.session.getAluHistory.queryOptions({ titleId: progress.title.id }),
 			),
 		]);
 
@@ -108,29 +170,30 @@ const PctCircle: React.FC<PctCircleProps> = ({
 	);
 };
 
-interface TodoChapterProps {
+interface TodoZoneProps {
 	status: "completed" | "in-progress" | "not-started" | "next-up";
-	nextLoId?: number;
+	nextAluId?: number;
 	titleSlug: string;
-	chapter: {
+	zone: {
 		id: number;
 		num: number;
 		name: string;
 		slug: string;
-		los: {
+		alus: {
 			id: number;
+			num: number;
 			name: string;
 			slug: string;
 			completedAt: Date | null;
-			knowledgeGap: string | null;
+			startedAt: Date | null;
 		}[];
 	};
 }
-const TodoChapter: React.FC<TodoChapterProps> = ({
+const TodoZone: React.FC<TodoZoneProps> = ({
 	status,
-	nextLoId,
+	nextAluId,
 	titleSlug,
-	chapter,
+	zone,
 }) => {
 	const textClasses = {
 		completed: "text-sage",
@@ -139,32 +202,31 @@ const TodoChapter: React.FC<TodoChapterProps> = ({
 		"next-up": "text-sky-dark",
 	};
 
+	const completedCount = zone.alus.filter((alu) => alu.completedAt).length;
+	const totalCount = zone.alus.length;
+
 	return (
 		<>
 			<div className="flex items-center gap-1">
 				<PctCircle
-					percentage={
-						(chapter.los.filter((lo) => lo.completedAt).length /
-							chapter.los.length) *
-						100
-					}
+					percentage={totalCount > 0 ? (completedCount / totalCount) * 100 : 0}
 					radius={status === "next-up" ? 20 : 12}
 					strokeWidth={status === "next-up" ? 4 : 2}
 					className={clsx("h-10 w-10 top-0 left-0")}
-					text={chapter.num}
+					text={zone.num}
 				/>
 				<div className="grow flex items-center gap-5">
-					<div className="font-semibold">{chapter.name}</div>
+					<div className="font-semibold">{zone.name}</div>
 					<div className={clsx("text-xs", textClasses[status])}>
 						{status.replaceAll("-", " ")}
 					</div>
 				</div>
 				{status === "completed" && (
 					<Link
-						to="/certification/$titleSlug/chapter/$chapterSlug/flashcards"
+						to="/certification/$titleSlug/zone/$zoneSlug"
 						params={{
 							titleSlug,
-							chapterSlug: chapter.slug,
+							zoneSlug: zone.slug,
 						}}
 						className="border-sage border-2 text-sage rounded-3xl p-2 text-sm font-semibold mx-1"
 					>
@@ -174,13 +236,14 @@ const TodoChapter: React.FC<TodoChapterProps> = ({
 				{status === "next-up" && (
 					<Link
 						className="mx-3 bg-sky-dark text-white rounded-3xl font-bold p-2.5"
-						to="/certification/$titleSlug/chapter/$chapterSlug/lesson/$loSlug"
+						to="/certification/$titleSlug/zone/$zoneSlug/alu/$aluSlug"
 						params={{
 							titleSlug,
-							chapterSlug: chapter.slug,
-							loSlug:
-								chapter.los.find((lo) => lo.id === nextLoId)?.slug ??
-								chapter.los[0].slug,
+							zoneSlug: zone.slug,
+							aluSlug:
+								zone.alus.find((alu) => alu.id === nextAluId)?.slug ??
+								zone.alus[0]?.slug ??
+								"",
 						}}
 					>
 						Study
@@ -189,13 +252,14 @@ const TodoChapter: React.FC<TodoChapterProps> = ({
 				{status === "in-progress" && (
 					<Link
 						className="mx-2 bg-golden rounded-full p-2 text-sm font-semibold"
-						to="/certification/$titleSlug/chapter/$chapterSlug/lesson/$loSlug"
+						to="/certification/$titleSlug/zone/$zoneSlug/alu/$aluSlug"
 						params={{
 							titleSlug,
-							chapterSlug: chapter.slug,
-							loSlug:
-								chapter.los.find((lo) => !lo.completedAt)?.slug ??
-								chapter.los[0].slug,
+							zoneSlug: zone.slug,
+							aluSlug:
+								zone.alus.find((alu) => !alu.completedAt)?.slug ??
+								zone.alus[0]?.slug ??
+								"",
 						}}
 					>
 						Study
@@ -204,11 +268,11 @@ const TodoChapter: React.FC<TodoChapterProps> = ({
 				{status === "not-started" && (
 					<Link
 						className="mx-2 border-gray-dark border-2 text-gray-dark bg-white rounded-full p-2 text-sm font-semibold"
-						to="/certification/$titleSlug/chapter/$chapterSlug/lesson/$loSlug"
+						to="/certification/$titleSlug/zone/$zoneSlug/alu/$aluSlug"
 						params={{
 							titleSlug,
-							chapterSlug: chapter.slug,
-							loSlug: chapter.los[0].slug,
+							zoneSlug: zone.slug,
+							aluSlug: zone.alus[0]?.slug ?? "",
 						}}
 					>
 						Start
@@ -218,44 +282,36 @@ const TodoChapter: React.FC<TodoChapterProps> = ({
 
 			{(status === "next-up" || status === "in-progress") && (
 				<div className="mt-2 mx-3 flex flex-col gap-2">
-					<div className="text-black text-center">Learning Objectives</div>
+					<div className="text-black text-center">Learning Units</div>
 					<ol className="flex flex-col gap-2">
-						{chapter.los.map((lo) => (
+						{zone.alus.map((alu) => (
 							<li
-								key={lo.id}
+								key={alu.id}
 								className={clsx(
 									"flex flex-col gap-1 pl-2 justify-between font-light",
-									lo.id === nextLoId
+									alu.id === nextAluId
 										? "bg-sky-dark/15 rounded-3xl shadow-inner px-1 py-2"
 										: "text-sky-dark px-1",
 								)}
 							>
 								<div className="flex items-center justify-between">
-									{lo.name}
+									<span>
+										{alu.num}. {alu.name}
+									</span>
 									<Link
 										className={clsx(
 											"text-xs p-2 rounded-full text-sky-dark bg-white border-sky-dark border-2 font-semibold",
 										)}
-										to="/certification/$titleSlug/chapter/$chapterSlug/lesson/$loSlug"
+										to="/certification/$titleSlug/zone/$zoneSlug/alu/$aluSlug"
 										params={{
 											titleSlug,
-											chapterSlug: chapter.slug,
-											loSlug: lo.slug,
+											zoneSlug: zone.slug,
+											aluSlug: alu.slug,
 										}}
 									>
-										{lo.completedAt ? "Review" : "Study"}
+										{alu.completedAt ? "Review" : "Study"}
 									</Link>
 								</div>
-								{lo.knowledgeGap && !lo.completedAt && (
-									<div className="mt-1 ml-2">
-										<div className="font-medium text-yellow-800 text-xs mb-1">
-											Knowledge Gap:
-										</div>
-										<div className="prose-xs text-gray-600">
-											{lo.knowledgeGap}
-										</div>
-									</div>
-								)}
 							</li>
 						))}
 					</ol>
@@ -275,33 +331,38 @@ function RouteComponent() {
 		trpc.goals.getGoal.queryOptions({ titleId: progress.title.id }),
 	);
 	const { data: historyQueryData } = useQuery(
-		trpc.session.getHistory.queryOptions({ titleId: progress.title.id }),
+		trpc.session.getAluHistory.queryOptions({ titleId: progress.title.id }),
 	);
 
 	type Status = "completed" | "in-progress" | "not-started" | "next-up";
-	const statuses: Status[] = progress.chapters.map((chapter) => {
-		return chapter.los.every((lo) => lo.completedAt)
-			? "completed"
-			: chapter.los.some((lo) => lo.completedAt)
-				? "in-progress"
-				: "not-started";
-	});
-	const firstNotComplete = statuses.findIndex(
-		(status) => status !== "completed",
-	);
-	let nextLoId: number | undefined;
-	if (statuses[firstNotComplete]) {
-		statuses[firstNotComplete] = "next-up";
-		nextLoId = progress.chapters[firstNotComplete].los.find(
-			(lo) => !lo.completedAt,
-		)?.id;
-	}
 	const borderClasses = {
 		completed: "border border-sage",
 		"in-progress": "border border-golden",
 		"not-started": "border border-gray-light",
 		"next-up": "border-2 border-sky-dark shadow-lg",
 	};
+
+	// Compute zone statuses
+	const zoneStatuses: Status[] = progress.zones.map((zone) => {
+		if (zone.alus.length === 0) return "not-started";
+		return zone.alus.every((alu) => alu.completedAt)
+			? "completed"
+			: zone.alus.some((alu) => alu.completedAt || alu.startedAt)
+				? "in-progress"
+				: "not-started";
+	});
+
+	// Find the next zone to work on
+	const firstNotComplete = zoneStatuses.findIndex(
+		(status) => status !== "completed",
+	);
+	let nextAluId: number | undefined;
+	if (zoneStatuses[firstNotComplete]) {
+		zoneStatuses[firstNotComplete] = "next-up";
+		nextAluId = progress.zones[firstNotComplete].alus.find(
+			(alu) => !alu.completedAt,
+		)?.id;
+	}
 
 	const targetDate = goalData?.targetDate
 		? new Date(goalData.targetDate)
@@ -325,13 +386,14 @@ function RouteComponent() {
 		historyData.push({ x: target, y: historyData.at(-1)?.y ?? 0 });
 	}
 
-	const totalLOs = progress.chapters.reduce(
-		(total, chapter) => total + chapter.los.length,
+	// Calculate total ALUs for the chart
+	const totalAlus = progress.zones.reduce(
+		(total, zone) => total + zone.alus.length,
 		0,
 	);
-	const remainingLOs = progress.chapters.reduce(
-		(total, chapter) =>
-			total + chapter.los.filter((lo) => !lo.completedAt).length,
+
+	const remainingAlus = progress.zones.reduce(
+		(total, zone) => total + zone.alus.filter((alu) => !alu.completedAt).length,
 		0,
 	);
 
@@ -346,7 +408,7 @@ function RouteComponent() {
 			<GoalsDialog
 				show={showGoalsDialog}
 				onClose={() => setShowGoalsDialog(false)}
-				remainingLOs={remainingLOs}
+				remainingLOs={remainingAlus}
 				titleId={progress.title.id}
 			/>
 
@@ -396,29 +458,29 @@ function RouteComponent() {
 					>
 						<CalendarLineChart
 							historyData={historyData}
-							totalLOs={totalLOs}
+							totalLOs={totalAlus}
 							targetDate={targetDate}
 						/>
 					</ClientOnly>
 
 					<h1 className="text-2xl font-bold mb-4">To-Do List</h1>
 					<ol className="flex flex-col gap-2">
-						{progress.chapters.map((chapter, index) => (
-							<Fragment key={chapter.id}>
+						{progress.zones.map((zone, index) => (
+							<Fragment key={zone.id}>
 								<li
 									className={clsx(
 										"px-2 rounded-2xl",
-										borderClasses[statuses[index]],
-										statuses[index] !== "next-up" && "mx-2 opacity-80",
-										statuses[index] === "next-up" ? "py-2" : "py-0.5",
-										statuses[index] === "completed" && "bg-sage/5",
+										borderClasses[zoneStatuses[index]],
+										zoneStatuses[index] !== "next-up" && "mx-2 opacity-80",
+										zoneStatuses[index] === "next-up" ? "py-2" : "py-0.5",
+										zoneStatuses[index] === "completed" && "bg-sage/5",
 									)}
 								>
-									<TodoChapter
-										status={statuses[index]}
+									<TodoZone
+										status={zoneStatuses[index]}
 										titleSlug={progress.title.slug}
-										chapter={chapter}
-										nextLoId={nextLoId}
+										zone={zone}
+										nextAluId={nextAluId}
 									/>
 								</li>
 								<div className="h-0.5 bg-gray-light my-0.5" />

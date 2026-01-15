@@ -295,8 +295,8 @@ export interface AluSessions {
 	aluId: number;
 	userId: string;
 	lessonViewedAt: Timestamp | null;
-	startedAt: Generated<Timestamp>;
-	completedAt: Timestamp | null;
+	startedAt: Generated<Date>;
+	completedAt: Date | null;
 }
 
 export interface AluAnswers {

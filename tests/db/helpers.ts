@@ -58,6 +58,7 @@ export async function createTestTitle(
 		color: string;
 		ord: number;
 		tags: string[];
+		contentModel: "legacy" | "alu";
 	}> = {},
 ) {
 	const uniqueId = getUniqueId();
@@ -69,6 +70,7 @@ export async function createTestTitle(
 		color: "#007bff",
 		ord: 1,
 		tags: ["test"],
+		contentModel: overrides.contentModel ?? "legacy",
 		...overrides,
 	};
 
@@ -567,7 +569,8 @@ export async function createTestAluLO(
 		aluId,
 		num: overrides.num ?? 1,
 		name: overrides.name ?? `Test ALU LO ${uniqueId}`,
-		description: overrides.description ?? "Test ALU learning objective description",
+		description:
+			overrides.description ?? "Test ALU learning objective description",
 	};
 
 	const result = await testDb
@@ -589,7 +592,12 @@ export async function createTestAluQuestion(
 	}> = {},
 ) {
 	const uniqueId = getUniqueId();
-	const options = overrides.options ?? ["Option A", "Option B", "Option C", "Option D"];
+	const options = overrides.options ?? [
+		"Option A",
+		"Option B",
+		"Option C",
+		"Option D",
+	];
 
 	const result = await testDb
 		.insertInto("aluQuestions")
@@ -610,7 +618,7 @@ export async function createTestAluQuestion(
 export async function createTestQuestionLoWeight(
 	questionId: number,
 	loId: number,
-	weight: number = 1.0,
+	weight = 1.0,
 ) {
 	const result = await testDb
 		.insertInto("questionLoWeights")
@@ -627,6 +635,7 @@ export async function createTestAluSession(
 	overrides: Partial<{
 		lessonViewedAt: Date | null;
 		completedAt: Date | null;
+		startedAt: Date | null;
 	}> = {},
 ) {
 	const result = await testDb
@@ -634,9 +643,16 @@ export async function createTestAluSession(
 		.values({
 			aluId,
 			userId,
+			startedAt: overrides.startedAt ?? new Date(),
 			lessonViewedAt: overrides.lessonViewedAt ?? null,
 			completedAt: overrides.completedAt ?? null,
 		})
+		.onConflict((oc) =>
+			oc.columns(["aluId", "userId"]).doUpdateSet({
+				lessonViewedAt: overrides.lessonViewedAt ?? null,
+				completedAt: overrides.completedAt ?? null,
+			}),
+		)
 		.returningAll()
 		.executeTakeFirstOrThrow();
 
@@ -722,4 +738,74 @@ export async function createTestAluAnswer(
 		.executeTakeFirstOrThrow();
 
 	return result;
+}
+
+export async function setLatestTitle(userId: string, titleId: number) {
+	// Get the title with its content model
+	const title = await testDb
+		.selectFrom("titles")
+		.select(["slug", "contentModel"])
+		.where("id", "=", titleId)
+		.executeTakeFirstOrThrow();
+
+	// The latest_titles view is populated automatically based on user activity.
+	// For legacy content: based on evaluations
+	// For ALU content: based on alu_sessions
+	// We need to create the appropriate underlying data.
+
+	if (title.contentModel === "alu") {
+		// For ALU content, we need to create an ALU session to populate the view
+		// First, find an ALU for this title
+		const alu = await testDb
+			.selectFrom("alus as a")
+			.innerJoin("zones as z", "z.id", "a.zoneId")
+			.select("a.id")
+			.where("z.titleId", "=", titleId)
+			.executeTakeFirst();
+
+		if (alu) {
+			// Create or update an ALU session with startedAt
+			await testDb
+				.insertInto("aluSessions")
+				.values({
+					aluId: alu.id,
+					userId,
+					startedAt: new Date(),
+					completedAt: null,
+					lessonViewedAt: null,
+				})
+				.onConflict((oc) =>
+					oc.columns(["aluId", "userId"]).doUpdateSet({
+						startedAt: new Date(),
+					}),
+				)
+				.execute();
+		}
+		// If no ALU exists, the view won't have data, but that's expected for "no-zones" test
+	} else {
+		// For legacy content, we need to create an evaluation
+		// First, find a learning objective for this title
+		const lo = await testDb
+			.selectFrom("learningObjectives as lo")
+			.innerJoin("chapters as c", "c.id", "lo.chapterId")
+			.select(["lo.id", "c.id as chapterId"])
+			.where("c.titleId", "=", titleId)
+			.executeTakeFirst();
+
+		if (lo) {
+			// Create an evaluation to populate the view
+			await testDb
+				.insertInto("evaluations")
+				.values({
+					userId,
+					loId: lo.id,
+					chapterId: lo.chapterId,
+					lesson: "Test lesson for setLatestTitle",
+					completedAt: new Date(),
+				})
+				.execute();
+		}
+	}
+
+	return { userId, titleId, slug: title.slug };
 }
