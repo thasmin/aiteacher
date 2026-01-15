@@ -1,6 +1,7 @@
 import { TRPCError } from "@trpc/server";
+import { getRequestHeaders } from "@tanstack/react-start/server";
 import * as z from "zod/v4";
-import { getSession } from "../lib/auth";
+import { auth } from "../lib/auth";
 import db from "../lib/db/db";
 import { getStripeClient, getTitleCheckoutUrl } from "../lib/stripe";
 import { authedProcedure } from "./common";
@@ -33,14 +34,12 @@ async function getTitle(slug: string) {
 		.executeTakeFirst();
 }
 
-interface TitleWithChapters {
+interface TitleWithZones {
 	id: number;
 	slug: string;
 	name: string;
 	color: string;
 	tags: string[];
-	contentModel: string;
-	chapters: { id: number; name: string; num: number }[];
 	zones: { id: number; name: string; num: number; slug: string }[];
 	purchaseStatus?: {
 		purchased: boolean;
@@ -50,28 +49,7 @@ interface TitleWithChapters {
 	};
 }
 
-async function listWithChapters() {
-	// Get legacy titles with chapters
-	const chaptersData = await db
-		.selectFrom("titles as t")
-		.innerJoin("chapters as c", "t.id", "c.titleId")
-		.select([
-			"t.id",
-			"t.slug",
-			"t.name",
-			"t.color",
-			"t.tags",
-			"t.contentModel",
-			"t.ord",
-			"c.id as chapterId",
-			"c.name as chapterName",
-			"c.num as chapterNum",
-		])
-		.where("t.contentModel", "!=", "alu")
-		.orderBy("t.ord")
-		.orderBy("c.num")
-		.execute();
-
+async function listWithZones() {
 	// Get ALU titles with zones (only zones that have complete ALUs)
 	const zonesData = await db
 		.selectFrom("titles as t")
@@ -85,21 +63,18 @@ async function listWithChapters() {
 			"t.name",
 			"t.color",
 			"t.tags",
-			"t.contentModel",
 			"t.ord",
 			"z.id as zoneId",
 			"z.name as zoneName",
 			"z.num as zoneNum",
 			"z.slug as zoneSlug",
 		])
-		.where("t.contentModel", "=", "alu")
 		.groupBy([
 			"t.id",
 			"t.slug",
 			"t.name",
 			"t.color",
 			"t.tags",
-			"t.contentModel",
 			"t.ord",
 			"z.id",
 			"z.name",
@@ -110,33 +85,8 @@ async function listWithChapters() {
 		.orderBy("z.num")
 		.execute();
 
-	// Aggregate legacy titles
-	const legacyTitles = chaptersData.reduce<TitleWithChapters[]>((acc, c) => {
-		const chapter = {
-			id: c.chapterId,
-			name: c.chapterName,
-			num: c.chapterNum,
-		};
-		const title = acc.find((title) => title.id === c.id);
-		if (!title) {
-			acc.push({
-				id: c.id,
-				slug: c.slug,
-				name: c.name,
-				color: c.color,
-				tags: c.tags,
-				contentModel: c.contentModel ?? "legacy",
-				chapters: [chapter],
-				zones: [],
-			});
-		} else {
-			title.chapters.push(chapter);
-		}
-		return acc;
-	}, []);
-
-	// Aggregate ALU titles
-	const aluTitles = zonesData.reduce<TitleWithChapters[]>((acc, z) => {
+	// Aggregate titles with zones
+	const titles = zonesData.reduce<TitleWithZones[]>((acc, z) => {
 		const zone = {
 			id: z.zoneId,
 			name: z.zoneName,
@@ -151,8 +101,6 @@ async function listWithChapters() {
 				name: z.name,
 				color: z.color,
 				tags: z.tags,
-				contentModel: z.contentModel ?? "alu",
-				chapters: [],
 				zones: [zone],
 			});
 		} else if (
@@ -163,399 +111,148 @@ async function listWithChapters() {
 		return acc;
 	}, []);
 
-	// Combine and sort by original order
-	return [...legacyTitles, ...aluTitles].sort((a, b) => {
-		const aOrd =
-			chaptersData.find((c) => c.id === a.id)?.ord ??
-			zonesData.find((z) => z.id === a.id)?.ord ??
-			0;
-		const bOrd =
-			chaptersData.find((c) => c.id === b.id)?.ord ??
-			zonesData.find((z) => z.id === b.id)?.ord ??
-			0;
-		return aOrd - bOrd;
-	});
+	return titles;
 }
 
-async function getAssessmentsForUser(titleSlug: string, userId: string) {
-	const chaptersQuery = db
-		.selectFrom("chapters as c")
-		.innerJoin("titles as t", "c.titleId", "t.id")
-		.innerJoin("hasAccess as acc", (join) =>
-			join.onRef("c.id", "=", "acc.chapterId").on("acc.userId", "=", userId),
+async function getZonesForUser(titleSlug: string, userId: string) {
+	const zones = await db
+		.selectFrom("zones as z")
+		.innerJoin("titles as t", "z.titleId", "t.id")
+		.leftJoin("alus as a", (join) =>
+			join.onRef("a.zoneId", "=", "z.id").on("a.scenario", "is not", null),
 		)
-		.select([
-			"c.id",
-			"c.slug",
-			"c.name",
-			"c.num",
-			"c.description",
-			"t.slug as titleSlug",
-			"hasAccess",
-		])
-		.where("t.slug", "=", titleSlug)
-		.orderBy("c.num")
-		.execute();
-	const losQuery = db
-		.selectFrom("learningObjectives as lo")
-		.innerJoin("chapters as c", "lo.chapterId", "c.id")
-		.innerJoin("titles as t", "c.titleId", "t.id")
-		.leftJoin("evaluations as e", (join) =>
-			join
-				.onRef("e.loId", "=", "lo.id")
-				.on("e.userId", "=", userId)
-				.on("e.completedAt", "is not", null),
+		.leftJoin("aluSessions as s", (join) =>
+			join.onRef("s.aluId", "=", "a.id").on("s.userId", "=", userId),
 		)
 		.where("t.slug", "=", titleSlug)
-		.select((eb) => [
-			"lo.id",
-			"lo.name",
-			"lo.chapterId",
-			eb("e.completedAt", "is not", null).as("isCompleted"),
-		])
-		.orderBy("lo.num")
-		.execute();
-	const [chapters, los] = await Promise.all([chaptersQuery, losQuery]);
-	return chapters.map((c) => ({
-		...c,
-		los: los
-			.filter((lo) => lo.chapterId === c.id)
-			.map((lo) => ({ ...lo, isCompleted: Boolean(lo.isCompleted) })),
-	}));
-}
-
-async function getAssessmentsForAnonymous(
-	titleSlug: string,
-): ReturnType<typeof getAssessmentsForUser> {
-	const chaptersQuery = db
-		.selectFrom("chapters as c")
-		.innerJoin("titles as t", "c.titleId", "t.id")
 		.select([
-			"c.id",
-			"c.slug",
-			"c.name",
-			"c.num",
-			"c.description",
+			"z.id",
+			"z.slug",
+			"z.name",
+			"z.num",
+			"z.description",
 			"t.slug as titleSlug",
+			"a.id as aluId",
+			"a.name as aluName",
+			"a.slug as aluSlug",
+			"s.completedAt",
 		])
-		.where("t.slug", "=", titleSlug)
-		.orderBy("c.num")
+		.orderBy("z.num")
+		.orderBy("a.num")
 		.execute();
-	const losQuery = db
-		.selectFrom("learningObjectives as lo")
-		.innerJoin("chapters as c", "lo.chapterId", "c.id")
-		.innerJoin("titles as t", "c.titleId", "t.id")
-		.where("t.slug", "=", titleSlug)
-		.select(["lo.id", "lo.name", "lo.chapterId"])
-		.orderBy("lo.num")
-		.execute();
-	const [chapters, los] = await Promise.all([chaptersQuery, losQuery]);
-	return chapters.map((c) => ({
-		...c,
-		hasAccess: c.num <= 1,
-		los: los
-			.filter((lo) => lo.chapterId === c.id)
-			.map((lo) => ({ ...lo, isCompleted: false })),
-	}));
-}
 
-interface LastActivity {
-	chapterHasAccess: boolean;
-	chapterName: string;
-	chapterSlug: string;
-	chapterId: number;
-	loId: number | null;
-	loName: string | null;
-	knowledgeGap?: string;
-	numIncorrect: number;
-}
-
-interface ProgressResultCommon {
-	lastActivity: LastActivity;
-	titleId: number;
-	titleName: string;
-	titlePrice: number;
-	lastChapterLOs: {
-		isCompleted: boolean;
-		slug: string;
+	// Group ALUs by zone
+	type ZoneResult = {
 		id: number;
+		slug: string;
 		name: string;
-		knowledgeGap: string | null;
-	}[];
-}
-type ProgressResult =
-	| { status: "no-chapter"; common?: undefined }
-	| {
-			status: "suggest-lo";
-			hasAccess: boolean;
-			loId: number;
-			loSlug: string;
-			chapterId: number;
-			chapterSlug: string;
-			chapterName: string;
-			chapterNum: number;
-			loName: string;
-			common: ProgressResultCommon | undefined;
-			sameChapter: boolean;
-	  }
-	| {
-			status: "needs-review";
-			common: ProgressResultCommon;
-	  }
-	| {
-			status: "all-done";
-			common: ProgressResultCommon;
-	  };
+		num: number;
+		description: string;
+		titleSlug: string;
+		alus: {
+			id: number;
+			name: string;
+			slug: string;
+			isCompleted: boolean;
+		}[];
+	};
 
-async function getProgress(
-	slug: string,
-	userId: string,
-): Promise<ProgressResult> {
-	// if just starting, suggest first LO of first chapter
-	// current chapter is the chapter of the most recent completed evaluation
-	// if incomplete LOs in current chapter, suggest next incomplete LO
-	// if all LOs in current chapter are complete and there are no chapter evaluations and any evaluations have incorrect answers, suggest a chapter review or flashcards
-	// if all LOs in current chapter are complete and there are chapter evaluations and the most recent chapter evaluation has more than one incorrect answer, suggest a chapter review or flashcards
-	// if the current chapter is not the last chapter, suggest the first LO of the next chapter
-	// if all chapters are complete, return all done
-
-	const { titleId, titleName, titlePrice } = await db
-		.selectFrom("titles")
-		.where("slug", "=", slug)
-		.select(["id as titleId", "name as titleName", "price as titlePrice"])
-		.executeTakeFirstOrThrow();
-
-	// last activity is the most recent completed evaluation
-	const lastEvaluationQuery = db
-		.selectFrom("evaluations as e")
-		.leftJoin("learningObjectives as lo", "lo.id", "e.loId")
-		.innerJoin("chapters as c", "c.id", "e.chapterId")
-		.innerJoin("hasAccess as ha", (eb) =>
-			eb.onRef("ha.chapterId", "=", "c.id").on("ha.userId", "=", userId),
-		)
-		.innerJoinLateral(
-			(eb) =>
-				eb
-					.selectFrom("answers as a")
-					.innerJoin("questions as q", "q.id", "a.questionId")
-					.select((eb2) => [
-						"q.evalId",
-						eb2.fn
-							.count<string>("a.id")
-							.filterWhere("a.isCorrect", "=", false)
-							.as("numIncorrect"),
-					])
-					.whereRef("q.evalId", "=", "e.id")
-					.groupBy("q.evalId")
-					.as("num_incorrect"),
-			(join) => join.onTrue(),
-		)
-		.where("c.titleId", "=", titleId)
-		.where("e.userId", "=", userId)
-		.where("e.completedAt", "is not", null)
-		.orderBy("e.completedAt", "desc")
-		.limit(1)
-		.select([
-			"e.id as evaluationId",
-			"lo.id as loId",
-			"lo.name as loName",
-			"lo.slug as loSlug",
-			"e.createdAt",
-			"c.id as chapterId",
-			"c.slug as chapterSlug",
-			"c.name as chapterName",
-			"c.num as chapterNum",
-			"e.knowledgeGap",
-			"ha.hasAccess",
-			"numIncorrect",
-		]);
-	const lastEvaluation = await lastEvaluationQuery.executeTakeFirst();
-
-	if (!lastEvaluation) {
-		// No completed evaluations yet - suggest first LO of first chapter
-		const firstLO = await db
-			.selectFrom("chapters as c")
-			.innerJoin("learningObjectives as lo", "lo.chapterId", "c.id")
-			.innerJoin("hasAccess as ha", (eb) =>
-				eb.onRef("ha.chapterId", "=", "c.id").on("ha.userId", "=", userId),
-			)
-			.where("c.titleId", "=", titleId)
-			.orderBy("c.num", "asc")
-			.orderBy("lo.num", "asc")
-			.select([
-				"lo.id as loId",
-				"lo.name as loName",
-				"lo.slug as loSlug",
-				"c.id as chapterId",
-				"c.name as chapterName",
-				"c.slug as chapterSlug",
-				"c.num as chapterNum",
-				"ha.hasAccess",
-			])
-			.executeTakeFirst();
-		if (firstLO)
-			return {
-				status: "suggest-lo" as const,
-				common: undefined,
-				sameChapter: false,
-				...firstLO,
-			};
-		return { status: "no-chapter" as const };
+	const zoneMap = new Map<number, ZoneResult>();
+	for (const row of zones) {
+		if (!zoneMap.has(row.id)) {
+			zoneMap.set(row.id, {
+				id: row.id,
+				slug: row.slug,
+				name: row.name,
+				num: row.num,
+				description: row.description,
+				titleSlug: row.titleSlug,
+				alus: [],
+			});
+		}
+		const zone = zoneMap.get(row.id);
+		if (zone && row.aluId && row.aluName && row.aluSlug) {
+			zone.alus.push({
+				id: row.aluId,
+				name: row.aluName,
+				slug: row.aluSlug,
+				isCompleted: row.completedAt !== null,
+			});
+		}
 	}
 
-	const lastActivity = {
-		chapterId: lastEvaluation.chapterId,
-		chapterName: lastEvaluation.chapterName,
-		chapterSlug: lastEvaluation.chapterSlug,
-		chapterNum: lastEvaluation.chapterNum,
-		chapterHasAccess: lastEvaluation.hasAccess,
-		loId: lastEvaluation.loId,
-		loName: lastEvaluation.loName,
-		knowledgeGap: lastEvaluation.knowledgeGap ?? undefined,
-		numIncorrect: +lastEvaluation.numIncorrect,
-	};
-	const lastChapterLOs = await db
-		.selectFrom("learningObjectives as lo")
-		.leftJoin("evaluations as e", (join) =>
-			join
-				.onRef("e.loId", "=", "lo.id")
-				.on("e.userId", "=", userId)
-				.on("e.completedAt", "is not", null),
+	return Array.from(zoneMap.values());
+}
+
+async function getZonesForAnonymous(titleSlug: string) {
+	const zones = await db
+		.selectFrom("zones as z")
+		.innerJoin("titles as t", "z.titleId", "t.id")
+		.leftJoin("alus as a", (join) =>
+			join.onRef("a.zoneId", "=", "z.id").on("a.scenario", "is not", null),
 		)
-		.where("lo.chapterId", "=", lastActivity.chapterId)
-		.select((eb) => [
-			"lo.id",
-			"lo.name",
-			"lo.slug",
-			eb("e.completedAt", "is not", null).as("isCompleted"),
-			"e.knowledgeGap",
+		.where("t.slug", "=", titleSlug)
+		.select([
+			"z.id",
+			"z.slug",
+			"z.name",
+			"z.num",
+			"z.description",
+			"t.slug as titleSlug",
+			"a.id as aluId",
+			"a.name as aluName",
+			"a.slug as aluSlug",
 		])
-		.execute()
-		.then((rows) =>
-			rows.map((row) => ({
-				...row,
-				isCompleted: Boolean(row.isCompleted),
-			})),
-		);
-	const common = {
-		lastActivity,
-		titleId,
-		titleName,
-		titlePrice,
-		lastChapterLOs,
-	};
-
-	// find incomplete LOs in same chapter
-	const incompleteLOs = lastChapterLOs.filter((lo) => !lo.isCompleted);
-	if (incompleteLOs[0])
-		return {
-			status: "suggest-lo" as const,
-			common,
-			sameChapter: true,
-			chapterId: lastActivity.chapterId,
-			chapterSlug: lastActivity.chapterSlug,
-			chapterName: lastActivity.chapterName,
-			chapterNum: lastActivity.chapterNum,
-			loId: incompleteLOs[0].id,
-			loSlug: incompleteLOs[0].slug,
-			loName: incompleteLOs[0].name,
-			hasAccess: lastActivity.chapterHasAccess,
-		};
-
-	// All LOs in current chapter are complete - check if chapter review is needed
-	// Check if there are any chapter review evaluations for this chapter
-	const chapterReviewEvaluations = await db
-		.selectFrom("evaluations as e")
-		.where("e.chapterId", "=", lastActivity.chapterId)
-		.where("e.userId", "=", userId)
-		.where("e.completedAt", "is not", null)
-		.where("e.loId", "is", null)
-		.orderBy("e.completedAt", "desc")
-		.select(["e.id as evalId", "e.completedAt"])
+		.orderBy("z.num")
+		.orderBy("a.num")
 		.execute();
 
-	const determineNeedsReview = async () => {
-		if (chapterReviewEvaluations.length === 0) {
-			// No chapter evaluations - check if any LO evaluations have incorrect answers
-			const evalsWithKnowledgeGap = await db
-				.selectFrom("evaluations as e")
-				.select("id")
-				.where("e.chapterId", "=", lastActivity.chapterId)
-				.where("e.userId", "=", userId)
-				.where("e.completedAt", "is not", null)
-				.where("e.knowledgeGap", "is not", null)
-				.limit(1)
-				.execute();
-			return evalsWithKnowledgeGap.length > 0;
-		}
-		// Chapter evaluations exist - check if most recent has more than one incorrect answer
-		const mostRecentReview = chapterReviewEvaluations[0];
-		const incorrectCount = await db
-			.selectFrom("questions as q")
-			.innerJoin("answers as a", "a.questionId", "q.id")
-			.where("q.evalId", "=", mostRecentReview.evalId)
-			.where("a.userId", "=", userId)
-			.where("a.isCorrect", "=", false)
-			.select((eb) => eb.fn.count<number>("a.id").as("count"))
-			.executeTakeFirst();
-		return (incorrectCount?.count ?? 0) > 1;
+	// Group ALUs by zone
+	type ZoneResult = {
+		id: number;
+		slug: string;
+		name: string;
+		num: number;
+		description: string;
+		titleSlug: string;
+		alus: {
+			id: number;
+			name: string;
+			slug: string;
+			isCompleted: boolean;
+		}[];
 	};
-	const needsReview = await determineNeedsReview();
 
-	if (needsReview) {
-		// Suggest chapter review or flashcards - stay on current chapter
-		return { status: "needs-review" as const, common };
+	const zoneMap = new Map<number, ZoneResult>();
+	for (const row of zones) {
+		if (!zoneMap.has(row.id)) {
+			zoneMap.set(row.id, {
+				id: row.id,
+				slug: row.slug,
+				name: row.name,
+				num: row.num,
+				description: row.description,
+				titleSlug: row.titleSlug,
+				alus: [],
+			});
+		}
+		const zone = zoneMap.get(row.id);
+		if (zone && row.aluId && row.aluName && row.aluSlug) {
+			zone.alus.push({
+				id: row.aluId,
+				name: row.aluName,
+				slug: row.aluSlug,
+				isCompleted: false,
+			});
+		}
 	}
 
-	// find lo in another chapter that has no evaluation or has an incomplete evaluation
-	const nextLO = await db
-		.selectFrom("learningObjectives as lo")
-		.leftJoin("evaluations as e", (eb) =>
-			eb
-				.onRef("e.loId", "=", "lo.id")
-				.on("e.userId", "=", userId)
-				.on("e.completedAt", "is not", null),
-		)
-		.innerJoin("chapters as c", "c.id", "lo.chapterId")
-		.innerJoin("hasAccess as ha", (eb) =>
-			eb.onRef("ha.chapterId", "=", "c.id").on("ha.userId", "=", userId),
-		)
-		.where("c.titleId", "=", titleId)
-		.where("lo.chapterId", "!=", lastActivity.chapterId)
-		.where((eb) =>
-			eb.or([
-				eb("e.id", "is", null), // no evaluation
-				eb("e.completedAt", "is", null), // incomplete evaluation
-			]),
-		)
-		.orderBy("c.num", "asc")
-		.orderBy("lo.num", "asc")
-		.select([
-			"lo.id as loId",
-			"lo.name as loName",
-			"lo.slug as loSlug",
-			"c.id as chapterId",
-			"c.name as chapterName",
-			"c.slug as chapterSlug",
-			"c.num as chapterNum",
-			"ha.hasAccess",
-		])
-		.executeTakeFirst();
-	if (nextLO)
-		return {
-			status: "suggest-lo" as const,
-			common,
-			sameChapter: false,
-			...nextLO,
-		};
-
-	// All LOs are completed!
-	return { status: "all-done" as const, common };
+	return Array.from(zoneMap.values());
 }
 
 export const titlesRouter = createTRPCRouter({
 	list: publicProcedure.query(getAllTitles),
-	listWithChapters: publicProcedure.query(listWithChapters),
+	listWithZones: publicProcedure.query(listWithZones),
 	bySlug: publicProcedure
 		.input(z.object({ slug: z.string() }))
 		.query(async ({ input: { slug } }) => {
@@ -563,18 +260,15 @@ export const titlesRouter = createTRPCRouter({
 			if (!title) throw new TRPCError({ code: "NOT_FOUND" });
 			return title;
 		}),
-	assessments: publicProcedure
+	zones: publicProcedure
 		.input(z.object({ slug: z.string() }))
 		.query(async ({ input: { slug } }) => {
-			const session = await getSession();
-			if (!session) return getAssessmentsForAnonymous(slug);
-			return getAssessmentsForUser(slug, session.userId);
+			const session = await auth.api.getSession({
+				headers: getRequestHeaders() as unknown as Headers,
+			});
+			if (!session) return getZonesForAnonymous(slug);
+			return getZonesForUser(slug, session.user.id);
 		}),
-	progress: authedProcedure
-		.input(z.object({ slug: z.string() }))
-		.query(async ({ ctx: { session }, input: { slug } }) =>
-			getProgress(slug, session.userId),
-		),
 	syncStripePrice: authedProcedure
 		.input(z.object({ slug: z.string() }))
 		.mutation(async ({ ctx: { session }, input: { slug } }) => {

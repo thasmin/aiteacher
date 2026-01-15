@@ -35,43 +35,7 @@ export interface Account {
 	userId: string;
 }
 
-export interface Answers {
-	answerText: string | null;
-	feedback: string | null;
-	id: GeneratedAlways<number>;
-	isCorrect: boolean | null;
-	questionId: number;
-	selectedOption: number | null;
-	userId: string;
-	isComplete: boolean;
-}
-
-// ChapterAssessments removed - replaced by LO-based evaluations
-
-export interface Chapters {
-	id: GeneratedAlways<number>;
-	name: string;
-	slug: string;
-	description: string;
-	num: number;
-	titleId: number;
-}
-
-// ChapterScores removed - no longer tracking scores
-
-export interface Evaluations {
-	chapterId: number;
-	completedAt: Timestamp | null;
-	createdAt: GeneratedAlways<Date>;
-	id: GeneratedAlways<number>;
-	knowledgeGap: string | null;
-	lesson: string | null;
-	loId: number | null;
-	userId: string;
-}
-
 export interface Flashcards {
-	chapterId: number | null;
 	aluId: number | null;
 	back: string;
 	front: string;
@@ -89,27 +53,10 @@ export interface Goals {
 	updatedAt: Generated<Date>;
 }
 
-export interface HasAccess {
-	chapterId: number;
-	hasAccess: boolean;
-	userId: string;
-}
-
 export interface LatestTitles {
 	userId: string;
 	titleId: number;
 	slug: string;
-}
-
-export interface LearningObjectives {
-	chapterId: number;
-	slug: string;
-	deleted: Generated<boolean>;
-	description: string;
-	id: GeneratedAlways<number>;
-	name: string;
-	num: number;
-	defaultLesson: string;
 }
 
 export interface MagicLinkRequests {
@@ -117,17 +64,6 @@ export interface MagicLinkRequests {
 	email: string;
 	ipAddress: string;
 	createdAt: Generated<Date>;
-}
-
-export interface Questions {
-	correctOption: number | null;
-	id: GeneratedAlways<number>;
-	evalId: number | null;
-	loId: number | null;
-	num: number | null;
-	options: string[] | null;
-	text: string;
-	type: "multiple_choice";
 }
 
 export interface Sessions {
@@ -381,17 +317,11 @@ export interface MasteredStaleLos {
 
 export interface DB {
 	account: Account;
-	answers: Answers;
-	chapters: Chapters;
-	evaluations: Evaluations;
 	flashcards: Flashcards;
 	goals: Goals;
-	hasAccess: HasAccess;
 	latestTitles: LatestTitles;
-	learningObjectives: LearningObjectives;
 	magicLinkRequests: MagicLinkRequests;
 	migrations: Migrations;
-	questions: Questions;
 	sessions: Sessions;
 	subscriptions: Subscriptions;
 	titlePurchases: TitlePurchases;

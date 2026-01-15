@@ -9,7 +9,7 @@ export const Route = createFileRoute("/purchase")({
 	component: RouteComponent,
 	loader: async ({ context: { queryClient, session, trpc } }) => {
 		await queryClient.ensureQueryData(
-			trpc.titles.listWithChapters.queryOptions(),
+			trpc.titles.listWithZones.queryOptions(),
 		);
 		return { session };
 	},
@@ -19,7 +19,7 @@ function RouteComponent() {
 	const { session } = Route.useLoaderData();
 	const trpc = useTRPC();
 	const toast = useToast();
-	const titlesQuery = useQuery(trpc.titles.listWithChapters.queryOptions());
+	const titlesQuery = useQuery(trpc.titles.listWithZones.queryOptions());
 	const checkoutMutation = useMutation(
 		trpc.titles.getCheckoutUrl.mutationOptions(),
 	);

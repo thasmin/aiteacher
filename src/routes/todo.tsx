@@ -33,22 +33,20 @@ export const Route = createFileRoute("/todo")({
 	loader: async ({ context: { session, queryClient, trpc } }) => {
 		if (!session) throw redirect({ to: "/login" });
 
-		// Get list of all titles to find an ALU one
+		// Get list of all titles to find one with zones
 		const titles = await queryClient.fetchQuery(
-			trpc.titles.listWithChapters.queryOptions(),
+			trpc.titles.listWithZones.queryOptions(),
 		);
-		const aluTitle = titles.find(
-			(t) => t.contentModel === "alu" && t.zones.length > 0,
-		);
+		const titleWithZones = titles.find((t) => t.zones.length > 0);
 
-		if (!aluTitle) {
-			// No ALU titles available
+		if (!titleWithZones) {
+			// No titles with zones available
 			throw redirect({ to: "/certifications" });
 		}
 
 		// Get zones with completion status for the ALU title
 		const zonesData = await queryClient.fetchQuery(
-			trpc.zones.byTitle.queryOptions({ titleSlug: aluTitle.slug }),
+			trpc.zones.byTitle.queryOptions({ titleSlug: titleWithZones.slug }),
 		);
 
 		// Get detailed zone info with ALUs
@@ -56,7 +54,7 @@ export const Route = createFileRoute("/todo")({
 			zonesData.zones.map((zone) =>
 				queryClient.fetchQuery(
 					trpc.zones.detail.queryOptions({
-						titleSlug: aluTitle.slug,
+						titleSlug: titleWithZones.slug,
 						zoneSlug: zone.slug,
 					}),
 				),
@@ -67,9 +65,9 @@ export const Route = createFileRoute("/todo")({
 			status: "ok",
 			contentModel: "alu",
 			title: {
-				id: aluTitle.id,
-				slug: aluTitle.slug,
-				name: aluTitle.name,
+				id: titleWithZones.id,
+				slug: titleWithZones.slug,
+				name: titleWithZones.name,
 				price: 0, // Not needed for display
 			},
 			zones: zonesWithAlus.map((zd) => ({
@@ -93,7 +91,7 @@ export const Route = createFileRoute("/todo")({
 				trpc.goals.getGoal.queryOptions({ titleId: progress.title.id }),
 			),
 			queryClient.ensureQueryData(
-				trpc.session.getAluHistory.queryOptions({ titleId: progress.title.id }),
+				trpc.session.getHistory.queryOptions({ titleId: progress.title.id }),
 			),
 		]);
 

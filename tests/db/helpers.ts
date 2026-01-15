@@ -70,245 +70,13 @@ export async function createTestTitle(
 		color: "#007bff",
 		ord: 1,
 		tags: ["test"],
-		contentModel: overrides.contentModel ?? "legacy",
+		contentModel: overrides.contentModel ?? "alu",
 		...overrides,
 	};
 
 	const result = await testDb
 		.insertInto("titles")
 		.values(defaultTitle)
-		.returningAll()
-		.executeTakeFirstOrThrow();
-
-	return result;
-}
-
-export async function createTestChapter(
-	titleId: number,
-	overrides: Partial<{
-		name: string;
-		slug: string;
-		description: string;
-		num: number;
-	}> = {},
-) {
-	const uniqueId = getUniqueId();
-	const defaultChapter = {
-		titleId,
-		name: `Test Chapter ${uniqueId}`,
-		slug: `test-chapter-${uniqueId}`,
-		description: "Test chapter description",
-		num: 1,
-		...overrides,
-	};
-
-	const result = await testDb
-		.insertInto("chapters")
-		.values(defaultChapter)
-		.returningAll()
-		.executeTakeFirstOrThrow();
-
-	return result;
-}
-
-export async function createTestLearningObjective(
-	chapterId: number,
-	overrides: Partial<{
-		name: string;
-		slug: string;
-		description: string;
-		num: number;
-		deleted: boolean;
-		defaultLesson: string;
-	}> = {},
-) {
-	const uniqueId = getUniqueId();
-
-	// Get the next available num for this chapter to avoid conflicts
-	const existingCount = await testDb
-		.selectFrom("learningObjectives")
-		.select(testDb.fn.count<number>("id").as("count"))
-		.where("chapterId", "=", chapterId)
-		.executeTakeFirst();
-
-	const nextNum = (existingCount?.count || 0) + 1;
-
-	const defaultLO = {
-		chapterId,
-		name: `Test LO ${uniqueId}`,
-		slug: `test-lo-${uniqueId}`,
-		description: "Test learning objective description",
-		num: nextNum,
-		deleted: false,
-		defaultLesson: "Test default lesson content",
-		...overrides,
-	};
-
-	const result = await testDb
-		.insertInto("learningObjectives")
-		.values(defaultLO)
-		.returningAll()
-		.executeTakeFirstOrThrow();
-
-	return result;
-}
-
-export async function createTestEvaluation(
-	userId: string,
-	loId: number,
-	overrides: Partial<{
-		lesson: string;
-		knowledgeGap: string | null;
-		chapterId: number;
-		completedAt: Date | null;
-	}> = {},
-) {
-	// Get chapterId from the learning objective if not provided
-	const chapterId = await testDb
-		.selectFrom("learningObjectives")
-		.select("chapterId")
-		.where("id", "=", loId)
-		.executeTakeFirstOrThrow()
-		.then((r) => r.chapterId);
-
-	const defaultEval = {
-		userId,
-		loId,
-		chapterId,
-		lesson: overrides.lesson ?? "Test lesson content",
-		knowledgeGap: overrides.knowledgeGap ?? "Test knowledge gap content",
-		completedAt: overrides.completedAt ?? null,
-		...overrides,
-	};
-
-	const result = await testDb
-		.insertInto("evaluations")
-		.values(defaultEval)
-		.returningAll()
-		.executeTakeFirstOrThrow();
-
-	return result;
-}
-
-export async function createChapterReviewEvaluation(
-	userId: string,
-	chapterId: number,
-	overrides: Partial<{
-		lesson: string;
-		knowledgeGap: string | null;
-		completedAt: Date | null;
-	}> = {},
-) {
-	const defaultEval = {
-		userId,
-		chapterId,
-		lesson: overrides.lesson ?? "Test lesson content",
-		knowledgeGap: overrides.knowledgeGap ?? "Test knowledge gap content",
-		completedAt: overrides.completedAt ?? null,
-		...overrides,
-	};
-
-	const result = await testDb
-		.insertInto("evaluations")
-		.values(defaultEval)
-		.returningAll()
-		.executeTakeFirstOrThrow();
-
-	return result;
-}
-
-export async function createTestQuestion(
-	evalId: number,
-	overrides: Partial<{
-		text: string;
-		type: "multiple_choice";
-		options: string[];
-		correctOption: number;
-		num: number;
-	}> = {},
-) {
-	const uniqueId = getUniqueId();
-	const question = {
-		evalId,
-		text: overrides.text || `Test question ${uniqueId}`,
-		type: "multiple_choice" as const,
-		options: overrides.options || ["A", "B", "C", "D"],
-		correctOption: overrides.correctOption ?? 0,
-		num: overrides.num || 1,
-	};
-	const result = await sql`
-		INSERT INTO questions (eval_id, text, type, options, correct_option, num)
-		VALUES (${question.evalId}, ${question.text}, ${question.type}, ${JSON.stringify(question.options)}::jsonb, ${question.correctOption}, ${question.num})
-		RETURNING *
-	`.execute(testDb);
-	return result.rows[0] as {
-		id: number;
-		evalId: number;
-		text: string;
-		num: number;
-		type: "multiple_choice";
-		options: string[];
-		correctOption: number;
-	};
-}
-
-export async function createDefaultQuestion(
-	loId: number,
-	overrides: Partial<{
-		text: string;
-		type: "multiple_choice";
-		options: string[];
-		correctOption: number;
-		num: number;
-	}> = {},
-) {
-	const uniqueId = getUniqueId();
-	const question = {
-		loId,
-		text: overrides.text || `Test question ${uniqueId}`,
-		type: "multiple_choice" as const,
-		options: overrides.options || ["A", "B", "C", "D"],
-		correctOption: overrides.correctOption ?? 0,
-		num: overrides.num || 1,
-	};
-	const result = await sql`
-		INSERT INTO questions (lo_id, text, type, options, correct_option, num)
-		VALUES (${question.loId}, ${question.text}, ${question.type}, ${JSON.stringify(question.options)}::jsonb, ${question.correctOption}, ${question.num})
-		RETURNING *
-	`.execute(testDb);
-	return result.rows[0] as {
-		id: number;
-		evalId: number;
-		text: string;
-		num: number;
-		type: "multiple_choice";
-		options: string[];
-		correctOption: number;
-	};
-}
-
-export async function createTestFlashcard(
-	chapterId: number,
-	userId?: string,
-	overrides: Partial<{
-		front: string;
-		back: string;
-		justification: string;
-	}> = {},
-) {
-	const uniqueId = getUniqueId();
-	const defaultFlashcard = {
-		chapterId,
-		userId: userId || null,
-		front: `Test flashcard front ${uniqueId}`,
-		back: `Test flashcard back ${uniqueId}`,
-		justification: "Test justification",
-		...overrides,
-	};
-
-	const result = await testDb
-		.insertInto("flashcards")
-		.values(defaultFlashcard)
 		.returningAll()
 		.executeTakeFirstOrThrow();
 
@@ -358,36 +126,6 @@ export async function createTestSession(
 		user_agent: string;
 		user_id: string;
 	};
-}
-
-export async function createTestAnswer(
-	questionId: number,
-	userId: string,
-	overrides: Partial<{
-		feedback: string | null;
-		answerText: string;
-		selectedOption: number;
-		isCorrect: boolean;
-		isComplete: boolean;
-	}> = {},
-) {
-	const defaultAnswer = {
-		questionId,
-		userId,
-		answerText: overrides.answerText ?? null,
-		feedback: overrides.feedback ?? null,
-		isCorrect: overrides.isCorrect ?? false,
-		selectedOption: overrides.selectedOption ?? 0,
-		isComplete: overrides.isComplete ?? true,
-	};
-
-	const result = await testDb
-		.insertInto("answers")
-		.values(defaultAnswer)
-		.returningAll()
-		.executeTakeFirstOrThrow();
-
-	return result;
 }
 
 export async function createTestSubscription(
@@ -683,7 +421,7 @@ export async function createTestKnowledgeGapScore(
 	return result;
 }
 
-export async function createTestAluFlashcard(
+export async function createTestFlashcard(
 	aluId: number,
 	userId?: string,
 	overrides: Partial<{
@@ -695,10 +433,9 @@ export async function createTestAluFlashcard(
 	const uniqueId = getUniqueId();
 	const defaultFlashcard = {
 		aluId,
-		chapterId: null,
 		userId: userId || null,
-		front: `Test ALU flashcard front ${uniqueId}`,
-		back: `Test ALU flashcard back ${uniqueId}`,
+		front: `Test flashcard front ${uniqueId}`,
+		back: `Test flashcard back ${uniqueId}`,
 		justification: "Test justification",
 		...overrides,
 	};
@@ -741,71 +478,41 @@ export async function createTestAluAnswer(
 }
 
 export async function setLatestTitle(userId: string, titleId: number) {
-	// Get the title with its content model
+	// Get the title with its slug
 	const title = await testDb
 		.selectFrom("titles")
-		.select(["slug", "contentModel"])
+		.select(["slug"])
 		.where("id", "=", titleId)
 		.executeTakeFirstOrThrow();
 
-	// The latest_titles view is populated automatically based on user activity.
-	// For legacy content: based on evaluations
-	// For ALU content: based on alu_sessions
-	// We need to create the appropriate underlying data.
+	// The latest_titles view is populated based on alu_sessions.
+	// Find an ALU for this title and create a session.
+	const alu = await testDb
+		.selectFrom("alus as a")
+		.innerJoin("zones as z", "z.id", "a.zoneId")
+		.select("a.id")
+		.where("z.titleId", "=", titleId)
+		.executeTakeFirst();
 
-	if (title.contentModel === "alu") {
-		// For ALU content, we need to create an ALU session to populate the view
-		// First, find an ALU for this title
-		const alu = await testDb
-			.selectFrom("alus as a")
-			.innerJoin("zones as z", "z.id", "a.zoneId")
-			.select("a.id")
-			.where("z.titleId", "=", titleId)
-			.executeTakeFirst();
-
-		if (alu) {
-			// Create or update an ALU session with startedAt
-			await testDb
-				.insertInto("aluSessions")
-				.values({
-					aluId: alu.id,
-					userId,
+	if (alu) {
+		// Create or update an ALU session with startedAt
+		await testDb
+			.insertInto("aluSessions")
+			.values({
+				aluId: alu.id,
+				userId,
+				startedAt: new Date(),
+				completedAt: null,
+				lessonViewedAt: null,
+			})
+			.onConflict((oc) =>
+				oc.columns(["aluId", "userId"]).doUpdateSet({
 					startedAt: new Date(),
-					completedAt: null,
-					lessonViewedAt: null,
-				})
-				.onConflict((oc) =>
-					oc.columns(["aluId", "userId"]).doUpdateSet({
-						startedAt: new Date(),
-					}),
-				)
-				.execute();
-		}
-		// If no ALU exists, the view won't have data, but that's expected for "no-zones" test
-	} else {
-		// For legacy content, we need to create an evaluation
-		// First, find a learning objective for this title
-		const lo = await testDb
-			.selectFrom("learningObjectives as lo")
-			.innerJoin("chapters as c", "c.id", "lo.chapterId")
-			.select(["lo.id", "c.id as chapterId"])
-			.where("c.titleId", "=", titleId)
-			.executeTakeFirst();
-
-		if (lo) {
-			// Create an evaluation to populate the view
-			await testDb
-				.insertInto("evaluations")
-				.values({
-					userId,
-					loId: lo.id,
-					chapterId: lo.chapterId,
-					lesson: "Test lesson for setLatestTitle",
-					completedAt: new Date(),
-				})
-				.execute();
-		}
+				}),
+			)
+			.execute();
 	}
+	// If no ALU exists, the view won't have data, but that's expected for "no-zones" test
 
 	return { userId, titleId, slug: title.slug };
 }

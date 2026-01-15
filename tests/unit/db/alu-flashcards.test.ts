@@ -5,7 +5,7 @@ import {
 } from "../../../src/lib/db/flashcards";
 import {
 	createTestAlu,
-	createTestAluFlashcard,
+	createTestFlashcard,
 	createTestTitle,
 	createTestUser,
 	createTestZone,
@@ -27,11 +27,11 @@ describe("Database - ALU Flashcards", () => {
 			const title = await createTestTitle();
 			const zone = await createTestZone(title.id);
 			const alu = await createTestAlu(zone.id);
-			const flashcard1 = await createTestAluFlashcard(alu.id, user.id, {
+			const flashcard1 = await createTestFlashcard(alu.id, user.id, {
 				front: "ALU Question 1",
 				back: "ALU Answer 1",
 			});
-			const flashcard2 = await createTestAluFlashcard(alu.id, user.id, {
+			const flashcard2 = await createTestFlashcard(alu.id, user.id, {
 				front: "ALU Question 2",
 				back: "ALU Answer 2",
 			});
@@ -58,11 +58,11 @@ describe("Database - ALU Flashcards", () => {
 			const title = await createTestTitle();
 			const zone = await createTestZone(title.id);
 			const alu = await createTestAlu(zone.id);
-			const userFlashcard = await createTestAluFlashcard(alu.id, user.id, {
+			const userFlashcard = await createTestFlashcard(alu.id, user.id, {
 				front: "User ALU Question",
 				back: "User ALU Answer",
 			});
-			const globalFlashcard = await createTestAluFlashcard(alu.id, undefined, {
+			const globalFlashcard = await createTestFlashcard(alu.id, undefined, {
 				front: "Global ALU Question",
 				back: "Global ALU Answer",
 			});
@@ -97,11 +97,11 @@ describe("Database - ALU Flashcards", () => {
 			const zone = await createTestZone(title.id);
 			const alu1 = await createTestAlu(zone.id, { num: 1 });
 			const alu2 = await createTestAlu(zone.id, { num: 2 });
-			await createTestAluFlashcard(alu1.id, user.id, {
+			await createTestFlashcard(alu1.id, user.id, {
 				front: "ALU 1 Question",
 				back: "ALU 1 Answer",
 			});
-			await createTestAluFlashcard(alu2.id, user.id, {
+			await createTestFlashcard(alu2.id, user.id, {
 				front: "ALU 2 Question",
 				back: "ALU 2 Answer",
 			});
@@ -118,11 +118,11 @@ describe("Database - ALU Flashcards", () => {
 			const title = await createTestTitle();
 			const zone = await createTestZone(title.id);
 			const alu = await createTestAlu(zone.id);
-			await createTestAluFlashcard(alu.id, user1.id, {
+			await createTestFlashcard(alu.id, user1.id, {
 				front: "User 1 Question",
 				back: "User 1 Answer",
 			});
-			await createTestAluFlashcard(alu.id, user2.id, {
+			await createTestFlashcard(alu.id, user2.id, {
 				front: "User 2 Question",
 				back: "User 2 Answer",
 			});
@@ -138,7 +138,7 @@ describe("Database - ALU Flashcards", () => {
 			const title = await createTestTitle();
 			const zone = await createTestZone(title.id);
 			const alu = await createTestAlu(zone.id);
-			await createTestAluFlashcard(alu.id, user.id, {
+			await createTestFlashcard(alu.id, user.id, {
 				front: "Question",
 				back: "Answer",
 				justification: "This is the justification",
@@ -175,11 +175,11 @@ describe("Database - ALU Flashcards", () => {
 			const title = await createTestTitle();
 			const zone = await createTestZone(title.id);
 			const alu = await createTestAlu(zone.id);
-			await createTestAluFlashcard(alu.id, user.id, {
+			await createTestFlashcard(alu.id, user.id, {
 				front: "Old Question 1",
 				back: "Old Answer 1",
 			});
-			await createTestAluFlashcard(alu.id, user.id, {
+			await createTestFlashcard(alu.id, user.id, {
 				front: "Old Question 2",
 				back: "Old Answer 2",
 			});
@@ -205,11 +205,11 @@ describe("Database - ALU Flashcards", () => {
 			const title = await createTestTitle();
 			const zone = await createTestZone(title.id);
 			const alu = await createTestAlu(zone.id);
-			const globalFlashcard = await createTestAluFlashcard(alu.id, undefined, {
+			const globalFlashcard = await createTestFlashcard(alu.id, undefined, {
 				front: "Global Question",
 				back: "Global Answer",
 			});
-			await createTestAluFlashcard(alu.id, user.id, {
+			await createTestFlashcard(alu.id, user.id, {
 				front: "User Question",
 				back: "User Answer",
 			});
@@ -235,7 +235,7 @@ describe("Database - ALU Flashcards", () => {
 			const title = await createTestTitle();
 			const zone = await createTestZone(title.id);
 			const alu = await createTestAlu(zone.id);
-			await createTestAluFlashcard(alu.id, user.id, {
+			await createTestFlashcard(alu.id, user.id, {
 				front: "Question to delete",
 				back: "Answer to delete",
 			});
@@ -252,11 +252,11 @@ describe("Database - ALU Flashcards", () => {
 			const title = await createTestTitle();
 			const zone = await createTestZone(title.id);
 			const alu = await createTestAlu(zone.id);
-			await createTestAluFlashcard(alu.id, user1.id, {
+			await createTestFlashcard(alu.id, user1.id, {
 				front: "User 1 Original",
 				back: "User 1 Answer",
 			});
-			await createTestAluFlashcard(alu.id, user2.id, {
+			await createTestFlashcard(alu.id, user2.id, {
 				front: "User 2 Original",
 				back: "User 2 Answer",
 			});
@@ -334,11 +334,11 @@ describe("Database - ALU Flashcards", () => {
 			const zone = await createTestZone(title.id);
 			const alu1 = await createTestAlu(zone.id, { num: 1 });
 			const alu2 = await createTestAlu(zone.id, { num: 2 });
-			await createTestAluFlashcard(alu1.id, user.id, {
+			await createTestFlashcard(alu1.id, user.id, {
 				front: "ALU 1 Question",
 				back: "ALU 1 Answer",
 			});
-			await createTestAluFlashcard(alu2.id, user.id, {
+			await createTestFlashcard(alu2.id, user.id, {
 				front: "ALU 2 Question",
 				back: "ALU 2 Answer",
 			});

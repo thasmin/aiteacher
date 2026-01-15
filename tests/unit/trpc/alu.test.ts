@@ -2,7 +2,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	createTestAlu,
 	createTestAluAnswer,
-	createTestAluFlashcard,
+	createTestFlashcard,
 	createTestAluLO,
 	createTestAluQuestion,
 	createTestAluSession,
@@ -888,7 +888,7 @@ describe("ALU Router", () => {
 			await createTestAluSession(alu.id, user.id, {
 				completedAt: new Date(),
 			});
-			const flashcard = await createTestAluFlashcard(alu.id, user.id, {
+			const flashcard = await createTestFlashcard(alu.id, user.id, {
 				front: "Test front",
 				back: "Test back",
 				justification: "Test justification",
@@ -1196,25 +1196,6 @@ describe("ALU Router", () => {
 			});
 		});
 
-		it("should throw NOT_FOUND for non-ALU titles", async () => {
-			const { aluRouter } = await import("../../../src/trpc/alu");
-			const user = await createTestUser();
-			const title = await createTestTitle();
-			// Default contentModel is not 'alu'
-
-			const { auth } = await import("../../../src/lib/auth");
-			const session = await createTestSession(user);
-			vi.mocked(auth.api.getSession).mockResolvedValue(
-				mockSession(session, user),
-			);
-
-			const ctx = { session: { userId: user.id } };
-			const caller = aluRouter.createCaller(ctx);
-
-			await expect(
-				caller.getProgress({ titleSlug: title.slug }),
-			).rejects.toThrow("ALU-based title not found");
-		});
 	});
 
 	describe("generateFlashcards", () => {
@@ -1306,7 +1287,7 @@ describe("ALU Router", () => {
 			await createTestAluSession(alu.id, user.id, {
 				completedAt: new Date(),
 			});
-			await createTestAluFlashcard(alu.id, user.id, {
+			await createTestFlashcard(alu.id, user.id, {
 				front: "Existing flashcard",
 				back: "Answer",
 			});

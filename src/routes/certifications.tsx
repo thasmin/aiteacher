@@ -1,4 +1,3 @@
-// biome-ignore-all lint/correctness/noUnusedVariables: leaving commented purchase code temporarily
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import Layout from "../components/Layout";
@@ -6,17 +5,17 @@ import { useTRPC } from "../trpc/react";
 
 export const Route = createFileRoute("/certifications")({
 	component: RouteComponent,
-	loader: async ({ context: { queryClient, session, trpc } }) => {
+	loader: async ({ context: { queryClient, trpc } }) => {
 		await queryClient.ensureQueryData(
-			trpc.titles.listWithChapters.queryOptions(),
+			trpc.titles.listWithZones.queryOptions(),
 		);
-		return { session };
+		return {};
 	},
 });
 
 function RouteComponent() {
 	const trpc = useTRPC();
-	const titlesQuery = useQuery(trpc.titles.listWithChapters.queryOptions());
+	const titlesQuery = useQuery(trpc.titles.listWithZones.queryOptions());
 
 	return (
 		<Layout title="Certifications">
@@ -25,26 +24,16 @@ function RouteComponent() {
 					<div className="w-full text-center text-gray-500">Loading...</div>
 				)}
 				{titlesQuery.data?.map((title) => {
-					// For ALU titles, link to first zone; for legacy, link to title page
-					const isAlu = title.contentModel === "alu";
 					const firstZone = title.zones[0];
 
-					// Skip ALU titles that don't have any zones with content
-					if (isAlu && !firstZone) return null;
+					// Skip titles that don't have any zones with content
+					if (!firstZone) return null;
 
 					return (
 						<Link
 							key={title.id}
-							to={
-								isAlu
-									? "/certification/$titleSlug/zone/$zoneSlug"
-									: "/certification/$slug"
-							}
-							params={
-								isAlu
-									? { titleSlug: title.slug, zoneSlug: firstZone.slug }
-									: { slug: title.slug }
-							}
+							to="/certification/$titleSlug/zone/$zoneSlug"
+							params={{ titleSlug: title.slug, zoneSlug: firstZone.slug }}
 							viewTransition
 							preload="intent"
 							className="rounded-3xl border border-[#EAEAEA] shadow-lg w-full max-w-[240px] sm:max-w-none sm:w-auto md:w-[210px] h-[240px] md:h-[300px] mx-auto hover:shadow-xl transition-all duration-300 hover:scale-105"
@@ -60,12 +49,10 @@ function RouteComponent() {
 								<p className="font-bold text-sm sm:text-base text-gray-900">
 									{title.name}
 								</p>
-								{isAlu && (
-									<p className="text-xs text-gray-500">
-										{title.zones.length} zone
-										{title.zones.length !== 1 ? "s" : ""}
-									</p>
-								)}
+								<p className="text-xs text-gray-500">
+									{title.zones.length} zone
+									{title.zones.length !== 1 ? "s" : ""}
+								</p>
 							</div>
 						</Link>
 					);

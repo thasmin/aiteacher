@@ -1,14 +1,11 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { titlesRouter } from "../../../src/trpc/titles";
 import {
-	createTestAnswer,
-	createTestChapter,
-	createTestEvaluation,
-	createTestLearningObjective,
-	createTestQuestion,
+	createTestAlu,
 	createTestSession,
 	createTestTitle,
 	createTestUser,
+	createTestZone,
 } from "../../db/helpers";
 import { setupTestDatabase } from "../../db/setup-test-db";
 import { testDb } from "../../db/test-db";
@@ -85,58 +82,92 @@ describe("Titles tRPC Router", () => {
 		});
 	});
 
-	describe("listWithChapters procedure", () => {
-		it("should return titles with their chapters", async () => {
+	describe("listWithZones procedure", () => {
+		it("should return titles with their zones", async () => {
 			const title = await createTestTitle({
-				slug: "title-with-chapters",
+				slug: "title-with-zones",
 			});
-			await createTestChapter(title.id, {
-				name: "Chapter 1",
+			const zone1 = await createTestZone(title.id, {
+				name: "Zone 1",
 				num: 1,
 			});
-			await createTestChapter(title.id, {
-				name: "Chapter 2",
+			const zone2 = await createTestZone(title.id, {
+				name: "Zone 2",
 				num: 2,
 			});
+			// Create ALUs with content (required for zones to show up)
+			await createTestAlu(zone1.id, { scenario: "Scenario 1" });
+			await createTestAlu(zone2.id, { scenario: "Scenario 2" });
 
 			const caller = titlesRouter.createCaller({});
-			const result = await caller.listWithChapters();
+			const result = await caller.listWithZones();
 
 			const foundTitle = result.find((t) => t.id === title.id);
 			expect(foundTitle).toBeDefined();
-			expect(foundTitle?.chapters).toHaveLength(2);
-			expect(foundTitle?.chapters[0].name).toBe("Chapter 1");
-			expect(foundTitle?.chapters[1].name).toBe("Chapter 2");
+			expect(foundTitle?.zones).toHaveLength(2);
+			expect(foundTitle?.zones[0].name).toBe("Zone 1");
+			expect(foundTitle?.zones[1].name).toBe("Zone 2");
 		});
 
-		it("should order chapters by num", async () => {
+		it("should order zones by num", async () => {
 			const title = await createTestTitle();
-			await createTestChapter(title.id, { num: 3 });
-			await createTestChapter(title.id, { num: 1 });
-			await createTestChapter(title.id, { num: 2 });
+			const zone3 = await createTestZone(title.id, { num: 3 });
+			const zone1 = await createTestZone(title.id, { num: 1 });
+			const zone2 = await createTestZone(title.id, { num: 2 });
+			// Create ALUs with content
+			await createTestAlu(zone1.id, { scenario: "S1" });
+			await createTestAlu(zone2.id, { scenario: "S2" });
+			await createTestAlu(zone3.id, { scenario: "S3" });
 
 			const caller = titlesRouter.createCaller({});
-			const result = await caller.listWithChapters();
+			const result = await caller.listWithZones();
 
 			const foundTitle = result.find((t) => t.id === title.id);
-			expect(foundTitle?.chapters[0].num).toBe(1);
-			expect(foundTitle?.chapters[1].num).toBe(2);
-			expect(foundTitle?.chapters[2].num).toBe(3);
+			expect(foundTitle?.zones[0].num).toBe(1);
+			expect(foundTitle?.zones[1].num).toBe(2);
+			expect(foundTitle?.zones[2].num).toBe(3);
 		});
 
 		it("should include tags in response", async () => {
 			const title = await createTestTitle({
 				tags: ["tag1", "tag2"],
 			});
-			// Need at least one chapter for the title to appear in listWithChapters
-			await createTestChapter(title.id);
+			// Need at least one zone with an ALU for the title to appear
+			const zone = await createTestZone(title.id);
+			await createTestAlu(zone.id, { scenario: "S" });
 
 			const caller = titlesRouter.createCaller({});
-			const result = await caller.listWithChapters();
+			const result = await caller.listWithZones();
 
 			const foundTitle = result.find((t) => t.id === title.id);
 			expect(foundTitle).toBeDefined();
 			expect(foundTitle?.tags).toEqual(["tag1", "tag2"]);
+		});
+
+		it("should not include zones with only shell ALUs", async () => {
+			const title = await createTestTitle();
+			const zone1 = await createTestZone(title.id, { num: 1 });
+			const zone2 = await createTestZone(title.id, { num: 2 });
+			// Zone 1 has complete ALU
+			await createTestAlu(zone1.id, { scenario: "Complete ALU" });
+			// Zone 2 has only shell ALU (no scenario)
+			await testDb
+				.insertInto("alus")
+				.values({
+					zoneId: zone2.id,
+					name: "Shell ALU",
+					slug: "shell-alu",
+					num: 1,
+					scenario: null,
+				})
+				.execute();
+
+			const caller = titlesRouter.createCaller({});
+			const result = await caller.listWithZones();
+
+			const foundTitle = result.find((t) => t.id === title.id);
+			expect(foundTitle?.zones).toHaveLength(1);
+			expect(foundTitle?.zones[0].id).toBe(zone1.id);
 		});
 	});
 
@@ -182,303 +213,107 @@ describe("Titles tRPC Router", () => {
 		});
 	});
 
-	describe("assessments procedure", () => {
-		describe("for anonymous users", () => {
-			it("should return assessments without user-specific data", async () => {
-				const title = await createTestTitle();
-				const chapter1 = await createTestChapter(title.id, { num: 1 });
-				const chapter2 = await createTestChapter(title.id, { num: 2 });
-				await createTestLearningObjective(chapter1.id);
-				await createTestLearningObjective(chapter2.id);
-
-				const { auth } = await import("../../../src/lib/auth");
-				const mockGetSession = vi.mocked(auth.api.getSession);
-				mockGetSession.mockResolvedValue(null);
-
-				const caller = titlesRouter.createCaller({});
-				const result = await caller.assessments({ slug: title.slug });
-
-				expect(result).toHaveLength(2);
-				expect(result[0]).toEqual(
-					expect.objectContaining({
-						hasAccess: true, // Chapter 1 has access
-						los: expect.any(Array),
-					}),
-				);
-				expect(result[1]).toEqual(
-					expect.objectContaining({
-						hasAccess: false, // Chapter 2 doesn't have access
-						los: expect.any(Array),
-					}),
-				);
+	describe("zones procedure", () => {
+		it("should return zones for anonymous users", async () => {
+			const title = await createTestTitle();
+			const zone = await createTestZone(title.id, {
+				name: "Test Zone",
+				description: "Test description",
 			});
+			await createTestAlu(zone.id, { scenario: "Scenario" });
 
-			it("should only allow access to first chapter for anonymous users", async () => {
-				const title = await createTestTitle();
-				await createTestChapter(title.id, { num: 1 });
-				await createTestChapter(title.id, { num: 2 });
-
-				const { auth } = await import("../../../src/lib/auth");
-				const mockGetSession = vi.mocked(auth.api.getSession);
-				mockGetSession.mockResolvedValue(null);
-
-				const caller = titlesRouter.createCaller({});
-				const result = await caller.assessments({ slug: title.slug });
-
-				expect(result[0].hasAccess).toBe(true);
-				expect(result[1].hasAccess).toBe(false);
-			});
-
-			it("should allow access to Chapter 0 for anonymous users", async () => {
-				const title = await createTestTitle();
-				await createTestChapter(title.id, { num: 0, name: "Getting Started" });
-				await createTestChapter(title.id, { num: 1 });
-				await createTestChapter(title.id, { num: 2 });
-
-				const { auth } = await import("../../../src/lib/auth");
-				const mockGetSession = vi.mocked(auth.api.getSession);
-				mockGetSession.mockResolvedValue(null);
-
-				const caller = titlesRouter.createCaller({});
-				const result = await caller.assessments({ slug: title.slug });
-
-				// Chapter 0 (num <= 1) should have access
-				expect(result[0].num).toBe(0);
-				expect(result[0].hasAccess).toBe(true);
-
-				// Chapter 1 (num <= 1) should have access
-				expect(result[1].num).toBe(1);
-				expect(result[1].hasAccess).toBe(true);
-
-				// Chapter 2 (num > 1) should not have access
-				expect(result[2].num).toBe(2);
-				expect(result[2].hasAccess).toBe(false);
-			});
-
-			it("should order chapters correctly with Chapter 0 first", async () => {
-				const title = await createTestTitle();
-				// Create chapters out of order to verify sorting
-				await createTestChapter(title.id, { num: 2 });
-				await createTestChapter(title.id, { num: 0 });
-				await createTestChapter(title.id, { num: 1 });
-
-				const { auth } = await import("../../../src/lib/auth");
-				const mockGetSession = vi.mocked(auth.api.getSession);
-				mockGetSession.mockResolvedValue(null);
-
-				const caller = titlesRouter.createCaller({});
-				const result = await caller.assessments({ slug: title.slug });
-
-				expect(result[0].num).toBe(0);
-				expect(result[1].num).toBe(1);
-				expect(result[2].num).toBe(2);
-			});
-		});
-
-		describe("for authenticated users", () => {
-			it("should return empty results for user with no assessments", async () => {
-				const user = await createTestUser();
-				const session = await createTestSession(user);
-				const title = await createTestTitle();
-				// Use chapter 1 which has default access
-				await createTestChapter(title.id, { num: 1 });
-
-				const { auth } = await import("../../../src/lib/auth");
-				const mockGetSession = vi.mocked(auth.api.getSession);
-				mockGetSession.mockResolvedValue(mockSession(session, user));
-
-				const caller = titlesRouter.createCaller({});
-				const result = await caller.assessments({ slug: title.slug });
-
-				expect(result).toHaveLength(1);
-				expect(result[0]).toEqual(
-					expect.objectContaining({
-						hasAccess: true,
-						los: expect.any(Array),
-					}),
-				);
-			});
-		});
-	});
-
-	describe("progress procedure", () => {
-		it("should require authentication", async () => {
 			const { auth } = await import("../../../src/lib/auth");
 			const mockGetSession = vi.mocked(auth.api.getSession);
 			mockGetSession.mockResolvedValue(null);
 
 			const caller = titlesRouter.createCaller({});
+			const result = await caller.zones({ slug: title.slug });
 
-			await expect(caller.progress({ slug: "any-slug" })).rejects.toThrow(
-				"UNAUTHORIZED",
+			expect(result).toHaveLength(1);
+			expect(result[0]).toEqual(
+				expect.objectContaining({
+					name: "Test Zone",
+					description: "Test description",
+					titleSlug: title.slug,
+				}),
 			);
+			expect(result[0].alus[0].isCompleted).toBe(false);
 		});
 
-		it("should return suggest-lo status when user has no activity", async () => {
+		it("should return zones with completion status for authenticated users", async () => {
 			const user = await createTestUser();
 			const session = await createTestSession(user);
 			const title = await createTestTitle();
-			const chapter = await createTestChapter(title.id, { num: 1 });
-			const lo = await createTestLearningObjective(chapter.id);
+			const zone = await createTestZone(title.id);
+			const alu = await createTestAlu(zone.id, { scenario: "Scenario" });
+
+			// Create completed session for one ALU
+			await testDb
+				.insertInto("aluSessions")
+				.values({
+					userId: user.id,
+					aluId: alu.id,
+					startedAt: new Date(),
+					completedAt: new Date(),
+				})
+				.execute();
 
 			const { auth } = await import("../../../src/lib/auth");
 			const mockGetSession = vi.mocked(auth.api.getSession);
 			mockGetSession.mockResolvedValue(mockSession(session, user));
 
 			const caller = titlesRouter.createCaller({});
-			const result = await caller.progress({ slug: title.slug });
+			const result = await caller.zones({ slug: title.slug });
 
-			expect(result).toEqual(
-				expect.objectContaining({
-					status: "suggest-lo",
-					chapterSlug: chapter.slug,
-					chapterName: chapter.name,
-					loName: lo.name,
-					loSlug: lo.slug,
-				}),
-			);
+			expect(result[0].alus[0].isCompleted).toBe(true);
 		});
 
-		it("should return chapterNum 0 when suggesting Chapter 0 learning objective", async () => {
-			const user = await createTestUser();
-			const session = await createTestSession(user);
+		it("should order zones by num", async () => {
 			const title = await createTestTitle();
-			const chapter0 = await createTestChapter(title.id, {
-				num: 0,
-				name: "Getting Started",
-			});
-			await createTestLearningObjective(chapter0.id, {
-				name: "How It Works",
-			});
+			const zone3 = await createTestZone(title.id, { num: 3 });
+			const zone1 = await createTestZone(title.id, { num: 1 });
+			const zone2 = await createTestZone(title.id, { num: 2 });
+			await createTestAlu(zone1.id, { scenario: "S1" });
+			await createTestAlu(zone2.id, { scenario: "S2" });
+			await createTestAlu(zone3.id, { scenario: "S3" });
 
 			const { auth } = await import("../../../src/lib/auth");
 			const mockGetSession = vi.mocked(auth.api.getSession);
-			mockGetSession.mockResolvedValue(mockSession(session, user));
+			mockGetSession.mockResolvedValue(null);
 
 			const caller = titlesRouter.createCaller({});
-			const result = await caller.progress({ slug: title.slug });
+			const result = await caller.zones({ slug: title.slug });
 
-			expect(result).toEqual(
-				expect.objectContaining({
-					status: "suggest-lo",
-					chapterNum: 0,
-					chapterName: "Getting Started",
-					loName: "How It Works",
-				}),
-			);
+			expect(result[0].num).toBe(1);
+			expect(result[1].num).toBe(2);
+			expect(result[2].num).toBe(3);
 		});
 
-		it("should return correct chapterNum when there are both Chapter 0 and Chapter 1", async () => {
-			const user = await createTestUser();
-			const session = await createTestSession(user);
+		it("should not include shell ALUs", async () => {
 			const title = await createTestTitle();
-			// Chapter 0 exists but Chapter 1 should still be suggested first if user completed Chapter 0
-			const chapter0 = await createTestChapter(title.id, { num: 0 });
-			const lo0 = await createTestLearningObjective(chapter0.id);
-			const chapter1 = await createTestChapter(title.id, { num: 1 });
-			const lo1 = await createTestLearningObjective(chapter1.id);
-
-			// Complete Chapter 0's LO
-			const evl = await createTestEvaluation(user.id, lo0.id, {
-				completedAt: new Date(),
-				knowledgeGap: null,
-			});
-			const q = await createTestQuestion(evl.id);
-			await createTestAnswer(q.id, user.id, {
-				isCorrect: true,
-				selectedOption: 0,
-			});
+			const zone = await createTestZone(title.id);
+			// Complete ALU
+			await createTestAlu(zone.id, { num: 1, scenario: "Complete scenario" });
+			// Shell ALU (no scenario)
+			await testDb
+				.insertInto("alus")
+				.values({
+					zoneId: zone.id,
+					name: "Shell ALU",
+					slug: "shell-alu",
+					num: 2,
+					scenario: null,
+				})
+				.execute();
 
 			const { auth } = await import("../../../src/lib/auth");
 			const mockGetSession = vi.mocked(auth.api.getSession);
-			mockGetSession.mockResolvedValue(mockSession(session, user));
+			mockGetSession.mockResolvedValue(null);
 
 			const caller = titlesRouter.createCaller({});
-			const result = await caller.progress({ slug: title.slug });
+			const result = await caller.zones({ slug: title.slug });
 
-			expect(result).toEqual(
-				expect.objectContaining({
-					status: "suggest-lo",
-					chapterNum: 1,
-					loId: lo1.id,
-				}),
-			);
-		});
-
-		it("should return no-chapter status when title has no chapters", async () => {
-			const user = await createTestUser();
-			const session = await createTestSession(user);
-			const title = await createTestTitle();
-
-			const { auth } = await import("../../../src/lib/auth");
-			const mockGetSession = vi.mocked(auth.api.getSession);
-			mockGetSession.mockResolvedValue(mockSession(session, user));
-
-			const caller = titlesRouter.createCaller({});
-			const result = await caller.progress({ slug: title.slug });
-
-			expect(result).toEqual(
-				expect.objectContaining({
-					status: "no-chapter",
-				}),
-			);
-		});
-
-		it("should include title information in response", async () => {
-			const user = await createTestUser();
-			const session = await createTestSession(user);
-			const title = await createTestTitle({
-				price: 2999,
-			});
-			await createTestChapter(title.id);
-
-			const { auth } = await import("../../../src/lib/auth");
-			const mockGetSession = vi.mocked(auth.api.getSession);
-			mockGetSession.mockResolvedValue(mockSession(session, user));
-
-			const caller = titlesRouter.createCaller({});
-			const result = await caller.progress({ slug: title.slug });
-
-			if ("common" in result) {
-				expect(result.common).toEqual(
-					expect.objectContaining({
-						titleId: title.id,
-						titleName: title.name,
-						titlePrice: 2999,
-					}),
-				);
-			}
-		});
-
-		it("should return all-done status when user completed everything", async () => {
-			const user = await createTestUser();
-			const session = await createTestSession(user);
-			const title = await createTestTitle();
-			const chapter = await createTestChapter(title.id, { num: 1 });
-			const lo = await createTestLearningObjective(chapter.id);
-			const evl = await createTestEvaluation(user.id, lo.id, {
-				completedAt: new Date(),
-				knowledgeGap: null,
-			});
-			const q = await createTestQuestion(evl.id);
-			await createTestAnswer(q.id, user.id, {
-				isCorrect: true,
-				selectedOption: 0,
-			});
-
-			const { auth } = await import("../../../src/lib/auth");
-			const mockGetSession = vi.mocked(auth.api.getSession);
-			mockGetSession.mockResolvedValue(mockSession(session, user));
-
-			const caller = titlesRouter.createCaller({});
-			const result = await caller.progress({ slug: title.slug });
-
-			expect(result).toEqual(
-				expect.objectContaining({
-					status: "all-done",
-					common: expect.any(Object),
-				}),
-			);
+			expect(result[0].alus).toHaveLength(1);
 		});
 	});
 

@@ -179,26 +179,6 @@ describe("Zones Router", () => {
 			).rejects.toThrow("Title not found");
 		});
 
-		it("should throw BAD_REQUEST for non-ALU titles", async () => {
-			const { zonesRouter } = await import("../../../src/trpc/zones");
-			const user = await createTestUser();
-			const title = await createTestTitle();
-			// Default contentModel is not 'alu'
-
-			const { auth } = await import("../../../src/lib/auth");
-			const session = await createTestSession(user);
-			vi.mocked(auth.api.getSession).mockResolvedValue(
-				mockSession(session, user),
-			);
-
-			const ctx = { session: { userId: user.id } };
-			const caller = zonesRouter.createCaller(ctx);
-
-			await expect(caller.byTitle({ titleSlug: title.slug })).rejects.toThrow(
-				"This title uses the legacy content model",
-			);
-		});
-
 		it("should order zones by num", async () => {
 			const { zonesRouter } = await import("../../../src/trpc/zones");
 			const user = await createTestUser();

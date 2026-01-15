@@ -44,12 +44,7 @@ export async function transferAnonymousUserData(
 ): Promise<void> {
 	await db.transaction().execute(async (trx) => {
 		await trx
-			.updateTable("answers")
-			.set({ userId: newUserId })
-			.where("userId", "=", anonymousUserId)
-			.execute();
-		await trx
-			.updateTable("evaluations")
+			.updateTable("aluSessions")
 			.set({ userId: newUserId })
 			.where("userId", "=", anonymousUserId)
 			.execute();
@@ -68,6 +63,11 @@ export async function transferAnonymousUserData(
 			.set({ userId: newUserId })
 			.where("userId", "=", anonymousUserId)
 			.execute();
+		await trx
+			.updateTable("knowledgeGapScores")
+			.set({ userId: newUserId })
+			.where("userId", "=", anonymousUserId)
+			.execute();
 	});
 }
 
@@ -76,21 +76,32 @@ export async function transferAnonymousUserData(
  */
 export async function deleteUserData(userId: string): Promise<void> {
 	await db.transaction().execute(async (trx) => {
-		await trx.deleteFrom("answers").where("userId", "=", userId).execute();
+		// Delete ALU-related data in correct order
 		await trx
-			.deleteFrom("questions")
+			.deleteFrom("kgsAuditLog")
+			.where("userId", "=", userId)
+			.execute();
+		await trx
+			.deleteFrom("knowledgeGapScores")
+			.where("userId", "=", userId)
+			.execute();
+		await trx
+			.deleteFrom("aluAnswers")
 			.where((eb) =>
 				eb(
-					"evalId",
+					"sessionId",
 					"in",
 					eb
-						.selectFrom("evaluations")
+						.selectFrom("aluSessions")
 						.select("id")
 						.where("userId", "=", userId),
 				),
 			)
 			.execute();
-		await trx.deleteFrom("evaluations").where("userId", "=", userId).execute();
+		await trx
+			.deleteFrom("aluSessions")
+			.where("userId", "=", userId)
+			.execute();
 		await trx.deleteFrom("flashcards").where("userId", "=", userId).execute();
 		await trx
 			.deleteFrom("subscriptions")
