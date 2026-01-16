@@ -1,6 +1,7 @@
 import { TRPCError } from "@trpc/server";
 import { sql } from "kysely";
 import * as z from "zod/v4";
+import { checkZoneAccess } from "../lib/db/access";
 import db from "../lib/db/db";
 import { getAluFlashcards } from "../lib/db/flashcards";
 import { calculateKGSForAnswer } from "../lib/kgs/calculateKGS";
@@ -39,11 +40,14 @@ export const aluRouter = createTRPCRouter({
 					"a.slug",
 					"a.scenario",
 					"z.id as zoneId",
+					"z.num as zoneNum",
 					"z.name as zoneName",
 					"z.slug as zoneSlug",
 					"t.id as titleId",
 					"t.name as titleName",
 					"t.slug as titleSlug",
+					"t.price as titlePrice",
+					"t.currency as titleCurrency",
 				])
 				.where("t.slug", "=", input.titleSlug)
 				.where("z.slug", "=", input.zoneSlug)
@@ -52,6 +56,28 @@ export const aluRouter = createTRPCRouter({
 
 			if (!alu) {
 				throw new TRPCError({ code: "NOT_FOUND", message: "ALU not found" });
+			}
+
+			// Check access to this zone
+			const accessResult = await checkZoneAccess(
+				session.userId,
+				session.role,
+				alu.titleId,
+				alu.zoneNum,
+			);
+
+			if (!accessResult.hasAccess) {
+				throw new TRPCError({
+					code: "FORBIDDEN",
+					message: "Purchase required to access this content",
+					cause: {
+						titleId: alu.titleId,
+						titleName: alu.titleName,
+						titleSlug: alu.titleSlug,
+						price: alu.titlePrice,
+						currency: alu.titleCurrency,
+					},
+				});
 			}
 
 			// Get or create session
@@ -593,7 +619,7 @@ export const aluRouter = createTRPCRouter({
 		.query(async ({ ctx: { session }, input: { titleSlug } }) => {
 			const title = await db
 				.selectFrom("titles")
-				.select(["id", "name"])
+				.select(["id", "name", "slug", "price", "currency"])
 				.where("slug", "=", titleSlug)
 				.where("contentModel", "=", "alu")
 				.executeTakeFirst();
@@ -604,6 +630,17 @@ export const aluRouter = createTRPCRouter({
 					message: "ALU-based title not found",
 				});
 			}
+
+			// Check if user has purchased this title
+			const hasTitleAccess =
+				session.role === "admin" ||
+				!!(await db
+					.selectFrom("titlePurchases")
+					.select("id")
+					.where("userId", "=", session.userId)
+					.where("titleId", "=", title.id)
+					.where("status", "=", "complete")
+					.executeTakeFirst());
 
 			// Get zones with ALU completion counts
 			const zones = await db
@@ -676,7 +713,14 @@ export const aluRouter = createTRPCRouter({
 				.execute();
 
 			return {
-				title: { id: title.id, name: title.name },
+				title: {
+					id: title.id,
+					name: title.name,
+					slug: title.slug,
+					price: title.price,
+					currency: title.currency,
+				},
+				hasTitleAccess,
 				zones: zones.map((z) => ({
 					id: z.id,
 					num: z.num,
@@ -687,6 +731,8 @@ export const aluRouter = createTRPCRouter({
 					isComplete:
 						Number(z.totalAlus) > 0 &&
 						Number(z.completedAlus) === Number(z.totalAlus),
+					// Zone 1 is always free, zones 2+ require purchase
+					isLocked: z.num > 1 && !hasTitleAccess,
 				})),
 				kgsStats: {
 					masteredCount: Number(masteredCount.count),

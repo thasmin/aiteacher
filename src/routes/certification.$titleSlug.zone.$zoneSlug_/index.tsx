@@ -5,9 +5,12 @@ import {
 	redirect,
 	useNavigate,
 } from "@tanstack/react-router";
+import { TRPCClientError } from "@trpc/client";
 import clsx from "clsx";
+import { useState } from "react";
 import * as z from "zod/v4";
 import Layout from "../../components/Layout";
+import Paywall from "../../components/Paywall";
 import { useTRPC } from "../../trpc/react";
 
 export const Route = createFileRoute(
@@ -26,22 +29,102 @@ export const Route = createFileRoute(
 		if (!session)
 			throw redirect({ to: "/login", search: { back: location.pathname } });
 
-		await queryClient.ensureQueryData(
-			trpc.zones.detail.queryOptions({ titleSlug, zoneSlug }),
-		);
-
-		return { session };
+		try {
+			await queryClient.ensureQueryData(
+				trpc.zones.detail.queryOptions({ titleSlug, zoneSlug }),
+			);
+			return { session, accessDenied: null };
+		} catch (error) {
+			if (
+				error instanceof TRPCClientError &&
+				error.data?.code === "FORBIDDEN"
+			) {
+				const cause = error.data?.cause as
+					| {
+							titleId: number;
+							titleName: string;
+							titleSlug: string;
+							price: number;
+							currency: string;
+					  }
+					| undefined;
+				return {
+					session,
+					accessDenied: cause
+						? {
+								titleId: cause.titleId,
+								titleName: cause.titleName,
+								titleSlug: cause.titleSlug,
+								price: cause.price,
+								currency: cause.currency,
+							}
+						: null,
+				};
+			}
+			throw error;
+		}
 	},
 });
 
 function RouteComponent() {
 	const { titleSlug, zoneSlug } = Route.useParams();
+	const { accessDenied } = Route.useLoaderData();
 	const trpc = useTRPC();
 	const navigate = useNavigate();
+	const [showPaywall, setShowPaywall] = useState(!!accessDenied);
 
-	const { data } = useQuery(
-		trpc.zones.detail.queryOptions({ titleSlug, zoneSlug }),
-	);
+	const { data } = useQuery({
+		...trpc.zones.detail.queryOptions({ titleSlug, zoneSlug }),
+		enabled: !accessDenied,
+	});
+
+	// Show access denied state
+	if (accessDenied) {
+		return (
+			<Layout title="Zone Locked" backTo={`/certification/${titleSlug}`}>
+				<div className="max-w-xl mx-auto text-center py-12">
+					<div className="w-16 h-16 bg-gray-200 rounded-full flex items-center justify-center mx-auto mb-6">
+						<svg
+							className="w-8 h-8 text-gray-500"
+							fill="none"
+							viewBox="0 0 24 24"
+							stroke="currentColor"
+						>
+							<path
+								strokeLinecap="round"
+								strokeLinejoin="round"
+								strokeWidth={2}
+								d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
+							/>
+						</svg>
+					</div>
+					<h1 className="text-2xl font-bold mb-4">This Zone is Locked</h1>
+					<p className="text-gray-600 mb-8">
+						Purchase the {accessDenied.titleName} to unlock all zones and
+						continue your learning journey.
+					</p>
+					<button
+						type="button"
+						onClick={() => setShowPaywall(true)}
+						className="px-8 py-3 bg-amber-500 text-white rounded-xl font-medium hover:bg-amber-600 transition-all"
+					>
+						Unlock Now
+					</button>
+				</div>
+
+				<Paywall
+					show={showPaywall}
+					onClose={() => setShowPaywall(false)}
+					title={{
+						id: accessDenied.titleId,
+						name: accessDenied.titleName,
+						slug: accessDenied.titleSlug,
+						price: accessDenied.price,
+					}}
+				/>
+			</Layout>
+		);
+	}
 
 	if (!data) return null;
 

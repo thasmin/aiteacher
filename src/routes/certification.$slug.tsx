@@ -5,6 +5,7 @@ import clsx from "clsx";
 import { useState } from "react";
 import * as z from "zod/v4";
 import Layout from "../components/Layout";
+import Paywall from "../components/Paywall";
 import { useStartLearning } from "../hooks/useStartLearning";
 import { useTRPC } from "../trpc/react";
 
@@ -129,6 +130,7 @@ function AluTitleView({ slug }: AluTitleViewProps) {
 	const progressQuery = useQuery(
 		trpc.alu.getProgress.queryOptions({ titleSlug: slug }),
 	);
+	const [showPaywall, setShowPaywall] = useState(false);
 
 	if (!progressQuery.data) {
 		return (
@@ -150,12 +152,14 @@ function AluTitleView({ slug }: AluTitleViewProps) {
 		loScoresByZone.set(lo.zoneId, existing);
 	}
 
-	// Find next action - first zone that's in progress or not started
+	// Find next action - first zone that's in progress or not started (and not locked)
 	const inProgressZone = zones.find(
-		(z) => z.completedAlus > 0 && !z.isComplete,
+		(z) => z.completedAlus > 0 && !z.isComplete && !z.isLocked,
 	);
-	const nextZone = inProgressZone ?? zones.find((z) => !z.isComplete);
+	const nextZone =
+		inProgressZone ?? zones.find((z) => !z.isComplete && !z.isLocked);
 	const allComplete = zones.every((z) => z.isComplete);
+	const nextLockedZone = zones.find((z) => z.isLocked && !z.isComplete);
 
 	return (
 		<div className="space-y-6">
@@ -209,6 +213,28 @@ function AluTitleView({ slug }: AluTitleViewProps) {
 							{inProgressZone ? "Continue" : "Start"}
 						</Link>
 					</div>
+				) : nextLockedZone ? (
+					<div className="flex items-center justify-between gap-4">
+						<div>
+							<h2 className="text-lg font-semibold text-gray-900 mb-1">
+								Unlock More Zones
+							</h2>
+							<p className="text-gray-600 mb-1">
+								Purchase to continue with Zone {nextLockedZone.num}:{" "}
+								{nextLockedZone.name}
+							</p>
+							<p className="text-sm text-gray-500">
+								{nextLockedZone.totalAlus} ALUs available
+							</p>
+						</div>
+						<button
+							type="button"
+							onClick={() => setShowPaywall(true)}
+							className="px-6 py-3 bg-amber-500 text-white rounded-xl font-medium hover:bg-amber-600 transition-all flex-shrink-0"
+						>
+							Unlock Now
+						</button>
+					</div>
 				) : null}
 			</div>
 
@@ -247,20 +273,8 @@ function AluTitleView({ slug }: AluTitleViewProps) {
 							? zoneLOs.reduce((sum, lo) => sum + lo.score, 0) / zoneLOs.length
 							: null;
 
-					return (
-						<Link
-							key={zone.id}
-							to="/certification/$titleSlug/zone/$zoneSlug"
-							params={{ titleSlug: slug, zoneSlug: zone.slug }}
-							className={clsx(
-								"block p-5 rounded-2xl border-2 transition-all hover:shadow-lg",
-								zone.isComplete
-									? "bg-green-50 border-green-200"
-									: zone.completedAlus > 0
-										? "bg-amber-50 border-amber-200"
-										: "bg-white border-gray-200 hover:border-sky",
-							)}
-						>
+					const cardContent = (
+						<>
 							<div className="flex items-start justify-between mb-3">
 								<div>
 									<div className="text-xs text-gray-500 mb-1">
@@ -268,7 +282,23 @@ function AluTitleView({ slug }: AluTitleViewProps) {
 									</div>
 									<h3 className="font-semibold">{zone.name}</h3>
 								</div>
-								{zone.isComplete && (
+								{zone.isLocked ? (
+									<div className="w-8 h-8 bg-gray-400 rounded-full flex items-center justify-center">
+										<svg
+											className="w-4 h-4 text-white"
+											fill="none"
+											viewBox="0 0 24 24"
+											stroke="currentColor"
+										>
+											<path
+												strokeLinecap="round"
+												strokeLinejoin="round"
+												strokeWidth={2}
+												d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
+											/>
+										</svg>
+									</div>
+								) : zone.isComplete ? (
 									<div className="w-8 h-8 bg-green-500 rounded-full flex items-center justify-center">
 										<svg
 											className="w-5 h-5 text-white"
@@ -284,7 +314,7 @@ function AluTitleView({ slug }: AluTitleViewProps) {
 											/>
 										</svg>
 									</div>
-								)}
+								) : null}
 							</div>
 
 							{/* ALU Progress */}
@@ -331,9 +361,49 @@ function AluTitleView({ slug }: AluTitleViewProps) {
 								</div>
 							)}
 
-							{zoneLOs.length === 0 && (
+							{zoneLOs.length === 0 && !zone.isLocked && (
 								<p className="text-sm text-gray-400 italic">Not started</p>
 							)}
+
+							{zone.isLocked && (
+								<p className="text-sm text-amber-600 font-medium">
+									Purchase to unlock
+								</p>
+							)}
+						</>
+					);
+
+					if (zone.isLocked) {
+						return (
+							<button
+								key={zone.id}
+								type="button"
+								onClick={() => setShowPaywall(true)}
+								className={clsx(
+									"block w-full text-left p-5 rounded-2xl border-2 transition-all hover:shadow-lg cursor-pointer",
+									"bg-gray-50 border-gray-300 hover:border-amber-400",
+								)}
+							>
+								{cardContent}
+							</button>
+						);
+					}
+
+					return (
+						<Link
+							key={zone.id}
+							to="/certification/$titleSlug/zone/$zoneSlug"
+							params={{ titleSlug: slug, zoneSlug: zone.slug }}
+							className={clsx(
+								"block p-5 rounded-2xl border-2 transition-all hover:shadow-lg",
+								zone.isComplete
+									? "bg-green-50 border-green-200"
+									: zone.completedAlus > 0
+										? "bg-amber-50 border-amber-200"
+										: "bg-white border-gray-200 hover:border-sky",
+							)}
+						>
+							{cardContent}
 						</Link>
 					);
 				})}
@@ -388,6 +458,22 @@ function AluTitleView({ slug }: AluTitleViewProps) {
 					</div>
 				</div>
 			)}
+
+			{/* Paywall Modal */}
+			<Paywall
+				show={showPaywall}
+				onClose={() => setShowPaywall(false)}
+				title={
+					progressQuery.data.title.price
+						? {
+								id: progressQuery.data.title.id,
+								name: progressQuery.data.title.name,
+								slug: progressQuery.data.title.slug,
+								price: progressQuery.data.title.price,
+							}
+						: undefined
+				}
+			/>
 		</div>
 	);
 }

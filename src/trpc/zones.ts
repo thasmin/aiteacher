@@ -1,5 +1,6 @@
 import { TRPCError } from "@trpc/server";
 import * as z from "zod/v4";
+import { checkZoneAccess } from "../lib/db/access";
 import db from "../lib/db/db";
 import { authedProcedure } from "./common";
 import { createTRPCRouter } from "./init";
@@ -11,7 +12,7 @@ export const zonesRouter = createTRPCRouter({
 		.query(async ({ ctx: { session }, input: { titleSlug } }) => {
 			const title = await db
 				.selectFrom("titles")
-				.select(["id", "name", "contentModel"])
+				.select(["id", "name", "slug", "contentModel", "price", "currency"])
 				.where("slug", "=", titleSlug)
 				.executeTakeFirst();
 
@@ -25,6 +26,17 @@ export const zonesRouter = createTRPCRouter({
 					message: "This title uses the legacy content model",
 				});
 			}
+
+			// Check if user has purchased this title
+			const hasTitleAccess =
+				session.role === "admin" ||
+				!!(await db
+					.selectFrom("titlePurchases")
+					.select("id")
+					.where("userId", "=", session.userId)
+					.where("titleId", "=", title.id)
+					.where("status", "=", "complete")
+					.executeTakeFirst());
 
 			const zones = await db
 				.selectFrom("zones as z")
@@ -50,7 +62,14 @@ export const zonesRouter = createTRPCRouter({
 				.execute();
 
 			return {
-				title: { id: title.id, name: title.name },
+				title: {
+					id: title.id,
+					name: title.name,
+					slug: title.slug,
+					price: title.price,
+					currency: title.currency,
+				},
+				hasTitleAccess,
 				zones: zones.map((z) => ({
 					id: z.id,
 					num: z.num,
@@ -62,6 +81,8 @@ export const zonesRouter = createTRPCRouter({
 					isComplete:
 						Number(z.aluCount) > 0 &&
 						Number(z.completedAluCount) === Number(z.aluCount),
+					// Zone 1 is always free, zones 2+ require purchase
+					isLocked: z.num > 1 && !hasTitleAccess,
 				})),
 			};
 		}),
@@ -82,6 +103,8 @@ export const zonesRouter = createTRPCRouter({
 					"t.id as titleId",
 					"t.name as titleName",
 					"t.slug as titleSlug",
+					"t.price as titlePrice",
+					"t.currency as titleCurrency",
 				])
 				.where("t.slug", "=", titleSlug)
 				.where("z.slug", "=", zoneSlug)
@@ -89,6 +112,28 @@ export const zonesRouter = createTRPCRouter({
 
 			if (!zone) {
 				throw new TRPCError({ code: "NOT_FOUND", message: "Zone not found" });
+			}
+
+			// Check access to this zone
+			const accessResult = await checkZoneAccess(
+				session.userId,
+				session.role,
+				zone.titleId,
+				zone.num,
+			);
+
+			if (!accessResult.hasAccess) {
+				throw new TRPCError({
+					code: "FORBIDDEN",
+					message: "Purchase required to access this zone",
+					cause: {
+						titleId: zone.titleId,
+						titleName: zone.titleName,
+						titleSlug: zone.titleSlug,
+						price: zone.titlePrice,
+						currency: zone.titleCurrency,
+					},
+				});
 			}
 
 			const alus = await db
@@ -122,6 +167,8 @@ export const zonesRouter = createTRPCRouter({
 					id: zone.titleId,
 					name: zone.titleName,
 					slug: zone.titleSlug,
+					price: zone.titlePrice,
+					currency: zone.titleCurrency,
 				},
 				alus: alus.map((a) => ({
 					id: a.id,

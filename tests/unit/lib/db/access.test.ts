@@ -1,5 +1,8 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { checkTitleAccess } from "../../../../src/lib/db/access";
+import {
+	checkTitleAccess,
+	checkZoneAccess,
+} from "../../../../src/lib/db/access";
 import {
 	createTestSubscription,
 	createTestTitle,
@@ -247,6 +250,105 @@ describe("Database - Access", () => {
 					hasSubscription: true,
 				});
 			});
+		});
+	});
+
+	describe("checkZoneAccess", () => {
+		it("should return hasAccess true with reason admin for admin users", async () => {
+			const title = await createTestTitle();
+
+			const result = await checkZoneAccess("user-id", "admin", title.id, 2);
+
+			expect(result).toEqual({
+				hasAccess: true,
+				reason: "admin",
+			});
+		});
+
+		it("should return hasAccess true with reason free_zone for zone 1", async () => {
+			const user = await createTestUser();
+			const title = await createTestTitle();
+
+			const result = await checkZoneAccess(user.id, "student", title.id, 1);
+
+			expect(result).toEqual({
+				hasAccess: true,
+				reason: "free_zone",
+			});
+		});
+
+		it("should return hasAccess false for zone 2+ without purchase", async () => {
+			const user = await createTestUser();
+			const title = await createTestTitle();
+
+			const result = await checkZoneAccess(user.id, "student", title.id, 2);
+
+			expect(result).toEqual({
+				hasAccess: false,
+				reason: "not_purchased",
+			});
+		});
+
+		it("should return hasAccess true with reason purchased for zone 2+ with completed purchase", async () => {
+			const user = await createTestUser();
+			const title = await createTestTitle();
+			await createTestTitlePurchase(user.id, title.id, { status: "complete" });
+
+			const result = await checkZoneAccess(user.id, "student", title.id, 2);
+
+			expect(result).toEqual({
+				hasAccess: true,
+				reason: "purchased",
+			});
+		});
+
+		it("should return hasAccess false for zone 2+ with pending purchase", async () => {
+			const user = await createTestUser();
+			const title = await createTestTitle();
+			await createTestTitlePurchase(user.id, title.id, { status: "pending" });
+
+			const result = await checkZoneAccess(user.id, "student", title.id, 2);
+
+			expect(result).toEqual({
+				hasAccess: false,
+				reason: "not_purchased",
+			});
+		});
+
+		it("should return hasAccess false for anonymous users on zone 2+", async () => {
+			const title = await createTestTitle();
+
+			const result = await checkZoneAccess(null, null, title.id, 2);
+
+			expect(result).toEqual({
+				hasAccess: false,
+				reason: "not_purchased",
+			});
+		});
+
+		it("should return hasAccess true for anonymous users on zone 1", async () => {
+			const title = await createTestTitle();
+
+			const result = await checkZoneAccess(null, null, title.id, 1);
+
+			expect(result).toEqual({
+				hasAccess: true,
+				reason: "free_zone",
+			});
+		});
+
+		it("should check purchase for correct title only", async () => {
+			const user = await createTestUser();
+			const title1 = await createTestTitle();
+			const title2 = await createTestTitle();
+			await createTestTitlePurchase(user.id, title1.id, { status: "complete" });
+
+			// User has purchase for title1 but not title2
+			const result1 = await checkZoneAccess(user.id, "student", title1.id, 2);
+			const result2 = await checkZoneAccess(user.id, "student", title2.id, 2);
+
+			expect(result1.hasAccess).toBe(true);
+			expect(result2.hasAccess).toBe(false);
 		});
 	});
 });

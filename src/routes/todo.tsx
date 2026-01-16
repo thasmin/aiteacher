@@ -11,12 +11,20 @@ import Paywall from "../components/Paywall";
 type AluProgress = {
 	status: "ok";
 	contentModel: "alu";
-	title: { id: number; slug: string; name: string; price: number };
+	title: {
+		id: number;
+		slug: string;
+		name: string;
+		price: number;
+		currency: string;
+	};
+	hasTitleAccess: boolean;
 	zones: {
 		id: number;
 		num: number;
 		name: string;
 		slug: string;
+		isLocked: boolean;
 		alus: {
 			id: number;
 			num: number;
@@ -44,14 +52,15 @@ export const Route = createFileRoute("/todo")({
 			throw redirect({ to: "/certifications" });
 		}
 
-		// Get zones with completion status for the ALU title
+		// Get zones with completion status and access info for the ALU title
 		const zonesData = await queryClient.fetchQuery(
 			trpc.zones.byTitle.queryOptions({ titleSlug: titleWithZones.slug }),
 		);
 
-		// Get detailed zone info with ALUs
+		// Get detailed zone info with ALUs - only for unlocked zones
+		const unlockedZones = zonesData.zones.filter((z) => !z.isLocked);
 		const zonesWithAlus = await Promise.all(
-			zonesData.zones.map((zone) =>
+			unlockedZones.map((zone) =>
 				queryClient.fetchQuery(
 					trpc.zones.detail.queryOptions({
 						titleSlug: titleWithZones.slug,
@@ -61,29 +70,42 @@ export const Route = createFileRoute("/todo")({
 			),
 		);
 
+		// Create a map of zone details by id
+		const zoneDetailsMap = new Map(
+			zonesWithAlus.map((zd) => [zd.zone.id, zd]),
+		);
+
 		const progress: AluProgress = {
 			status: "ok",
 			contentModel: "alu",
 			title: {
-				id: titleWithZones.id,
-				slug: titleWithZones.slug,
-				name: titleWithZones.name,
-				price: 0, // Not needed for display
+				id: zonesData.title.id,
+				slug: zonesData.title.slug,
+				name: zonesData.title.name,
+				price: zonesData.title.price ?? 0,
+				currency: zonesData.title.currency ?? "usd",
 			},
-			zones: zonesWithAlus.map((zd) => ({
-				id: zd.zone.id,
-				num: zd.zone.num,
-				name: zd.zone.name,
-				slug: zd.zone.slug,
-				alus: zd.alus.map((alu) => ({
-					id: alu.id,
-					num: alu.num,
-					name: alu.name,
-					slug: alu.slug,
-					completedAt: alu.isComplete ? new Date() : null,
-					startedAt: alu.isStarted ? new Date() : null,
-				})),
-			})),
+			hasTitleAccess: zonesData.hasTitleAccess,
+			zones: zonesData.zones.map((zone) => {
+				const details = zoneDetailsMap.get(zone.id);
+				return {
+					id: zone.id,
+					num: zone.num,
+					name: zone.name,
+					slug: zone.slug,
+					isLocked: zone.isLocked,
+					alus: details
+						? details.alus.map((alu) => ({
+								id: alu.id,
+								num: alu.num,
+								name: alu.name,
+								slug: alu.slug,
+								completedAt: alu.isComplete ? new Date() : null,
+								startedAt: alu.isStarted ? new Date() : null,
+							}))
+						: [], // Locked zones have no ALU details
+				};
+			}),
 		};
 
 		await Promise.all([
@@ -169,7 +191,29 @@ const CheckIcon = ({ className }: { className?: string }) => (
 );
 
 // Zone status type
-type ZoneStatus = "completed" | "in-progress" | "not-started" | "next-up";
+type ZoneStatus =
+	| "completed"
+	| "in-progress"
+	| "not-started"
+	| "next-up"
+	| "locked";
+
+// Lock icon for locked zones
+const LockIcon = ({ className }: { className?: string }) => (
+	<svg
+		className={clsx("w-4 h-4", className)}
+		fill="none"
+		viewBox="0 0 24 24"
+		stroke="currentColor"
+	>
+		<path
+			strokeLinecap="round"
+			strokeLinejoin="round"
+			strokeWidth={2}
+			d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
+		/>
+	</svg>
+);
 
 interface TodoZoneProps {
 	status: ZoneStatus;
@@ -180,6 +224,7 @@ interface TodoZoneProps {
 		num: number;
 		name: string;
 		slug: string;
+		isLocked: boolean;
 		alus: {
 			id: number;
 			num: number;
@@ -191,6 +236,7 @@ interface TodoZoneProps {
 	};
 	isExpanded: boolean;
 	onToggle: () => void;
+	onUnlockClick?: () => void;
 }
 
 const TodoZone: React.FC<TodoZoneProps> = ({
@@ -200,6 +246,7 @@ const TodoZone: React.FC<TodoZoneProps> = ({
 	zone,
 	isExpanded,
 	onToggle,
+	onUnlockClick,
 }) => {
 	const completedCount = zone.alus.filter((alu) => alu.completedAt).length;
 	const totalCount = zone.alus.length;
@@ -227,6 +274,11 @@ const TodoZone: React.FC<TodoZoneProps> = ({
 			badgeClass: "bg-sky-dark/10 text-sky-dark",
 			ringColor: "text-sky-dark",
 		},
+		locked: {
+			badge: "Locked",
+			badgeClass: "bg-gray-200 text-gray-600",
+			ringColor: "text-gray-400",
+		},
 	};
 
 	const config = statusConfig[status];
@@ -242,30 +294,36 @@ const TodoZone: React.FC<TodoZoneProps> = ({
 						? "bg-sage/5 border border-sage/30"
 						: status === "in-progress"
 							? "bg-golden/5 border border-golden/30"
-							: "bg-gray-50 border border-gray-200",
+							: status === "locked"
+								? "bg-gray-100 border border-gray-300"
+								: "bg-gray-50 border border-gray-200",
 			)}
 		>
 			{/* Zone Header */}
 			<button
 				type="button"
-				onClick={onToggle}
+				onClick={status === "locked" ? onUnlockClick : onToggle}
 				className="w-full p-4 flex items-center gap-4"
 			>
 				<ProgressRing
-					progress={progressPercent}
+					progress={status === "locked" ? 0 : progressPercent}
 					size={status === "next-up" ? 56 : 48}
 					strokeWidth={status === "next-up" ? 5 : 4}
 					className={config.ringColor}
 				>
-					<span
-						className={clsx(
-							"font-bold",
-							status === "next-up" ? "text-lg" : "text-base",
-							status === "completed" ? "text-sage-dark" : "text-gray-700",
-						)}
-					>
-						{zone.num}
-					</span>
+					{status === "locked" ? (
+						<LockIcon className="text-gray-500" />
+					) : (
+						<span
+							className={clsx(
+								"font-bold",
+								status === "next-up" ? "text-lg" : "text-base",
+								status === "completed" ? "text-sage-dark" : "text-gray-700",
+							)}
+						>
+							{zone.num}
+						</span>
+					)}
 				</ProgressRing>
 
 				<div className="flex-1 text-left">
@@ -274,6 +332,7 @@ const TodoZone: React.FC<TodoZoneProps> = ({
 							className={clsx(
 								"font-semibold",
 								status === "next-up" ? "text-lg" : "text-base",
+								status === "locked" && "text-gray-600",
 							)}
 						>
 							{zone.name}
@@ -288,12 +347,18 @@ const TodoZone: React.FC<TodoZoneProps> = ({
 						</span>
 					</div>
 					<p className="text-sm text-gray-500 mt-0.5">
-						{completedCount} of {totalCount} lessons complete
+						{status === "locked"
+							? "Purchase to unlock"
+							: `${completedCount} of ${totalCount} lessons complete`}
 					</p>
 				</div>
 
 				{/* Action Button */}
-				{status === "completed" ? (
+				{status === "locked" ? (
+					<span className="px-4 py-2 bg-amber-500 text-white rounded-xl text-sm font-medium hover:bg-amber-600 transition-colors">
+						Unlock
+					</span>
+				) : status === "completed" ? (
 					<Link
 						to="/certification/$titleSlug/zone/$zoneSlug"
 						params={{ titleSlug, zoneSlug: zone.slug }}
@@ -446,6 +511,7 @@ function RouteComponent() {
 
 	// Compute zone statuses
 	const zoneStatuses: ZoneStatus[] = progress.zones.map((zone) => {
+		if (zone.isLocked) return "locked";
 		if (zone.alus.length === 0) return "not-started";
 		return zone.alus.every((alu) => alu.completedAt)
 			? "completed"
@@ -454,12 +520,12 @@ function RouteComponent() {
 				: "not-started";
 	});
 
-	// Find the next zone to work on
+	// Find the next zone to work on (must be unlocked)
 	const firstNotComplete = zoneStatuses.findIndex(
-		(status) => status !== "completed",
+		(status) => status !== "completed" && status !== "locked",
 	);
 	let nextAluId: number | undefined;
-	if (zoneStatuses[firstNotComplete]) {
+	if (firstNotComplete !== -1 && zoneStatuses[firstNotComplete]) {
 		zoneStatuses[firstNotComplete] = "next-up";
 		nextAluId = progress.zones[firstNotComplete].alus.find(
 			(alu) => !alu.completedAt,
@@ -478,17 +544,19 @@ function RouteComponent() {
 		});
 	};
 
-	// Calculate stats
-	const totalAlus = progress.zones.reduce(
+	// Calculate stats (only count unlocked zones)
+	const unlockedZones = progress.zones.filter((z) => !z.isLocked);
+	const totalAlus = unlockedZones.reduce(
 		(total, zone) => total + zone.alus.length,
 		0,
 	);
-	const completedAlus = progress.zones.reduce(
+	const completedAlus = unlockedZones.reduce(
 		(total, zone) => total + zone.alus.filter((alu) => alu.completedAt).length,
 		0,
 	);
 	const remainingAlus = totalAlus - completedAlus;
 	const overallProgress = totalAlus > 0 ? (completedAlus / totalAlus) * 100 : 0;
+	const lockedZoneCount = progress.zones.filter((z) => z.isLocked).length;
 
 	return (
 		<Layout title="Your Learning Journey">
@@ -552,8 +620,13 @@ function RouteComponent() {
 					<div className="mb-6">
 						<h2 className="text-lg font-bold text-gray-900">Learning Zones</h2>
 						<p className="text-sm text-gray-500">
-							{zoneStatuses.filter((s) => s !== "completed").length} zones to
-							complete
+							{
+								zoneStatuses.filter(
+									(s) => s !== "completed" && s !== "locked",
+								).length
+							}{" "}
+							zones to complete
+							{lockedZoneCount > 0 && ` • ${lockedZoneCount} locked`}
 						</p>
 					</div>
 
@@ -567,6 +640,7 @@ function RouteComponent() {
 								nextAluId={nextAluId}
 								isExpanded={expandedZones.has(zone.id)}
 								onToggle={() => toggleZone(zone.id)}
+								onUnlockClick={() => setShowPaywall(true)}
 							/>
 						))}
 					</div>
