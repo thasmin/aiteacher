@@ -250,6 +250,62 @@ Uses pg-boss (PostgreSQL-based queue) for background job processing with strongl
 
 **System**: Seamless transitions between default and personalized content, with automatic evaluation creation
 
+## Zone-Based Learning (ALU Model)
+
+The platform uses a zone-based content model for structured learning:
+
+```
+Title (e.g., "AWS Certified Cloud Practitioner")
+  └── Zone 1 (free)
+  └── Zone 2 (requires purchase)
+  └── Zone 3 (requires purchase)
+  └── ...
+      └── ALU (Atomic Learning Unit)
+      └── ALU
+      └── ...
+```
+
+### Access Control
+
+**Purchase Gating:**
+- **Zone 1**: Free for all users (including anonymous)
+- **Zones 2+**: Require a completed title purchase (`title_purchases.status = 'complete'`)
+- **Admin users**: Full access to all content
+
+**Access Logic:**
+```typescript
+hasAccess = userRole === 'admin' || zoneNum === 1 || hasCompletedPurchase(userId, titleId)
+```
+
+### Key Implementation Files
+
+| File | Purpose |
+|------|---------|
+| `src/lib/db/access.ts` | Access control helpers (`checkTitleAccess`, `checkZoneAccess`) |
+| `src/trpc/zones.ts` | Zone listing with `isLocked` field, throws FORBIDDEN for locked zones |
+| `src/trpc/alu.ts` | ALU content with access checks on `getQuiz` and `getProgress` |
+| `src/components/Paywall.tsx` | Purchase modal with Stripe checkout integration |
+
+### Purchase Flow
+
+1. User clicks locked zone → Paywall modal appears
+2. User clicks "Get Started Now" → `billing.titleCheckoutUrl` creates Stripe checkout session
+3. User completes payment on Stripe → redirected to `/thank-you`
+4. Stripe webhook (`checkout.session.completed`) → updates `title_purchases.status` to `'complete'`
+5. User refreshes page → all zones now unlocked
+
+### UI Behavior
+
+- **Title page**: Locked zones show lock icon and "Purchase to unlock" text
+- **Zone detail page**: FORBIDDEN error shows locked state UI with paywall
+- **Todo page**: Locked zones show lock icon and "Locked" badge, clicking opens paywall
+- **Stats**: Only count progress from unlocked zones
+
+### Testing
+
+- **Unit tests**: Access control tests in `tests/unit/trpc/zones.test.ts` and `tests/unit/lib/db/access.test.ts`
+- **Manual testing**: See `manual_testing.md` for complete test scenarios including Stripe integration
+
 ## Redis Pub/Sub
 
 Real-time streaming updates for answer feedback and assessments:
