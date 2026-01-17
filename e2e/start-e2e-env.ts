@@ -31,13 +31,13 @@ async function startDockerContainers(): Promise<void> {
 			log("PostgreSQL container already running");
 		} else {
 			await execAsync(
-				'docker run --rm -d -p 7340:5432 -e POSTGRES_USER=e2e_test -e POSTGRES_PASSWORD=e2e_test -e POSTGRES_DB=aiteacher_e2e pgvector/pgvector:pg17 > /tmp/e2e-postgres.cid',
+				'docker run --rm -d -p 7340:5432 -e POSTGRES_USER=e2e_test -e POSTGRES_PASSWORD=e2e_test -e POSTGRES_DB=aiteacher_e2e pgvector/pgvector:pg17 postgres -c max_connections=200 > /tmp/e2e-postgres.cid',
 			);
 			log("✓ PostgreSQL container started");
 		}
 	} catch {
 		await execAsync(
-			'docker run --rm -d -p 7340:5432 -e POSTGRES_USER=e2e_test -e POSTGRES_PASSWORD=e2e_test -e POSTGRES_DB=aiteacher_e2e pgvector/pgvector:pg17 > /tmp/e2e-postgres.cid',
+			'docker run --rm -d -p 7340:5432 -e POSTGRES_USER=e2e_test -e POSTGRES_PASSWORD=e2e_test -e POSTGRES_DB=aiteacher_e2e pgvector/pgvector:pg17 postgres -c max_connections=200 > /tmp/e2e-postgres.cid',
 		);
 		log("✓ PostgreSQL container started");
 	}

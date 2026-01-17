@@ -4,11 +4,15 @@ import { TEST_USERS } from "./test-constants";
 
 export async function loginAsGuest(page: Page) {
 	await page.goto("/login");
-	await page.waitForLoadState("networkidle");
-	const guestButton = page.locator('button:has-text("Continue as Guest")');
-	await guestButton.waitFor({ state: "visible", timeout: 10000 });
+	// Wait for the login form to appear
+	const guestButton = page.getByRole("button", { name: /Continue as Guest/i });
+	await guestButton.waitFor({ state: "visible", timeout: 15000 });
+	// Click the button
 	await guestButton.click();
-	await page.waitForURL(/\/certifications/);
+	// Wait for redirect to certifications page
+	await page.waitForURL(/\/certifications/, { timeout: 15000 });
+	// Wait for the certifications page to be fully loaded
+	await page.getByText("Certifications", { exact: true }).waitFor({ state: "visible", timeout: 10000 });
 }
 
 /**

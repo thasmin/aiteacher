@@ -9,6 +9,8 @@ const E2E_POSTGRES_URL =
 
 const pool = new pg.Pool({
 	connectionString: E2E_POSTGRES_URL,
+	max: 5, // Limit connections to avoid exhausting the pool
+	idleTimeoutMillis: 10000, // Close idle connections after 10s
 });
 
 export const e2eDb = new Kysely<DB>({
