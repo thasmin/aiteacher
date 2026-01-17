@@ -7,7 +7,11 @@ const ALU_URL =
 
 async function navigateToAlu(page: Page) {
 	await page.goto(ALU_URL);
-	await page.waitForLoadState("networkidle");
+	// Wait for the ALU page to be ready by checking for question options
+	// Don't use networkidle as ALU pages have continuous network activity
+	await page
+		.getByTestId("question-options")
+		.waitFor({ state: "visible", timeout: 15000 });
 }
 
 async function waitForQuestionToLoad(page: Page) {
@@ -21,30 +25,44 @@ async function selectOption(page: Page, optionIndex: number) {
 	const option = page.getByTestId(`question-option-${optionIndex}`);
 	await option.waitFor({ state: "visible" });
 	await option.click();
+	// Wait for confidence selector to appear after clicking option
+	await page
+		.getByTestId("confidence-1")
+		.waitFor({ state: "visible", timeout: 5000 });
 }
 
 async function selectConfidence(page: Page, level: number) {
 	const confidenceButton = page.getByTestId(`confidence-${level}`);
 	await confidenceButton.waitFor({ state: "visible" });
 	await confidenceButton.click();
+	// Wait for submit button to become enabled after selecting confidence
+	await page
+		.getByTestId("submit-answer-button")
+		.waitFor({ state: "visible", timeout: 5000 });
 }
 
 async function submitAnswer(page: Page) {
 	const submitButton = page.getByTestId("submit-answer-button");
 	await submitButton.waitFor({ state: "visible" });
-	await expect(submitButton).toBeEnabled();
-	await submitButton.click();
-}
-
-async function waitForAnswerResult(page: Page) {
-	const result = page.getByTestId("answer-result");
-	await result.waitFor({ state: "visible", timeout: 10000 });
+	await expect(submitButton).toBeEnabled({ timeout: 5000 });
+	// Use Promise.all to click and wait for either result or network response
+	await Promise.all([
+		submitButton.click(),
+		// Wait for answer-result to appear (mutation completed)
+		page
+			.getByTestId("answer-result")
+			.waitFor({ state: "visible", timeout: 15000 }),
+	]);
 }
 
 async function goToNextQuestion(page: Page) {
 	const nextButton = page.getByTestId("next-question-button");
 	await nextButton.waitFor({ state: "visible" });
 	await nextButton.click();
+	// Wait for next question to load
+	await page
+		.getByTestId("question-options")
+		.waitFor({ state: "visible", timeout: 10000 });
 }
 
 async function completeAlu(page: Page) {
@@ -61,8 +79,8 @@ async function answerQuestion(
 	await waitForQuestionToLoad(page);
 	await selectOption(page, optionIndex);
 	await selectConfidence(page, confidenceLevel);
+	// submitAnswer now includes waiting for the result
 	await submitAnswer(page);
-	await waitForAnswerResult(page);
 }
 
 test.describe("ALU Quiz Happy Path", () => {
@@ -121,7 +139,7 @@ test.describe("ALU Quiz Happy Path", () => {
 		await selectOption(page, 1); // Wrong answer (correct is 0)
 		await selectConfidence(page, 4);
 		await submitAnswer(page);
-		await waitForAnswerResult(page);
+		// submitAnswer already waits for the result
 
 		// Verify incorrect result
 		await expect(page.getByTestId("result-incorrect")).toBeVisible();
@@ -171,15 +189,14 @@ test.describe("ALU Quiz Happy Path", () => {
 		await waitForQuestionToLoad(page);
 
 		// Click hint button
-		const hintButton = page.locator("text=Need a hint?");
+		const hintButton = page.getByRole("button", { name: /Need a hint/i });
 		await hintButton.waitFor({ state: "visible" });
 		await hintButton.click();
 
-		// Verify hint is displayed
-		await expect(page.locator("text=Hint")).toBeVisible();
+		// Verify hint is displayed (matches seeded data)
 		await expect(
-			page.locator("text=Think about how traditional IT"),
-		).toBeVisible();
+			page.getByText(/Think about how traditional IT infrastructure/i),
+		).toBeVisible({ timeout: 5000 });
 	});
 
 	test("guest can expand learning objectives", async ({ page, context }) => {
@@ -189,17 +206,17 @@ test.describe("ALU Quiz Happy Path", () => {
 		await navigateToAlu(page);
 
 		// Click to expand learning objectives
-		const loButton = page.locator("text=Learning Objectives").first();
+		const loButton = page.getByRole("button", { name: /Learning Objectives/i });
 		await loButton.waitFor({ state: "visible" });
 		await loButton.click();
 
-		// Verify LOs are displayed
+		// Verify LOs are displayed (matches seeded data)
 		await expect(
-			page.locator("text=Understand cloud computing fundamentals"),
-		).toBeVisible();
-		await expect(
-			page.locator("text=Identify cloud service models"),
-		).toBeVisible();
+			page.getByText(/Understand cloud computing fundamentals/i),
+		).toBeVisible({ timeout: 5000 });
+		await expect(page.getByText(/Identify cloud service models/i)).toBeVisible({
+			timeout: 5000,
+		});
 	});
 
 	test("progress bar updates as questions are answered", async ({
@@ -249,7 +266,11 @@ test.describe("ALU Quiz - Session Persistence", () => {
 		await page.goto(
 			"/certification/aws-certified-cloud-practitioner/zone/cloud-fundamentals",
 		);
-		await page.waitForLoadState("networkidle");
+		// Wait for zone page to load by checking for ALU list
+		await page
+			.locator("h1")
+			.first()
+			.waitFor({ state: "visible", timeout: 10000 });
 
 		// Navigate back to ALU
 		await navigateToAlu(page);
