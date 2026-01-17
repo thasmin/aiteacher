@@ -166,7 +166,7 @@ function AluTitleView({ slug }: AluTitleViewProps) {
 			{/* Next Steps Card */}
 			<div className="bg-gradient-to-r from-sky-50 to-sky-100 rounded-2xl p-6 border border-sky-200">
 				{allComplete ? (
-					<div className="text-center">
+					<div data-testid="all-zones-complete" className="text-center">
 						<div className="w-16 h-16 bg-green-500 rounded-full flex items-center justify-center mx-auto mb-4">
 							<svg
 								className="w-8 h-8 text-white"
@@ -283,7 +283,10 @@ function AluTitleView({ slug }: AluTitleViewProps) {
 									<h3 className="font-semibold">{zone.name}</h3>
 								</div>
 								{zone.isLocked ? (
-									<div className="w-8 h-8 bg-gray-400 rounded-full flex items-center justify-center">
+									<div
+										data-testid="zone-lock-icon"
+										className="w-8 h-8 bg-gray-400 rounded-full flex items-center justify-center"
+									>
 										<svg
 											className="w-4 h-4 text-white"
 											fill="none"
@@ -299,7 +302,10 @@ function AluTitleView({ slug }: AluTitleViewProps) {
 										</svg>
 									</div>
 								) : zone.isComplete ? (
-									<div className="w-8 h-8 bg-green-500 rounded-full flex items-center justify-center">
+									<div
+										data-testid="zone-complete-badge"
+										className="w-8 h-8 bg-green-500 rounded-full flex items-center justify-center"
+									>
 										<svg
 											className="w-5 h-5 text-white"
 											fill="none"
@@ -378,6 +384,7 @@ function AluTitleView({ slug }: AluTitleViewProps) {
 							<button
 								key={zone.id}
 								type="button"
+								data-testid={`zone-card-${zone.num}`}
 								onClick={() => setShowPaywall(true)}
 								className={clsx(
 									"block w-full text-left p-5 rounded-2xl border-2 transition-all hover:shadow-lg cursor-pointer",
@@ -392,6 +399,7 @@ function AluTitleView({ slug }: AluTitleViewProps) {
 					return (
 						<Link
 							key={zone.id}
+							data-testid={`zone-card-${zone.num}`}
 							to="/certification/$titleSlug/zone/$zoneSlug"
 							params={{ titleSlug: slug, zoneSlug: zone.slug }}
 							className={clsx(

@@ -12,7 +12,10 @@
 		"create-migration": "bun run --bun postgres/create-migration.ts",
 		"llm-queue-worker": "bun run --bun src/workers/llmQueueWorker.ts",
 		"test": "vitest",
-		"e2e": "playwright test",
+		"e2e": "bun run e2e:env:start && bun run e2e:test; bun run e2e:env:stop",
+		"e2e:env:start": "bun run e2e/start-e2e-env.ts",
+		"e2e:env:stop": "bun run e2e/stop-e2e-env.ts",
+		"e2e:test": "playwright test --project=chromium",
 		"knip": "knip",
 		"stripe-listen": "stripe listen -f localhost:7332/api/stripe-webhook"
 	},

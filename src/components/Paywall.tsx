@@ -76,14 +76,20 @@ const Paywall: React.FC<Props> = ({ show, onClose, title }) => {
 		<Dialog.Root open={show} onOpenChange={(open) => !open && onClose?.()}>
 			<Dialog.Portal>
 				<Dialog.Overlay className="fixed inset-0 bg-black/60 backdrop-blur-sm transition-all duration-200" />
-				<Dialog.Content className="fixed inset-0 z-10 flex items-center justify-center p-4 overflow-hidden font-sans text-slate-900">
+				<Dialog.Content
+					data-testid="paywall-modal"
+					className="fixed inset-0 z-10 flex items-center justify-center p-4 overflow-hidden font-sans text-slate-900"
+				>
 					{/* Background blobs */}
 					<div className="absolute -top-24 -left-24 w-96 h-96 bg-blue-400 rounded-full mix-blend-multiply filter blur-3xl opacity-20" />
 					<div className="absolute -bottom-24 -right-24 w-96 h-96 bg-orange-400 rounded-full mix-blend-multiply filter blur-3xl opacity-20" />
 
 					<div className="relative w-full max-w-4xl max-h-full overflow-auto bg-white/90 backdrop-blur-md rounded-[2rem] shadow-2xl border border-white">
 						{/* Close button */}
-						<Dialog.Close className="absolute top-6 right-6 z-10">
+						<Dialog.Close
+							data-testid="paywall-close"
+							className="absolute top-6 right-6 z-10"
+						>
 							<svg
 								className="w-6 h-6 fill-none stroke-slate-400 stroke-2 hover:stroke-slate-600 transition-colors"
 								viewBox="0 0 24 24"
@@ -99,7 +105,10 @@ const Paywall: React.FC<Props> = ({ show, onClose, title }) => {
 							<Dialog.Title className="text-3xl md:text-4xl font-extrabold tracking-tight text-slate-900">
 								Stop Guessing. Start Passing.
 							</Dialog.Title>
-							<Dialog.Description className="mt-2 text-slate-500 text-lg">
+							<Dialog.Description
+								data-testid="paywall-title"
+								className="mt-2 text-slate-500 text-lg"
+							>
 								Master the {title.name} with a Personalized Roadmap.
 							</Dialog.Description>
 						</div>
@@ -167,7 +176,10 @@ const Paywall: React.FC<Props> = ({ show, onClose, title }) => {
 							{/* Right column - Pricing */}
 							<div className="md:col-span-5 bg-slate-50/50 p-8 md:p-12 flex flex-col justify-center border-t md:border-t-0 md:border-l border-slate-100">
 								<div className="text-center mb-8">
-									<span className="text-5xl font-black text-slate-900">
+									<span
+										data-testid="paywall-price"
+										className="text-5xl font-black text-slate-900"
+									>
 										${priceDisplay}
 									</span>
 									<p className="text-slate-500 font-medium mt-1">
@@ -196,7 +208,8 @@ const Paywall: React.FC<Props> = ({ show, onClose, title }) => {
 								<button
 									type="button"
 									onClick={handlePurchase}
-									className="px-8 py-4 text-white font-bold rounded-xl shadow-lg 
+									data-testid="paywall-purchase-button"
+									className="px-8 py-4 text-white font-bold rounded-xl shadow-lg
 										bg-linear-110
 										from-[color-mix(in_oklch,var(--color-kgg-blue),black_5%)]
 										to-[color-mix(in_oklch,var(--color-kgg-orange),black_5%)]

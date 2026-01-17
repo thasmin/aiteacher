@@ -9,6 +9,7 @@ import { trackAnalytics } from "./analytics";
 import db, { dialect } from "./db/db";
 import { toError } from "./errors";
 import { sendLoopsTransactionalEmail } from "./loops";
+import { e2eSignIn } from "./plugins/e2e-sign-in";
 import { oneStepSignUp } from "./plugins/one-step-signup";
 import { trackFbServerEvent } from "./serverTracking";
 import { getStripeClient, syncUserSubscriptions } from "./stripe";
@@ -185,6 +186,7 @@ export const auth = betterAuth({
 	},
 	plugins: [
 		expo(),
+		e2eSignIn(),
 		anonymous({
 			schema: {
 				user: {

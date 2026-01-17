@@ -286,6 +286,7 @@ const TodoZone: React.FC<TodoZoneProps> = ({
 
 	return (
 		<div
+			data-testid={`todo-zone-${zone.num}`}
 			className={clsx(
 				"rounded-2xl transition-all duration-300",
 				status === "next-up"
@@ -338,6 +339,7 @@ const TodoZone: React.FC<TodoZoneProps> = ({
 							{zone.name}
 						</h3>
 						<span
+							data-testid={`todo-status-${status}`}
 							className={clsx(
 								"text-xs px-2 py-0.5 rounded-full font-medium",
 								config.badgeClass,
@@ -582,7 +584,7 @@ function RouteComponent() {
 						<h1 className="text-xl font-bold mb-1">{progress.title.name}</h1>
 					</div>
 
-					<div className="p-6">
+					<div data-testid="todo-stats" className="p-6">
 						<div className="flex items-center justify-between mb-4">
 							<div>
 								<p className="text-sm text-gray-500">Overall Progress</p>

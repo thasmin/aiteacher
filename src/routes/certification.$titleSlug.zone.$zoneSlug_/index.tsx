@@ -98,7 +98,7 @@ function RouteComponent() {
 							/>
 						</svg>
 					</div>
-					<h1 className="text-2xl font-bold mb-4">This Zone is Locked</h1>
+					<h1 className="text-2xl font-bold mb-4" data-testid="zone-locked-heading">This Zone is Locked</h1>
 					<p className="text-gray-600 mb-8">
 						Purchase the {accessDenied.titleName} to unlock all zones and
 						continue your learning journey.

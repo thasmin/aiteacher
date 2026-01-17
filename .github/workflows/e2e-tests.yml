@@ -8,9 +8,33 @@ on:
 
 jobs:
   e2e:
-    if: false
     timeout-minutes: 15
     runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: e2e_test
+          POSTGRES_PASSWORD: e2e_test
+          POSTGRES_DB: aiteacher_e2e
+        ports:
+          - 7340:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+      redis:
+        image: redis:8-alpine
+        ports:
+          - 7345:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
 
     steps:
       - uses: actions/checkout@v4
@@ -24,12 +48,51 @@ jobs:
         run: bun install
 
       - name: Install Playwright browsers
-        run: bunx playwright install --with-deps
+        run: bunx playwright install --with-deps chromium
+
+      - name: Setup database
+        env:
+          POSTGRES_URL: postgresql://e2e_test:e2e_test@localhost:7340/aiteacher_e2e
+        run: bun run e2e/setup-e2e-db.ts
+
+      - name: Seed database
+        env:
+          POSTGRES_URL: postgresql://e2e_test:e2e_test@localhost:7340/aiteacher_e2e
+        run: bun run e2e/seed-e2e-db.ts
+
+      - name: Start dev servers
+        env:
+          NODE_ENV: test
+          PORT: 7342
+          MOCK_OPENAI: true
+          REDIS_URL: redis://localhost:7345
+          POSTGRES_URL: postgresql://e2e_test:e2e_test@localhost:7340/aiteacher_e2e
+          VITE_ENABLE_ANONYMOUS_LOGIN: true
+        run: |
+          bun run dev-servers.ts &
+          echo $! > /tmp/e2e-dev-servers.pid
+          # Wait for server to be ready
+          for i in {1..60}; do
+            if curl -s http://localhost:7342 > /dev/null 2>&1; then
+              echo "Dev servers ready"
+              break
+            fi
+            echo "Waiting for dev servers... ($i/60)"
+            sleep 1
+          done
 
       - name: Run E2E tests
         env:
           CI: true
-        run: bun run e2e
+          POSTGRES_URL: postgresql://e2e_test:e2e_test@localhost:7340/aiteacher_e2e
+        run: bun run e2e:test
+
+      - name: Stop dev servers
+        if: always()
+        run: |
+          if [ -f /tmp/e2e-dev-servers.pid ]; then
+            kill $(cat /tmp/e2e-dev-servers.pid) || true
+          fi
 
       - name: Upload test results
         if: failure()

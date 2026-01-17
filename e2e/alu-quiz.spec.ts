@@ -12,7 +12,9 @@ async function navigateToAlu(page: Page) {
 
 async function waitForQuestionToLoad(page: Page) {
 	// Wait for question options to be visible
-	await page.getByTestId("question-options").waitFor({ state: "visible", timeout: 10000 });
+	await page
+		.getByTestId("question-options")
+		.waitFor({ state: "visible", timeout: 10000 });
 }
 
 async function selectOption(page: Page, optionIndex: number) {
@@ -51,7 +53,11 @@ async function completeAlu(page: Page) {
 	await completeButton.click();
 }
 
-async function answerQuestion(page: Page, optionIndex: number, confidenceLevel: number) {
+async function answerQuestion(
+	page: Page,
+	optionIndex: number,
+	confidenceLevel: number,
+) {
 	await waitForQuestionToLoad(page);
 	await selectOption(page, optionIndex);
 	await selectConfidence(page, confidenceLevel);
@@ -60,7 +66,10 @@ async function answerQuestion(page: Page, optionIndex: number, confidenceLevel: 
 }
 
 test.describe("ALU Quiz Happy Path", () => {
-	test("guest can complete ALU quiz with all questions", async ({ page, context }) => {
+	test("guest can complete ALU quiz with all questions", async ({
+		page,
+		context,
+	}) => {
 		await context.clearCookies();
 		await loginAsGuest(page);
 
@@ -68,7 +77,9 @@ test.describe("ALU Quiz Happy Path", () => {
 		await navigateToAlu(page);
 
 		// Verify scenario is displayed
-		await expect(page.locator("text=Introduction to Cloud Computing")).toBeVisible();
+		await expect(
+			page.locator("text=Introduction to Cloud Computing"),
+		).toBeVisible();
 
 		// Question 1: Answer correctly with high confidence
 		await answerQuestion(page, 0, 5); // First option is correct
@@ -88,11 +99,18 @@ test.describe("ALU Quiz Happy Path", () => {
 		await completeAlu(page);
 
 		// Verify completion screen
-		await expect(page.getByTestId("alu-completion-header")).toBeVisible({ timeout: 10000 });
-		await expect(page.getByTestId("alu-complete-title")).toHaveText("ALU Complete!");
+		await expect(page.getByTestId("alu-completion-header")).toBeVisible({
+			timeout: 10000,
+		});
+		await expect(page.getByTestId("alu-complete-title")).toHaveText(
+			"ALU Complete!",
+		);
 	});
 
-	test("guest can answer questions incorrectly and see feedback", async ({ page, context }) => {
+	test("guest can answer questions incorrectly and see feedback", async ({
+		page,
+		context,
+	}) => {
 		await context.clearCookies();
 		await loginAsGuest(page);
 
@@ -116,11 +134,11 @@ test.describe("ALU Quiz Happy Path", () => {
 		// Wait for either loading to appear and disappear, or feedback to appear
 		const hasLoading = await feedbackLoading.isVisible().catch(() => false);
 		if (hasLoading) {
-			await expect(feedbackLoading).toBeHidden({ timeout: 30000 });
+			await expect(feedbackLoading).toBeHidden({ timeout: 10000 });
 		}
 
 		// Feedback should eventually be visible for incorrect answers
-		await expect(feedbackText).toBeVisible({ timeout: 30000 });
+		await expect(feedbackText).toBeVisible({ timeout: 10000 });
 	});
 
 	test("guest can navigate between questions", async ({ page, context }) => {
@@ -159,7 +177,9 @@ test.describe("ALU Quiz Happy Path", () => {
 
 		// Verify hint is displayed
 		await expect(page.locator("text=Hint")).toBeVisible();
-		await expect(page.locator("text=Think about how traditional IT")).toBeVisible();
+		await expect(
+			page.locator("text=Think about how traditional IT"),
+		).toBeVisible();
 	});
 
 	test("guest can expand learning objectives", async ({ page, context }) => {
@@ -174,11 +194,18 @@ test.describe("ALU Quiz Happy Path", () => {
 		await loButton.click();
 
 		// Verify LOs are displayed
-		await expect(page.locator("text=Understand cloud computing fundamentals")).toBeVisible();
-		await expect(page.locator("text=Identify cloud service models")).toBeVisible();
+		await expect(
+			page.locator("text=Understand cloud computing fundamentals"),
+		).toBeVisible();
+		await expect(
+			page.locator("text=Identify cloud service models"),
+		).toBeVisible();
 	});
 
-	test("progress bar updates as questions are answered", async ({ page, context }) => {
+	test("progress bar updates as questions are answered", async ({
+		page,
+		context,
+	}) => {
 		await context.clearCookies();
 		await loginAsGuest(page);
 
@@ -202,7 +229,10 @@ test.describe("ALU Quiz Happy Path", () => {
 });
 
 test.describe("ALU Quiz - Session Persistence", () => {
-	test("answers persist when navigating away and back", async ({ page, context }) => {
+	test("answers persist when navigating away and back", async ({
+		page,
+		context,
+	}) => {
 		await context.clearCookies();
 		await loginAsGuest(page);
 
@@ -216,7 +246,9 @@ test.describe("ALU Quiz - Session Persistence", () => {
 		await answerQuestion(page, 1, 4);
 
 		// Navigate away to zone page
-		await page.goto("/certification/aws-certified-cloud-practitioner/zone/cloud-fundamentals");
+		await page.goto(
+			"/certification/aws-certified-cloud-practitioner/zone/cloud-fundamentals",
+		);
 		await page.waitForLoadState("networkidle");
 
 		// Navigate back to ALU
