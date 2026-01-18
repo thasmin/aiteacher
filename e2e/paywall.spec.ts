@@ -66,15 +66,29 @@ test.describe("Paywall and Purchase Flow", () => {
 			await expect(page.getByTestId("paywall-purchase-button")).toBeVisible();
 		});
 
-		// TODO: This test has an issue where the zone page renders blank
-		// when navigating directly to a locked zone URL. The TRPC query
-		// might be hanging or there's a hydration issue. Needs investigation.
-		test.skip("direct URL to locked zone shows locked state", async ({ page }) => {
-			// First visit the title page to establish the session
+		test("direct URL to locked zone shows locked state", async ({ page }) => {
+			// First visit the title page to establish the session and verify login worked
 			await navigateToTitle(page, TEST_TITLE.slug);
+			// Wait for title page to fully load - check for zone cards
+			await page.waitForTimeout(500);
+			await expect(page.getByTestId("zone-card-1")).toBeVisible({
+				timeout: 10000,
+			});
 
-			// Then navigate directly to Zone 2 URL
-			await navigateToZone(page, TEST_TITLE.slug, TEST_ZONES.zone2.slug);
+			// First verify Zone 1 (free zone) works to confirm zone navigation is functional
+			const zone1Url = `/certification/${TEST_TITLE.slug}/zone/${TEST_ZONES.zone1.slug}`;
+			await page.goto(zone1Url);
+			await page.waitForTimeout(1000);
+
+			// Zone 1 should render normally (check for any h1 or main content)
+			await expect(page.locator("main").first()).toBeVisible({
+				timeout: 10000,
+			});
+
+			// Now navigate to locked Zone 2
+			const zone2Url = `/certification/${TEST_TITLE.slug}/zone/${TEST_ZONES.zone2.slug}`;
+			await page.goto(zone2Url);
+			await page.waitForTimeout(2000);
 
 			// Should show "This Zone is Locked" message
 			await expect(page.getByTestId("zone-locked-heading")).toBeVisible({

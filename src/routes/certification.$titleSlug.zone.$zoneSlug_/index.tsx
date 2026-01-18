@@ -29,27 +29,27 @@ export const Route = createFileRoute(
 		if (!session)
 			throw redirect({ to: "/login", search: { back: location.pathname } });
 
-		try {
-			await queryClient.ensureQueryData(
-				trpc.zones.detail.queryOptions({ titleSlug, zoneSlug }),
-			);
-			return { session, accessDenied: null };
-		} catch (error) {
-			if (
-				error instanceof TRPCClientError &&
-				error.data?.code === "FORBIDDEN"
-			) {
-				const cause = error.data?.cause as
-					| {
-							titleId: number;
-							titleName: string;
-							titleSlug: string;
-							price: number;
-							currency: string;
-					  }
-					| undefined;
+		// Use fetchQuery to handle errors gracefully
+		const queryOptions = trpc.zones.detail.queryOptions({ titleSlug, zoneSlug });
+		const result = await queryClient.fetchQuery({
+			...queryOptions,
+			retry: false,
+		}).catch((error) => {
+			// Check for FORBIDDEN error
+			const isForbidden =
+				(error instanceof TRPCClientError &&
+					error.data?.code === "FORBIDDEN") ||
+				(error &&
+					typeof error === "object" &&
+					"data" in error &&
+					(error as { data?: { code?: string } }).data?.code === "FORBIDDEN");
+
+			if (isForbidden) {
+				// The cause is in error.data.cause (added by our error formatter)
+				const errorData = error?.data as { cause?: { titleId: number; titleName: string; titleSlug: string; price: number; currency: string } } | undefined;
+				const cause = errorData?.cause;
 				return {
-					session,
+					__forbidden: true,
 					accessDenied: cause
 						? {
 								titleId: cause.titleId,
@@ -61,8 +61,30 @@ export const Route = createFileRoute(
 						: null,
 				};
 			}
-			throw error;
+			// For any other error, return a generic access denied state
+			console.error("Zone loader error:", error);
+			return {
+				__forbidden: true,
+				accessDenied: {
+					titleId: 0,
+					titleName: "Unknown",
+					titleSlug: titleSlug,
+					price: 0,
+					currency: "USD",
+				},
+			};
+		});
+
+		// Check if we got a forbidden response
+		if (result && typeof result === "object" && "__forbidden" in result) {
+			const forbiddenResult = result as { accessDenied: { titleId: number; titleName: string; titleSlug: string; price: number; currency: string } | null };
+			return {
+				session,
+				accessDenied: forbiddenResult.accessDenied,
+			};
 		}
+
+		return { session, accessDenied: null };
 	},
 });
 

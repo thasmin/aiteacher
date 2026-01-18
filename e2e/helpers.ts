@@ -105,15 +105,16 @@ export async function navigateToZone(
 	zoneSlug: string,
 ) {
 	await page.goto(`/certification/${titleSlug}/zone/${zoneSlug}`);
+	// Wait for React hydration
+	await page.waitForTimeout(500);
 	// Wait for either the zone content or the locked page to appear
 	await Promise.race([
-		page.waitForLoadState("networkidle", { timeout: 10000 }),
 		page
 			.getByTestId("zone-locked-heading")
-			.waitFor({ state: "visible", timeout: 10000 }),
-		page.locator("h1").first().waitFor({ state: "visible", timeout: 10000 }),
+			.waitFor({ state: "visible", timeout: 15000 }),
+		page.locator("h1").first().waitFor({ state: "visible", timeout: 15000 }),
 	]).catch(() => {
-		// If none of those work, just wait a bit for the page to settle
+		// If neither appears, the page might still be loading
 	});
 }
 
