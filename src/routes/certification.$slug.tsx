@@ -1,6 +1,6 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import clsx from "clsx";
 import { useCallback, useEffect, useState } from "react";
 import * as z from "zod/v4";
@@ -9,6 +9,48 @@ import Paywall from "../components/Paywall";
 import TitlePopupContent from "../components/TitlePopupContent";
 import { useStartLearning } from "../hooks/useStartLearning";
 import { useTRPC } from "../trpc/react";
+
+// Category colors matching the homepage
+const CATEGORY_GRADIENTS: Record<
+	string,
+	{ from: string; to: string; accent: string }
+> = {
+	foundational: {
+		from: "#16a34a", // green-600
+		to: "#22c55e", // green-500
+		accent: "#22c55e",
+	},
+	associate: {
+		from: "#2563eb", // blue-600
+		to: "#3b82f6", // blue-500
+		accent: "#3b82f6",
+	},
+	professional: {
+		from: "#9333ea", // purple-600
+		to: "#a855f7", // purple-500
+		accent: "#a855f7",
+	},
+	specialty: {
+		from: "#ea580c", // orange-600
+		to: "#f97316", // orange-500
+		accent: "#f97316",
+	},
+};
+
+const DEFAULT_GRADIENT = {
+	from: "#0369a1", // sky-700
+	to: "#0ea5e9", // sky-500
+	accent: "#0ea5e9",
+};
+
+function getCategoryFromTags(tags: string[]): string | null {
+	const lowerTags = tags.map((t) => t.toLowerCase());
+	if (lowerTags.some((t) => t.includes("foundational"))) return "foundational";
+	if (lowerTags.some((t) => t.includes("associate"))) return "associate";
+	if (lowerTags.some((t) => t.includes("professional"))) return "professional";
+	if (lowerTags.some((t) => t.includes("specialty"))) return "specialty";
+	return null;
+}
 
 export const Route = createFileRoute("/certification/$slug")({
 	component: RouteComponent,
@@ -29,13 +71,99 @@ export const Route = createFileRoute("/certification/$slug")({
 	},
 });
 
+// Progress ring component
+interface ProgressRingProps {
+	progress: number;
+	size?: number;
+	strokeWidth?: number;
+	className?: string;
+	color?: string;
+	children?: React.ReactNode;
+}
+
+const ProgressRing: React.FC<ProgressRingProps> = ({
+	progress,
+	size = 48,
+	strokeWidth = 4,
+	className,
+	color,
+	children,
+}) => {
+	const radius = (size - strokeWidth) / 2;
+	const circumference = 2 * Math.PI * radius;
+	const offset = circumference - (progress / 100) * circumference;
+
+	return (
+		<div className={clsx("relative inline-flex", className)}>
+			<svg width={size} height={size} className="-rotate-90">
+				<circle
+					cx={size / 2}
+					cy={size / 2}
+					r={radius}
+					fill="none"
+					stroke="#f3f4f6"
+					strokeWidth={strokeWidth}
+				/>
+				<circle
+					cx={size / 2}
+					cy={size / 2}
+					r={radius}
+					fill="none"
+					stroke={color ?? "currentColor"}
+					strokeWidth={strokeWidth}
+					strokeDasharray={circumference}
+					strokeDashoffset={offset}
+					strokeLinecap="round"
+					className={clsx("transition-all duration-500", !color && "text-sky-dark")}
+				/>
+			</svg>
+			<div className="absolute inset-0 flex items-center justify-center">
+				{children}
+			</div>
+		</div>
+	);
+};
+
+// Check icon
+const CheckIcon = ({ className }: { className?: string }) => (
+	<svg
+		className={clsx("w-5 h-5", className)}
+		fill="none"
+		viewBox="0 0 24 24"
+		stroke="currentColor"
+	>
+		<path
+			strokeLinecap="round"
+			strokeLinejoin="round"
+			strokeWidth={2}
+			d="M5 13l4 4L19 7"
+		/>
+	</svg>
+);
+
+// Lock icon
+const LockIcon = ({ className }: { className?: string }) => (
+	<svg
+		className={clsx("w-4 h-4", className)}
+		fill="none"
+		viewBox="0 0 24 24"
+		stroke="currentColor"
+	>
+		<path
+			strokeLinecap="round"
+			strokeLinejoin="round"
+			strokeWidth={2}
+			d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
+		/>
+	</svg>
+);
+
 interface AnonymousStartCardProps {
 	slug: string;
 }
 
 function AnonymousStartCard({ slug }: AnonymousStartCardProps) {
 	const trpc = useTRPC();
-	const titleQuery = useQuery(trpc.titles.bySlug.queryOptions({ slug }));
 	const assessmentsQuery = useQuery(
 		trpc.titles.assessments.queryOptions({ slug }),
 	);
@@ -48,29 +176,33 @@ function AnonymousStartCard({ slug }: AnonymousStartCardProps) {
 	);
 
 	return (
-		<div
-			className="w-full md:w-auto md:flex-1 md:min-w-[300px] md:max-w-[400px] h-[240px] md:h-[300px] rounded-3xl border border-[#EAEAEA] shadow-lg order-first md:order-none"
-			style={{ background: `${titleQuery.data?.color ?? "#fdf6f0"}50` }}
-		>
-			<div className="bg-white/90 rounded-3xl p-6 h-full flex flex-col justify-center items-center text-center">
-				<h3 className="font-semibold mb-2 text-lg">Get started for free!</h3>
-				<p className="text-sm mb-4 text-gray-600">
-					Jump right in, no credit card required.
+		<div className="bg-white rounded-3xl shadow-md overflow-hidden">
+			<div
+				className="p-5"
+				style={{
+					background: "linear-gradient(to bottom right, #ea580c, #f97316)",
+				}}
+			>
+				<h3 className="font-bold text-lg text-white">Get Started Free</h3>
+				<p className="text-sm text-white/80 mt-1">
+					Jump right in, no credit card required
 				</p>
+			</div>
+			<div className="p-6 flex flex-col items-center text-center">
 				<Dialog.Root>
 					<Dialog.Trigger
 						disabled={isStarting}
-						className="bg-sky-dark disabled:opacity-50 text-white px-6 py-3 rounded-lg text-sm font-medium transition-all hover:scale-105 disabled:scale-100"
+						className="w-full px-6 py-3 bg-sky-dark text-white rounded-xl font-semibold hover:bg-sky-dark/90 transition-all disabled:opacity-50"
 					>
 						{isStarting ? "Starting..." : "Start Learning"}
 					</Dialog.Trigger>
 					<Dialog.Portal>
 						<Dialog.Overlay className="fixed inset-0 bg-black/10 backdrop-blur" />
 						<Dialog.Content className="fixed inset-0 flex items-center justify-center">
-							<div className="bg-white rounded-3xl shadow-lg border-3 border-sky p-3 md:p-6 mx-4 lg:min-w-sm relative">
-								<Dialog.Close className="absolute top-3 right-3 text-gray-500 hover:text-gray-700">
+							<div className="bg-white rounded-3xl shadow-lg border border-gray-200 p-6 mx-4 max-w-sm w-full relative">
+								<Dialog.Close className="absolute top-4 right-4 text-gray-400 hover:text-gray-600">
 									<svg
-										className="h-6 w-6"
+										className="h-5 w-5"
 										viewBox="0 0 24 24"
 										fill="none"
 										stroke="currentColor"
@@ -83,16 +215,16 @@ function AnonymousStartCard({ slug }: AnonymousStartCardProps) {
 										/>
 									</svg>
 								</Dialog.Close>
-								<Dialog.Title>
-									Enter your email address to get started
+								<Dialog.Title className="font-bold text-lg text-gray-900">
+									Enter your email to get started
 								</Dialog.Title>
-								<Dialog.Description className="text-sm text-gray-600">
-									We'll use this email to track your progress.
+								<Dialog.Description className="text-sm text-gray-500 mt-1">
+									We'll use this to track your progress.
 								</Dialog.Description>
 								<input
 									type="email"
 									placeholder="Enter your email"
-									className="mt-4 w-full px-3 py-2 border rounded-lg text-sm"
+									className="mt-4 w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-sky-dark/20 focus:border-sky-dark"
 									value={email}
 									onChange={(e) => setEmail(e.target.value)}
 									required
@@ -105,7 +237,7 @@ function AnonymousStartCard({ slug }: AnonymousStartCardProps) {
 									type="button"
 									onClick={handleStartLearning}
 									disabled={isStarting || !email}
-									className="mt-4 bg-sky-dark disabled:opacity-50 text-white px-6 py-3 rounded-lg text-sm font-medium transition-all hover:scale-105 disabled:scale-100 w-full"
+									className="mt-4 w-full px-6 py-3 bg-sky-dark text-white rounded-xl font-semibold hover:bg-sky-dark/90 transition-all disabled:opacity-50"
 								>
 									{isStarting ? "Starting..." : "Start Learning"}
 								</button>
@@ -126,7 +258,6 @@ function NextActionCard({ slug }: NextActionCardProps) {
 	const navigate = useNavigate();
 	const trpc = useTRPC();
 	const progressQuery = useQuery(trpc.titles.progress.queryOptions({ slug }));
-	const titleQuery = useQuery(trpc.titles.bySlug.queryOptions({ slug }));
 
 	const assessmentsQuery = useQuery(
 		trpc.titles.assessments.queryOptions({ slug }),
@@ -161,21 +292,26 @@ function NextActionCard({ slug }: NextActionCardProps) {
 	if (!nextAction) return null;
 
 	return (
-		<div
-			className="w-full md:w-auto md:flex-1 md:min-w-[300px] md:max-w-[400px] h-[240px] md:h-[300px] rounded-3xl border-2 shadow-lg order-first md:order-none p-6"
-			style={{
-				backgroundColor: `${titleQuery.data?.color ?? "#fdf6f0"}30`,
-				borderColor: `${titleQuery.data?.color ?? "#fdf6f0"}`,
-			}}
-		>
-			<div className="flex items-start gap-3 h-full">
-				<div className="flex-1 flex flex-col justify-center">
-					<h3 className="font-semibold mb-1 text-lg">Next Steps</h3>
-					<p className="text-sm mb-1">{nextAction.message}</p>
-					{nextAction.type === "learning-objective" && (
-						<p className="text-sm mb-3">(from {nextAction.chapterName})</p>
-					)}
-					{nextAction.type === "learning-objective" && (
+		<div className="bg-white rounded-3xl shadow-md overflow-hidden">
+			<div
+				className={clsx(
+					"p-5",
+					nextAction.type === "complete"
+						? "bg-gradient-to-r from-sage to-sage-dark"
+						: "bg-gradient-to-r from-sky-dark to-sky",
+				)}
+			>
+				<h3 className="font-bold text-lg text-white">
+					{nextAction.type === "complete" ? "All Done!" : "Next Steps"}
+				</h3>
+			</div>
+			<div className="p-6">
+				<p className="text-sm text-gray-700 mb-2">{nextAction.message}</p>
+				{nextAction.type === "learning-objective" && (
+					<>
+						<p className="text-xs text-gray-500 mb-4">
+							from {nextAction.chapterName}
+						</p>
 						<div className="flex flex-col gap-2">
 							<button
 								type="button"
@@ -189,10 +325,7 @@ function NextActionCard({ slug }: NextActionCardProps) {
 										},
 									})
 								}
-								className="hover:scale-105 text-black px-4 py-2 rounded-lg text-sm font-medium transition-all"
-								style={{
-									backgroundColor: titleQuery.data?.color ?? "#fdf6f0",
-								}}
+								className="w-full px-5 py-2.5 bg-sky-dark text-white rounded-xl font-semibold hover:bg-sky-dark/90 transition-colors shadow-md"
 							>
 								Continue Learning
 							</button>
@@ -208,18 +341,28 @@ function NextActionCard({ slug }: NextActionCardProps) {
 											},
 										})
 									}
-									className="text-sm text-gray-500 underline hover:text-gray-700"
+									className="text-sm text-gray-500 hover:text-gray-700"
 								>
 									Skip to Chapter 1
 								</button>
 							)}
 						</div>
-					)}
-				</div>
+					</>
+				)}
+				{nextAction.type === "complete" && (
+					<Link
+						to="/todo"
+						className="inline-block mt-2 px-4 py-2 bg-sage/20 text-sage-dark rounded-xl text-sm font-medium hover:bg-sage/30 transition-colors"
+					>
+						View Progress
+					</Link>
+				)}
 			</div>
 		</div>
 	);
 }
+
+type ChapterStatus = "completed" | "in-progress" | "not-started" | "locked";
 
 function RouteComponent() {
 	const { slug } = Route.useParams();
@@ -261,139 +404,262 @@ function RouteComponent() {
 		selectedChapterSlug,
 	]);
 
+	// Calculate overall progress
+	const totalLOs =
+		assessmentsQuery.data?.reduce((sum, ch) => sum + ch.los.length, 0) ?? 0;
+	const completedLOs =
+		assessmentsQuery.data?.reduce(
+			(sum, ch) => sum + ch.los.filter((lo) => lo.isCompleted).length,
+			0,
+		) ?? 0;
+	const overallProgress = totalLOs > 0 ? (completedLOs / totalLOs) * 100 : 0;
+
+	// Determine chapter statuses
+	const getChapterStatus = (chapter: {
+		hasAccess: boolean;
+		los: { isCompleted: boolean }[];
+	}): ChapterStatus => {
+		if (!chapter.hasAccess) return "locked";
+		const completed = chapter.los.filter((lo) => lo.isCompleted).length;
+		if (completed === chapter.los.length && chapter.los.length > 0)
+			return "completed";
+		if (completed > 0) return "in-progress";
+		return "not-started";
+	};
+
+	const statusConfig = {
+		completed: {
+			badge: "Complete",
+			badgeClass: "bg-sage/20 text-sage-dark",
+			bgClass: "bg-sage/5 border-sage/30",
+			ringColor: "text-sage",
+		},
+		"in-progress": {
+			badge: "In Progress",
+			badgeClass: "bg-golden/20 text-amber-700",
+			bgClass: "bg-golden/5 border-golden/30",
+			ringColor: "text-golden",
+		},
+		"not-started": {
+			badge: "Not Started",
+			badgeClass: "bg-gray-100 text-gray-500",
+			bgClass: "bg-gray-50 border-gray-200",
+			ringColor: "text-gray-300",
+		},
+		locked: {
+			badge: "Locked",
+			badgeClass: "bg-gray-200 text-gray-600",
+			bgClass: "bg-gray-100 border-gray-300",
+			ringColor: "text-gray-400",
+		},
+	};
+
+	const category = getCategoryFromTags(titleQuery.data?.tags ?? []);
+	const gradient = category
+		? CATEGORY_GRADIENTS[category]
+		: DEFAULT_GRADIENT;
+
 	return (
 		<Layout title={titleQuery.data?.name} backTo="/certifications">
-			<div className="flex flex-wrap gap-5 md:gap-7 isolate justify-center md:justify-start">
-				<div
-					className="rounded-3xl border border-[#EAEAEA] shadow-lg w-[180px] md:w-[210px] h-[240px] md:h-[300px]"
-					style={{
-						background: `${titleQuery.data?.color ?? "#fdf6f0"}50`,
-						viewTransitionName: `folder-title-${titleQuery.data?.id}`,
-					}}
-				>
-					<div className="h-full rounded-3xl flex flex-col justify-end p-4 gap-2">
-						<p className="text-xs text-gray-600 uppercase tracking-wide font-medium">
-							{titleQuery.data?.tags.join(", ")}
+			<div className="max-w-5xl mx-auto px-4 space-y-6">
+				{/* Header Card */}
+				<div className="bg-white rounded-3xl shadow-md overflow-hidden">
+					<div
+						className="p-6 text-white"
+						style={{
+							background: `linear-gradient(to bottom right, ${gradient.from}, ${gradient.to})`,
+							viewTransitionName: `folder-title-${titleQuery.data?.id}`,
+						}}
+					>
+						<p className="text-xs uppercase tracking-wide font-medium text-white/80">
+							{titleQuery.data?.tags.join(" • ")}
 						</p>
-						<p className="font-bold text-gray-900">{titleQuery.data?.name}</p>
+						<h1 className="text-2xl font-bold mt-1">{titleQuery.data?.name}</h1>
+					</div>
+
+					<div className="p-6">
+						<div className="flex items-center justify-between mb-4">
+							<div>
+								<p className="text-sm text-gray-500">Overall Progress</p>
+								<p className="text-2xl font-bold text-gray-900">
+									{completedLOs} / {totalLOs}{" "}
+									<span className="text-sm font-normal text-gray-500">
+										lessons
+									</span>
+								</p>
+							</div>
+							<ProgressRing
+								progress={overallProgress}
+								size={64}
+								strokeWidth={6}
+								color={gradient.accent}
+							>
+								<span className="text-sm font-bold text-gray-700">
+									{Math.round(overallProgress)}%
+								</span>
+							</ProgressRing>
+						</div>
+
+						{/* Progress Bar */}
+						<div className="h-2 bg-gray-100 rounded-full overflow-hidden">
+							<div
+								className="h-full transition-all duration-500 rounded-full"
+								style={{
+									width: `${overallProgress}%`,
+									background: `linear-gradient(to right, ${gradient.from}, ${gradient.to})`,
+								}}
+							/>
+						</div>
 					</div>
 				</div>
 
-				{session ? (
-					<NextActionCard slug={slug} />
-				) : (
-					<AnonymousStartCard slug={slug} />
-				)}
+				{/* Action Card */}
+				<div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+					{session ? (
+						<NextActionCard slug={slug} />
+					) : (
+						// Only show "Get Started Free" if user hasn't purchased (no access to chapters beyond free tier)
+						!assessmentsQuery.data?.some(
+							(ch) => ch.num > 1 && ch.hasAccess,
+						) && <AnonymousStartCard slug={slug} />
+					)}
+				</div>
 
-				{assessmentsQuery.data?.map((chapter) => (
-					<Dialog.Root
-						key={chapter.id}
-						open={selectedChapterSlug === chapter.slug}
-						onOpenChange={(open) => {
-							if (!open) {
-								setSelectedChapterSlug("");
-								setChapterRect(null);
-							}
-						}}
-					>
-						<Dialog.Trigger
-							onClick={() => handleSelectChapter(chapter.slug)}
-							id={`chapter-${chapter.slug}`}
-							style={{
-								background: `${titleQuery.data?.color ?? "#fdf6f0"}50`,
-								viewTransitionName: `chapter-${chapter.id}`,
-							}}
-							className="rounded-3xl border border-[#EAEAEA] shadow-lg w-[180px] md:w-[210px] h-[240px] md:h-[300px] transition-all duration-300 hover:scale-105"
-						>
-							<div
-								className={clsx(
-									"p-2.5 pt-10 h-full rounded-3xl",
-									"text-left flex flex-col gap-2 relative justify-end",
-									{ "opacity-0": selectedChapterSlug === chapter.slug },
-								)}
-							>
-								{!chapter.hasAccess && (
-									<div className="absolute top-2 right-2 w-11 h-11 rounded-full text-2xl bg-[#F1F1F1] flex items-center justify-center">
-										<svg className="w-5 h-5 fill-none" viewBox="0 0 20 21">
-											<title>lock icon</title>
-											<path
-												d="M5.5 7.83315V7.07124C5.5 4.53882 7.50714 2.49982 10 2.49982C12.4929 2.49982 14.5 4.53882 14.5 7.07124V7.83315M5.5 7.83315C4.675 7.83315 4 8.51886 4 9.35696V16.976C4 17.8141 4.675 18.4998 5.5 18.4998H14.5C15.325 18.4998 16 17.8141 16 16.976V9.35696C16 8.51886 15.325 7.83315 14.5 7.83315M5.5 7.83315H14.5M10 13.9998V11.9998"
-												stroke="#262626"
-												strokeWidth="1.66667"
-												strokeLinecap="round"
-											/>
-										</svg>
-									</div>
-								)}
-								{chapter.hasAccess &&
-									chapter.los.every((lo) => lo.isCompleted) && (
-										<div
-											className="absolute top-2 right-2 w-11 h-11 rounded-full text-2xl flex items-center justify-center"
-											style={{
-												backgroundColor: `${titleQuery.data?.color ?? "#fdf6f0"}40`,
-											}}
+				{/* Chapters */}
+				<div className="bg-white rounded-3xl p-6 shadow-md">
+					<div className="mb-6">
+						<h2 className="text-lg font-bold text-gray-900">Chapters</h2>
+						<p className="text-sm text-gray-500">
+							{assessmentsQuery.data?.length ?? 0} chapters
+						</p>
+					</div>
+
+					<div className="space-y-3">
+						{assessmentsQuery.data?.map((chapter) => {
+							const status = getChapterStatus(chapter);
+							const config = statusConfig[status];
+							const completedCount = chapter.los.filter(
+								(lo) => lo.isCompleted,
+							).length;
+							const totalCount = chapter.los.length;
+							const progressPercent =
+								totalCount > 0 ? (completedCount / totalCount) * 100 : 0;
+
+							return (
+								<Dialog.Root
+									key={chapter.id}
+									open={selectedChapterSlug === chapter.slug}
+									onOpenChange={(open) => {
+										if (!open) {
+											setSelectedChapterSlug("");
+											setChapterRect(null);
+										}
+									}}
+								>
+									<Dialog.Trigger
+										onClick={() =>
+											status === "locked"
+												? setShowPaywall(true)
+												: handleSelectChapter(chapter.slug)
+										}
+										id={`chapter-${chapter.slug}`}
+										className={clsx(
+											"w-full rounded-2xl border p-4 flex items-center gap-4 transition-all duration-300 text-left",
+											config.bgClass,
+											status !== "locked" && "hover:shadow-md",
+										)}
+									>
+										<ProgressRing
+											progress={status === "locked" ? 0 : progressPercent}
+											size={48}
+											strokeWidth={4}
+											className={config.ringColor}
 										>
-											<svg className="w-8 h-8 fill-none" viewBox="0 0 24 24">
+											{status === "locked" ? (
+												<LockIcon className="text-gray-500" />
+											) : status === "completed" ? (
+												<CheckIcon className="w-5 h-5 text-sage-dark" />
+											) : (
+												<span className="font-bold text-gray-700">
+													{chapter.num}
+												</span>
+											)}
+										</ProgressRing>
+
+										<div className="flex-1 min-w-0">
+											<div className="flex items-center gap-2 flex-wrap">
+												<span className="text-xs text-gray-500">
+													{chapter.num === 0
+														? "Getting Started"
+														: `Chapter ${chapter.num}`}
+												</span>
+												<span
+													className={clsx(
+														"text-xs px-2 py-0.5 rounded-full font-medium",
+														config.badgeClass,
+													)}
+												>
+													{config.badge}
+												</span>
+											</div>
+											<h3 className="font-semibold text-gray-900 truncate">
+												{chapter.name}
+											</h3>
+											<p className="text-sm text-gray-500 mt-0.5">
+												{status === "locked"
+													? "Purchase to unlock"
+													: `${completedCount} of ${totalCount} lessons`}
+											</p>
+										</div>
+
+										{status === "locked" ? (
+											<span className="px-4 py-2 bg-amber-500 text-white rounded-xl text-sm font-medium hover:bg-amber-600 transition-colors shrink-0">
+												Unlock
+											</span>
+										) : status === "completed" ? (
+											<span className="px-4 py-2 bg-sage/20 text-sage-dark rounded-xl text-sm font-medium shrink-0">
+												Review
+											</span>
+										) : (
+											<svg
+												className="w-5 h-5 text-gray-400 shrink-0"
+												fill="none"
+												viewBox="0 0 24 24"
+												stroke="currentColor"
+											>
 												<path
-													d="M6 12.5L10 16.5L18 8.5"
-													stroke="currentColor"
-													strokeWidth="2"
 													strokeLinecap="round"
 													strokeLinejoin="round"
+													strokeWidth={2}
+													d="M9 5l7 7-7 7"
 												/>
 											</svg>
-										</div>
-									)}
-								{chapter.hasAccess &&
-									!chapter.los.every((lo) => lo.isCompleted) &&
-									chapter.los.some((lo) => lo.isCompleted) && (
-										<div
-											className="absolute top-2 right-2 w-11 h-11 rounded-full text-2xl flex items-center justify-center"
-											style={{
-												backgroundColor: `${titleQuery.data?.color ?? "#fdf6f0"}40`,
-											}}
-										>
-											<svg className="w-8 h-8 fill-none" viewBox="0 0 24 24">
-												<path
-													d="M12 5v10 M8 15l4 4 4-4"
-													stroke="currentColor"
-													strokeWidth="2"
-													strokeLinecap="round"
-												/>
-											</svg>
-										</div>
-									)}
-								<div className="text-xs">
-									{chapter.num === 0
-										? "Getting Started"
-										: `Chapter ${chapter.num}`}
-								</div>
-								<div className="font-semibold text-sm">{chapter.name}</div>
-								<div className="grow" />
-								<div className="my-2 text-sm line-clamp-5 lg:line-clamp-7">
-									{chapter.description}
-								</div>
-							</div>
-						</Dialog.Trigger>
-						<Dialog.Portal>
-							<Dialog.Overlay className="fixed inset-0 bg-black/10 backdrop-blur" />
-							<Dialog.Content>
-								<Dialog.Title className="sr-only">Chapter details</Dialog.Title>
-								<Dialog.Description className="sr-only">
-									A description of the chapter, its learning objects, and your
-									progress.
-								</Dialog.Description>
-								<TitlePopupContent
-									session={session}
-									chapter={chapter}
-									sourceRect={chapterRect}
-									onShowPaywall={() => setShowPaywall(true)}
-									titleColor={titleQuery.data?.color}
-								/>
-							</Dialog.Content>
-						</Dialog.Portal>
-					</Dialog.Root>
-				))}
+										)}
+									</Dialog.Trigger>
+									<Dialog.Portal>
+										<Dialog.Overlay className="fixed inset-0 bg-black/10 backdrop-blur" />
+										<Dialog.Content>
+											<Dialog.Title className="sr-only">
+												Chapter details
+											</Dialog.Title>
+											<Dialog.Description className="sr-only">
+												A description of the chapter, its learning objects, and
+												your progress.
+											</Dialog.Description>
+											<TitlePopupContent
+												session={session}
+												chapter={chapter}
+												sourceRect={chapterRect}
+												onShowPaywall={() => setShowPaywall(true)}
+												titleColor={titleQuery.data?.color}
+											/>
+										</Dialog.Content>
+									</Dialog.Portal>
+								</Dialog.Root>
+							);
+						})}
+					</div>
+				</div>
 			</div>
 
 			<Paywall
