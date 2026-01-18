@@ -32,13 +32,14 @@ export default defineConfig({
 	build: {
 		sourcemap: true,
 		manifest: true,
-		rollupOptions: { external: ["bun"] },
 	},
-	ssr: { external: ["bun"] },
 	plugins: [
 		tsConfigPaths({ projects: ["./tsconfig.json"] }),
 		tanstackStart(),
-		nitroV2Plugin({ preset: "bun", compatibilityDate: "2025-10-07" }),
+		nitroV2Plugin({
+			preset: "cloudflare-pages",
+			compatibilityDate: "2024-12-01",
+		}),
 		viteReact(),
 		...getBugsnagPlugins(),
 	],

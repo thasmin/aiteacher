@@ -5,11 +5,11 @@ import { notifyBugsnag } from "../../postgres/utils";
 import { trackAnalytics } from "../lib/analytics";
 import { checkTitleAccess } from "../lib/db/access";
 import db from "../lib/db/db";
-import { type FeedbackUpdate, subscribeFeedbackUpdates } from "../lib/redis";
 import {
 	queueEvaluationKnowledgeGapJob,
 	queueFeedbackJob,
-} from "../workers/pgBoss";
+} from "../lib/queue/queue";
+import { type FeedbackUpdate, subscribeFeedbackUpdates } from "../lib/redis";
 import { authedProcedure } from "./common";
 import { createTRPCRouter } from "./init";
 
@@ -299,7 +299,8 @@ export const losRouter = createTRPCRouter({
 				}),
 			),
 		)
-		.mutation(async ({ ctx: { session }, input: answers }) => {
+		.mutation(async ({ ctx, input: answers }) => {
+			const { session } = ctx;
 			const evalIds = await db
 				.selectFrom("questions as q")
 				.innerJoin("evaluations as e", "q.evalId", "e.id")
@@ -380,7 +381,9 @@ export const losRouter = createTRPCRouter({
 			);
 
 			// Generate knowledge gap from incorrect answers
-			await queueEvaluationKnowledgeGapJob(evalId, session.userId);
+			if (ctx.queue) {
+				await queueEvaluationKnowledgeGapJob(ctx.queue, evalId, session.userId);
+			}
 
 			// Get chapter and title context
 			let context: { chapterId: number; titleId: number };
@@ -516,11 +519,14 @@ export const losRouter = createTRPCRouter({
 			}
 
 			// Start background processing for feedback
-			await queueFeedbackJob(
-				evalId,
-				answerIds.filter((a) => a !== undefined),
-				session.userId,
-			);
+			if (ctx.queue) {
+				await queueFeedbackJob(
+					ctx.queue,
+					evalId,
+					answerIds.filter((a) => a !== undefined),
+					session.userId,
+				);
+			}
 
 			return { evalId, answerIds };
 		}),

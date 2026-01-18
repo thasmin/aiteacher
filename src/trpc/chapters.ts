@@ -9,14 +9,11 @@ import generateFlashcardsForTitle from "../lib/openai/generateFlashcardsForTitle
 import generateFlashcardsForUser from "../lib/openai/generateFlashcardsForUser";
 import { getExistingFlashcards } from "../lib/openai/getFlashcards";
 import operations from "../lib/openai/operations";
+import { queueChapterReviewJob } from "../lib/queue/queue";
 import {
 	type ChapterCompletionUpdate,
 	subscribeChapterCompletionUpdates,
 } from "../lib/redis";
-import {
-	findActiveChapterReviewJob,
-	queueChapterReviewJob,
-} from "../workers/pgBoss";
 import { adminProcedure, authedProcedure } from "./common";
 import { createTRPCRouter } from "./init";
 
@@ -229,7 +226,8 @@ export const chaptersRouter = createTRPCRouter({
 
 	checkChapterReviewStatus: authedProcedure
 		.input(z.object({ titleSlug: z.string(), chapterSlug: z.string() }))
-		.query(async ({ ctx: { session }, input: { titleSlug, chapterSlug } }) => {
+		.query(async ({ ctx, input: { titleSlug, chapterSlug } }) => {
+			const { session } = ctx;
 			// Get chapter info
 			const chapter = await db
 				.selectFrom("chapters as c")
@@ -253,16 +251,6 @@ export const chaptersRouter = createTRPCRouter({
 				return { status: "ready" as const, reviewEvalId: unfinishedReview.id };
 			}
 
-			// Check for active job
-			const activeJob = await findActiveChapterReviewJob(
-				chapter.id,
-				session.userId,
-			);
-
-			if (activeJob) {
-				return { status: "processing" as const, jobId: activeJob.id };
-			}
-
 			// Check if all learning objectives are completed
 			const allCompleted = await checkAllLearningObjectivesCompleted(
 				chapter.id,
@@ -273,10 +261,12 @@ export const chaptersRouter = createTRPCRouter({
 				return { status: "not-ready" as const };
 			}
 
-			// Queue a new job
-			const jobId = await queueChapterReviewJob(chapter.id, session.userId);
+			// Queue a new job (Cloudflare Queue doesn't support checking job status)
+			if (ctx.queue) {
+				await queueChapterReviewJob(ctx.queue, chapter.id, session.userId);
+			}
 
-			return { status: "processing" as const, jobId };
+			return { status: "processing" as const };
 		}),
 
 	generateChapterReview: authedProcedure

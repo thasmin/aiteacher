@@ -27,26 +27,12 @@ vi.mock("../../../src/lib/openai/common", () => ({
 	}),
 }));
 
-// Mock pgBoss - but make queueEvaluationKnowledgeGapJob actually run the job synchronously
-vi.mock("../../../src/workers/pgBoss", () => ({
-	findActiveLessonsJob: vi.fn(),
-	findJob: vi.fn(),
+// Mock queue functions
+vi.mock("../../../src/lib/queue/queue", () => ({
 	queueFeedbackJob: vi.fn(),
-	queueLessonsJob: vi.fn(),
-	queueEvaluationKnowledgeGapJob: vi.fn(
-		async (evalId: number, userId: string) => {
-			const { handleJob } = await import("../../../src/workers/llmQueueWorker");
-			await handleJob({
-				name: "llm-queue",
-				data: {
-					query: "evaluationKnowledgeGap",
-					evalId,
-					userId,
-					timestamp: Date.now(),
-				},
-			});
-		},
-	),
+	queueEvaluationKnowledgeGapJob: vi.fn(),
+	queueFlashcardsJob: vi.fn(),
+	queueChapterReviewJob: vi.fn(),
 }));
 
 describe("Analytics Integration Tests", { concurrent: false }, () => {

@@ -19,8 +19,8 @@ vi.mock("../../../src/lib/analytics", () => ({
 	trackAnalytics: vi.fn(),
 }));
 
-// Mock pgBoss
-vi.mock("../../../src/workers/pgBoss", () => ({
+// Mock queue
+vi.mock("../../../src/lib/queue/queue", () => ({
 	queueFeedbackJob: vi.fn(),
 	queueEvaluationKnowledgeGapJob: vi.fn(),
 }));
@@ -43,8 +43,8 @@ describe("LOs Router", () => {
 		const analyticsModule = await import("../../../src/lib/analytics");
 		mockTrackAnalytics = vi.mocked(analyticsModule.trackAnalytics);
 
-		const pgBossModule = await import("../../../src/workers/pgBoss");
-		mockQueueFeedbackJob = vi.mocked(pgBossModule.queueFeedbackJob);
+		const queueModule = await import("../../../src/lib/queue/queue");
+		mockQueueFeedbackJob = vi.mocked(queueModule.queueFeedbackJob);
 	});
 
 	beforeEach(async () => {
