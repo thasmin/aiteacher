@@ -54,6 +54,40 @@ async function handleJob(job: QueueJob, env: Env): Promise<void> {
 }
 
 export default {
+	// Fetch handler - processes jobs via HTTP POST for local development
+	async fetch(request: Request, env: Env): Promise<Response> {
+		if (request.method === "GET") {
+			return new Response("LLM Queue Worker is running", { status: 200 });
+		}
+
+		if (request.method === "POST") {
+			try {
+				const body = (await request.json()) as {
+					messages: Array<{ body: QueueJob }>;
+				};
+
+				for (const message of body.messages) {
+					console.log("Processing job via HTTP:", message.body.query);
+					await handleJob(message.body, env);
+					console.log("Job completed:", message.body.query);
+				}
+
+				return new Response(JSON.stringify({ success: true }), {
+					status: 200,
+					headers: { "Content-Type": "application/json" },
+				});
+			} catch (error) {
+				console.error("Job failed:", error);
+				return new Response(
+					JSON.stringify({ error: String(error) }),
+					{ status: 500, headers: { "Content-Type": "application/json" } },
+				);
+			}
+		}
+
+		return new Response("Method not allowed", { status: 405 });
+	},
+
 	async queue(
 		batch: MessageBatch<QueueJob>,
 		env: Env,

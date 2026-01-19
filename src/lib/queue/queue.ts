@@ -7,28 +7,30 @@ import {
 	createFlashcardsJob,
 } from "../../workers/jobTypes";
 
-// In development, jobs are logged but not processed (run the worker separately)
-// In production (Cloudflare), the queue will be used via REST API
-
+// Send jobs to Cloudflare Queue via REST API
 const sendToQueue = async (job: QueueJob): Promise<void> => {
 	const queueUrl = process.env.LLM_QUEUE_URL;
 
 	if (queueUrl) {
-		// Production: Send to Cloudflare Queue via REST API
-		const response = await fetch(queueUrl, {
+		// Fire and forget - don't block on the response
+		fetch(queueUrl, {
 			method: "POST",
 			headers: {
 				"Content-Type": "application/json",
 				Authorization: `Bearer ${process.env.LLM_QUEUE_TOKEN}`,
 			},
 			body: JSON.stringify({ messages: [{ body: job }] }),
-		});
-		if (!response.ok) {
-			throw new Error(`Failed to queue job: ${response.statusText}`);
-		}
+		})
+			.then((response) => {
+				if (!response.ok) {
+					console.error(`Failed to queue job: ${response.statusText}`);
+				}
+			})
+			.catch((error) => {
+				console.error("Failed to queue job:", error);
+			});
 	} else {
-		// Development: Log the job (run worker separately with `cd workers/llm-queue && bun run dev`)
-		log(`[Dev Queue] Job queued (not processed): ${job.query}`, job);
+		log(`[Queue] No LLM_QUEUE_URL set, job not sent: ${job.query}`, job);
 	}
 };
 

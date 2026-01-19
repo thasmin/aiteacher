@@ -51,9 +51,9 @@ async function handler({
 				}
 			};
 
-			// Track which answers we've already sent complete feedback for
-			const completedAnswers = new Set<number>();
-			let allComplete = false;
+			// Track last sent state for each answer to detect changes
+			const lastSentFeedback = new Map<number, string | null>();
+			const lastSentComplete = new Map<number, boolean>();
 
 			// Poll for updates
 			const pollInterval = setInterval(async () => {
@@ -67,6 +67,7 @@ async function handler({
 						.selectFrom("answers as a")
 						.innerJoin("questions as q", "a.questionId", "q.id")
 						.where("q.evalId", "=", evalId)
+						.where("a.isCorrect", "=", false)
 						.select([
 							"a.id as answerId",
 							"q.id as questionId",
@@ -78,15 +79,21 @@ async function handler({
 						])
 						.execute();
 
-					// Send updates for answers that have new data
+					// Send updates for answers that have changed
 					for (const answer of answers) {
-						if (answer.isComplete && !completedAnswers.has(answer.answerId)) {
-							completedAnswers.add(answer.answerId);
+						const prevFeedback = lastSentFeedback.get(answer.answerId);
+						const prevComplete = lastSentComplete.get(answer.answerId);
+						const feedbackChanged = answer.feedback !== prevFeedback;
+						const completeChanged = answer.isComplete !== prevComplete;
+
+						if (feedbackChanged || completeChanged) {
+							lastSentFeedback.set(answer.answerId, answer.feedback);
+							lastSentComplete.set(answer.answerId, answer.isComplete ?? false);
 							sendEvent({
 								type: "feedback",
 								answerId: answer.answerId,
 								questionId: answer.questionId,
-								isComplete: true,
+								isComplete: answer.isComplete ?? false,
 								isCorrect: answer.isCorrect,
 								feedback: answer.feedback,
 								answerText: answer.options?.[answer.selectedOption ?? 0] ?? "",
@@ -95,7 +102,7 @@ async function handler({
 					}
 
 					// Check if all answers are complete
-					allComplete =
+					const allComplete =
 						answers.length > 0 && answers.every((a) => a.isComplete);
 
 					if (allComplete) {
@@ -110,13 +117,14 @@ async function handler({
 						controller.close();
 					}
 				}
-			}, 500); // Poll every 500ms
+			}, 200); // Poll every 200ms for smoother streaming
 
 			// Send initial state
 			const initialAnswers = await db
 				.selectFrom("answers as a")
 				.innerJoin("questions as q", "a.questionId", "q.id")
 				.where("q.evalId", "=", evalId)
+				.where("a.isCorrect", "=", false)
 				.select([
 					"a.id as answerId",
 					"q.id as questionId",
@@ -129,9 +137,9 @@ async function handler({
 				.execute();
 
 			for (const answer of initialAnswers) {
-				if (answer.isComplete) {
-					completedAnswers.add(answer.answerId);
-				}
+				// Track initial state
+				lastSentFeedback.set(answer.answerId, answer.feedback);
+				lastSentComplete.set(answer.answerId, answer.isComplete ?? false);
 				sendEvent({
 					type: "feedback",
 					answerId: answer.answerId,

@@ -234,8 +234,9 @@ export async function handleFeedback(
 
 		// Only generate feedback for incorrect answers
 		if (data.isCorrect === false && data.questionType === "multiple_choice") {
-			const result = await openai.chat.completions.create({
+			const stream = await openai.chat.completions.create({
 				model: "gpt-4o-mini",
+				stream: true,
 				messages: [
 					{
 						role: "user",
@@ -250,12 +251,31 @@ In twenty words or less, explain why their answer is correct or incorrect. Do no
 				],
 			});
 
+			// Stream feedback to database
+			let feedback = "";
+			let lastUpdate = 0;
+			const UPDATE_INTERVAL = 100; // Update DB every 100ms
+
+			for await (const chunk of stream) {
+				const delta = chunk.choices[0]?.delta?.content ?? "";
+				feedback += delta;
+
+				// Throttle database updates
+				const now = Date.now();
+				if (now - lastUpdate > UPDATE_INTERVAL) {
+					await db
+						.updateTable("answers")
+						.set({ feedback })
+						.where("id", "=", answerId)
+						.execute();
+					lastUpdate = now;
+				}
+			}
+
+			// Final update with isComplete
 			await db
 				.updateTable("answers")
-				.set({
-					feedback: result.choices[0]?.message?.content ?? "",
-					isComplete: true,
-				})
+				.set({ feedback, isComplete: true })
 				.where("id", "=", answerId)
 				.execute();
 		} else {

@@ -4,8 +4,8 @@
 	"version": "1.0.3",
 	"private": true,
 	"scripts": {
-		"dev": "vite dev --port 7332",
-		"build": "vite build",
+		"dev": "bun run --bun vite dev --port 7332",
+		"build": "bun run --bun vite build",
 		"deploy": "wrangler pages deploy .output/public",
 		"migrate": "bun run --bun postgres/run-migrations.ts",
 		"create-migration": "bun run --bun postgres/create-migration.ts",
