@@ -1,15 +1,21 @@
 import { useEffect, useState } from "react";
 import type { StreamedAnswer } from "../trpc/los";
 
-interface FeedbackEvent {
-	type: "feedback" | "done";
-	answerId?: number;
-	questionId?: number;
-	isComplete?: boolean;
-	isCorrect?: boolean | null;
-	feedback?: string | null;
-	answerText?: string;
+interface DoneEvent {
+	type: "done";
 }
+
+interface FeedbackDataEvent {
+	type: "feedback";
+	answerId: number;
+	questionId: number;
+	isComplete: boolean;
+	isCorrect: boolean | null;
+	feedback: string | null;
+	answerText: string;
+}
+
+type FeedbackEvent = DoneEvent | FeedbackDataEvent;
 
 export function useFeedbackSSE(evalId: number | undefined) {
 	const [answers, setAnswers] = useState<StreamedAnswer[]>([]);
@@ -31,16 +37,16 @@ export function useFeedbackSSE(evalId: number | undefined) {
 					return;
 				}
 
-				if (data.type === "feedback" && data.questionId !== undefined) {
+				if (data.type === "feedback") {
 					setAnswers((prev) => {
 						const existing = prev.find((p) => p.questionId === data.questionId);
 						const updated: StreamedAnswer = {
-							id: data.answerId ?? existing?.id ?? 0,
-							questionId: data.questionId!,
-							isComplete: data.isComplete ?? false,
+							id: data.answerId,
+							questionId: data.questionId,
+							isComplete: data.isComplete,
 							isCorrect: data.isCorrect ?? undefined,
-							feedback: data.feedback ?? null,
-							answerText: data.answerText ?? existing?.answerText,
+							feedback: data.feedback,
+							answerText: data.answerText || existing?.answerText,
 						};
 						return [
 							...prev.filter((p) => p.questionId !== data.questionId),

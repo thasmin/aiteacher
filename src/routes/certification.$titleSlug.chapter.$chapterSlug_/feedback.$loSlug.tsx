@@ -59,7 +59,9 @@ function RouteComponent() {
 
 	const showFreeBanner = useShowFreeBanner(feedbackQuery.data);
 
-	const { answers, error: sseError } = useFeedbackSSE(feedbackQuery.data?.evalId);
+	const { answers, error: sseError } = useFeedbackSSE(
+		feedbackQuery.data?.evalId,
+	);
 
 	// Report SSE errors to Bugsnag
 	useEffect(() => {

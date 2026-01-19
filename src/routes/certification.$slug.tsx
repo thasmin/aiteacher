@@ -114,7 +114,10 @@ const ProgressRing: React.FC<ProgressRingProps> = ({
 					strokeDasharray={circumference}
 					strokeDashoffset={offset}
 					strokeLinecap="round"
-					className={clsx("transition-all duration-500", !color && "text-sky-dark")}
+					className={clsx(
+						"transition-all duration-500",
+						!color && "text-sky-dark",
+					)}
 				/>
 			</svg>
 			<div className="absolute inset-0 flex items-center justify-center">
@@ -455,9 +458,7 @@ function RouteComponent() {
 	};
 
 	const category = getCategoryFromTags(titleQuery.data?.tags ?? []);
-	const gradient = category
-		? CATEGORY_GRADIENTS[category]
-		: DEFAULT_GRADIENT;
+	const gradient = category ? CATEGORY_GRADIENTS[category] : DEFAULT_GRADIENT;
 
 	return (
 		<Layout title={titleQuery.data?.name} backTo="/certifications">

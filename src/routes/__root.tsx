@@ -21,7 +21,7 @@ import { auth } from "../lib/auth";
 import { authClient } from "../lib/authClient";
 import appCss from "../lib/global.css?url";
 import { identifyUser, initTracking } from "../lib/tracking";
-import { trpcClient, TRPCProvider } from "../trpc/react";
+import { TRPCProvider, trpcClient } from "../trpc/react";
 import type { TRPCRouter } from "../trpc/router";
 
 export const toUser = (

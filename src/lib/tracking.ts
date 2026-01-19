@@ -83,7 +83,14 @@ export function trackEvent(
 	eventType: string,
 	metadata?: Record<
 		string,
-		string | number | boolean | string[] | number[] | boolean[] | null | undefined
+		| string
+		| number
+		| boolean
+		| string[]
+		| number[]
+		| boolean[]
+		| null
+		| undefined
 	>,
 ) {
 	if (!logRocketInstance) return;

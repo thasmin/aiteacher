@@ -46,7 +46,9 @@ function RouteComponent() {
 	// Analytics tracking
 	const analytics = useAnalyticsEvent();
 
-	const { answers, error: sseError } = useFeedbackSSE(feedbackQuery.data?.evalId);
+	const { answers, error: sseError } = useFeedbackSSE(
+		feedbackQuery.data?.evalId,
+	);
 
 	// Report SSE errors to Bugsnag
 	useEffect(() => {
