@@ -1,11 +1,12 @@
-import { sql, type Kysely } from "kysely";
+import { type Kysely, sql } from "kysely";
 import OpenAI from "openai";
 import {
-	makeParseableTextFormat,
 	type AutoParseableTextFormat,
+	makeParseableTextFormat,
 } from "openai/lib/parser.mjs";
 import type { ResponseFormatTextJSONSchemaConfig } from "openai/resources/responses/responses.mjs";
 import * as z from "zod/v4";
+import { log } from "../../../postgres/utils";
 import type { DB } from "../../../src/lib/db/types";
 import type {
 	ChapterReviewJob,
@@ -84,13 +85,13 @@ export async function handleFlashcards(
 		.execute();
 
 	if (newerEvals.length > 0) {
-		console.log(
+		log(
 			`Skipping flashcard generation for chapterId ${chapterId} due to newer evaluations`,
 		);
 		return;
 	}
 
-	console.log(`Generating flashcards for chapterId ${chapterId}`);
+	log(`Generating flashcards for chapterId ${chapterId}`);
 
 	// Get wrong answers
 	const wrongAnswers = await db
@@ -111,7 +112,7 @@ export async function handleFlashcards(
 		.execute();
 
 	if (wrongAnswers.length === 0) {
-		console.log("No wrong answers found, skipping flashcard generation");
+		log("No wrong answers found, skipping flashcard generation");
 		return;
 	}
 
@@ -191,7 +192,7 @@ ${wrongAnswerDescription}
 		),
 	);
 
-	console.log(`Generated ${parsed.flashcards.length} flashcards`);
+	log(`Generated ${parsed.flashcards.length} flashcards`);
 }
 
 // Feedback handler
@@ -202,7 +203,7 @@ export async function handleFeedback(
 ): Promise<void> {
 	const { evalId, answerIds, userId } = job;
 
-	console.log(`Processing feedback for evalId ${evalId}`);
+	log(`Processing feedback for evalId ${evalId}`);
 
 	// Get answer feedback for each answer
 	const openai = createOpenAI(env);
@@ -312,9 +313,7 @@ In twenty words or less, explain why their answer is correct or incorrect. Do no
 				userId: userId,
 				timestamp: Date.now(),
 			});
-			console.log(
-				`Queued flashcard generation for chapterId ${evaluation.chapterId}`,
-			);
+			log(`Queued flashcard generation for chapterId ${evaluation.chapterId}`);
 
 			await env.LLM_QUEUE.send({
 				query: "chapterReview",
@@ -322,13 +321,13 @@ In twenty words or less, explain why their answer is correct or incorrect. Do no
 				userId: userId,
 				timestamp: Date.now(),
 			});
-			console.log(
+			log(
 				`Queued chapter review generation for chapterId ${evaluation.chapterId}`,
 			);
 		}
 	}
 
-	console.log(`Completed feedback processing for evalId ${evalId}`);
+	log(`Completed feedback processing for evalId ${evalId}`);
 }
 
 // Knowledge gap handler
@@ -339,7 +338,7 @@ export async function handleEvaluationKnowledgeGap(
 ): Promise<void> {
 	const { evalId, userId } = job;
 
-	console.log(`Processing knowledge gap for evalId ${evalId}`);
+	log(`Processing knowledge gap for evalId ${evalId}`);
 
 	const evalContext = await db
 		.selectFrom("evaluations as e")
@@ -408,7 +407,7 @@ If they got all questions correct, acknowledge their understanding.`,
 			.execute();
 	}
 
-	console.log(`Completed knowledge gap processing for evalId ${evalId}`);
+	log(`Completed knowledge gap processing for evalId ${evalId}`);
 }
 
 // Chapter review handler
@@ -419,7 +418,7 @@ export async function handleChapterReview(
 ): Promise<void> {
 	const { chapterId, userId, timestamp } = job;
 
-	console.log(`Processing chapter review for chapterId ${chapterId}`);
+	log(`Processing chapter review for chapterId ${chapterId}`);
 
 	// Check for newer evaluations to skip stale jobs
 	const newerEvals = await db
@@ -432,7 +431,7 @@ export async function handleChapterReview(
 		.execute();
 
 	if (newerEvals.length > 0) {
-		console.log(
+		log(
 			`Skipping chapter review for chapterId ${chapterId} due to newer evaluations`,
 		);
 		return;
@@ -458,9 +457,7 @@ export async function handleChapterReview(
 		.then((evl) => evl?.id);
 
 	if (unfinishedReviewId) {
-		console.log(
-			`Unfinished chapter review already exists for chapterId ${chapterId}`,
-		);
+		log(`Unfinished chapter review already exists for chapterId ${chapterId}`);
 		return;
 	}
 
@@ -472,9 +469,7 @@ export async function handleChapterReview(
 	);
 
 	if (!allCompleted) {
-		console.log(
-			`Not all learning objectives completed for chapterId ${chapterId}`,
-		);
+		log(`Not all learning objectives completed for chapterId ${chapterId}`);
 		return;
 	}
 
@@ -489,9 +484,7 @@ export async function handleChapterReview(
 		.execute();
 
 	if (completedEvaluations.length === 0) {
-		console.log(
-			`No completed learning objectives found for chapterId ${chapterId}`,
-		);
+		log(`No completed learning objectives found for chapterId ${chapterId}`);
 		return;
 	}
 
@@ -523,7 +516,7 @@ export async function handleChapterReview(
 		})
 		.join("\n\n");
 
-	console.log(`Generating chapter review content for chapterId ${chapterId}`);
+	log(`Generating chapter review content for chapterId ${chapterId}`);
 
 	const openai = createOpenAI(env);
 	const responseSchema = z.object({
@@ -568,9 +561,7 @@ Incorrect options should be plausible but clearly wrong to someone who has maste
 
 	const reviewContent = responseSchema.parse(result.output_parsed);
 
-	console.log(
-		`Creating chapter review evaluation for chapterId ${chapterId}`,
-	);
+	log(`Creating chapter review evaluation for chapterId ${chapterId}`);
 
 	// Create chapter review evaluation
 	const reviewEvaluation = await db
@@ -586,9 +577,7 @@ Incorrect options should be plausible but clearly wrong to someone who has maste
 		.returning("id")
 		.executeTakeFirstOrThrow();
 
-	console.log(
-		`Creating questions for chapter review evalId ${reviewEvaluation.id}`,
-	);
+	log(`Creating questions for chapter review evalId ${reviewEvaluation.id}`);
 
 	// Create questions
 	await Promise.all(
@@ -608,7 +597,5 @@ Incorrect options should be plausible but clearly wrong to someone who has maste
 		),
 	);
 
-	console.log(
-		`Completed chapter review generation for chapterId ${chapterId}`,
-	);
+	log(`Completed chapter review generation for chapterId ${chapterId}`);
 }

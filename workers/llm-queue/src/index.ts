@@ -3,6 +3,7 @@
 import { neon } from "@neondatabase/serverless";
 import { CamelCasePlugin, Kysely } from "kysely";
 import { NeonDialect } from "kysely-neon";
+import { log, logError } from "../../../postgres/utils";
 import type { DB } from "../../../src/lib/db/types";
 import {
 	isChapterReviewJob,
@@ -50,7 +51,7 @@ async function handleJob(job: QueueJob, env: Env): Promise<void> {
 		return await handleChapterReview(job, db, env);
 	}
 
-	console.error("Unknown job type:", job);
+	logError(`Unknown job type: ${JSON.stringify(job)}`);
 }
 
 export default {
@@ -66,16 +67,15 @@ export default {
 				const data = (await request.json()) as { body: QueueJob };
 				const job = data.body;
 
-				console.log("Sending job to queue:", job.query);
+				log(`Sending job to local queue: ${job.query}`);
 				await env.LLM_QUEUE.send(job);
-				console.log("Job queued successfully:", job.query);
 
 				return new Response(JSON.stringify({ success: true }), {
 					status: 200,
 					headers: { "Content-Type": "application/json" },
 				});
 			} catch (error) {
-				console.error("Failed to queue job:", error);
+				logError("Failed to queue job", error as Error);
 				return new Response(
 					JSON.stringify({ error: String(error) }),
 					{ status: 500, headers: { "Content-Type": "application/json" } },
@@ -92,13 +92,13 @@ export default {
 		_ctx: ExecutionContext,
 	): Promise<void> {
 		for (const message of batch.messages) {
-			console.log("Processing job:", message.body.query);
+			log(`Processing job: ${message.body.query}`);
 			try {
 				await handleJob(message.body, env);
 				message.ack();
-				console.log("Job completed successfully:", message.body.query);
+				log(`Job completed: ${message.body.query}`);
 			} catch (error) {
-				console.error("Job failed:", error);
+				logError(`Job failed: ${message.body.query}`, error as Error);
 				message.retry();
 			}
 		}
