@@ -1,7 +1,6 @@
 import { notifyBugsnag } from "../../../postgres/utils";
 import db from "../db/db";
 import { toError } from "../errors";
-import { publishFeedbackUpdate } from "../redis";
 import operations from "./operations";
 
 interface AnswerFeedback {
@@ -79,16 +78,6 @@ export default async function getAnswerFeedback(
 			await operations.stream.multipleChoiceFeedback(parameters, {
 				onDelta: (delta) => {
 					streamedFeedback += delta;
-					publishFeedbackUpdate(`feedback:${data.evalId}`, {
-						evalId: data.evalId,
-						userId: data.userId,
-						answerId: data.answerId,
-						questionId: data.questionId,
-						feedback: streamedFeedback,
-						score: score,
-						isComplete: false,
-						isCorrect: data.isCorrect,
-					});
 				},
 				onComplete: (fullText) => {
 					db.updateTable("answers")
@@ -98,18 +87,6 @@ export default async function getAnswerFeedback(
 						})
 						.where("id", "=", answerId)
 						.execute()
-						.then(() => {
-							publishFeedbackUpdate(`feedback:${data.evalId}`, {
-								evalId: data.evalId,
-								userId: data.userId,
-								answerId: data.answerId,
-								questionId: data.questionId,
-								feedback: fullText,
-								score: score,
-								isComplete: true,
-								isCorrect: data.isCorrect,
-							});
-						})
 						.catch((e) =>
 							notifyBugsnag(
 								`get-mc-question-feedback output_text.done error streaming for ${answerId}:`,

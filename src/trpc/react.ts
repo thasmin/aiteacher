@@ -1,11 +1,6 @@
 import { createIsomorphicFn } from "@tanstack/react-start";
 import { getRequestHeaders } from "@tanstack/react-start/server";
-import {
-	createTRPCClient,
-	httpBatchStreamLink,
-	httpSubscriptionLink,
-	splitLink,
-} from "@trpc/client";
+import { createTRPCClient, httpBatchStreamLink } from "@trpc/client";
 import { createTRPCContext } from "@trpc/tanstack-react-query";
 import superjson from "superjson";
 import type { TRPCRouter } from "./router";
@@ -22,17 +17,10 @@ const getIncomingHeaders = createIsomorphicFn()
 
 export const trpcClient = createTRPCClient<TRPCRouter>({
 	links: [
-		splitLink({
-			condition: (op) => op.type === "subscription",
-			true: httpSubscriptionLink({
-				transformer: superjson,
-				url,
-			}),
-			false: httpBatchStreamLink({
-				transformer: superjson,
-				url,
-				headers: getIncomingHeaders,
-			}),
+		httpBatchStreamLink({
+			transformer: superjson,
+			url,
+			headers: getIncomingHeaders,
 		}),
 	],
 });

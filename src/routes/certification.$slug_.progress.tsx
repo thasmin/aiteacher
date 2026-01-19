@@ -5,12 +5,12 @@ import {
 	redirect,
 	useRouter,
 } from "@tanstack/react-router";
-import { useSubscription } from "@trpc/tanstack-react-query";
 import { useState } from "react";
 import Layout from "../components/Layout";
 import LoadingModal from "../components/LoadingModal";
 import Paywall from "../components/Paywall";
 import LOLink from "../components/progress/LOLink";
+import { useChapterCompletionSSE } from "../hooks/useChapterCompletionSSE";
 import { useTRPC } from "../trpc/react";
 
 export const Route = createFileRoute("/certification/$slug_/progress")({
@@ -138,32 +138,22 @@ const ChapterReviewButton: React.FC<{
 function RouteComponent() {
 	const trpc = useTRPC();
 	const [showPaywall, setShowPaywall] = useState(false);
-	const [streamingFeedback, setStreamingFeedback] = useState("");
-	const [feedbackComplete, setFeedbackComplete] = useState(true);
 
 	const { slug } = Route.useParams();
 	const query = useQuery(trpc.titles.progress.queryOptions({ slug }));
+
+	const chapterFeedbackId = query.data?.common?.lastActivity.chapterId;
+	// Subscribe to chapter completion feedback via SSE
+	const { knowledgeGap: streamingKnowledgeGap, isComplete: feedbackComplete } =
+		useChapterCompletionSSE(chapterFeedbackId);
+
 	const knowledgeGap =
-		query.data?.common?.lastActivity.knowledgeGap ?? streamingFeedback;
+		query.data?.common?.lastActivity.knowledgeGap ?? streamingKnowledgeGap;
 
 	const hasKnowledgeGap =
 		knowledgeGap.length > 0 ||
-		streamingFeedback.length > 0 ||
+		streamingKnowledgeGap.length > 0 ||
 		!feedbackComplete;
-
-	const chapterFeedbackId = query.data?.common?.lastActivity.chapterId;
-	// Subscribe to chapter completion feedback
-	useSubscription(
-		trpc.chapters.completionFeedbackSubscription.subscriptionOptions(
-			{ chapterId: chapterFeedbackId ?? 0 },
-			{
-				onData: (data) => {
-					setStreamingFeedback(data.knowledgeGap);
-					setFeedbackComplete(data.isComplete);
-				},
-			},
-		),
-	);
 
 	if (query.isLoading)
 		return (

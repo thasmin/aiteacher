@@ -27,14 +27,13 @@ vi.mock("../../../src/lib/openai/common", () => ({
 	}),
 }));
 
-// mock pgBoss
+// mock queue functions
 const queueEvaluationKnowledgeGapJob = vi.fn();
-vi.mock("../../../src/workers/pgBoss", () => ({
-	getBoss: vi.fn(),
+vi.mock("../../../src/lib/queue/queue", () => ({
 	queueFeedbackJob: vi.fn(),
-	queueLessonsJob: vi.fn(),
 	queueEvaluationKnowledgeGapJob,
-	findActiveLessonsJob: vi.fn(),
+	queueFlashcardsJob: vi.fn(),
+	queueChapterReviewJob: vi.fn(),
 }));
 
 describe("Chapter Review Evaluation Tests", () => {

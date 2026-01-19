@@ -1,12 +1,11 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-// Simple mock setup without mockImplementation
-vi.mock("../../../src/workers/pgBoss", () => ({
-	getBoss: vi
-		.fn()
-		.mockResolvedValue({ send: vi.fn().mockResolvedValue("job-id") }),
-	queueFeedbackJob: vi.fn().mockResolvedValue("job-id"),
-	queueEvaluationKnowledgeGapJob: vi.fn().mockResolvedValue("job-id"),
+// Mock queue functions
+vi.mock("../../../src/lib/queue/queue", () => ({
+	queueFeedbackJob: vi.fn().mockResolvedValue(undefined),
+	queueEvaluationKnowledgeGapJob: vi.fn().mockResolvedValue(undefined),
+	queueFlashcardsJob: vi.fn().mockResolvedValue(undefined),
+	queueChapterReviewJob: vi.fn().mockResolvedValue(undefined),
 }));
 
 // Mock analytics
@@ -30,7 +29,7 @@ import { mockSession } from "./utils";
 
 // Get the mocked functions
 const { queueFeedbackJob } = (await vi.importMock(
-	"../../../src/workers/pgBoss",
+	"../../../src/lib/queue/queue",
 )) as any;
 
 vi.mock("../../../src/lib/openai/createEvaluation", () => ({

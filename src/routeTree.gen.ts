@@ -32,6 +32,8 @@ import { Route as CertificationSlugProgressRouteImport } from './routes/certific
 import { Route as ApiTrpcSplatRouteImport } from './routes/api/trpc.$'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth.$'
 import { Route as AdminTitleNewRouteImport } from './routes/admin/title.new'
+import { Route as ApiSseFeedbackEvalIdRouteImport } from './routes/api/sse/feedback.$evalId'
+import { Route as ApiSseChapterReviewChapterIdRouteImport } from './routes/api/sse/chapter-review.$chapterId'
 import { Route as AdminUsersUserIdProgressRouteImport } from './routes/admin/users_.$userId.progress'
 import { Route as AdminUsersUserIdAnalyticsRouteImport } from './routes/admin/users_.$userId.analytics'
 import { Route as AdminTitleSlugEditRouteImport } from './routes/admin/title.$slug.edit'
@@ -160,6 +162,17 @@ const AdminTitleNewRoute = AdminTitleNewRouteImport.update({
   path: '/admin/title/new',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiSseFeedbackEvalIdRoute = ApiSseFeedbackEvalIdRouteImport.update({
+  id: '/api/sse/feedback/$evalId',
+  path: '/api/sse/feedback/$evalId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSseChapterReviewChapterIdRoute =
+  ApiSseChapterReviewChapterIdRouteImport.update({
+    id: '/api/sse/chapter-review/$chapterId',
+    path: '/api/sse/chapter-review/$chapterId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const AdminUsersUserIdProgressRoute =
   AdminUsersUserIdProgressRouteImport.update({
     id: '/admin/users_/$userId/progress',
@@ -241,6 +254,8 @@ export interface FileRoutesByFullPath {
   '/admin/title/$slug/edit': typeof AdminTitleSlugEditRoute
   '/admin/users/$userId/analytics': typeof AdminUsersUserIdAnalyticsRoute
   '/admin/users/$userId/progress': typeof AdminUsersUserIdProgressRoute
+  '/api/sse/chapter-review/$chapterId': typeof ApiSseChapterReviewChapterIdRoute
+  '/api/sse/feedback/$evalId': typeof ApiSseFeedbackEvalIdRoute
   '/certification/$titleSlug/chapter/$chapterSlug/flashcards': typeof CertificationTitleSlugChapterChapterSlugFlashcardsRoute
   '/certification/$titleSlug/chapter/$chapterSlug/review': typeof CertificationTitleSlugChapterChapterSlugReviewRoute
   '/certification/$titleSlug/chapter/$chapterSlug/review-feedback': typeof CertificationTitleSlugChapterChapterSlugReviewFeedbackRoute
@@ -275,6 +290,8 @@ export interface FileRoutesByTo {
   '/admin/title/$slug/edit': typeof AdminTitleSlugEditRoute
   '/admin/users/$userId/analytics': typeof AdminUsersUserIdAnalyticsRoute
   '/admin/users/$userId/progress': typeof AdminUsersUserIdProgressRoute
+  '/api/sse/chapter-review/$chapterId': typeof ApiSseChapterReviewChapterIdRoute
+  '/api/sse/feedback/$evalId': typeof ApiSseFeedbackEvalIdRoute
   '/certification/$titleSlug/chapter/$chapterSlug/flashcards': typeof CertificationTitleSlugChapterChapterSlugFlashcardsRoute
   '/certification/$titleSlug/chapter/$chapterSlug/review': typeof CertificationTitleSlugChapterChapterSlugReviewRoute
   '/certification/$titleSlug/chapter/$chapterSlug/review-feedback': typeof CertificationTitleSlugChapterChapterSlugReviewFeedbackRoute
@@ -310,6 +327,8 @@ export interface FileRoutesById {
   '/admin/title/$slug/edit': typeof AdminTitleSlugEditRoute
   '/admin/users_/$userId/analytics': typeof AdminUsersUserIdAnalyticsRoute
   '/admin/users_/$userId/progress': typeof AdminUsersUserIdProgressRoute
+  '/api/sse/chapter-review/$chapterId': typeof ApiSseChapterReviewChapterIdRoute
+  '/api/sse/feedback/$evalId': typeof ApiSseFeedbackEvalIdRoute
   '/certification/$titleSlug/chapter/$chapterSlug_/flashcards': typeof CertificationTitleSlugChapterChapterSlugFlashcardsRoute
   '/certification/$titleSlug/chapter/$chapterSlug_/review': typeof CertificationTitleSlugChapterChapterSlugReviewRoute
   '/certification/$titleSlug/chapter/$chapterSlug_/review-feedback': typeof CertificationTitleSlugChapterChapterSlugReviewFeedbackRoute
@@ -346,6 +365,8 @@ export interface FileRouteTypes {
     | '/admin/title/$slug/edit'
     | '/admin/users/$userId/analytics'
     | '/admin/users/$userId/progress'
+    | '/api/sse/chapter-review/$chapterId'
+    | '/api/sse/feedback/$evalId'
     | '/certification/$titleSlug/chapter/$chapterSlug/flashcards'
     | '/certification/$titleSlug/chapter/$chapterSlug/review'
     | '/certification/$titleSlug/chapter/$chapterSlug/review-feedback'
@@ -380,6 +401,8 @@ export interface FileRouteTypes {
     | '/admin/title/$slug/edit'
     | '/admin/users/$userId/analytics'
     | '/admin/users/$userId/progress'
+    | '/api/sse/chapter-review/$chapterId'
+    | '/api/sse/feedback/$evalId'
     | '/certification/$titleSlug/chapter/$chapterSlug/flashcards'
     | '/certification/$titleSlug/chapter/$chapterSlug/review'
     | '/certification/$titleSlug/chapter/$chapterSlug/review-feedback'
@@ -414,6 +437,8 @@ export interface FileRouteTypes {
     | '/admin/title/$slug/edit'
     | '/admin/users_/$userId/analytics'
     | '/admin/users_/$userId/progress'
+    | '/api/sse/chapter-review/$chapterId'
+    | '/api/sse/feedback/$evalId'
     | '/certification/$titleSlug/chapter/$chapterSlug_/flashcards'
     | '/certification/$titleSlug/chapter/$chapterSlug_/review'
     | '/certification/$titleSlug/chapter/$chapterSlug_/review-feedback'
@@ -449,6 +474,8 @@ export interface RootRouteChildren {
   AdminTitleSlugEditRoute: typeof AdminTitleSlugEditRoute
   AdminUsersUserIdAnalyticsRoute: typeof AdminUsersUserIdAnalyticsRoute
   AdminUsersUserIdProgressRoute: typeof AdminUsersUserIdProgressRoute
+  ApiSseChapterReviewChapterIdRoute: typeof ApiSseChapterReviewChapterIdRoute
+  ApiSseFeedbackEvalIdRoute: typeof ApiSseFeedbackEvalIdRoute
   CertificationTitleSlugChapterChapterSlugFlashcardsRoute: typeof CertificationTitleSlugChapterChapterSlugFlashcardsRoute
   CertificationTitleSlugChapterChapterSlugReviewRoute: typeof CertificationTitleSlugChapterChapterSlugReviewRoute
   CertificationTitleSlugChapterChapterSlugReviewFeedbackRoute: typeof CertificationTitleSlugChapterChapterSlugReviewFeedbackRoute
@@ -620,6 +647,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminTitleNewRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/sse/feedback/$evalId': {
+      id: '/api/sse/feedback/$evalId'
+      path: '/api/sse/feedback/$evalId'
+      fullPath: '/api/sse/feedback/$evalId'
+      preLoaderRoute: typeof ApiSseFeedbackEvalIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/sse/chapter-review/$chapterId': {
+      id: '/api/sse/chapter-review/$chapterId'
+      path: '/api/sse/chapter-review/$chapterId'
+      fullPath: '/api/sse/chapter-review/$chapterId'
+      preLoaderRoute: typeof ApiSseChapterReviewChapterIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/users_/$userId/progress': {
       id: '/admin/users_/$userId/progress'
       path: '/admin/users/$userId/progress'
@@ -713,6 +754,8 @@ const rootRouteChildren: RootRouteChildren = {
   AdminTitleSlugEditRoute: AdminTitleSlugEditRoute,
   AdminUsersUserIdAnalyticsRoute: AdminUsersUserIdAnalyticsRoute,
   AdminUsersUserIdProgressRoute: AdminUsersUserIdProgressRoute,
+  ApiSseChapterReviewChapterIdRoute: ApiSseChapterReviewChapterIdRoute,
+  ApiSseFeedbackEvalIdRoute: ApiSseFeedbackEvalIdRoute,
   CertificationTitleSlugChapterChapterSlugFlashcardsRoute:
     CertificationTitleSlugChapterChapterSlugFlashcardsRoute,
   CertificationTitleSlugChapterChapterSlugReviewRoute:
