@@ -2,11 +2,52 @@
 
 The app uses Server-Sent Events (SSE) for real-time feedback streaming. Here's how to test them.
 
+## Architecture
+
+Feedback generation uses a Cloudflare Worker with a queue:
+
+**Local development:**
+```
+Main app → HTTP POST → Worker fetch handler → Local queue → Worker queue handler → Database
+                                                                                      ↓
+Browser ← SSE endpoint ← polls database ←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←
+```
+
+**Production:**
+```
+Main app → Cloudflare Queue API → Real queue → Deployed worker → Database
+                                                                    ↓
+Browser ← SSE endpoint ← polls database ←←←←←←←←←←←←←←←←←←←←←←←←←←←←
+```
+
 ## Prerequisites
 
-1. Start the dev server: `bun run dev`
-2. Have a logged-in user session (the endpoints require authentication)
-3. Have test data in the database (evaluations, answers, etc.)
+### 1. Configure environment variables
+
+Ensure your `.env.local` has:
+
+```
+POSTGRES_URL=your_postgres_connection_string
+OPENAI_API_KEY=your_openai_api_key
+LLM_QUEUE_URL=http://localhost:8787
+```
+
+### 2. Start the dev server
+
+```bash
+bun run dev
+```
+
+This starts both the main app and the LLM queue worker. The script automatically syncs `POSTGRES_URL` and `OPENAI_API_KEY` from `.env.local` to the worker's `.dev.vars` file.
+
+To run them separately:
+- `bun run dev:app` - just the main app
+- `bun run dev:worker` - just the worker
+
+### 3. Additional requirements
+
+- Have a logged-in user session (the endpoints require authentication)
+- Have test data in the database (evaluations, answers, etc.)
 
 ## Endpoints
 
@@ -111,7 +152,40 @@ UPDATE answers SET feedback = 'Complete feedback', is_complete = true WHERE id =
 
 - **No events received:** Check authentication - the endpoint returns 401 if not logged in
 - **Connection closes immediately:** Check for errors in the server console
-- **Events not updating:** The endpoints poll the database every 500ms (feedback) or 1s (chapter-review)
+- **Events not updating:** The endpoints poll the database every 200ms (feedback) or 1s (chapter-review)
+- **Jobs not processing:** Check the worker console for errors. Ensure `.dev.vars` has valid credentials.
+
+### Monitoring the worker
+
+Watch worker logs in real-time:
+
+```bash
+# Local development
+bun run worker:dev
+# Logs appear in the terminal
+
+# Production
+cd workers/llm-queue && wrangler tail
+```
+
+## Production Configuration
+
+For production, set these environment variables in the main app:
+
+```
+LLM_QUEUE_URL=https://api.cloudflare.com/client/v4/accounts/{account_id}/queues/{queue_id}/messages
+LLM_QUEUE_TOKEN=your_cloudflare_api_token
+```
+
+The API token needs **Queues > Edit** permission. Get your queue ID with `wrangler queues list`.
+
+Set worker secrets via:
+
+```bash
+cd workers/llm-queue
+wrangler secret put POSTGRES_URL
+wrangler secret put OPENAI_API_KEY
+```
 
 ## Client Hooks
 

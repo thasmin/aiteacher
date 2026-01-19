@@ -19,11 +19,17 @@ const sendToQueue = async (job: QueueJob): Promise<void> => {
 				"Content-Type": "application/json",
 				Authorization: `Bearer ${process.env.LLM_QUEUE_TOKEN}`,
 			},
-			body: JSON.stringify({ messages: [{ body: job }] }),
+			body: JSON.stringify({ body: job }),
 		})
-			.then((response) => {
+			.then(async (response) => {
 				if (!response.ok) {
-					console.error(`Failed to queue job: ${response.statusText}`);
+					const text = await response.text();
+					console.error(
+						`Failed to queue job: ${response.status} ${response.statusText}`,
+						text,
+					);
+				} else {
+					console.log(`Job queued successfully: ${job.query}`);
 				}
 			})
 			.catch((error) => {
