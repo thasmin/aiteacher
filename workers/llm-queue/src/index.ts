@@ -1,13 +1,15 @@
+/// <reference types="@cloudflare/workers-types" />
+
 import { neon } from "@neondatabase/serverless";
 import { CamelCasePlugin, Kysely } from "kysely";
 import { NeonDialect } from "kysely-neon";
 import type { DB } from "../../../src/lib/db/types";
 import {
-	type QueueJob,
 	isChapterReviewJob,
 	isEvaluationKnowledgeGapJob,
 	isFeedbackJob,
 	isFlashcardsJob,
+	type QueueJob,
 } from "../../../src/workers/jobTypes";
 import {
 	handleChapterReview,
@@ -55,7 +57,7 @@ export default {
 	async queue(
 		batch: MessageBatch<QueueJob>,
 		env: Env,
-		ctx: ExecutionContext,
+		_ctx: ExecutionContext,
 	): Promise<void> {
 		for (const message of batch.messages) {
 			console.log("Processing job:", message.body.query);

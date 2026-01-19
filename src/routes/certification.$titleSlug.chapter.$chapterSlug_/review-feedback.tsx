@@ -1,16 +1,15 @@
 import Bugsnag from "@bugsnag/js";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
-import { useSubscription } from "@trpc/tanstack-react-query";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef } from "react";
 import * as z from "zod/v4";
 import { useFeedback } from "../../components/FeedbackButton";
 import FreeBanner from "../../components/FreeBanner";
 import Layout from "../../components/Layout";
 import LoadingModal from "../../components/LoadingModal";
 import { useAnalyticsEvent } from "../../hooks/useAnalyticsEvent";
+import { useFeedbackSSE } from "../../hooks/useFeedbackSSE";
 import { useShowFreeBanner } from "../../hooks/useShowFreeBanner";
-import type { StreamedAnswer } from "../../trpc/los";
 import { useTRPC } from "../../trpc/react";
 
 export const Route = createFileRoute(
@@ -47,26 +46,14 @@ function RouteComponent() {
 	// Analytics tracking
 	const analytics = useAnalyticsEvent();
 
-	const [answers, setAnswers] = useState<StreamedAnswer[]>([]);
-	useSubscription({
-		...trpc.los.feedbackSubscription.subscriptionOptions(
-			{ evalId: feedbackQuery.data?.evalId ?? -1 },
-			{
-				onData: (data: StreamedAnswer) => {
-					if (!data) return;
-					setAnswers((prev) => {
-						const existing = prev.find((p) => p.questionId === data.questionId);
-						return [
-							...prev.filter((p) => p.questionId !== data.questionId),
-							{ ...existing, ...data },
-						];
-					});
-				},
-				onError: (error) => Bugsnag.notify(error.message),
-			},
-		),
-		enabled: !!feedbackQuery.data?.evalId,
-	});
+	const { answers, error: sseError } = useFeedbackSSE(feedbackQuery.data?.evalId);
+
+	// Report SSE errors to Bugsnag
+	useEffect(() => {
+		if (sseError) {
+			Bugsnag.notify(sseError);
+		}
+	}, [sseError]);
 
 	// Track feedback viewing (only once when data first loads)
 	const trackFeedbackViewed = useEffectEvent(() => {

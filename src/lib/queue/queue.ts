@@ -1,3 +1,4 @@
+import { log } from "../../../postgres/utils";
 import type { QueueJob } from "../../workers/jobTypes";
 import {
 	createChapterReviewJob,
@@ -6,62 +7,69 @@ import {
 	createFlashcardsJob,
 } from "../../workers/jobTypes";
 
-// Type for Cloudflare Queue binding
-// This matches the Cloudflare Workers Queue interface
-export interface LLMQueue {
-	send(message: QueueJob): Promise<void>;
-}
+// In development, jobs are logged but not processed (run the worker separately)
+// In production (Cloudflare), the queue will be used via REST API
 
-// Helper to send a job to the queue
-export const sendToQueue = async (
-	queue: LLMQueue,
-	job: QueueJob,
-): Promise<void> => {
-	await queue.send(job);
+const sendToQueue = async (job: QueueJob): Promise<void> => {
+	const queueUrl = process.env.LLM_QUEUE_URL;
+
+	if (queueUrl) {
+		// Production: Send to Cloudflare Queue via REST API
+		const response = await fetch(queueUrl, {
+			method: "POST",
+			headers: {
+				"Content-Type": "application/json",
+				Authorization: `Bearer ${process.env.LLM_QUEUE_TOKEN}`,
+			},
+			body: JSON.stringify({ messages: [{ body: job }] }),
+		});
+		if (!response.ok) {
+			throw new Error(`Failed to queue job: ${response.statusText}`);
+		}
+	} else {
+		// Development: Log the job (run worker separately with `cd workers/llm-queue && bun run dev`)
+		log(`[Dev Queue] Job queued (not processed): ${job.query}`, job);
+	}
 };
 
 // Queue flashcards job
 export const queueFlashcardsJob = async (
-	queue: LLMQueue,
 	chapterId: number,
 	titleId: number,
 	userId: string,
 ): Promise<void> => {
 	const job = createFlashcardsJob({ chapterId, titleId, userId });
-	console.log(`Queueing flashcards job: ${JSON.stringify(job)}`);
-	await sendToQueue(queue, job);
+	log(`Queueing flashcards job: ${JSON.stringify(job)}`);
+	await sendToQueue(job);
 };
 
 // Queue feedback job
 export const queueFeedbackJob = async (
-	queue: LLMQueue,
 	evalId: number,
 	answerIds: number[],
 	userId: string,
 ): Promise<void> => {
 	const job = createFeedbackJob({ evalId, answerIds, userId });
-	console.log(`Queueing feedback job: ${JSON.stringify(job)}`);
-	await sendToQueue(queue, job);
+	log(`Queueing feedback job: ${JSON.stringify(job)}`);
+	await sendToQueue(job);
 };
 
 // Queue evaluation knowledge gap job
 export const queueEvaluationKnowledgeGapJob = async (
-	queue: LLMQueue,
 	evalId: number,
 	userId: string,
 ): Promise<void> => {
 	const job = createEvaluationKnowledgeGapJob({ evalId, userId });
-	console.log(`Queueing evaluation knowledge gap job: ${JSON.stringify(job)}`);
-	await sendToQueue(queue, job);
+	log(`Queueing evaluation knowledge gap job: ${JSON.stringify(job)}`);
+	await sendToQueue(job);
 };
 
 // Queue chapter review job
 export const queueChapterReviewJob = async (
-	queue: LLMQueue,
 	chapterId: number,
 	userId: string,
 ): Promise<void> => {
 	const job = createChapterReviewJob({ chapterId, userId });
-	console.log(`Queueing chapter review job: ${JSON.stringify(job)}`);
-	await sendToQueue(queue, job);
+	log(`Queueing chapter review job: ${JSON.stringify(job)}`);
+	await sendToQueue(job);
 };

@@ -1,5 +1,4 @@
 import { TRPCError } from "@trpc/server";
-import type { RedisClient } from "bun";
 import { sql } from "kysely";
 import * as z from "zod/v4";
 import { trackAnalytics } from "../lib/analytics";
@@ -10,10 +9,6 @@ import generateFlashcardsForUser from "../lib/openai/generateFlashcardsForUser";
 import { getExistingFlashcards } from "../lib/openai/getFlashcards";
 import operations from "../lib/openai/operations";
 import { queueChapterReviewJob } from "../lib/queue/queue";
-import {
-	type ChapterCompletionUpdate,
-	subscribeChapterCompletionUpdates,
-} from "../lib/redis";
 import { adminProcedure, authedProcedure } from "./common";
 import { createTRPCRouter } from "./init";
 
@@ -262,9 +257,7 @@ export const chaptersRouter = createTRPCRouter({
 			}
 
 			// Queue a new job (Cloudflare Queue doesn't support checking job status)
-			if (ctx.queue) {
-				await queueChapterReviewJob(ctx.queue, chapter.id, session.userId);
-			}
+			await queueChapterReviewJob(chapter.id, session.userId);
 
 			return { status: "processing" as const };
 		}),
@@ -550,34 +543,5 @@ export const chaptersRouter = createTRPCRouter({
 				hasPurchase,
 				hasSubscription,
 			};
-		}),
-
-	completionFeedbackSubscription: authedProcedure
-		.input(z.object({ chapterId: z.number() }))
-		.subscription(async function* ({
-			ctx: { session },
-			input: { chapterId },
-			signal,
-		}) {
-			if (chapterId === 0) return;
-			let toSend: { knowledgeGap: string; isComplete: boolean } | null = null;
-			let subscriber: RedisClient | null = null;
-
-			try {
-				subscriber = await subscribeChapterCompletionUpdates(
-					session.userId,
-					chapterId,
-					// biome-ignore lint/suspicious/noAssignInExpressions: this is intentional and return value is not used
-					(data) => (toSend = data),
-				);
-
-				while (!signal?.aborted) {
-					if (toSend) yield toSend as ChapterCompletionUpdate;
-					toSend = null;
-					await new Promise((resolve) => setTimeout(resolve, 25));
-				}
-			} finally {
-				subscriber?.close();
-			}
 		}),
 });

@@ -9,7 +9,6 @@ import {
 	queueEvaluationKnowledgeGapJob,
 	queueFeedbackJob,
 } from "../lib/queue/queue";
-import { type FeedbackUpdate, subscribeFeedbackUpdates } from "../lib/redis";
 import { authedProcedure } from "./common";
 import { createTRPCRouter } from "./init";
 
@@ -381,9 +380,7 @@ export const losRouter = createTRPCRouter({
 			);
 
 			// Generate knowledge gap from incorrect answers
-			if (ctx.queue) {
-				await queueEvaluationKnowledgeGapJob(ctx.queue, evalId, session.userId);
-			}
+			await queueEvaluationKnowledgeGapJob(evalId, session.userId);
 
 			// Get chapter and title context
 			let context: { chapterId: number; titleId: number };
@@ -519,14 +516,11 @@ export const losRouter = createTRPCRouter({
 			}
 
 			// Start background processing for feedback
-			if (ctx.queue) {
-				await queueFeedbackJob(
-					ctx.queue,
-					evalId,
-					answerIds.filter((a) => a !== undefined),
-					session.userId,
-				);
-			}
+			await queueFeedbackJob(
+				evalId,
+				answerIds.filter((a) => a !== undefined),
+				session.userId,
+			);
 
 			return { evalId, answerIds };
 		}),
@@ -616,95 +610,6 @@ export const losRouter = createTRPCRouter({
 				};
 			},
 		),
-
-	feedbackSubscription: authedProcedure
-		.input(
-			z.object({
-				evalId: z.number(),
-			}),
-		)
-		.subscription(async function* ({
-			ctx: { session },
-			input: { evalId },
-			signal,
-		}) {
-			const evaluation = await db
-				.selectFrom("evaluations")
-				.select(["userId"])
-				.where("id", "=", evalId)
-				.executeTakeFirst();
-			if (!evaluation || evaluation.userId !== session.userId) {
-				throw new TRPCError({
-					code: "FORBIDDEN",
-					message: "You do not have access to this evaluation",
-				});
-			}
-
-			const answers = await db
-				.selectFrom("answers as a")
-				.innerJoin("questions as q", "a.questionId", "q.id")
-				.where("q.evalId", "=", evalId)
-				.select([
-					"a.id as answerId",
-					"q.id as questionId",
-					"q.type",
-					"q.options",
-					"isComplete",
-					"isCorrect",
-
-					"feedback",
-					"answerText",
-					"selectedOption",
-				])
-				.execute();
-			for (const answer of answers)
-				yield {
-					id: answer.answerId,
-					questionId: answer.questionId,
-					isComplete: answer.isComplete ?? false,
-					isCorrect: answer.isCorrect ?? false,
-
-					feedback: answer.feedback,
-					answerText: answer.options?.[answer.selectedOption ?? 0] ?? "",
-				};
-
-			let incompleteQuestionIds = answers
-				.filter((a) => !a.isComplete)
-				.map((a) => a.questionId);
-			if (incompleteQuestionIds.length === 0) return;
-
-			const queue = new Map<number, FeedbackUpdate>();
-			const subscriber = await subscribeFeedbackUpdates(
-				`feedback:${evalId}`,
-				async (data) => {
-					if (data.evalId !== evalId || data.userId !== session.userId) return;
-					queue.set(data.questionId, data);
-				},
-			);
-
-			try {
-				while (!signal?.aborted) {
-					for (const data of queue.values()) {
-						yield {
-							id: data.answerId,
-							questionId: data.questionId,
-							isComplete: data.isComplete,
-
-							feedback: data.feedback,
-						};
-						if (data.isComplete)
-							incompleteQuestionIds = incompleteQuestionIds.filter(
-								(a) => a !== data.questionId,
-							);
-						if (incompleteQuestionIds.length === 0) return;
-					}
-					queue.clear();
-					await new Promise((resolve) => setTimeout(resolve, 50));
-				}
-			} finally {
-				subscriber?.close();
-			}
-		}),
 });
 
 export interface StreamedAnswer {

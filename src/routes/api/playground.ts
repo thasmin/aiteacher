@@ -12,9 +12,12 @@ async function handler({ request }: { request: Request }) {
 		return new Response("Method not allowed", { status: 405 });
 	}
 
-	const body = await request.json();
-	const prompt = body.prompt as string;
-	const schema = body.schema as JsonSchema | undefined;
+	const body = (await request.json()) as {
+		prompt?: string;
+		schema?: JsonSchema;
+	};
+	const prompt = body.prompt;
+	const schema = body.schema;
 
 	if (!prompt) {
 		return new Response("Missing prompt", { status: 400 });
