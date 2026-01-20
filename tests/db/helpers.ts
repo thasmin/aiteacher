@@ -497,3 +497,31 @@ export async function createTestAnalyticsEvent(
 
 	return result;
 }
+
+export async function createTestUserEventSummary(
+	userId: string,
+	overrides: Partial<{
+		summary: string;
+		funnelStage: string;
+		engagementLevel: string;
+		lastEventAt: Date;
+	}> = {},
+) {
+	const now = new Date();
+	const defaultSummary = {
+		userId,
+		summary: overrides.summary ?? "Test summary",
+		funnelStage: overrides.funnelStage ?? "started_learning",
+		engagementLevel: overrides.engagementLevel ?? "medium",
+		lastEventAt: overrides.lastEventAt ?? now,
+		updatedAt: now,
+	};
+
+	const result = await testDb
+		.insertInto("userEventSummaries")
+		.values(defaultSummary)
+		.returningAll()
+		.executeTakeFirstOrThrow();
+
+	return result;
+}

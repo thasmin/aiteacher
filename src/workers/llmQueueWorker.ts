@@ -1,3 +1,4 @@
+import dayjs from "dayjs";
 import { sql } from "kysely";
 import { runMigrations } from "../../postgres/migrations";
 import {
@@ -6,6 +7,7 @@ import {
 	notifyBugsnag,
 	startBugsnag,
 } from "../../postgres/utils";
+import { getEventTypeLabel } from "../lib/analytics/formatEvent";
 import db from "../lib/db/db";
 import { toError } from "../lib/errors";
 import generateFlashcardsForUser from "../lib/openai/generateFlashcardsForUser";
@@ -414,6 +416,218 @@ export async function handleJob(job: unknown): Promise<void> {
 	}
 }
 
+/**
+ * Find users who need AI summaries generated:
+ * - Either don't have a summary OR have new events since last summary
+ * - No events in the last 30 minutes (session has ended)
+ * - Has events in the last 24 hours (recently active)
+ */
+export async function findUsersNeedingSummaries(): Promise<
+	{ userId: string; name: string; email: string; createdAt: Date }[]
+> {
+	const thirtyMinutesAgo = dayjs().subtract(30, "minutes").toDate();
+	const twentyFourHoursAgo = dayjs().subtract(24, "hours").toDate();
+
+	// Find users with recent activity (last 24h) but no activity in last 30 min
+	const users = await db
+		.selectFrom("analyticsEvents as ae")
+		.innerJoin("users as u", "ae.userId", "u.id")
+		.leftJoin("userEventSummaries as ues", "ae.userId", "ues.userId")
+		.select([
+			"ae.userId",
+			"u.name",
+			"u.email",
+			"u.createdAt",
+			sql<Date>`MAX(ae.created_at)`.as("latestEventAt"),
+			"ues.lastEventAt as summaryLastEventAt",
+		])
+		.where("u.isAnonymous", "=", false)
+		.groupBy([
+			"ae.userId",
+			"u.name",
+			"u.email",
+			"u.createdAt",
+			"ues.lastEventAt",
+		])
+		// Has events in last 24 hours
+		.having(sql`MAX(ae.created_at)`, ">=", twentyFourHoursAgo)
+		// No events in last 30 minutes (session ended)
+		.having(sql`MAX(ae.created_at)`, "<", thirtyMinutesAgo)
+		// Either no summary exists OR has new events since last summary
+		.having(
+			sql<boolean>`ues.last_event_at IS NULL OR MAX(ae.created_at) > ues.last_event_at + INTERVAL '2 seconds'`,
+		)
+		.execute();
+
+	return users.map((u) => ({
+		userId: u.userId,
+		name: u.name,
+		email: u.email,
+		createdAt: u.createdAt,
+	}));
+}
+
+/**
+ * Generate and save AI summary for a single user
+ */
+export async function generateUserSummary(user: {
+	userId: string;
+	name: string;
+	email: string;
+	createdAt: Date;
+}): Promise<void> {
+	const { userId, name, email, createdAt } = user;
+
+	log(`Generating AI summary for user ${userId} (${email})`);
+
+	// Fetch events for this user
+	const events = await db
+		.selectFrom("analyticsEvents")
+		.select(["eventType", "metadata", "createdAt"])
+		.where("userId", "=", userId)
+		.orderBy("createdAt", "desc")
+		.limit(500)
+		.execute();
+
+	if (events.length === 0) {
+		log(`No events found for user ${userId}, skipping summary`);
+		return;
+	}
+
+	// Calculate metrics from events
+	const metrics = {
+		totalEvents: events.length,
+		lessonsStarted: events.filter((e) => e.eventType === "lesson_started")
+			.length,
+		lessonsCompleted: events.filter((e) => e.eventType === "lesson_completed")
+			.length,
+		chaptersCompleted: events.filter((e) => e.eventType === "chapter_completed")
+			.length,
+		titlesStarted: events.filter((e) => e.eventType === "title_started").length,
+		titlesCompleted: events.filter((e) => e.eventType === "title_completed")
+			.length,
+		paywallViews: events.filter((e) => e.eventType === "paywall_displayed")
+			.length,
+		subscribeClicks: events.filter(
+			(e) => e.eventType === "paywall_subscribe_clicked",
+		).length,
+		purchaseClicks: events.filter(
+			(e) => e.eventType === "paywall_purchase_clicked",
+		).length,
+	};
+
+	// Create timeline of recent events (limit to 30 most recent)
+	const recentEvents = events.slice(0, 30);
+	const eventTimeline = recentEvents
+		.map((e) => {
+			const date = dayjs(e.createdAt).format("MMM D, HH:mm");
+			const meta = e.metadata as Record<string, unknown>;
+			let details = "";
+			if (meta?.titleName) details += ` (${meta.titleName})`;
+			if (meta?.loName) details += ` - ${meta.loName}`;
+			return `- ${date}: ${getEventTypeLabel(e.eventType)}${details}`;
+		})
+		.join("\n");
+
+	// Generate summary using LLM
+	const result = await operations.parse.userEventSummary({
+		userName: name || "Unknown",
+		userEmail: email || "Unknown",
+		registrationDate: createdAt
+			? dayjs(createdAt).format("MMM D, YYYY")
+			: "Unknown",
+		totalEvents: String(metrics.totalEvents),
+		lessonsStarted: String(metrics.lessonsStarted),
+		lessonsCompleted: String(metrics.lessonsCompleted),
+		chaptersCompleted: String(metrics.chaptersCompleted),
+		titlesStarted: String(metrics.titlesStarted),
+		titlesCompleted: String(metrics.titlesCompleted),
+		paywallViews: String(metrics.paywallViews),
+		subscribeClicks: String(metrics.subscribeClicks),
+		purchaseClicks: String(metrics.purchaseClicks),
+		eventTimeline,
+	});
+
+	// Get the latest event timestamp
+	const latestEventAt = new Date(events[0].createdAt);
+
+	// Save to database (upsert)
+	await db
+		.insertInto("userEventSummaries")
+		.values({
+			userId,
+			summary: result.summary,
+			funnelStage: result.funnelStage,
+			engagementLevel: result.engagementLevel,
+			lastEventAt: latestEventAt,
+			updatedAt: new Date(),
+		})
+		.onConflict((oc) =>
+			oc.column("userId").doUpdateSet({
+				summary: result.summary,
+				funnelStage: result.funnelStage,
+				engagementLevel: result.engagementLevel,
+				lastEventAt: latestEventAt,
+				updatedAt: new Date(),
+			}),
+		)
+		.execute();
+
+	log(
+		`Generated summary for user ${userId}: ${result.funnelStage}, ${result.engagementLevel} engagement`,
+	);
+}
+
+/**
+ * Process all users needing summaries
+ */
+export async function processUserEventSummaries(): Promise<void> {
+	try {
+		const users = await findUsersNeedingSummaries();
+
+		if (users.length === 0) {
+			log("No users need AI summaries at this time");
+			return;
+		}
+
+		log(`Found ${users.length} users needing AI summaries`);
+
+		for (const user of users) {
+			try {
+				await generateUserSummary(user);
+			} catch (error) {
+				logError(
+					`Failed to generate summary for user ${user.userId}:`,
+					toError(error),
+				);
+				// Continue with next user
+			}
+		}
+
+		log(`Completed processing ${users.length} user summaries`);
+	} catch (error) {
+		logError("Error in processUserEventSummaries:", toError(error));
+	}
+}
+
+/**
+ * Start the scheduled summary generation loop
+ * Runs every 10 minutes
+ */
+async function startSummaryScheduler(): Promise<void> {
+	const INTERVAL_MS = 10 * 60 * 1000; // 10 minutes
+
+	log("Starting user event summary scheduler (every 10 minutes)");
+
+	// Run immediately on startup
+	await processUserEventSummaries();
+
+	// Then run periodically
+	setInterval(async () => {
+		await processUserEventSummaries();
+	}, INTERVAL_MS);
+}
+
 async function startWorker() {
 	process.on("SIGINT", () => {
 		log("Worker shutting down gracefully...");
@@ -444,6 +658,10 @@ async function startWorker() {
 		}),
 	);
 	log("LLM Queue Worker started successfully.");
+
+	// Start the scheduled summary generator
+	startSummaryScheduler();
+
 	await Promise.all(workers);
 	log("All workers are settled.");
 	while (true) await new Promise((resolve) => setTimeout(resolve, 10000));
