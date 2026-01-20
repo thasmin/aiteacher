@@ -31,7 +31,73 @@ const loadUserAnalyticsEvents = createServerFn({ method: "GET" })
 			.limit(500)
 			.execute();
 
-		return { events, userId };
+		// Extract unique IDs from metadata to look up names
+		const titleIds = new Set<number>();
+		const chapterIds = new Set<number>();
+		const loIds = new Set<number>();
+
+		for (const event of events) {
+			const meta = event.metadata as Record<string, unknown>;
+			if (typeof meta?.titleId === "number") titleIds.add(meta.titleId);
+			if (typeof meta?.chapterId === "number") chapterIds.add(meta.chapterId);
+			if (typeof meta?.loId === "number") loIds.add(meta.loId);
+		}
+
+		// Fetch names in batch
+		const [titles, chapters, los] = await Promise.all([
+			titleIds.size > 0
+				? db
+						.selectFrom("titles")
+						.select(["id", "name"])
+						.where("id", "in", [...titleIds])
+						.execute()
+				: [],
+			chapterIds.size > 0
+				? db
+						.selectFrom("chapters")
+						.select(["id", "name"])
+						.where("id", "in", [...chapterIds])
+						.execute()
+				: [],
+			loIds.size > 0
+				? db
+						.selectFrom("learningObjectives")
+						.select(["id", "name"])
+						.where("id", "in", [...loIds])
+						.execute()
+				: [],
+		]);
+
+		// Create lookup maps
+		const titleMap = new Map(titles.map((t) => [t.id, t.name]));
+		const chapterMap = new Map(chapters.map((c) => [c.id, c.name]));
+		const loMap = new Map(los.map((l) => [l.id, l.name]));
+
+		// Enrich events with names
+		const enrichedEvents = events.map((event) => {
+			const meta = event.metadata;
+			const enrichedMeta = { ...meta };
+
+			const titleId = meta?.titleId;
+			const chapterId = meta?.chapterId;
+			const loId = meta?.loId;
+
+			if (typeof titleId === "number" && !meta?.titleName) {
+				(enrichedMeta as Record<string, unknown>).titleName =
+					titleMap.get(titleId);
+			}
+			if (typeof chapterId === "number" && !meta?.chapterName) {
+				(enrichedMeta as Record<string, unknown>).chapterName =
+					chapterMap.get(chapterId);
+			}
+			if (typeof loId === "number" && !meta?.loName) {
+				(enrichedMeta as Record<string, unknown>).loName = loMap.get(loId);
+			}
+
+			return { ...event, metadata: enrichedMeta };
+		});
+
+		return { events: enrichedEvents, userId };
 	});
 
 export const Route = createFileRoute("/admin/users_/$userId/analytics")({

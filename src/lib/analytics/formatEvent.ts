@@ -32,42 +32,42 @@ export function formatEventDescription(event: AnalyticsEvent): FormattedEvent {
 
 		case "title_started":
 			return {
-				description: `Started studying ${formatTitleName(metadata.titleSlug)}`,
+				description: `Started studying ${formatTitleName(metadata.titleName, metadata.titleSlug)}`,
 				icon: "book-open",
 				category: "learning",
 			};
 
 		case "title_completed":
 			return {
-				description: `Completed ${formatTitleName(metadata.titleSlug)}`,
+				description: `Completed ${formatTitleName(metadata.titleName, metadata.titleSlug)}`,
 				icon: "award",
 				category: "learning",
 			};
 
 		case "chapter_completed":
 			return {
-				description: `Completed chapter: ${metadata.chapterName || metadata.chapterId || "unknown"}`,
+				description: `Completed chapter: ${formatChapterName(metadata.chapterName, metadata.titleName)}`,
 				icon: "check-circle",
 				category: "learning",
 			};
 
 		case "lesson_started":
 			return {
-				description: `Started lesson: ${formatLoName(metadata.loSlug, metadata.titleSlug)}`,
+				description: `Started lesson: ${formatLoName(metadata.loName, metadata.chapterName, metadata.titleName, metadata.loSlug, metadata.titleSlug)}`,
 				icon: "play-circle",
 				category: "learning",
 			};
 
 		case "lesson_completed":
 			return {
-				description: `Completed lesson: ${formatLoName(metadata.loSlug, metadata.titleSlug)}`,
+				description: `Completed lesson: ${formatLoName(metadata.loName, metadata.chapterName, metadata.titleName, metadata.loSlug, metadata.titleSlug)}`,
 				icon: "check-circle",
 				category: "learning",
 			};
 
 		case "lesson_viewed":
 			return {
-				description: `Viewed lesson: ${formatLoName(metadata.loSlug, metadata.titleSlug)}`,
+				description: `Viewed lesson: ${formatLoName(metadata.loName, metadata.chapterName, metadata.titleName, metadata.loSlug, metadata.titleSlug)}`,
 				icon: "eye",
 				category: "navigation",
 			};
@@ -113,7 +113,7 @@ export function formatEventDescription(event: AnalyticsEvent): FormattedEvent {
 		case "paywall_displayed": {
 			const price = metadata.price ? `$${metadata.price}` : "";
 			return {
-				description: `Saw paywall for ${formatTitleName(metadata.titleSlug)}${price ? ` (${price})` : ""}`,
+				description: `Saw paywall for ${formatTitleName(metadata.titleName, metadata.titleSlug)}${price ? ` (${price})` : ""}`,
 				icon: "lock",
 				category: "conversion",
 			};
@@ -128,7 +128,7 @@ export function formatEventDescription(event: AnalyticsEvent): FormattedEvent {
 
 		case "paywall_purchase_clicked":
 			return {
-				description: `Clicked Purchase for ${formatTitleName(metadata.titleSlug)}`,
+				description: `Clicked Purchase for ${formatTitleName(metadata.titleName, metadata.titleSlug)}`,
 				icon: "shopping-cart",
 				category: "conversion",
 			};
@@ -163,12 +163,45 @@ export function formatEventDescription(event: AnalyticsEvent): FormattedEvent {
 	}
 }
 
-function formatTitleName(slug: unknown): string {
-	if (!slug || typeof slug !== "string") return "unknown course";
-	return slug.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+function formatTitleName(titleName: unknown, titleSlug: unknown): string {
+	if (titleName && typeof titleName === "string") return titleName;
+	if (titleSlug && typeof titleSlug === "string") {
+		return titleSlug
+			.replace(/-/g, " ")
+			.replace(/\b\w/g, (c) => c.toUpperCase());
+	}
+	return "unknown course";
 }
 
-function formatLoName(loSlug: unknown, titleSlug: unknown): string {
+function formatChapterName(chapterName: unknown, titleName: unknown): string {
+	const chapter =
+		chapterName && typeof chapterName === "string" ? chapterName : "";
+	const title = titleName && typeof titleName === "string" ? titleName : "";
+	if (chapter && title) {
+		return `${chapter} (${title})`;
+	}
+	return chapter || "unknown chapter";
+}
+
+function formatLoName(
+	loName: unknown,
+	chapterName: unknown,
+	titleName: unknown,
+	loSlug: unknown,
+	titleSlug: unknown,
+): string {
+	// Prefer actual names if available
+	if (loName && typeof loName === "string") {
+		const title = titleName && typeof titleName === "string" ? titleName : "";
+		const chapter =
+			chapterName && typeof chapterName === "string" ? chapterName : "";
+		if (title && chapter) {
+			return `${title} > ${chapter} > ${loName}`;
+		}
+		return loName;
+	}
+
+	// Fall back to slugs (for legacy events or client-side tracking)
 	const lo =
 		loSlug && typeof loSlug === "string" ? loSlug.replace(/-/g, " ") : "";
 	const title =
