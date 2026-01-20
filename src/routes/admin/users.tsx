@@ -127,16 +127,23 @@ function AdminUsersPage() {
 											to="/admin/users/$userId/progress"
 											params={{ userId: user.id }}
 											onClick={() => handleEditRole(user)}
-											className="border px-3 py-1 rounded text-sm"
+											className="border px-3 py-1 rounded text-sm hover:bg-gray-50"
 										>
 											Progress
 										</Link>
 										<Link
 											to="/admin/users/$userId/analytics"
 											params={{ userId: user.id }}
-											className="border px-3 py-1 rounded text-sm"
+											className="border px-3 py-1 rounded text-sm hover:bg-gray-50"
 										>
-											Analytics
+											Events
+										</Link>
+										<Link
+											to="/admin/users/$userId/insights"
+											params={{ userId: user.id }}
+											className="border px-3 py-1 rounded text-sm hover:bg-gray-50"
+										>
+											Insights
 										</Link>
 									</div>
 								</td>
