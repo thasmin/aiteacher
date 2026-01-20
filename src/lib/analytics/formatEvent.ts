@@ -191,7 +191,6 @@ export function getEventCategoryColor(
 			return "bg-green-100 text-green-800";
 		case "navigation":
 			return "bg-gray-100 text-gray-800";
-		case "engagement":
 		default:
 			return "bg-purple-100 text-purple-800";
 	}

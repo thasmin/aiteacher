@@ -78,8 +78,12 @@ const CERTIFICATIONS = {
 	},
 } as const;
 
-const ALL_CERTS_FLAT = Object.entries(CERTIFICATIONS).flatMap(
-	([, level]) => level.certs.map((cert) => ({ ...cert, level: level.label, color: level.color })),
+const ALL_CERTS_FLAT = Object.entries(CERTIFICATIONS).flatMap(([, level]) =>
+	level.certs.map((cert) => ({
+		...cert,
+		level: level.label,
+		color: level.color,
+	})),
 );
 
 export const Route = createFileRoute("/")({

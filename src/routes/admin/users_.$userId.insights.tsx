@@ -2,8 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import dayjs from "dayjs";
 import * as z from "zod/v4";
-import Layout from "../../components/Layout";
 import { MetricCard } from "../../components/admin/MetricCard";
+import Layout from "../../components/Layout";
 import { useTRPC } from "../../trpc/react";
 
 export const Route = createFileRoute("/admin/users_/$userId/insights")({
@@ -14,10 +14,14 @@ export const Route = createFileRoute("/admin/users_/$userId/insights")({
 	loader: async ({ params, context: { queryClient, trpc } }) => {
 		await Promise.all([
 			queryClient.ensureQueryData(
-				trpc.analytics.getUserLearningStats.queryOptions({ userId: params.userId }),
+				trpc.analytics.getUserLearningStats.queryOptions({
+					userId: params.userId,
+				}),
 			),
 			queryClient.ensureQueryData(
-				trpc.analytics.getUserScoresByChapter.queryOptions({ userId: params.userId }),
+				trpc.analytics.getUserScoresByChapter.queryOptions({
+					userId: params.userId,
+				}),
 			),
 			queryClient.ensureQueryData(
 				trpc.analytics.getUserStudyPatterns.queryOptions({
@@ -26,11 +30,11 @@ export const Route = createFileRoute("/admin/users_/$userId/insights")({
 				}),
 			),
 			queryClient.ensureQueryData(
-				trpc.analytics.getUserDropoutAnalysis.queryOptions({ userId: params.userId }),
+				trpc.analytics.getUserDropoutAnalysis.queryOptions({
+					userId: params.userId,
+				}),
 			),
-			queryClient.ensureQueryData(
-				trpc.admin.loadAllUsers.queryOptions(),
-			),
+			queryClient.ensureQueryData(trpc.admin.loadAllUsers.queryOptions()),
 		]);
 	},
 	component: RouteComponent,
@@ -44,7 +48,9 @@ function RouteComponent() {
 		trpc.analytics.getUserLearningStats.queryOptions({ userId: params.userId }),
 	);
 	const scoresByChapter = useQuery(
-		trpc.analytics.getUserScoresByChapter.queryOptions({ userId: params.userId }),
+		trpc.analytics.getUserScoresByChapter.queryOptions({
+			userId: params.userId,
+		}),
 	);
 	const studyPatterns = useQuery(
 		trpc.analytics.getUserStudyPatterns.queryOptions({
@@ -53,7 +59,9 @@ function RouteComponent() {
 		}),
 	);
 	const dropoutAnalysis = useQuery(
-		trpc.analytics.getUserDropoutAnalysis.queryOptions({ userId: params.userId }),
+		trpc.analytics.getUserDropoutAnalysis.queryOptions({
+			userId: params.userId,
+		}),
 	);
 	const allUsers = useQuery(trpc.admin.loadAllUsers.queryOptions());
 
@@ -97,10 +105,7 @@ function RouteComponent() {
 			</div>
 
 			<div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-				<MetricCard
-					title="Titles Started"
-					value={stats?.titlesStarted ?? 0}
-				/>
+				<MetricCard title="Titles Started" value={stats?.titlesStarted ?? 0} />
 				<MetricCard
 					title="Titles Completed"
 					value={stats?.titlesCompleted ?? 0}
@@ -116,10 +121,7 @@ function RouteComponent() {
 			</div>
 
 			<div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-				<MetricCard
-					title="Total Events"
-					value={stats?.totalEvents ?? 0}
-				/>
+				<MetricCard title="Total Events" value={stats?.totalEvents ?? 0} />
 				<MetricCard
 					title="Flashcards Reviewed"
 					value={stats?.flashcardsReviewed ?? 0}
@@ -175,7 +177,9 @@ function RouteComponent() {
 						<div>
 							<div className="flex justify-between text-sm mb-1">
 								<span>Lesson Completion Rate</span>
-								<span className="font-medium">{dropout?.completionRate ?? 0}%</span>
+								<span className="font-medium">
+									{dropout?.completionRate ?? 0}%
+								</span>
 							</div>
 							<div className="h-3 bg-gray-100 rounded overflow-hidden">
 								<div
@@ -203,7 +207,9 @@ function RouteComponent() {
 			</div>
 
 			<div className="bg-white rounded-lg shadow-sm p-4 border mb-8">
-				<h2 className="text-lg font-semibold mb-4">Daily Activity (Last 30 Days)</h2>
+				<h2 className="text-lg font-semibold mb-4">
+					Daily Activity (Last 30 Days)
+				</h2>
 				{(patterns?.dailyActivity?.length ?? 0) > 0 ? (
 					<div className="h-32 flex items-end gap-1">
 						{(patterns?.dailyActivity ?? []).map((day) => {
@@ -223,7 +229,9 @@ function RouteComponent() {
 						})}
 					</div>
 				) : (
-					<div className="text-gray-500 text-sm">No activity in the last 30 days</div>
+					<div className="text-gray-500 text-sm">
+						No activity in the last 30 days
+					</div>
 				)}
 			</div>
 
@@ -251,8 +259,12 @@ function RouteComponent() {
 										<td className="p-3">
 											{chapter.chapterNum}. {chapter.chapterName}
 										</td>
-										<td className="p-3 text-center">{chapter.totalQuestions}</td>
-										<td className="p-3 text-center">{chapter.correctAnswers}</td>
+										<td className="p-3 text-center">
+											{chapter.totalQuestions}
+										</td>
+										<td className="p-3 text-center">
+											{chapter.correctAnswers}
+										</td>
 										<td className="p-3 text-center">
 											<span
 												className={`px-2 py-1 rounded text-sm ${
@@ -272,7 +284,9 @@ function RouteComponent() {
 						</table>
 					</div>
 				) : (
-					<div className="text-gray-500 text-sm">No chapter scores available</div>
+					<div className="text-gray-500 text-sm">
+						No chapter scores available
+					</div>
 				)}
 			</div>
 
@@ -289,7 +303,9 @@ function RouteComponent() {
 								className="p-2 border rounded flex justify-between items-center"
 							>
 								<span>{lesson.name}</span>
-								<span className="text-sm text-gray-500">{lesson.chapterName}</span>
+								<span className="text-sm text-gray-500">
+									{lesson.chapterName}
+								</span>
 							</li>
 						))}
 					</ul>

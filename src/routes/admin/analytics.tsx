@@ -2,9 +2,9 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import dayjs from "dayjs";
 import { useState } from "react";
-import Layout from "../../components/Layout";
 import { DateRangePicker } from "../../components/admin/DateRangePicker";
 import { MetricCard } from "../../components/admin/MetricCard";
+import Layout from "../../components/Layout";
 import { getEventTypeLabel } from "../../lib/analytics/formatEvent";
 import { useTRPC } from "../../trpc/react";
 
@@ -13,8 +13,12 @@ export const Route = createFileRoute("/admin/analytics")({
 	loader: async ({ context: { session, queryClient, trpc } }) => {
 		if (session?.role !== "admin") throw redirect({ to: "/" });
 		await Promise.all([
-			queryClient.ensureQueryData(trpc.analytics.getActiveUserCounts.queryOptions()),
-			queryClient.ensureQueryData(trpc.analytics.getFunnelMetrics.queryOptions()),
+			queryClient.ensureQueryData(
+				trpc.analytics.getActiveUserCounts.queryOptions(),
+			),
+			queryClient.ensureQueryData(
+				trpc.analytics.getFunnelMetrics.queryOptions(),
+			),
 			queryClient.ensureQueryData(
 				trpc.analytics.getRecentActivity.queryOptions({ limit: 20 }),
 			),
@@ -33,8 +37,12 @@ function RouteComponent() {
 	const [startDate, setStartDate] = useState<Date | null>(null);
 	const [endDate, setEndDate] = useState<Date | null>(null);
 
-	const activeUsers = useQuery(trpc.analytics.getActiveUserCounts.queryOptions());
-	const funnelMetrics = useQuery(trpc.analytics.getFunnelMetrics.queryOptions());
+	const activeUsers = useQuery(
+		trpc.analytics.getActiveUserCounts.queryOptions(),
+	);
+	const funnelMetrics = useQuery(
+		trpc.analytics.getFunnelMetrics.queryOptions(),
+	);
 	const recentActivity = useQuery(
 		trpc.analytics.getRecentActivity.queryOptions({ limit: 20 }),
 	);
@@ -82,12 +90,12 @@ function RouteComponent() {
 					<h2 className="text-lg font-semibold mb-4">User Funnel</h2>
 					<div className="space-y-3">
 						{funnel.map((stage, index) => {
-							const percentage = Math.round((stage.count / maxFunnelCount) * 100);
+							const percentage = Math.round(
+								(stage.count / maxFunnelCount) * 100,
+							);
 							const conversionRate =
 								index > 0 && funnel[index - 1].count > 0
-									? Math.round(
-											(stage.count / funnel[index - 1].count) * 100,
-										)
+									? Math.round((stage.count / funnel[index - 1].count) * 100)
 									: 100;
 							return (
 								<div key={stage.stage}>
@@ -115,7 +123,9 @@ function RouteComponent() {
 				</div>
 
 				<div className="bg-white rounded-lg shadow-sm p-4 border">
-					<h2 className="text-lg font-semibold mb-4">Daily Active Users (30 days)</h2>
+					<h2 className="text-lg font-semibold mb-4">
+						Daily Active Users (30 days)
+					</h2>
 					<div className="h-48 flex items-end gap-1">
 						{(dailyActiveUsers.data ?? []).map((day) => {
 							const maxCount = Math.max(
@@ -142,7 +152,8 @@ function RouteComponent() {
 						<span>
 							{dailyActiveUsers.data?.[dailyActiveUsers.data.length - 1]?.date
 								? dayjs(
-										dailyActiveUsers.data[dailyActiveUsers.data.length - 1].date,
+										dailyActiveUsers.data[dailyActiveUsers.data.length - 1]
+											.date,
 									).format("MMM D")
 								: ""}
 						</span>
@@ -224,7 +235,9 @@ function RouteComponent() {
 				</div>
 
 				<div className="bg-white rounded-lg shadow-sm p-4 border">
-					<h2 className="text-lg font-semibold mb-4">Top Users by Engagement</h2>
+					<h2 className="text-lg font-semibold mb-4">
+						Top Users by Engagement
+					</h2>
 					<div className="overflow-x-auto">
 						<table className="w-full">
 							<thead>

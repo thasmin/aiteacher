@@ -428,8 +428,10 @@ export const analyticsRouter = createTRPCRouter({
 				averageEventsPerDay:
 					dailyActivity.length > 0
 						? Math.round(
-								dailyActivity.reduce((sum, d) => sum + Number(d.eventCount), 0) /
-									dailyActivity.length,
+								dailyActivity.reduce(
+									(sum, d) => sum + Number(d.eventCount),
+									0,
+								) / dailyActivity.length,
 							)
 						: 0,
 			};
@@ -467,7 +469,11 @@ export const analyticsRouter = createTRPCRouter({
 				(id) => !completedLoIds.has(id),
 			);
 
-			let incompleteLessons: { id: number; name: string; chapterName: string }[] = [];
+			let incompleteLessons: {
+				id: number;
+				name: string;
+				chapterName: string;
+			}[] = [];
 			if (incompleteLoIds.length > 0) {
 				incompleteLessons = await db
 					.selectFrom("learningObjectives as lo")

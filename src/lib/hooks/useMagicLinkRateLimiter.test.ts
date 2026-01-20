@@ -3,9 +3,9 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import useMagicLinkRateLimiter, {
+	COOLDOWN_PERIOD_MS,
 	calculateCooldownRemaining,
 	checkRateLimitStatus,
-	COOLDOWN_PERIOD_MS,
 	getLastSentTime,
 	LAST_SENT_TIME_KEY,
 	RateLimitStatus,

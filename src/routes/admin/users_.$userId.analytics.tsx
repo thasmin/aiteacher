@@ -4,10 +4,9 @@ import { createServerFn, useServerFn } from "@tanstack/react-start";
 import dayjs from "dayjs";
 import { useMemo, useState } from "react";
 import * as z from "zod/v4";
-import Layout from "../../components/Layout";
 import { DateRangePicker } from "../../components/admin/DateRangePicker";
 import { EventTypeFilter } from "../../components/admin/EventTypeFilter";
-import { loadSession } from "../../lib/authClient";
+import Layout from "../../components/Layout";
 import {
 	formatEventDescription,
 	getEventCategoryColor,
@@ -16,6 +15,7 @@ import {
 	formatDuration,
 	groupEventsIntoSessions,
 } from "../../lib/analytics/groupSessions";
+import { loadSession } from "../../lib/authClient";
 import db from "../../lib/db/db";
 import { useTRPC } from "../../trpc/react";
 
