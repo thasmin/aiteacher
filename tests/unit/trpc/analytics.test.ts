@@ -444,86 +444,6 @@ describe("Analytics tRPC Router", () => {
 		});
 	});
 
-	describe("getEventCountsByType query", () => {
-		it("should require admin role", async () => {
-			const user = await createTestUser({ role: "student" });
-			const session = await createTestSession(user);
-
-			const { auth } = await import("../../../src/lib/auth");
-			const mockGetSession = vi.mocked(auth.api.getSession);
-			mockGetSession.mockResolvedValue(mockSession(session, user));
-
-			const caller = analyticsRouter.createCaller({});
-
-			await expect(caller.getEventCountsByType({})).rejects.toThrow(
-				/Admin access required/,
-			);
-		});
-
-		it("should return event counts grouped by type", async () => {
-			const admin = await createTestUser({ role: "admin" });
-			const user = await createTestUser({ role: "student" });
-			const session = await createTestSession(admin);
-
-			const uniqueType1 = `event_type_1_${Date.now()}`;
-			const uniqueType2 = `event_type_2_${Date.now()}`;
-
-			await createTestAnalyticsEvent(user.id, { eventType: uniqueType1 });
-			await createTestAnalyticsEvent(user.id, { eventType: uniqueType1 });
-			await createTestAnalyticsEvent(user.id, { eventType: uniqueType2 });
-
-			const { auth } = await import("../../../src/lib/auth");
-			const mockGetSession = vi.mocked(auth.api.getSession);
-			mockGetSession.mockResolvedValue(mockSession(session, admin));
-
-			const caller = analyticsRouter.createCaller({});
-			const result = await caller.getEventCountsByType({});
-
-			const type1Stats = result.find((r) => r.eventType === uniqueType1);
-			const type2Stats = result.find((r) => r.eventType === uniqueType2);
-
-			expect(Number(type1Stats?.count)).toBe(2);
-			expect(Number(type2Stats?.count)).toBe(1);
-		});
-
-		it("should filter by date range", async () => {
-			const admin = await createTestUser({ role: "admin" });
-			const user = await createTestUser({ role: "student" });
-			const session = await createTestSession(admin);
-
-			const uniqueType = `date_filter_test_${Date.now()}`;
-			const now = new Date();
-			const twoDaysAgo = new Date(now.getTime() - 2 * 24 * 60 * 60 * 1000);
-			const fourDaysAgo = new Date(now.getTime() - 4 * 24 * 60 * 60 * 1000);
-
-			await createTestAnalyticsEvent(user.id, {
-				eventType: uniqueType,
-				createdAt: fourDaysAgo,
-			});
-			await createTestAnalyticsEvent(user.id, {
-				eventType: uniqueType,
-				createdAt: twoDaysAgo,
-			});
-			await createTestAnalyticsEvent(user.id, {
-				eventType: uniqueType,
-				createdAt: now,
-			});
-
-			const { auth } = await import("../../../src/lib/auth");
-			const mockGetSession = vi.mocked(auth.api.getSession);
-			mockGetSession.mockResolvedValue(mockSession(session, admin));
-
-			const caller = analyticsRouter.createCaller({});
-			const threeDaysAgo = new Date(now.getTime() - 3 * 24 * 60 * 60 * 1000);
-			const result = await caller.getEventCountsByType({
-				startDate: threeDaysAgo,
-			});
-
-			const stats = result.find((r) => r.eventType === uniqueType);
-			expect(Number(stats?.count)).toBe(2);
-		});
-	});
-
 	describe("getActiveUserCounts query", () => {
 		it("should require admin role", async () => {
 			const user = await createTestUser({ role: "student" });
@@ -605,109 +525,6 @@ describe("Analytics tRPC Router", () => {
 		});
 	});
 
-	describe("getRecentActivity query", () => {
-		it("should require admin role", async () => {
-			const user = await createTestUser({ role: "student" });
-			const session = await createTestSession(user);
-
-			const { auth } = await import("../../../src/lib/auth");
-			const mockGetSession = vi.mocked(auth.api.getSession);
-			mockGetSession.mockResolvedValue(mockSession(session, user));
-
-			const caller = analyticsRouter.createCaller({});
-
-			await expect(caller.getRecentActivity({ limit: 10 })).rejects.toThrow(
-				/Admin access required/,
-			);
-		});
-
-		it("should return recent events with user info", async () => {
-			const admin = await createTestUser({ role: "admin" });
-			const user = await createTestUser({
-				name: "Recent Activity User",
-				role: "student",
-			});
-			const session = await createTestSession(admin);
-
-			await createTestAnalyticsEvent(user.id, { eventType: "test_recent" });
-
-			const { auth } = await import("../../../src/lib/auth");
-			const mockGetSession = vi.mocked(auth.api.getSession);
-			mockGetSession.mockResolvedValue(mockSession(session, admin));
-
-			const caller = analyticsRouter.createCaller({});
-			const result = await caller.getRecentActivity({ limit: 10 });
-
-			expect(result.length).toBeGreaterThan(0);
-			const event = result.find((e) => e.eventType === "test_recent");
-			expect(event).toBeDefined();
-			expect(event?.userName).toBe("Recent Activity User");
-		});
-
-		it("should respect limit parameter", async () => {
-			const admin = await createTestUser({ role: "admin" });
-			const user = await createTestUser({ role: "student" });
-			const session = await createTestSession(admin);
-
-			for (let i = 0; i < 10; i++) {
-				await createTestAnalyticsEvent(user.id, { eventType: "limit_test" });
-			}
-
-			const { auth } = await import("../../../src/lib/auth");
-			const mockGetSession = vi.mocked(auth.api.getSession);
-			mockGetSession.mockResolvedValue(mockSession(session, admin));
-
-			const caller = analyticsRouter.createCaller({});
-			const result = await caller.getRecentActivity({ limit: 5 });
-
-			expect(result.length).toBeLessThanOrEqual(5);
-		});
-	});
-
-	describe("getTopUsersByEngagement query", () => {
-		it("should require admin role", async () => {
-			const user = await createTestUser({ role: "student" });
-			const session = await createTestSession(user);
-
-			const { auth } = await import("../../../src/lib/auth");
-			const mockGetSession = vi.mocked(auth.api.getSession);
-			mockGetSession.mockResolvedValue(mockSession(session, user));
-
-			const caller = analyticsRouter.createCaller({});
-
-			await expect(
-				caller.getTopUsersByEngagement({ limit: 10 }),
-			).rejects.toThrow(/Admin access required/);
-		});
-
-		it("should return users sorted by event count", async () => {
-			const admin = await createTestUser({ role: "admin" });
-			const user1 = await createTestUser({ name: "High Engagement" });
-			const user2 = await createTestUser({ name: "Low Engagement" });
-			const session = await createTestSession(admin);
-
-			for (let i = 0; i < 5; i++) {
-				await createTestAnalyticsEvent(user1.id, { eventType: "engagement" });
-			}
-			await createTestAnalyticsEvent(user2.id, { eventType: "engagement" });
-
-			const { auth } = await import("../../../src/lib/auth");
-			const mockGetSession = vi.mocked(auth.api.getSession);
-			mockGetSession.mockResolvedValue(mockSession(session, admin));
-
-			const caller = analyticsRouter.createCaller({});
-			const result = await caller.getTopUsersByEngagement({ limit: 10 });
-
-			expect(result.length).toBeGreaterThan(0);
-			const user1Result = result.find((u) => u.userId === user1.id);
-			const user2Result = result.find((u) => u.userId === user2.id);
-
-			if (user1Result && user2Result) {
-				expect(user1Result.eventCount).toBeGreaterThan(user2Result.eventCount);
-			}
-		});
-	});
-
 	describe("getDailyActiveUsers query", () => {
 		it("should require admin role", async () => {
 			const user = await createTestUser({ role: "student" });
@@ -769,7 +586,9 @@ describe("Analytics tRPC Router", () => {
 			const session = await createTestSession(admin);
 
 			await createTestAnalyticsEvent(user.id, { eventType: "title_started" });
-			await createTestAnalyticsEvent(user.id, { eventType: "lesson_completed" });
+			await createTestAnalyticsEvent(user.id, {
+				eventType: "lesson_completed",
+			});
 
 			const { auth } = await import("../../../src/lib/auth");
 			const mockGetSession = vi.mocked(auth.api.getSession);

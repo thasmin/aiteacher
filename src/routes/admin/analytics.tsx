@@ -1,11 +1,8 @@
-import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
+import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import dayjs from "dayjs";
-import { useState } from "react";
-import { DateRangePicker } from "../../components/admin/DateRangePicker";
 import { MetricCard } from "../../components/admin/MetricCard";
 import Layout from "../../components/Layout";
-import { getEventTypeLabel } from "../../lib/analytics/formatEvent";
 import { useTRPC } from "../../trpc/react";
 
 export const Route = createFileRoute("/admin/analytics")({
@@ -20,12 +17,6 @@ export const Route = createFileRoute("/admin/analytics")({
 				trpc.analytics.getFunnelMetrics.queryOptions(),
 			),
 			queryClient.ensureQueryData(
-				trpc.analytics.getRecentActivity.queryOptions({ limit: 20 }),
-			),
-			queryClient.ensureQueryData(
-				trpc.analytics.getTopUsersByEngagement.queryOptions({ limit: 10 }),
-			),
-			queryClient.ensureQueryData(
 				trpc.analytics.getDailyActiveUsers.queryOptions({ days: 30 }),
 			),
 			queryClient.ensureQueryData(
@@ -37,8 +28,6 @@ export const Route = createFileRoute("/admin/analytics")({
 
 function RouteComponent() {
 	const trpc = useTRPC();
-	const [startDate, setStartDate] = useState<Date | null>(null);
-	const [endDate, setEndDate] = useState<Date | null>(null);
 
 	// Use useSuspenseQuery for prefetched data to prevent hydration mismatches
 	const activeUsers = useSuspenseQuery(
@@ -47,24 +36,11 @@ function RouteComponent() {
 	const funnelMetrics = useSuspenseQuery(
 		trpc.analytics.getFunnelMetrics.queryOptions(),
 	);
-	const recentActivity = useSuspenseQuery(
-		trpc.analytics.getRecentActivity.queryOptions({ limit: 20 }),
-	);
-	const topUsers = useSuspenseQuery(
-		trpc.analytics.getTopUsersByEngagement.queryOptions({ limit: 10 }),
-	);
 	const dailyActiveUsers = useSuspenseQuery(
 		trpc.analytics.getDailyActiveUsers.queryOptions({ days: 30 }),
 	);
 	const recentlyActiveUsers = useSuspenseQuery(
 		trpc.analytics.getRecentlyActiveUsers.queryOptions({ limit: 10 }),
-	);
-	// Keep useQuery for dynamic filters (not prefetched)
-	const eventCounts = useQuery(
-		trpc.analytics.getEventCountsByType.queryOptions({
-			startDate: startDate ?? undefined,
-			endDate: endDate ?? undefined,
-		}),
 	);
 
 	const funnel = funnelMetrics.data;
@@ -75,22 +51,10 @@ function RouteComponent() {
 			<h1 className="text-2xl font-bold mb-6">Analytics Dashboard</h1>
 
 			<div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-				<MetricCard
-					title="Daily Active Users"
-					value={activeUsers.data.dau}
-				/>
-				<MetricCard
-					title="Weekly Active Users"
-					value={activeUsers.data.wau}
-				/>
-				<MetricCard
-					title="Monthly Active Users"
-					value={activeUsers.data.mau}
-				/>
-				<MetricCard
-					title="Total Users"
-					value={activeUsers.data.totalUsers}
-				/>
+				<MetricCard title="Daily Active Users" value={activeUsers.data.dau} />
+				<MetricCard title="Weekly Active Users" value={activeUsers.data.wau} />
+				<MetricCard title="Monthly Active Users" value={activeUsers.data.mau} />
+				<MetricCard title="Total Users" value={activeUsers.data.totalUsers} />
 			</div>
 
 			<div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
@@ -166,50 +130,6 @@ function RouteComponent() {
 								: ""}
 						</span>
 					</div>
-				</div>
-			</div>
-
-			<div className="bg-white rounded-lg shadow-sm p-4 border mb-8">
-				<div className="flex items-center justify-between mb-4">
-					<h2 className="text-lg font-semibold">Event Counts by Type</h2>
-					<DateRangePicker
-						startDate={startDate}
-						endDate={endDate}
-						onStartDateChange={setStartDate}
-						onEndDateChange={setEndDate}
-					/>
-				</div>
-				<div className="overflow-x-auto">
-					<table className="w-full">
-						<thead>
-							<tr className="border-b bg-gray-50">
-								<th className="text-left p-3">Event Type</th>
-								<th className="text-right p-3">Count</th>
-								<th className="text-left p-3">First Occurrence</th>
-								<th className="text-left p-3">Last Occurrence</th>
-							</tr>
-						</thead>
-						<tbody>
-							{(eventCounts.data ?? []).map((event) => (
-								<tr key={event.eventType} className="border-b hover:bg-gray-50">
-									<td className="p-3">{getEventTypeLabel(event.eventType)}</td>
-									<td className="p-3 text-right font-mono">
-										{Number(event.count).toLocaleString()}
-									</td>
-									<td className="p-3 text-sm text-gray-500">
-										{event.firstOccurrence
-											? dayjs(event.firstOccurrence).format("MMM D, YYYY HH:mm")
-											: "-"}
-									</td>
-									<td className="p-3 text-sm text-gray-500">
-										{event.lastOccurrence
-											? dayjs(event.lastOccurrence).format("MMM D, YYYY HH:mm")
-											: "-"}
-									</td>
-								</tr>
-							))}
-						</tbody>
-					</table>
 				</div>
 			</div>
 
@@ -304,76 +224,6 @@ function RouteComponent() {
 							))}
 						</tbody>
 					</table>
-				</div>
-			</div>
-
-			<div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-				<div className="bg-white rounded-lg shadow-sm p-4 border">
-					<h2 className="text-lg font-semibold mb-4">Recent Activity</h2>
-					<div className="space-y-2 max-h-96 overflow-y-auto">
-						{recentActivity.data.map((event) => (
-							<div
-								key={event.id}
-								className="flex items-center justify-between p-2 border rounded hover:bg-gray-50"
-							>
-								<div>
-									<div className="text-sm font-medium">
-										{getEventTypeLabel(event.eventType)}
-									</div>
-									<Link
-										to="/admin/users/$userId/analytics"
-										params={{ userId: event.userId }}
-										className="text-xs text-blue-600 hover:underline"
-									>
-										{event.userName || event.userEmail || "Unknown User"}
-									</Link>
-								</div>
-								<div className="text-xs text-gray-500">
-									{dayjs(event.createdAt).format("MMM D, HH:mm")}
-								</div>
-							</div>
-						))}
-					</div>
-				</div>
-
-				<div className="bg-white rounded-lg shadow-sm p-4 border">
-					<h2 className="text-lg font-semibold mb-4">
-						Top Users by Engagement
-					</h2>
-					<div className="overflow-x-auto">
-						<table className="w-full">
-							<thead>
-								<tr className="border-b bg-gray-50">
-									<th className="text-left p-2">User</th>
-									<th className="text-right p-2">Events</th>
-									<th className="text-left p-2">Last Active</th>
-								</tr>
-							</thead>
-							<tbody>
-								{topUsers.data.map((user) => (
-									<tr key={user.userId} className="border-b hover:bg-gray-50">
-										<td className="p-2">
-											<Link
-												to="/admin/users/$userId/insights"
-												params={{ userId: user.userId }}
-												className="text-blue-600 hover:underline"
-											>
-												{user.name || user.email || "Unknown"}
-											</Link>
-										</td>
-										<td className="p-2 text-right font-mono">
-											{user.eventCount.toLocaleString()}
-										</td>
-										<td className="p-2 text-sm text-gray-500">
-											{user.lastActive
-												? dayjs(user.lastActive).format("MMM D, HH:mm")
-												: "-"}
-										</td>
-									</tr>
-								))}
-							</tbody>
-						</table>
-					</div>
 				</div>
 			</div>
 		</Layout>

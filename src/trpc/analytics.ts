@@ -101,35 +101,6 @@ export const analyticsRouter = createTRPCRouter({
 			return events;
 		}),
 
-	getEventCountsByType: adminProcedure
-		.input(
-			z.object({
-				startDate: z.coerce.date().optional(),
-				endDate: z.coerce.date().optional(),
-			}),
-		)
-		.query(async ({ input }) => {
-			let query = db
-				.selectFrom("analyticsEvents")
-				.select(({ fn }) => [
-					"eventType",
-					fn.countAll().as("count"),
-					fn.min("createdAt").as("firstOccurrence"),
-					fn.max("createdAt").as("lastOccurrence"),
-				])
-				.groupBy("eventType")
-				.orderBy("count", "desc");
-
-			if (input.startDate) {
-				query = query.where("createdAt", ">=", input.startDate);
-			}
-			if (input.endDate) {
-				query = query.where("createdAt", "<=", input.endDate);
-			}
-
-			return query.execute();
-		}),
-
 	getActiveUserCounts: adminProcedure.query(async () => {
 		const today = dayjs().startOf("day");
 		const dayAgo = today.subtract(1, "day").toDate();
@@ -200,56 +171,13 @@ export const analyticsRouter = createTRPCRouter({
 		];
 	}),
 
-	getRecentActivity: adminProcedure
-		.input(z.object({ limit: z.number().min(1).max(50).default(20) }))
-		.query(async ({ input }) => {
-			const events = await db
-				.selectFrom("analyticsEvents")
-				.innerJoin("users", "analyticsEvents.userId", "users.id")
-				.select([
-					"analyticsEvents.id",
-					"analyticsEvents.eventType",
-					"analyticsEvents.userId",
-					"analyticsEvents.createdAt",
-					"analyticsEvents.metadata",
-					"users.name as userName",
-					"users.email as userEmail",
-				])
-				.orderBy("analyticsEvents.createdAt", "desc")
-				.limit(input.limit)
-				.execute();
-			return events;
-		}),
-
-	getTopUsersByEngagement: adminProcedure
-		.input(z.object({ limit: z.number().min(1).max(50).default(10) }))
-		.query(async ({ input }) => {
-			const users = await db
-				.selectFrom("analyticsEvents")
-				.innerJoin("users", "analyticsEvents.userId", "users.id")
-				.select(({ fn }) => [
-					"analyticsEvents.userId",
-					"users.name",
-					"users.email",
-					fn.countAll().as("eventCount"),
-					fn.max("analyticsEvents.createdAt").as("lastActive"),
-				])
-				.where("users.isAnonymous", "=", false)
-				.groupBy(["analyticsEvents.userId", "users.name", "users.email"])
-				.orderBy("eventCount", "desc")
-				.limit(input.limit)
-				.execute();
-
-			return users.map((u) => ({
-				...u,
-				eventCount: Number(u.eventCount),
-			}));
-		}),
-
 	getDailyActiveUsers: adminProcedure
 		.input(z.object({ days: z.number().min(1).max(90).default(30) }))
 		.query(async ({ input }) => {
-			const startDate = dayjs().startOf("day").subtract(input.days, "day").toDate();
+			const startDate = dayjs()
+				.startOf("day")
+				.subtract(input.days, "day")
+				.toDate();
 
 			const dailyUsers = await db
 				.selectFrom("analyticsEvents")
