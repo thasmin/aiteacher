@@ -493,4 +493,25 @@ export const analyticsRouter = createTRPCRouter({
 				incompleteLessons,
 			};
 		}),
+
+	getRecentlyActiveUsers: adminProcedure
+		.input(z.object({ limit: z.number().min(1).max(50).default(10) }))
+		.query(async ({ input }) => {
+			const users = await db
+				.selectFrom("analyticsEvents")
+				.innerJoin("users", "analyticsEvents.userId", "users.id")
+				.select(({ fn }) => [
+					"analyticsEvents.userId",
+					"users.name",
+					"users.email",
+					fn.max("analyticsEvents.createdAt").as("lastActivity"),
+				])
+				.where("users.isAnonymous", "=", false)
+				.groupBy(["analyticsEvents.userId", "users.name", "users.email"])
+				.orderBy("lastActivity", "desc")
+				.limit(input.limit)
+				.execute();
+
+			return users;
+		}),
 });

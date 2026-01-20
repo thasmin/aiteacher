@@ -891,6 +891,74 @@ describe("Analytics tRPC Router", () => {
 		});
 	});
 
+	describe("getRecentlyActiveUsers query", () => {
+		it("should require admin role", async () => {
+			const user = await createTestUser({ role: "student" });
+			const session = await createTestSession(user);
+
+			const { auth } = await import("../../../src/lib/auth");
+			const mockGetSession = vi.mocked(auth.api.getSession);
+			mockGetSession.mockResolvedValue(mockSession(session, user));
+
+			const caller = analyticsRouter.createCaller({});
+
+			await expect(
+				caller.getRecentlyActiveUsers({ limit: 10 }),
+			).rejects.toThrow(/Admin access required/);
+		});
+
+		it("should return users sorted by last activity", async () => {
+			const admin = await createTestUser({ role: "admin" });
+			const user1 = await createTestUser({ name: "First User" });
+			const user2 = await createTestUser({ name: "Second User" });
+			const session = await createTestSession(admin);
+
+			const now = new Date();
+			await createTestAnalyticsEvent(user1.id, {
+				eventType: "test_event",
+				createdAt: new Date(now.getTime() - 60000), // 1 min ago
+			});
+			await createTestAnalyticsEvent(user2.id, {
+				eventType: "test_event",
+				createdAt: now, // now
+			});
+
+			const { auth } = await import("../../../src/lib/auth");
+			const mockGetSession = vi.mocked(auth.api.getSession);
+			mockGetSession.mockResolvedValue(mockSession(session, admin));
+
+			const caller = analyticsRouter.createCaller({});
+			const result = await caller.getRecentlyActiveUsers({ limit: 10 });
+
+			expect(result.length).toBeGreaterThanOrEqual(2);
+			const user1Index = result.findIndex((u) => u.userId === user1.id);
+			const user2Index = result.findIndex((u) => u.userId === user2.id);
+
+			if (user1Index !== -1 && user2Index !== -1) {
+				expect(user2Index).toBeLessThan(user1Index);
+			}
+		});
+
+		it("should respect limit parameter", async () => {
+			const admin = await createTestUser({ role: "admin" });
+			const session = await createTestSession(admin);
+
+			for (let i = 0; i < 5; i++) {
+				const user = await createTestUser({ name: `Limit Test User ${i}` });
+				await createTestAnalyticsEvent(user.id, { eventType: "limit_test" });
+			}
+
+			const { auth } = await import("../../../src/lib/auth");
+			const mockGetSession = vi.mocked(auth.api.getSession);
+			mockGetSession.mockResolvedValue(mockSession(session, admin));
+
+			const caller = analyticsRouter.createCaller({});
+			const result = await caller.getRecentlyActiveUsers({ limit: 3 });
+
+			expect(result.length).toBeLessThanOrEqual(3);
+		});
+	});
+
 	describe("getUserEvents query", () => {
 		it("should require admin role", async () => {
 			const user = await createTestUser({ role: "student" });

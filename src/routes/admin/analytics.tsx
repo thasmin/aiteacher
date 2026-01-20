@@ -28,6 +28,9 @@ export const Route = createFileRoute("/admin/analytics")({
 			queryClient.ensureQueryData(
 				trpc.analytics.getDailyActiveUsers.queryOptions({ days: 30 }),
 			),
+			queryClient.ensureQueryData(
+				trpc.analytics.getRecentlyActiveUsers.queryOptions({ limit: 10 }),
+			),
 		]);
 	},
 });
@@ -51,6 +54,9 @@ function RouteComponent() {
 	);
 	const dailyActiveUsers = useQuery(
 		trpc.analytics.getDailyActiveUsers.queryOptions({ days: 30 }),
+	);
+	const recentlyActiveUsers = useQuery(
+		trpc.analytics.getRecentlyActiveUsers.queryOptions({ limit: 10 }),
 	);
 	const eventCounts = useQuery(
 		trpc.analytics.getEventCountsByType.queryOptions({
@@ -197,6 +203,56 @@ function RouteComponent() {
 										{event.lastOccurrence
 											? dayjs(event.lastOccurrence).format("MMM D, YYYY HH:mm")
 											: "-"}
+									</td>
+								</tr>
+							))}
+						</tbody>
+					</table>
+				</div>
+			</div>
+
+			<div className="bg-white rounded-lg shadow-sm p-4 border mb-8">
+				<h2 className="text-lg font-semibold mb-4">Recently Active Users</h2>
+				<div className="overflow-x-auto">
+					<table className="w-full">
+						<thead>
+							<tr className="border-b bg-gray-50">
+								<th className="text-left p-2">User</th>
+								<th className="text-left p-2">Last Activity</th>
+								<th className="text-left p-2">Actions</th>
+							</tr>
+						</thead>
+						<tbody>
+							{(recentlyActiveUsers.data ?? []).map((user) => (
+								<tr key={user.userId} className="border-b hover:bg-gray-50">
+									<td className="p-2">
+										<div className="font-medium">
+											{user.name || "No name"}
+										</div>
+										<div className="text-xs text-gray-500">{user.email}</div>
+									</td>
+									<td className="p-2 text-sm text-gray-500">
+										{user.lastActivity
+											? dayjs(user.lastActivity).format("MMM D, HH:mm")
+											: "-"}
+									</td>
+									<td className="p-2">
+										<div className="flex gap-2">
+											<Link
+												to="/admin/users/$userId/analytics"
+												params={{ userId: user.userId }}
+												className="text-xs text-blue-600 hover:underline"
+											>
+												Events
+											</Link>
+											<Link
+												to="/admin/users/$userId/insights"
+												params={{ userId: user.userId }}
+												className="text-xs text-blue-600 hover:underline"
+											>
+												Insights
+											</Link>
+										</div>
 									</td>
 								</tr>
 							))}
