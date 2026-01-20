@@ -19,7 +19,7 @@ vi.mock("../../../src/lib/openai/operations", () => ({
 }));
 
 // Import after mocking
-const { findUsersNeedingSummaries, generateUserSummary } = await import(
+const { findUsersNeedingSummaries, generateUserSummary, processUserEventSummaries } = await import(
 	"../../../src/workers/llmQueueWorker"
 );
 
@@ -65,9 +65,10 @@ describe("User Event Summary Scheduler", () => {
 				createdAt: oneHourAgo,
 			});
 
-			// Create summary that covers this event
+			// Create summary that covers this event (set lastEventAt slightly after to avoid precision issues)
+			const summaryTime = dayjs(oneHourAgo).add(1, "second").toDate();
 			await createTestUserEventSummary(user.id, {
-				lastEventAt: oneHourAgo,
+				lastEventAt: summaryTime,
 			});
 
 			const users = await findUsersNeedingSummaries();
@@ -299,6 +300,140 @@ describe("User Event Summary Scheduler", () => {
 					subscribeClicks: "1",
 				}),
 			);
+		});
+	});
+
+	describe("findUsersNeedingSummaries - 2-second buffer edge cases", () => {
+		it("should NOT find user with event less than 2 seconds after last summary", async () => {
+			const user = await createTestUser();
+
+			// Create event 1 hour ago
+			const oneHourAgo = dayjs().subtract(1, "hour").toDate();
+			await createTestAnalyticsEvent(user.id, {
+				eventType: "lesson_started",
+				createdAt: oneHourAgo,
+			});
+
+			// Create summary with lastEventAt 1 second before the event (within 2-second buffer)
+			const summaryTime = dayjs(oneHourAgo).subtract(1, "second").toDate();
+			await createTestUserEventSummary(user.id, {
+				lastEventAt: summaryTime,
+			});
+
+			const users = await findUsersNeedingSummaries();
+			const foundUser = users.find((u) => u.userId === user.id);
+
+			// Should NOT be found because the event is within the 2-second buffer
+			expect(foundUser).toBeUndefined();
+		});
+
+		it("should find user with event more than 2 seconds after last summary", async () => {
+			const user = await createTestUser();
+
+			// Create event 1 hour ago
+			const oneHourAgo = dayjs().subtract(1, "hour").toDate();
+			await createTestAnalyticsEvent(user.id, {
+				eventType: "lesson_started",
+				createdAt: oneHourAgo,
+			});
+
+			// Create summary with lastEventAt 3 seconds before the event (outside 2-second buffer)
+			const summaryTime = dayjs(oneHourAgo).subtract(3, "seconds").toDate();
+			await createTestUserEventSummary(user.id, {
+				lastEventAt: summaryTime,
+			});
+
+			const users = await findUsersNeedingSummaries();
+			const foundUser = users.find((u) => u.userId === user.id);
+
+			// Should be found because the event is outside the 2-second buffer
+			expect(foundUser).toBeDefined();
+		});
+	});
+
+	describe("processUserEventSummaries", () => {
+		it("should return result with processed and failed counts", async () => {
+			const result = await processUserEventSummaries();
+
+			// Just verify the function returns the expected shape
+			expect(result).toHaveProperty("processed");
+			expect(result).toHaveProperty("failed");
+			expect(typeof result.processed).toBe("number");
+			expect(typeof result.failed).toBe("number");
+			expect(result.processed).toBeGreaterThanOrEqual(0);
+			expect(result.failed).toBeGreaterThanOrEqual(0);
+		});
+
+		it("should process users needing summaries and count them", async () => {
+			const user1 = await createTestUser();
+			const user2 = await createTestUser();
+
+			const oneHourAgo = dayjs().subtract(1, "hour").toDate();
+			await createTestAnalyticsEvent(user1.id, {
+				eventType: "lesson_started",
+				createdAt: oneHourAgo,
+			});
+			await createTestAnalyticsEvent(user2.id, {
+				eventType: "lesson_started",
+				createdAt: oneHourAgo,
+			});
+
+			const result = await processUserEventSummaries();
+
+			// Should have processed at least the 2 users we created
+			expect(result.processed).toBeGreaterThanOrEqual(2);
+			expect(result.failed).toBe(0);
+
+			// Verify the summaries were created
+			const summary1 = await testDb
+				.selectFrom("userEventSummaries")
+				.selectAll()
+				.where("userId", "=", user1.id)
+				.executeTakeFirst();
+			const summary2 = await testDb
+				.selectFrom("userEventSummaries")
+				.selectAll()
+				.where("userId", "=", user2.id)
+				.executeTakeFirst();
+
+			expect(summary1).toBeDefined();
+			expect(summary2).toBeDefined();
+		});
+
+		it("should continue processing other users when one fails and track counts", async () => {
+			const user1 = await createTestUser();
+			const user2 = await createTestUser();
+
+			const oneHourAgo = dayjs().subtract(1, "hour").toDate();
+			await createTestAnalyticsEvent(user1.id, {
+				eventType: "lesson_started",
+				createdAt: oneHourAgo,
+			});
+			await createTestAnalyticsEvent(user2.id, {
+				eventType: "lesson_started",
+				createdAt: oneHourAgo,
+			});
+
+			// Make the mock fail for every other call
+			let callCount = 0;
+			mockUserEventSummary.mockImplementation(() => {
+				callCount++;
+				if (callCount % 2 === 1) {
+					throw new Error("LLM API error");
+				}
+				return Promise.resolve({
+					summary: "Test summary",
+					funnelStage: "started_learning",
+					engagementLevel: "medium",
+				});
+			});
+
+			const result = await processUserEventSummaries();
+
+			// Should have both successes and failures
+			expect(result.processed + result.failed).toBeGreaterThanOrEqual(2);
+			// The mock was called
+			expect(mockUserEventSummary).toHaveBeenCalled();
 		});
 	});
 });

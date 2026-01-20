@@ -7,6 +7,7 @@ import {
 	notifyBugsnag,
 	startBugsnag,
 } from "../../postgres/utils";
+import { SUMMARY_STALENESS_BUFFER_INTERVAL } from "../lib/analytics/constants";
 import { getEventTypeLabel } from "../lib/analytics/formatEvent";
 import db from "../lib/db/db";
 import { toError } from "../lib/errors";
@@ -419,6 +420,7 @@ export async function handleJob(job: unknown): Promise<void> {
 /**
  * Find users who need AI summaries generated:
  * - Either don't have a summary OR have new events since last summary
+ *   (uses a 2-second buffer to avoid edge cases with nearly simultaneous timestamps)
  * - No events in the last 30 minutes (session has ended)
  * - Has events in the last 24 hours (recently active)
  */
@@ -455,7 +457,7 @@ export async function findUsersNeedingSummaries(): Promise<
 		.having(sql`MAX(ae.created_at)`, "<", thirtyMinutesAgo)
 		// Either no summary exists OR has new events since last summary
 		.having(
-			sql<boolean>`ues.last_event_at IS NULL OR MAX(ae.created_at) > ues.last_event_at + INTERVAL '2 seconds'`,
+			sql<boolean>`ues.last_event_at IS NULL OR MAX(ae.created_at) > ues.last_event_at + INTERVAL ${sql.lit(SUMMARY_STALENESS_BUFFER_INTERVAL)}`,
 		)
 		.execute();
 
@@ -494,37 +496,59 @@ export async function generateUserSummary(user: {
 		return;
 	}
 
-	// Calculate metrics from events
-	const metrics = {
-		totalEvents: events.length,
-		lessonsStarted: events.filter((e) => e.eventType === "lesson_started")
-			.length,
-		lessonsCompleted: events.filter((e) => e.eventType === "lesson_completed")
-			.length,
-		chaptersCompleted: events.filter((e) => e.eventType === "chapter_completed")
-			.length,
-		titlesStarted: events.filter((e) => e.eventType === "title_started").length,
-		titlesCompleted: events.filter((e) => e.eventType === "title_completed")
-			.length,
-		paywallViews: events.filter((e) => e.eventType === "paywall_displayed")
-			.length,
-		subscribeClicks: events.filter(
-			(e) => e.eventType === "paywall_subscribe_clicked",
-		).length,
-		purchaseClicks: events.filter(
-			(e) => e.eventType === "paywall_purchase_clicked",
-		).length,
-	};
+	// Calculate metrics from events in a single pass for better performance
+	const metrics = events.reduce(
+		(acc, e) => {
+			switch (e.eventType) {
+				case "lesson_started":
+					acc.lessonsStarted += 1;
+					break;
+				case "lesson_completed":
+					acc.lessonsCompleted += 1;
+					break;
+				case "chapter_completed":
+					acc.chaptersCompleted += 1;
+					break;
+				case "title_started":
+					acc.titlesStarted += 1;
+					break;
+				case "title_completed":
+					acc.titlesCompleted += 1;
+					break;
+				case "paywall_displayed":
+					acc.paywallViews += 1;
+					break;
+				case "paywall_subscribe_clicked":
+					acc.subscribeClicks += 1;
+					break;
+				case "paywall_purchase_clicked":
+					acc.purchaseClicks += 1;
+					break;
+			}
+			return acc;
+		},
+		{
+			totalEvents: events.length,
+			lessonsStarted: 0,
+			lessonsCompleted: 0,
+			chaptersCompleted: 0,
+			titlesStarted: 0,
+			titlesCompleted: 0,
+			paywallViews: 0,
+			subscribeClicks: 0,
+			purchaseClicks: 0,
+		},
+	);
 
 	// Create timeline of recent events (limit to 30 most recent)
 	const recentEvents = events.slice(0, 30);
 	const eventTimeline = recentEvents
 		.map((e) => {
 			const date = dayjs(e.createdAt).format("MMM D, HH:mm");
-			const meta = e.metadata as Record<string, unknown>;
+			const meta = (e.metadata ?? {}) as Record<string, unknown>;
 			let details = "";
-			if (meta?.titleName) details += ` (${meta.titleName})`;
-			if (meta?.loName) details += ` - ${meta.loName}`;
+			if (meta.titleName) details += ` (${meta.titleName})`;
+			if (meta.loName) details += ` - ${meta.loName}`;
 			return `- ${date}: ${getEventTypeLabel(e.eventType)}${details}`;
 		})
 		.join("\n");
@@ -580,14 +604,21 @@ export async function generateUserSummary(user: {
 
 /**
  * Process all users needing summaries
+ * Returns the count of successfully processed users and failures
  */
-export async function processUserEventSummaries(): Promise<void> {
+export async function processUserEventSummaries(): Promise<{
+	processed: number;
+	failed: number;
+}> {
+	let processed = 0;
+	let failed = 0;
+
 	try {
 		const users = await findUsersNeedingSummaries();
 
 		if (users.length === 0) {
 			log("No users need AI summaries at this time");
-			return;
+			return { processed: 0, failed: 0 };
 		}
 
 		log(`Found ${users.length} users needing AI summaries`);
@@ -595,7 +626,9 @@ export async function processUserEventSummaries(): Promise<void> {
 		for (const user of users) {
 			try {
 				await generateUserSummary(user);
+				processed++;
 			} catch (error) {
+				failed++;
 				logError(
 					`Failed to generate summary for user ${user.userId}:`,
 					toError(error),
@@ -604,15 +637,22 @@ export async function processUserEventSummaries(): Promise<void> {
 			}
 		}
 
-		log(`Completed processing ${users.length} user summaries`);
+		log(
+			`Completed processing user summaries: ${processed} succeeded, ${failed} failed`,
+		);
+		return { processed, failed };
 	} catch (error) {
 		logError("Error in processUserEventSummaries:", toError(error));
+		return { processed, failed };
 	}
 }
 
+// Lock to prevent overlapping scheduler executions
+let isSchedulerRunning = false;
+
 /**
  * Start the scheduled summary generation loop
- * Runs every 10 minutes
+ * Runs every 10 minutes, with protection against overlapping executions
  */
 async function startSummaryScheduler(): Promise<void> {
 	const INTERVAL_MS = 10 * 60 * 1000; // 10 minutes
@@ -622,9 +662,21 @@ async function startSummaryScheduler(): Promise<void> {
 	// Run immediately on startup
 	await processUserEventSummaries();
 
-	// Then run periodically
-	setInterval(async () => {
-		await processUserEventSummaries();
+	// Then run periodically with lock protection
+	setInterval(() => {
+		if (isSchedulerRunning) {
+			log("Skipping scheduled summary generation - previous run still in progress");
+			return;
+		}
+
+		isSchedulerRunning = true;
+		processUserEventSummaries()
+			.catch((error) => {
+				logError("Error in scheduled processUserEventSummaries:", toError(error));
+			})
+			.finally(() => {
+				isSchedulerRunning = false;
+			});
 	}, INTERVAL_MS);
 }
 
@@ -659,8 +711,8 @@ async function startWorker() {
 	);
 	log("LLM Queue Worker started successfully.");
 
-	// Start the scheduled summary generator
-	startSummaryScheduler();
+	// Start the scheduled summary generator (await to catch startup errors)
+	await startSummaryScheduler();
 
 	await Promise.all(workers);
 	log("All workers are settled.");

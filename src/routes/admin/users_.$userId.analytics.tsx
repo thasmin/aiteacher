@@ -7,6 +7,7 @@ import * as z from "zod/v4";
 import { DateRangePicker } from "../../components/admin/DateRangePicker";
 import { EventTypeFilter } from "../../components/admin/EventTypeFilter";
 import Layout from "../../components/Layout";
+import { SUMMARY_STALENESS_BUFFER_MS } from "../../lib/analytics/constants";
 import {
 	formatEventDescription,
 	getEventCategoryColor,
@@ -266,12 +267,12 @@ function RouteComponent() {
 	const { events = [] } = data ?? {};
 
 	// Check if there are new events since the last summary
-	// Use a 2-second buffer to account for timestamp precision differences
+	// Use a buffer to account for timestamp precision differences
 	const hasNewEventsSinceSummary = useMemo(() => {
 		if (!savedSummary || events.length === 0) return false;
 		const latestEventAt = new Date(events[0].createdAt).getTime();
 		const lastSummaryAt = new Date(savedSummary.lastEventAt).getTime();
-		return latestEventAt > lastSummaryAt + 2000;
+		return latestEventAt > lastSummaryAt + SUMMARY_STALENESS_BUFFER_MS;
 	}, [savedSummary, events]);
 
 	const [eventTypeFilter, setEventTypeFilter] = useState("");

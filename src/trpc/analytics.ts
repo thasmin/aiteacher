@@ -2,6 +2,7 @@ import dayjs from "dayjs";
 import { sql } from "kysely";
 import * as z from "zod/v4";
 import { trackAnalytics } from "../lib/analytics";
+import { SUMMARY_STALENESS_BUFFER_MS } from "../lib/analytics/constants";
 import db from "../lib/db/db";
 import { adminProcedure, authedProcedure } from "./common";
 import { createTRPCRouter } from "./init";
@@ -478,9 +479,9 @@ export const analyticsRouter = createTRPCRouter({
 				const lastSummaryAt = u.lastEventAt
 					? new Date(u.lastEventAt).getTime()
 					: 0;
-				// Use 2-second buffer to account for timestamp precision
+				// Use buffer to account for timestamp precision
 				const hasNewEvents =
-					u.funnelStage && lastActivity > lastSummaryAt + 2000;
+					u.funnelStage && lastActivity > lastSummaryAt + SUMMARY_STALENESS_BUFFER_MS;
 
 				return {
 					userId: u.userId,
