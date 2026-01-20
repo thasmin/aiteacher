@@ -131,10 +131,10 @@ export const analyticsRouter = createTRPCRouter({
 		}),
 
 	getActiveUserCounts: adminProcedure.query(async () => {
-		const now = dayjs();
-		const dayAgo = now.subtract(1, "day").toDate();
-		const weekAgo = now.subtract(7, "day").toDate();
-		const monthAgo = now.subtract(30, "day").toDate();
+		const today = dayjs().startOf("day");
+		const dayAgo = today.subtract(1, "day").toDate();
+		const weekAgo = today.subtract(7, "day").toDate();
+		const monthAgo = today.subtract(30, "day").toDate();
 
 		const [dau, wau, mau, totalUsers] = await Promise.all([
 			db
@@ -249,7 +249,7 @@ export const analyticsRouter = createTRPCRouter({
 	getDailyActiveUsers: adminProcedure
 		.input(z.object({ days: z.number().min(1).max(90).default(30) }))
 		.query(async ({ input }) => {
-			const startDate = dayjs().subtract(input.days, "day").toDate();
+			const startDate = dayjs().startOf("day").subtract(input.days, "day").toDate();
 
 			const dailyUsers = await db
 				.selectFrom("analyticsEvents")
@@ -505,6 +505,7 @@ export const analyticsRouter = createTRPCRouter({
 					"users.name",
 					"users.email",
 					fn.max("analyticsEvents.createdAt").as("lastActivity"),
+					fn.countAll().as("eventCount"),
 				])
 				.where("users.isAnonymous", "=", false)
 				.groupBy(["analyticsEvents.userId", "users.name", "users.email"])
@@ -512,6 +513,25 @@ export const analyticsRouter = createTRPCRouter({
 				.limit(input.limit)
 				.execute();
 
-			return users;
+			if (users.length === 0) return [];
+
+			const userIds = users.map((u) => u.userId);
+			const evaluationCounts = await db
+				.selectFrom("evaluations")
+				.select(({ fn }) => ["userId", fn.countAll().as("count")])
+				.where("userId", "in", userIds)
+				.where("completedAt", "is not", null)
+				.groupBy("userId")
+				.execute();
+
+			const evalCountMap = new Map(
+				evaluationCounts.map((e) => [e.userId, Number(e.count)]),
+			);
+
+			return users.map((u) => ({
+				...u,
+				eventCount: Number(u.eventCount),
+				completedEvaluations: evalCountMap.get(u.userId) ?? 0,
+			}));
 		}),
 });

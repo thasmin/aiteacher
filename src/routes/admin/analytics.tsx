@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import dayjs from "dayjs";
 import { useState } from "react";
@@ -40,24 +40,26 @@ function RouteComponent() {
 	const [startDate, setStartDate] = useState<Date | null>(null);
 	const [endDate, setEndDate] = useState<Date | null>(null);
 
-	const activeUsers = useQuery(
+	// Use useSuspenseQuery for prefetched data to prevent hydration mismatches
+	const activeUsers = useSuspenseQuery(
 		trpc.analytics.getActiveUserCounts.queryOptions(),
 	);
-	const funnelMetrics = useQuery(
+	const funnelMetrics = useSuspenseQuery(
 		trpc.analytics.getFunnelMetrics.queryOptions(),
 	);
-	const recentActivity = useQuery(
+	const recentActivity = useSuspenseQuery(
 		trpc.analytics.getRecentActivity.queryOptions({ limit: 20 }),
 	);
-	const topUsers = useQuery(
+	const topUsers = useSuspenseQuery(
 		trpc.analytics.getTopUsersByEngagement.queryOptions({ limit: 10 }),
 	);
-	const dailyActiveUsers = useQuery(
+	const dailyActiveUsers = useSuspenseQuery(
 		trpc.analytics.getDailyActiveUsers.queryOptions({ days: 30 }),
 	);
-	const recentlyActiveUsers = useQuery(
+	const recentlyActiveUsers = useSuspenseQuery(
 		trpc.analytics.getRecentlyActiveUsers.queryOptions({ limit: 10 }),
 	);
+	// Keep useQuery for dynamic filters (not prefetched)
 	const eventCounts = useQuery(
 		trpc.analytics.getEventCountsByType.queryOptions({
 			startDate: startDate ?? undefined,
@@ -65,7 +67,7 @@ function RouteComponent() {
 		}),
 	);
 
-	const funnel = funnelMetrics.data ?? [];
+	const funnel = funnelMetrics.data;
 	const maxFunnelCount = Math.max(...funnel.map((f) => f.count), 1);
 
 	return (
@@ -75,19 +77,19 @@ function RouteComponent() {
 			<div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
 				<MetricCard
 					title="Daily Active Users"
-					value={activeUsers.data?.dau ?? 0}
+					value={activeUsers.data.dau}
 				/>
 				<MetricCard
 					title="Weekly Active Users"
-					value={activeUsers.data?.wau ?? 0}
+					value={activeUsers.data.wau}
 				/>
 				<MetricCard
 					title="Monthly Active Users"
-					value={activeUsers.data?.mau ?? 0}
+					value={activeUsers.data.mau}
 				/>
 				<MetricCard
 					title="Total Users"
-					value={activeUsers.data?.totalUsers ?? 0}
+					value={activeUsers.data.totalUsers}
 				/>
 			</div>
 
@@ -133,9 +135,9 @@ function RouteComponent() {
 						Daily Active Users (30 days)
 					</h2>
 					<div className="h-48 flex items-end gap-1">
-						{(dailyActiveUsers.data ?? []).map((day) => {
+						{dailyActiveUsers.data.map((day) => {
 							const maxCount = Math.max(
-								...(dailyActiveUsers.data ?? []).map((d) => d.count),
+								...dailyActiveUsers.data.map((d) => d.count),
 								1,
 							);
 							const height = Math.round((day.count / maxCount) * 100);
@@ -151,12 +153,12 @@ function RouteComponent() {
 					</div>
 					<div className="flex justify-between text-xs text-gray-500 mt-2">
 						<span>
-							{dailyActiveUsers.data?.[0]?.date
+							{dailyActiveUsers.data[0]?.date
 								? dayjs(dailyActiveUsers.data[0].date).format("MMM D")
 								: ""}
 						</span>
 						<span>
-							{dailyActiveUsers.data?.[dailyActiveUsers.data.length - 1]?.date
+							{dailyActiveUsers.data[dailyActiveUsers.data.length - 1]?.date
 								? dayjs(
 										dailyActiveUsers.data[dailyActiveUsers.data.length - 1]
 											.date,
@@ -218,18 +220,26 @@ function RouteComponent() {
 						<thead>
 							<tr className="border-b bg-gray-50">
 								<th className="text-left p-2">User</th>
+								<th className="text-right p-2">Events</th>
+								<th className="text-right p-2">Evaluations</th>
 								<th className="text-left p-2">Last Activity</th>
 								<th className="text-left p-2">Actions</th>
 							</tr>
 						</thead>
 						<tbody>
-							{(recentlyActiveUsers.data ?? []).map((user) => (
+							{recentlyActiveUsers.data.map((user) => (
 								<tr key={user.userId} className="border-b hover:bg-gray-50">
 									<td className="p-2">
 										<div className="font-medium">
 											{user.name || "No name"}
 										</div>
 										<div className="text-xs text-gray-500">{user.email}</div>
+									</td>
+									<td className="p-2 text-right font-mono text-sm">
+										{user.eventCount.toLocaleString()}
+									</td>
+									<td className="p-2 text-right font-mono text-sm">
+										{user.completedEvaluations.toLocaleString()}
 									</td>
 									<td className="p-2 text-sm text-gray-500">
 										{user.lastActivity
@@ -265,7 +275,7 @@ function RouteComponent() {
 				<div className="bg-white rounded-lg shadow-sm p-4 border">
 					<h2 className="text-lg font-semibold mb-4">Recent Activity</h2>
 					<div className="space-y-2 max-h-96 overflow-y-auto">
-						{(recentActivity.data ?? []).map((event) => (
+						{recentActivity.data.map((event) => (
 							<div
 								key={event.id}
 								className="flex items-center justify-between p-2 border rounded hover:bg-gray-50"
@@ -304,7 +314,7 @@ function RouteComponent() {
 								</tr>
 							</thead>
 							<tbody>
-								{(topUsers.data ?? []).map((user) => (
+								{topUsers.data.map((user) => (
 									<tr key={user.userId} className="border-b hover:bg-gray-50">
 										<td className="p-2">
 											<Link

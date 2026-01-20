@@ -939,6 +939,29 @@ describe("Analytics tRPC Router", () => {
 			}
 		});
 
+		it("should include eventCount and completedEvaluations", async () => {
+			const admin = await createTestUser({ role: "admin" });
+			const user = await createTestUser({ name: "Event Count User" });
+			const session = await createTestSession(admin);
+
+			await createTestAnalyticsEvent(user.id, { eventType: "event1" });
+			await createTestAnalyticsEvent(user.id, { eventType: "event2" });
+			await createTestAnalyticsEvent(user.id, { eventType: "event3" });
+
+			const { auth } = await import("../../../src/lib/auth");
+			const mockGetSession = vi.mocked(auth.api.getSession);
+			mockGetSession.mockResolvedValue(mockSession(session, admin));
+
+			const caller = analyticsRouter.createCaller({});
+			const result = await caller.getRecentlyActiveUsers({ limit: 10 });
+
+			const userResult = result.find((u) => u.userId === user.id);
+			expect(userResult).toBeDefined();
+			expect(userResult?.eventCount).toBe(3);
+			expect(userResult).toHaveProperty("completedEvaluations");
+			expect(typeof userResult?.completedEvaluations).toBe("number");
+		});
+
 		it("should respect limit parameter", async () => {
 			const admin = await createTestUser({ role: "admin" });
 			const session = await createTestSession(admin);
