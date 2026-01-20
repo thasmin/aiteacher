@@ -406,9 +406,20 @@ function RouteComponent() {
 	});
 
 	// Find the next chapter to work on
-	const firstNotComplete = chapterStatuses.findIndex(
-		(status) => status !== "completed",
+	// Chapter 0 should only be recommended if no LOs have been completed yet.
+	// If any LO has been done and chapter 0 wasn't done first, skip chapter 0.
+	const anyLoCompleted = progress.chapters.some((chapter) =>
+		chapter.los.some((lo) => lo.completedAt),
 	);
+	const firstNotComplete = chapterStatuses.findIndex((status, index) => {
+		if (status === "completed") return false;
+		const chapter = progress.chapters[index];
+		// Skip chapter 0 if any LO has been completed and chapter 0 is not started
+		if (chapter.num === 0 && anyLoCompleted && status === "not-started") {
+			return false;
+		}
+		return true;
+	});
 	let nextLoId: number | undefined;
 	if (firstNotComplete !== -1 && chapterStatuses[firstNotComplete]) {
 		chapterStatuses[firstNotComplete] = "next-up";
