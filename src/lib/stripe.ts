@@ -3,8 +3,8 @@ import { notifyBugsnag } from "../../postgres/utils";
 import db from "./db/db";
 import {
 	getUserSubscription,
-	saveSubscription,
 	type SubscriptionData,
+	saveSubscription,
 } from "./db/subscription";
 import { saveTitlePurchase } from "./db/titlePurchase";
 import { toError } from "./errors";
