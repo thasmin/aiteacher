@@ -1,7 +1,8 @@
 import * as Dialog from "@radix-ui/react-dialog";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import clsx from "clsx";
 import { createContext, useContext, useState } from "react";
+import { Route } from "../routes/__root";
 import { useTRPC } from "../trpc/react";
 
 interface FeedbackContextType {
@@ -55,8 +56,7 @@ export default function FeedbackButton({
 	const [error, setError] = useState("");
 
 	const trpc = useTRPC();
-	const sessionQuery = useQuery(trpc.session.getSession.queryOptions());
-	const session = sessionQuery.data;
+	const { session } = Route.useRouteContext();
 	const feedbackMutation = useMutation(
 		trpc.feedback.sendFeedback.mutationOptions({
 			onSuccess: () => {
