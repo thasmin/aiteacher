@@ -83,11 +83,56 @@ async function generateDefaultLessonAndQuestions(loId: number) {
 
 export const adminRouter = createTRPCRouter({
 	loadAllUsers: adminProcedure.query(async () => {
-		return db
+		const users = await db
 			.selectFrom("users")
-			.select(["id", "name", "email", "role"])
-			.orderBy("name")
+			.leftJoin(
+				"userEventSummaries",
+				"users.id",
+				"userEventSummaries.userId",
+			)
+			.select([
+				"users.id",
+				"users.name",
+				"users.email",
+				"users.role",
+				"userEventSummaries.summary",
+				"userEventSummaries.funnelStage",
+				"userEventSummaries.engagementLevel",
+				"userEventSummaries.lastEventAt",
+			])
+			.orderBy("users.name")
 			.execute();
+
+		// Get latest event timestamps for each user to detect new events
+		const latestEvents = await db
+			.selectFrom("analyticsEvents")
+			.select(["userId"])
+			.select((eb) => eb.fn.max("createdAt").as("latestEventAt"))
+			.groupBy("userId")
+			.execute();
+
+		const latestEventMap = new Map(
+			latestEvents.map((e) => [e.userId, e.latestEventAt]),
+		);
+
+		return users.map((user) => {
+			const latestEventAt = latestEventMap.get(user.id);
+			const hasNewEvents =
+				latestEventAt &&
+				user.lastEventAt &&
+				new Date(latestEventAt) > new Date(user.lastEventAt);
+
+			return {
+				id: user.id,
+				name: user.name,
+				email: user.email,
+				role: user.role,
+				summary: user.summary,
+				funnelStage: user.funnelStage,
+				engagementLevel: user.engagementLevel,
+				hasNewEvents: hasNewEvents ?? false,
+			};
+		});
 	}),
 
 	cleanAnonymousUsers: adminProcedure.mutation(async () => {

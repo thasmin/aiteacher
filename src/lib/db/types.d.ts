@@ -237,6 +237,17 @@ export interface AnalyticsEvents {
 	processed: Generated<boolean>;
 }
 
+export interface UserEventSummaries {
+	id: GeneratedAlways<number>;
+	userId: string;
+	summary: string;
+	funnelStage: string;
+	engagementLevel: string;
+	lastEventAt: Timestamp;
+	createdAt: GeneratedAlways<Timestamp>;
+	updatedAt: Timestamp;
+}
+
 export interface DB {
 	account: Account;
 	answers: Answers;
@@ -259,4 +270,5 @@ export interface DB {
 	"pgboss.job": PGBossJob;
 	practiceExamQuestions: PracticeExamQuestions;
 	analyticsEvents: AnalyticsEvents;
+	userEventSummaries: UserEventSummaries;
 }

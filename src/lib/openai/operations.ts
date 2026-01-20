@@ -375,6 +375,69 @@ Incorrect options should be similar to the correct option except for a small det
 	}),
 };
 
+const userEventSummaryConfig = {
+	name: "user-event-summary",
+	template: `
+You are analyzing a user's activity on Knowledge Gap Guide, an AI-powered learning platform for certification exam preparation.
+
+Platform context:
+- Users get one free chapter (Chapter 0: "Getting Started") with 3 free lessons
+- After completing free content, users see a paywall offering subscription or one-time purchase
+- The purchase funnel is: Register → Start free chapter → Complete lessons → See paywall → Subscribe/Purchase
+
+User information:
+- Name: {{userName}}
+- Email: {{userEmail}}
+- Registered: {{registrationDate}}
+
+Activity metrics:
+- Total events: {{totalEvents}}
+- Lessons started: {{lessonsStarted}}
+- Lessons completed: {{lessonsCompleted}}
+- Chapters completed: {{chaptersCompleted}}
+- Titles started: {{titlesStarted}}
+- Titles completed: {{titlesCompleted}}
+- Paywall views: {{paywallViews}}
+- Subscribe button clicks: {{subscribeClicks}}
+- Purchase button clicks: {{purchaseClicks}}
+
+Recent activity timeline (most recent first):
+{{eventTimeline}}
+
+Please provide a 2-3 sentence summary of this user's journey that includes:
+1. How far they got in the free-to-paid conversion funnel
+2. Their engagement level (active learner vs. just browsing)
+3. Any notable patterns or drop-off points
+`,
+	parameters: z.object({
+		userName: z.string(),
+		userEmail: z.string(),
+		registrationDate: z.string(),
+		totalEvents: z.string(),
+		lessonsStarted: z.string(),
+		lessonsCompleted: z.string(),
+		chaptersCompleted: z.string(),
+		titlesStarted: z.string(),
+		titlesCompleted: z.string(),
+		paywallViews: z.string(),
+		subscribeClicks: z.string(),
+		purchaseClicks: z.string(),
+		eventTimeline: z.string(),
+	}),
+	responseSchema: z.object({
+		summary: z.string(),
+		funnelStage: z.enum([
+			"registered_only",
+			"started_learning",
+			"completed_free_content",
+			"saw_paywall",
+			"clicked_purchase",
+			"converted",
+		]),
+		engagementLevel: z.enum(["low", "medium", "high"]),
+	}),
+};
+
 export default {
 	parse: {
 		knowledgeGapFromAnswers: llmParse(knowledgeGapFromAnswersConfig),
@@ -388,6 +451,7 @@ export default {
 		generalFlashcards: llmParse(generalFlashcardsConfig),
 		defaultContent: llmParse(defaultContentConfig),
 		chapter0Content: llmParse(chapter0ContentConfig),
+		userEventSummary: llmParse(userEventSummaryConfig),
 	},
 	stream: {
 		multipleChoiceFeedback: llmStream(multipleChoiceFeedbackConfig),

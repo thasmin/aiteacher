@@ -500,15 +500,30 @@ export const analyticsRouter = createTRPCRouter({
 			const users = await db
 				.selectFrom("analyticsEvents")
 				.innerJoin("users", "analyticsEvents.userId", "users.id")
+				.leftJoin(
+					"userEventSummaries",
+					"analyticsEvents.userId",
+					"userEventSummaries.userId",
+				)
 				.select(({ fn }) => [
 					"analyticsEvents.userId",
 					"users.name",
 					"users.email",
 					fn.max("analyticsEvents.createdAt").as("lastActivity"),
 					fn.countAll().as("eventCount"),
+					"userEventSummaries.funnelStage",
+					"userEventSummaries.engagementLevel",
+					"userEventSummaries.lastEventAt",
 				])
 				.where("users.isAnonymous", "=", false)
-				.groupBy(["analyticsEvents.userId", "users.name", "users.email"])
+				.groupBy([
+					"analyticsEvents.userId",
+					"users.name",
+					"users.email",
+					"userEventSummaries.funnelStage",
+					"userEventSummaries.engagementLevel",
+					"userEventSummaries.lastEventAt",
+				])
 				.orderBy("lastActivity", "desc")
 				.limit(input.limit)
 				.execute();
@@ -528,10 +543,28 @@ export const analyticsRouter = createTRPCRouter({
 				evaluationCounts.map((e) => [e.userId, Number(e.count)]),
 			);
 
-			return users.map((u) => ({
-				...u,
-				eventCount: Number(u.eventCount),
-				completedEvaluations: evalCountMap.get(u.userId) ?? 0,
-			}));
+			return users.map((u) => {
+				const lastActivity = u.lastActivity
+					? new Date(u.lastActivity).getTime()
+					: 0;
+				const lastSummaryAt = u.lastEventAt
+					? new Date(u.lastEventAt).getTime()
+					: 0;
+				// Use 2-second buffer to account for timestamp precision
+				const hasNewEvents =
+					u.funnelStage && lastActivity > lastSummaryAt + 2000;
+
+				return {
+					userId: u.userId,
+					name: u.name,
+					email: u.email,
+					lastActivity: u.lastActivity,
+					eventCount: Number(u.eventCount),
+					completedEvaluations: evalCountMap.get(u.userId) ?? 0,
+					funnelStage: u.funnelStage,
+					engagementLevel: u.engagementLevel,
+					hasNewEvents,
+				};
+			});
 		}),
 });

@@ -71,6 +71,7 @@ function AdminUsersPage() {
 						<tr className="border-b">
 							<th className="text-left p-2">Name</th>
 							<th className="text-left p-2">Email</th>
+							<th className="text-left p-2">Analytics</th>
 							<th className="text-left p-2">Role</th>
 							<th className="text-left p-2">Actions</th>
 						</tr>
@@ -80,6 +81,43 @@ function AdminUsersPage() {
 							<tr key={user.id} className="border-b">
 								<td className="p-2">{user.name}</td>
 								<td className="p-2">{user.email}</td>
+								<td className="p-2">
+									{user.funnelStage ? (
+										<div className="flex flex-wrap items-center gap-1">
+											{user.hasNewEvents && (
+												<span className="px-1.5 py-0.5 rounded text-xs bg-red-100 text-red-800">
+													new
+												</span>
+											)}
+											<span
+												className={`px-1.5 py-0.5 rounded text-xs ${
+													user.funnelStage === "converted"
+														? "bg-green-100 text-green-800"
+														: user.funnelStage === "clicked_purchase"
+															? "bg-yellow-100 text-yellow-800"
+															: user.funnelStage === "saw_paywall"
+																? "bg-orange-100 text-orange-800"
+																: "bg-gray-100 text-gray-800"
+												}`}
+											>
+												{user.funnelStage.replace(/_/g, " ")}
+											</span>
+											<span
+												className={`px-1.5 py-0.5 rounded text-xs ${
+													user.engagementLevel === "high"
+														? "bg-green-100 text-green-800"
+														: user.engagementLevel === "medium"
+															? "bg-yellow-100 text-yellow-800"
+															: "bg-gray-100 text-gray-800"
+												}`}
+											>
+												{user.engagementLevel}
+											</span>
+										</div>
+									) : (
+										<span className="text-xs text-gray-400">—</span>
+									)}
+								</td>
 								<td className="p-2">
 									{editingUserId === user.id ? (
 										<div className="flex gap-2">

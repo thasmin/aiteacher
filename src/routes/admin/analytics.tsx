@@ -220,6 +220,7 @@ function RouteComponent() {
 						<thead>
 							<tr className="border-b bg-gray-50">
 								<th className="text-left p-2">User</th>
+								<th className="text-left p-2">Analytics</th>
 								<th className="text-right p-2">Events</th>
 								<th className="text-right p-2">Evaluations</th>
 								<th className="text-left p-2">Last Activity</th>
@@ -230,10 +231,45 @@ function RouteComponent() {
 							{recentlyActiveUsers.data.map((user) => (
 								<tr key={user.userId} className="border-b hover:bg-gray-50">
 									<td className="p-2">
-										<div className="font-medium">
-											{user.name || "No name"}
-										</div>
+										<div className="font-medium">{user.name || "No name"}</div>
 										<div className="text-xs text-gray-500">{user.email}</div>
+									</td>
+									<td className="p-2">
+										{user.funnelStage ? (
+											<div className="flex flex-wrap items-center gap-1">
+												{user.hasNewEvents && (
+													<span className="px-1.5 py-0.5 rounded text-xs bg-red-100 text-red-800">
+														new
+													</span>
+												)}
+												<span
+													className={`px-1.5 py-0.5 rounded text-xs ${
+														user.funnelStage === "converted"
+															? "bg-green-100 text-green-800"
+															: user.funnelStage === "clicked_purchase"
+																? "bg-yellow-100 text-yellow-800"
+																: user.funnelStage === "saw_paywall"
+																	? "bg-orange-100 text-orange-800"
+																	: "bg-gray-100 text-gray-800"
+													}`}
+												>
+													{user.funnelStage.replace(/_/g, " ")}
+												</span>
+												<span
+													className={`px-1.5 py-0.5 rounded text-xs ${
+														user.engagementLevel === "high"
+															? "bg-green-100 text-green-800"
+															: user.engagementLevel === "medium"
+																? "bg-yellow-100 text-yellow-800"
+																: "bg-gray-100 text-gray-800"
+													}`}
+												>
+													{user.engagementLevel}
+												</span>
+											</div>
+										) : (
+											<span className="text-xs text-gray-400">—</span>
+										)}
 									</td>
 									<td className="p-2 text-right font-mono text-sm">
 										{user.eventCount.toLocaleString()}
