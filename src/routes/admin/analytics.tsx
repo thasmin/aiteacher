@@ -20,7 +20,7 @@ export const Route = createFileRoute("/admin/analytics")({
 				trpc.analytics.getDailyActiveUsers.queryOptions({ days: 30 }),
 			),
 			queryClient.ensureQueryData(
-				trpc.analytics.getRecentlyActiveUsers.queryOptions({ limit: 10 }),
+				trpc.analytics.getRecentlyActiveUsers.queryOptions({ limit: 50 }),
 			),
 		]);
 	},
@@ -40,7 +40,7 @@ function RouteComponent() {
 		trpc.analytics.getDailyActiveUsers.queryOptions({ days: 30 }),
 	);
 	const recentlyActiveUsers = useSuspenseQuery(
-		trpc.analytics.getRecentlyActiveUsers.queryOptions({ limit: 10 }),
+		trpc.analytics.getRecentlyActiveUsers.queryOptions({ limit: 50 }),
 	);
 
 	const funnel = funnelMetrics.data;
