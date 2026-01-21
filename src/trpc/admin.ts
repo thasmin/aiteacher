@@ -85,11 +85,7 @@ export const adminRouter = createTRPCRouter({
 	loadAllUsers: adminProcedure.query(async () => {
 		const users = await db
 			.selectFrom("users")
-			.leftJoin(
-				"userEventSummaries",
-				"users.id",
-				"userEventSummaries.userId",
-			)
+			.leftJoin("userEventSummaries", "users.id", "userEventSummaries.userId")
 			.select([
 				"users.id",
 				"users.name",

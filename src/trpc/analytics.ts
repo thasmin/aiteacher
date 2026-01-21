@@ -481,7 +481,8 @@ export const analyticsRouter = createTRPCRouter({
 					: 0;
 				// Use buffer to account for timestamp precision
 				const hasNewEvents =
-					u.funnelStage && lastActivity > lastSummaryAt + SUMMARY_STALENESS_BUFFER_MS;
+					u.funnelStage &&
+					lastActivity > lastSummaryAt + SUMMARY_STALENESS_BUFFER_MS;
 
 				return {
 					userId: u.userId,

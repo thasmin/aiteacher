@@ -458,8 +458,10 @@ function RouteComponent() {
 								)}
 								<span
 									className={`px-2 py-0.5 rounded text-xs ${
-										(summaryMutation.data?.funnelStage ||
-											savedSummary?.funnelStage) === "converted"
+										(
+											summaryMutation.data?.funnelStage ||
+												savedSummary?.funnelStage
+										) === "converted"
 											? "bg-green-100 text-green-800"
 											: (summaryMutation.data?.funnelStage ||
 														savedSummary?.funnelStage) === "clicked_purchase"
@@ -478,8 +480,10 @@ function RouteComponent() {
 								</span>
 								<span
 									className={`px-2 py-0.5 rounded text-xs ${
-										(summaryMutation.data?.engagementLevel ||
-											savedSummary?.engagementLevel) === "high"
+										(
+											summaryMutation.data?.engagementLevel ||
+												savedSummary?.engagementLevel
+										) === "high"
 											? "bg-green-100 text-green-800"
 											: (summaryMutation.data?.engagementLevel ||
 														savedSummary?.engagementLevel) === "medium"
