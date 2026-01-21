@@ -7,6 +7,7 @@ import * as z from "zod/v4";
 import { DateRangePicker } from "../../components/admin/DateRangePicker";
 import { EventTypeFilter } from "../../components/admin/EventTypeFilter";
 import Layout from "../../components/Layout";
+import { SUMMARY_STALENESS_BUFFER_MS } from "../../lib/analytics/constants";
 import {
 	formatEventDescription,
 	getEventCategoryColor,
@@ -266,12 +267,12 @@ function RouteComponent() {
 	const { events = [] } = data ?? {};
 
 	// Check if there are new events since the last summary
-	// Use a 2-second buffer to account for timestamp precision differences
+	// Use a buffer to account for timestamp precision differences
 	const hasNewEventsSinceSummary = useMemo(() => {
 		if (!savedSummary || events.length === 0) return false;
 		const latestEventAt = new Date(events[0].createdAt).getTime();
 		const lastSummaryAt = new Date(savedSummary.lastEventAt).getTime();
-		return latestEventAt > lastSummaryAt + 2000;
+		return latestEventAt > lastSummaryAt + SUMMARY_STALENESS_BUFFER_MS;
 	}, [savedSummary, events]);
 
 	const [eventTypeFilter, setEventTypeFilter] = useState("");
@@ -457,8 +458,10 @@ function RouteComponent() {
 								)}
 								<span
 									className={`px-2 py-0.5 rounded text-xs ${
-										(summaryMutation.data?.funnelStage ||
-											savedSummary?.funnelStage) === "converted"
+										(
+											summaryMutation.data?.funnelStage ||
+												savedSummary?.funnelStage
+										) === "converted"
 											? "bg-green-100 text-green-800"
 											: (summaryMutation.data?.funnelStage ||
 														savedSummary?.funnelStage) === "clicked_purchase"
@@ -477,8 +480,10 @@ function RouteComponent() {
 								</span>
 								<span
 									className={`px-2 py-0.5 rounded text-xs ${
-										(summaryMutation.data?.engagementLevel ||
-											savedSummary?.engagementLevel) === "high"
+										(
+											summaryMutation.data?.engagementLevel ||
+												savedSummary?.engagementLevel
+										) === "high"
 											? "bg-green-100 text-green-800"
 											: (summaryMutation.data?.engagementLevel ||
 														savedSummary?.engagementLevel) === "medium"
