@@ -185,6 +185,7 @@ interface ProgressResultCommon {
 	titleId: number;
 	titleName: string;
 	titlePrice: number;
+	titleCurrency: string;
 	lastChapterLOs: {
 		isCompleted: boolean;
 		slug: string;
@@ -229,10 +230,15 @@ async function getProgress(
 	// if the current chapter is not the last chapter, suggest the first LO of the next chapter
 	// if all chapters are complete, return all done
 
-	const { titleId, titleName, titlePrice } = await db
+	const { titleId, titleName, titlePrice, titleCurrency } = await db
 		.selectFrom("titles")
 		.where("slug", "=", slug)
-		.select(["id as titleId", "name as titleName", "price as titlePrice"])
+		.select([
+			"id as titleId",
+			"name as titleName",
+			"price as titlePrice",
+			"currency as titleCurrency",
+		])
 		.executeTakeFirstOrThrow();
 
 	// last activity is the most recent completed evaluation
@@ -352,6 +358,7 @@ async function getProgress(
 		titleId,
 		titleName,
 		titlePrice,
+		titleCurrency,
 		lastChapterLOs,
 	};
 

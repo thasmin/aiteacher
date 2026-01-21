@@ -205,6 +205,7 @@ describe("Session tRPC Router", () => {
 					slug: title.slug,
 					name: title.name,
 					price: title.price,
+					currency: title.currency,
 				});
 				expect(result.chapters).toHaveLength(1);
 				expect(result.chapters[0]).toEqual({

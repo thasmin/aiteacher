@@ -1,9 +1,31 @@
 import * as Dialog from "@radix-ui/react-dialog";
-import { useMutation } from "@tanstack/react-query";
-import { useEffect, useEffectEvent } from "react";
+import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
+import { useEffect, useEffectEvent, useMemo, useState } from "react";
 import { useAnalyticsEvent } from "../hooks/useAnalyticsEvent";
 import { useTRPC } from "../trpc/react";
 import { useToast } from "./ToastContext";
+
+// Popular currencies for the selector
+const CURRENCY_OPTIONS = [
+	{ code: "USD", name: "US Dollar", symbol: "$" },
+	{ code: "EUR", name: "Euro", symbol: "€" },
+	{ code: "GBP", name: "British Pound", symbol: "£" },
+	{ code: "CAD", name: "Canadian Dollar", symbol: "CA$" },
+	{ code: "AUD", name: "Australian Dollar", symbol: "A$" },
+	{ code: "JPY", name: "Japanese Yen", symbol: "¥" },
+	{ code: "INR", name: "Indian Rupee", symbol: "₹" },
+	{ code: "BRL", name: "Brazilian Real", symbol: "R$" },
+	{ code: "MXN", name: "Mexican Peso", symbol: "MX$" },
+	{ code: "CHF", name: "Swiss Franc", symbol: "CHF" },
+	{ code: "CNY", name: "Chinese Yuan", symbol: "¥" },
+	{ code: "KRW", name: "South Korean Won", symbol: "₩" },
+	{ code: "SGD", name: "Singapore Dollar", symbol: "S$" },
+	{ code: "NZD", name: "New Zealand Dollar", symbol: "NZ$" },
+	{ code: "SEK", name: "Swedish Krona", symbol: "kr" },
+	{ code: "NOK", name: "Norwegian Krone", symbol: "kr" },
+	{ code: "DKK", name: "Danish Krone", symbol: "kr" },
+	{ code: "PLN", name: "Polish Zloty", symbol: "zł" },
+] as const;
 
 interface Props {
 	show: boolean;
@@ -13,12 +35,41 @@ interface Props {
 		name: string;
 		slug: string;
 		price: number;
+		currency: string;
 	};
 }
 
 const Paywall: React.FC<Props> = ({ show, onClose, title }) => {
 	const trpc = useTRPC();
 	const toast = useToast();
+
+	// Get user's locale for currency conversion
+	const userLocale = useMemo(() => {
+		if (typeof navigator !== "undefined") {
+			return navigator.language;
+		}
+		return "en-US";
+	}, []);
+
+	// State for manually selected currency (undefined = use auto-detected)
+	const [selectedCurrency, setSelectedCurrency] = useState<string | undefined>(
+		undefined,
+	);
+
+	// Fetch localized price based on selected currency or user's locale
+	const localizedPriceQuery = useQuery(
+		trpc.billing.getLocalizedPrice.queryOptions(
+			{
+				titleId: title?.id ?? 0,
+				locale: selectedCurrency ? undefined : userLocale,
+				currency: selectedCurrency,
+			},
+			{
+				enabled: !!title && show,
+				placeholderData: keepPreviousData,
+			},
+		),
+	);
 
 	// Analytics tracking
 	const analytics = useAnalyticsEvent();
@@ -70,7 +121,28 @@ const Paywall: React.FC<Props> = ({ show, onClose, title }) => {
 
 	if (!title) return null;
 
-	const priceDisplay = title.price / 100;
+	// Use localized price if available, otherwise fall back to original price
+	const displayPrice = localizedPriceQuery.data?.price ?? title.price;
+	const displayCurrency =
+		localizedPriceQuery.data?.currency ?? title.currency;
+	const isConverted = localizedPriceQuery.data?.isConverted ?? false;
+	const exchangeRate = localizedPriceQuery.data?.exchangeRate ?? 1;
+
+	const formatPrice = (amountInCents: number) =>
+		new Intl.NumberFormat(userLocale, {
+			style: "currency",
+			currency: displayCurrency,
+			maximumFractionDigits: 0,
+		}).format((amountInCents * exchangeRate) / 100);
+
+	const priceDisplay = new Intl.NumberFormat(userLocale, {
+		style: "currency",
+		currency: displayCurrency,
+	}).format(displayPrice / 100);
+
+	// Comparison prices (in USD cents, converted to display currency)
+	const bootcampPrice = formatPrice(20000); // $200
+	const onlineCoursePrice = formatPrice(2900); // $29
 
 	return (
 		<Dialog.Root open={show} onOpenChange={(open) => !open && onClose?.()}>
@@ -115,7 +187,7 @@ const Paywall: React.FC<Props> = ({ show, onClose, title }) => {
 										</h4>
 										<p className="text-sm text-blue-900/80 leading-relaxed">
 											Study with confidence. If you don't pass your AWS
-											certification, we'll refund your ${priceDisplay}. No
+											certification, we'll refund your {priceDisplay}. No
 											questions asked.
 										</p>
 									</div>
@@ -168,28 +240,64 @@ const Paywall: React.FC<Props> = ({ show, onClose, title }) => {
 							<div className="md:col-span-5 bg-slate-50/50 p-8 md:p-12 flex flex-col justify-center border-t md:border-t-0 md:border-l border-slate-100">
 								<div className="text-center mb-8">
 									<span className="text-5xl font-black text-slate-900">
-										${priceDisplay}
+										{priceDisplay}
 									</span>
 									<p className="text-slate-500 font-medium mt-1">
 										One-time payment
 									</p>
+									{/* Fixed height container for the conversion note to prevent layout shift */}
+									<div className="h-5 mt-1">
+										{isConverted && (
+											<p className="text-xs text-slate-400">
+												Approximate price in your local currency
+											</p>
+										)}
+									</div>
 									<p className="text-xs text-slate-400 mt-2 uppercase tracking-widest font-bold">
 										Lifetime Access
 									</p>
+
+									{/* Currency selector */}
+									<div className="mt-4">
+										<label
+											htmlFor="currency-select"
+											className="sr-only"
+										>
+											Select currency
+										</label>
+										<select
+											id="currency-select"
+											value={selectedCurrency ?? displayCurrency}
+											onChange={(e) =>
+												setSelectedCurrency(
+													e.target.value === title.currency
+														? undefined
+														: e.target.value,
+												)
+											}
+											className="text-xs text-slate-500 bg-white border border-slate-200 rounded-lg px-3 py-1.5 cursor-pointer hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+										>
+											{CURRENCY_OPTIONS.map((currency) => (
+												<option key={currency.code} value={currency.code}>
+													{currency.code} - {currency.name}
+												</option>
+											))}
+										</select>
+									</div>
 								</div>
 
 								<div className="space-y-3 mb-8">
 									<div className="flex justify-between text-sm font-bold text-blue-600 pb-2">
 										<span>Knowledge Gap Guide</span>
-										<span>${priceDisplay}</span>
+										<span>{priceDisplay}</span>
 									</div>
 									<div className="flex justify-between text-xs text-slate-400 line-through">
 										<span>Typical AWS Bootcamps</span>
-										<span>$200+</span>
+										<span>{bootcampPrice}+</span>
 									</div>
 									<div className="flex justify-between text-xs text-slate-400 line-through">
 										<span>Online Courses</span>
-										<span>$29 / mo</span>
+										<span>{onlineCoursePrice} / mo</span>
 									</div>
 								</div>
 

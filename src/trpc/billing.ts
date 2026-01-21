@@ -4,13 +4,17 @@ import { notifyBugsnag } from "../../postgres/utils";
 import db from "../lib/db/db";
 import { toError } from "../lib/errors";
 import {
+	convertPrice,
+	getCurrencyFromLocale,
+} from "../lib/exchangeRates";
+import {
 	getStripeClient,
 	getSubscriptionCheckoutUrl,
 	getTitleCheckoutUrl,
 	isUserSubscribed,
 } from "../lib/stripe";
 import { authedProcedure } from "./common";
-import { createTRPCRouter } from "./init";
+import { createTRPCRouter, publicProcedure } from "./init";
 
 /**
  * Sanitizes error messages before returning to client
@@ -94,6 +98,77 @@ async function getOrCreateStripeCustomer(
 }
 
 export const billingRouter = createTRPCRouter({
+	/**
+	 * Get the price of a title converted to the user's local currency
+	 * Uses exchange rates to convert from the base currency (usually USD)
+	 */
+	getLocalizedPrice: publicProcedure
+		.input(
+			z.object({
+				titleId: z.number(),
+				locale: z.string().optional(),
+				currency: z.string().optional(),
+			}),
+		)
+		.query(async ({ input: { titleId, locale, currency } }) => {
+			const title = await db
+				.selectFrom("titles")
+				.select(["id", "name", "price", "currency"])
+				.where("id", "=", titleId)
+				.executeTakeFirst();
+
+			if (!title) {
+				throw new TRPCError({
+					code: "NOT_FOUND",
+					message: "Title not found",
+				});
+			}
+
+			// Determine target currency from input or locale
+			const targetCurrency =
+				currency || (locale ? getCurrencyFromLocale(locale) : title.currency);
+
+			// If same currency, no conversion needed
+			if (targetCurrency.toUpperCase() === title.currency.toUpperCase()) {
+				return {
+					price: title.price,
+					currency: title.currency.toUpperCase(),
+					originalPrice: title.price,
+					originalCurrency: title.currency.toUpperCase(),
+					exchangeRate: 1,
+					isConverted: false,
+				};
+			}
+
+			// Convert the price
+			const converted = await convertPrice(
+				title.price,
+				title.currency,
+				targetCurrency,
+			);
+
+			if (!converted) {
+				// If conversion fails, return original price
+				return {
+					price: title.price,
+					currency: title.currency.toUpperCase(),
+					originalPrice: title.price,
+					originalCurrency: title.currency.toUpperCase(),
+					exchangeRate: 1,
+					isConverted: false,
+				};
+			}
+
+			return {
+				price: converted.amount,
+				currency: converted.currency,
+				originalPrice: converted.originalAmount,
+				originalCurrency: converted.originalCurrency,
+				exchangeRate: converted.exchangeRate,
+				isConverted: true,
+			};
+		}),
+
 	isSubscribed: authedProcedure.query(async ({ ctx: { session } }) => {
 		try {
 			return await isUserSubscribed(session.userId);
