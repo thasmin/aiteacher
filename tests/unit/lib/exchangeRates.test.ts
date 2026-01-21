@@ -4,6 +4,7 @@ import {
 	convertPrice,
 	getCurrencyFromLocale,
 	getExchangeRates,
+	getUsdExchangeRate,
 } from "../../../src/lib/exchangeRates";
 
 // Mock fetch globally
@@ -212,6 +213,49 @@ describe("Exchange Rates", () => {
 
 			expect(result).not.toBeNull();
 			expect(Number.isInteger(result?.amount)).toBe(true);
+		});
+	});
+
+	describe("getUsdExchangeRate", () => {
+		beforeEach(() => {
+			mockFetch.mockResolvedValue({
+				ok: true,
+				json: () => Promise.resolve(mockExchangeRateResponse),
+			});
+		});
+
+		it("should return 1 for USD", async () => {
+			const rate = await getUsdExchangeRate("USD");
+			expect(rate).toBe(1);
+		});
+
+		it("should return exchange rate for valid currency", async () => {
+			const rate = await getUsdExchangeRate("EUR");
+			expect(rate).toBe(0.92);
+		});
+
+		it("should return exchange rate for JPY", async () => {
+			const rate = await getUsdExchangeRate("JPY");
+			expect(rate).toBe(149.5);
+		});
+
+		it("should handle case-insensitive currency codes", async () => {
+			const rate = await getUsdExchangeRate("eur");
+			expect(rate).toBe(0.92);
+		});
+
+		it("should return null for unknown currency", async () => {
+			const rate = await getUsdExchangeRate("XYZ");
+			expect(rate).toBeNull();
+		});
+
+		it("should return null when exchange rates cannot be fetched", async () => {
+			clearExchangeRateCache();
+			mockFetch.mockReset();
+			mockFetch.mockRejectedValueOnce(new Error("Network error"));
+
+			const rate = await getUsdExchangeRate("EUR");
+			expect(rate).toBeNull();
 		});
 	});
 });

@@ -85,8 +85,8 @@ export const getCurrencyFromLocale = (locale: string): string => {
 };
 
 /**
- * Fetches exchange rates from the European Central Bank (free, no API key needed)
- * Returns rates relative to EUR, which we then convert to USD-based
+ * Fetches exchange rates from exchangerate-api.com using USD as the base currency.
+ * Returns rates already relative to USD, which are cached for reuse.
  */
 async function fetchExchangeRates(): Promise<ExchangeRateCache | null> {
 	try {
@@ -205,6 +205,28 @@ export async function convertPrice(
 		originalCurrency: fromUpper,
 		exchangeRate,
 	};
+}
+
+/**
+ * Gets the exchange rate from USD to a target currency
+ * @param toCurrency - The target currency code (e.g., "EUR")
+ * @returns The exchange rate from USD to target currency, or null if not available
+ */
+export async function getUsdExchangeRate(
+	toCurrency: string,
+): Promise<number | null> {
+	const toUpper = toCurrency.toUpperCase();
+
+	if (toUpper === "USD") {
+		return 1;
+	}
+
+	const rates = await getExchangeRates();
+	if (!rates) {
+		return null;
+	}
+
+	return rates.rates[toUpper] ?? null;
 }
 
 /**

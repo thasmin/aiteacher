@@ -6,6 +6,7 @@ import { toError } from "../lib/errors";
 import {
 	convertPrice,
 	getCurrencyFromLocale,
+	getUsdExchangeRate,
 } from "../lib/exchangeRates";
 import {
 	getStripeClient,
@@ -128,6 +129,9 @@ export const billingRouter = createTRPCRouter({
 			const targetCurrency =
 				currency || (locale ? getCurrencyFromLocale(locale) : title.currency);
 
+			// Get USD exchange rate for comparison prices
+			const usdRate = await getUsdExchangeRate(targetCurrency);
+
 			// If same currency, no conversion needed
 			if (targetCurrency.toUpperCase() === title.currency.toUpperCase()) {
 				return {
@@ -136,6 +140,7 @@ export const billingRouter = createTRPCRouter({
 					originalPrice: title.price,
 					originalCurrency: title.currency.toUpperCase(),
 					exchangeRate: 1,
+					usdExchangeRate: usdRate ?? 1,
 					isConverted: false,
 				};
 			}
@@ -155,6 +160,7 @@ export const billingRouter = createTRPCRouter({
 					originalPrice: title.price,
 					originalCurrency: title.currency.toUpperCase(),
 					exchangeRate: 1,
+					usdExchangeRate: usdRate ?? 1,
 					isConverted: false,
 				};
 			}
@@ -165,6 +171,7 @@ export const billingRouter = createTRPCRouter({
 				originalPrice: converted.originalAmount,
 				originalCurrency: converted.originalCurrency,
 				exchangeRate: converted.exchangeRate,
+				usdExchangeRate: usdRate ?? converted.exchangeRate,
 				isConverted: true,
 			};
 		}),

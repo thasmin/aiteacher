@@ -19,6 +19,20 @@ vi.mock("../../../src/lib/stripe", () => ({
 	getTitleCheckoutUrl: vi.fn(),
 }));
 
+vi.mock("../../../src/lib/exchangeRates", () => ({
+	getCurrencyFromLocale: vi.fn((locale: string) => {
+		const map: Record<string, string> = {
+			"en-US": "USD",
+			"en-GB": "GBP",
+			"ja-JP": "JPY",
+			"de-DE": "EUR",
+		};
+		return map[locale] ?? "USD";
+	}),
+	convertPrice: vi.fn(),
+	getUsdExchangeRate: vi.fn(),
+}));
+
 vi.mock("../../postgres/utils", () => ({
 	notifyBugsnag: vi.fn(),
 }));
@@ -657,6 +671,152 @@ describe("Billing tRPC Router", () => {
 			expect(mockGetUrl).toHaveBeenCalledTimes(2);
 			expect(mockGetUrl).toHaveBeenCalledWith(user.id, title1.id);
 			expect(mockGetUrl).toHaveBeenCalledWith(user.id, title2.id);
+		});
+	});
+
+	describe("getLocalizedPrice query", () => {
+		it("should throw NOT_FOUND for non-existent title", async () => {
+			const caller = billingRouter.createCaller({});
+
+			await expect(
+				caller.getLocalizedPrice({ titleId: 999999 }),
+			).rejects.toThrow(/not found/i);
+		});
+
+		it("should return original price when no conversion needed (same currency)", async () => {
+			const title = await createTestTitle({ price: 2999, currency: "USD" });
+
+			const { getUsdExchangeRate } = await import(
+				"../../../src/lib/exchangeRates"
+			);
+			vi.mocked(getUsdExchangeRate).mockResolvedValue(1);
+
+			const caller = billingRouter.createCaller({});
+			const result = await caller.getLocalizedPrice({
+				titleId: title.id,
+				currency: "USD",
+			});
+
+			expect(result.price).toBe(2999);
+			expect(result.currency).toBe("USD");
+			expect(result.isConverted).toBe(false);
+			expect(result.exchangeRate).toBe(1);
+		});
+
+		it("should convert price to target currency", async () => {
+			const title = await createTestTitle({ price: 2999, currency: "USD" });
+
+			const { convertPrice, getUsdExchangeRate } = await import(
+				"../../../src/lib/exchangeRates"
+			);
+			vi.mocked(convertPrice).mockResolvedValue({
+				amount: 2759,
+				currency: "EUR",
+				originalAmount: 2999,
+				originalCurrency: "USD",
+				exchangeRate: 0.92,
+			});
+			vi.mocked(getUsdExchangeRate).mockResolvedValue(0.92);
+
+			const caller = billingRouter.createCaller({});
+			const result = await caller.getLocalizedPrice({
+				titleId: title.id,
+				currency: "EUR",
+			});
+
+			expect(result.price).toBe(2759);
+			expect(result.currency).toBe("EUR");
+			expect(result.isConverted).toBe(true);
+			expect(result.exchangeRate).toBe(0.92);
+			expect(result.usdExchangeRate).toBe(0.92);
+		});
+
+		it("should use locale to determine target currency when currency not specified", async () => {
+			const title = await createTestTitle({ price: 2999, currency: "USD" });
+
+			const { convertPrice, getUsdExchangeRate } = await import(
+				"../../../src/lib/exchangeRates"
+			);
+			vi.mocked(convertPrice).mockResolvedValue({
+				amount: 447851,
+				currency: "JPY",
+				originalAmount: 2999,
+				originalCurrency: "USD",
+				exchangeRate: 149.5,
+			});
+			vi.mocked(getUsdExchangeRate).mockResolvedValue(149.5);
+
+			const caller = billingRouter.createCaller({});
+			const result = await caller.getLocalizedPrice({
+				titleId: title.id,
+				locale: "ja-JP",
+			});
+
+			expect(result.currency).toBe("JPY");
+			expect(result.isConverted).toBe(true);
+		});
+
+		it("should fall back to original price when conversion fails", async () => {
+			const title = await createTestTitle({ price: 2999, currency: "USD" });
+
+			const { convertPrice, getUsdExchangeRate } = await import(
+				"../../../src/lib/exchangeRates"
+			);
+			vi.mocked(convertPrice).mockResolvedValue(null);
+			vi.mocked(getUsdExchangeRate).mockResolvedValue(null);
+
+			const caller = billingRouter.createCaller({});
+			const result = await caller.getLocalizedPrice({
+				titleId: title.id,
+				currency: "XYZ", // Unknown currency
+			});
+
+			expect(result.price).toBe(2999);
+			expect(result.currency).toBe("USD");
+			expect(result.isConverted).toBe(false);
+		});
+
+		it("should handle case-insensitive currency comparison", async () => {
+			const title = await createTestTitle({ price: 2999, currency: "usd" });
+
+			const { getUsdExchangeRate } = await import(
+				"../../../src/lib/exchangeRates"
+			);
+			vi.mocked(getUsdExchangeRate).mockResolvedValue(1);
+
+			const caller = billingRouter.createCaller({});
+			const result = await caller.getLocalizedPrice({
+				titleId: title.id,
+				currency: "USD",
+			});
+
+			expect(result.isConverted).toBe(false);
+			expect(result.currency).toBe("USD");
+		});
+
+		it("should return usdExchangeRate for comparison prices", async () => {
+			const title = await createTestTitle({ price: 2999, currency: "EUR" });
+
+			const { convertPrice, getUsdExchangeRate } = await import(
+				"../../../src/lib/exchangeRates"
+			);
+			vi.mocked(convertPrice).mockResolvedValue({
+				amount: 2369,
+				currency: "GBP",
+				originalAmount: 2999,
+				originalCurrency: "EUR",
+				exchangeRate: 0.79,
+			});
+			// USD to GBP rate (different from EUR to GBP)
+			vi.mocked(getUsdExchangeRate).mockResolvedValue(0.79);
+
+			const caller = billingRouter.createCaller({});
+			const result = await caller.getLocalizedPrice({
+				titleId: title.id,
+				currency: "GBP",
+			});
+
+			expect(result.usdExchangeRate).toBe(0.79);
 		});
 	});
 

@@ -126,23 +126,24 @@ const Paywall: React.FC<Props> = ({ show, onClose, title }) => {
 	const displayCurrency =
 		localizedPriceQuery.data?.currency ?? title.currency;
 	const isConverted = localizedPriceQuery.data?.isConverted ?? false;
-	const exchangeRate = localizedPriceQuery.data?.exchangeRate ?? 1;
+	// USD exchange rate for converting comparison prices (which are always in USD)
+	const usdExchangeRate = localizedPriceQuery.data?.usdExchangeRate ?? 1;
 
-	const formatPrice = (amountInCents: number) =>
+	const formatUsdPrice = (amountInCents: number) =>
 		new Intl.NumberFormat(userLocale, {
 			style: "currency",
 			currency: displayCurrency,
 			maximumFractionDigits: 0,
-		}).format((amountInCents * exchangeRate) / 100);
+		}).format((amountInCents * usdExchangeRate) / 100);
 
 	const priceDisplay = new Intl.NumberFormat(userLocale, {
 		style: "currency",
 		currency: displayCurrency,
 	}).format(displayPrice / 100);
 
-	// Comparison prices (in USD cents, converted to display currency)
-	const bootcampPrice = formatPrice(20000); // $200
-	const onlineCoursePrice = formatPrice(2900); // $29
+	// Comparison prices (in USD cents, converted to display currency using USD rate)
+	const bootcampPrice = formatUsdPrice(20000); // $200
+	const onlineCoursePrice = formatUsdPrice(2900); // $29
 
 	return (
 		<Dialog.Root open={show} onOpenChange={(open) => !open && onClose?.()}>
@@ -268,13 +269,15 @@ const Paywall: React.FC<Props> = ({ show, onClose, title }) => {
 										<select
 											id="currency-select"
 											value={selectedCurrency ?? displayCurrency}
-											onChange={(e) =>
+											onChange={(e) => {
+												const selected = e.target.value;
 												setSelectedCurrency(
-													e.target.value === title.currency
+													selected.toUpperCase() ===
+														title.currency.toUpperCase()
 														? undefined
-														: e.target.value,
-												)
-											}
+														: selected,
+												);
+											}}
 											className="text-xs text-slate-500 bg-white border border-slate-200 rounded-lg px-3 py-1.5 cursor-pointer hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
 										>
 											{CURRENCY_OPTIONS.map((currency) => (
