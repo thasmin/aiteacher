@@ -381,7 +381,7 @@ const userEventSummaryConfig = {
 You are analyzing a user's activity on Knowledge Gap Guide, an AI-powered learning platform for certification exam preparation.
 
 Platform context:
-- Users get one free chapter (Chapter 0: "Getting Started") with 3 free lessons
+- Users get one introductory chapter (Chapter 0: "Getting Started") and one chapter with 3 free lessons
 - After completing free content, users see a paywall offering subscription or one-time purchase
 - The purchase funnel is: Register → Start free chapter → Complete lessons → See paywall → Subscribe/Purchase
 
@@ -404,7 +404,7 @@ Activity metrics:
 Recent activity timeline (most recent first):
 {{eventTimeline}}
 
-Please provide a 2-3 sentence summary of this user's journey that includes:
+Please provide a 2 sentence summary of this user's journey that includes:
 1. How far they got in the free-to-paid conversion funnel
 2. Their engagement level (active learner vs. just browsing)
 3. Any notable patterns or drop-off points
