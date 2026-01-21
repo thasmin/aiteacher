@@ -443,6 +443,8 @@ export async function findUsersNeedingSummaries(): Promise<
 			sql<Date>`MAX(ae.created_at)`.as("latestEventAt"),
 			"ues.lastEventAt as summaryLastEventAt",
 		])
+		// Pre-filter events to last 24h to enable index usage before GROUP BY
+		.where("ae.createdAt", ">=", twentyFourHoursAgo)
 		.where("u.isAnonymous", "=", false)
 		.groupBy([
 			"ae.userId",
@@ -665,14 +667,19 @@ async function startSummaryScheduler(): Promise<void> {
 	// Then run periodically with lock protection
 	setInterval(() => {
 		if (isSchedulerRunning) {
-			log("Skipping scheduled summary generation - previous run still in progress");
+			log(
+				"Skipping scheduled summary generation - previous run still in progress",
+			);
 			return;
 		}
 
 		isSchedulerRunning = true;
 		processUserEventSummaries()
 			.catch((error) => {
-				logError("Error in scheduled processUserEventSummaries:", toError(error));
+				logError(
+					"Error in scheduled processUserEventSummaries:",
+					toError(error),
+				);
 			})
 			.finally(() => {
 				isSchedulerRunning = false;
