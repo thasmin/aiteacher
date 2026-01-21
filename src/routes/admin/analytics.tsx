@@ -134,7 +134,7 @@ function RouteComponent() {
 			</div>
 
 			<div className="bg-white rounded-lg shadow-sm p-4 border mb-8">
-				<h2 className="text-lg font-semibold mb-4">Recently Active Users</h2>
+				<h2 className="text-lg font-semibold">Recently Active Users</h2>
 				<div className="overflow-x-auto">
 					<table className="w-full">
 						<thead>
@@ -149,78 +149,94 @@ function RouteComponent() {
 						</thead>
 						<tbody>
 							{recentlyActiveUsers.data.map((user) => (
-								<tr key={user.userId} className="border-b hover:bg-gray-50">
-									<td className="p-2">
-										<div className="font-medium">{user.name || "No name"}</div>
-										<div className="text-xs text-gray-500">{user.email}</div>
-									</td>
-									<td className="p-2">
-										{user.funnelStage ? (
-											<div className="flex flex-wrap items-center gap-1">
-												{user.hasNewEvents && (
-													<span className="px-1.5 py-0.5 rounded text-xs bg-red-100 text-red-800">
-														new
-													</span>
-												)}
-												<span
-													className={`px-1.5 py-0.5 rounded text-xs ${
-														user.funnelStage === "converted"
-															? "bg-green-100 text-green-800"
-															: user.funnelStage === "clicked_purchase"
-																? "bg-yellow-100 text-yellow-800"
-																: user.funnelStage === "saw_paywall"
-																	? "bg-orange-100 text-orange-800"
-																	: "bg-gray-100 text-gray-800"
-													}`}
-												>
-													{user.funnelStage.replace(/_/g, " ")}
-												</span>
-												<span
-													className={`px-1.5 py-0.5 rounded text-xs ${
-														user.engagementLevel === "high"
-															? "bg-green-100 text-green-800"
-															: user.engagementLevel === "medium"
-																? "bg-yellow-100 text-yellow-800"
-																: "bg-gray-100 text-gray-800"
-													}`}
-												>
-													{user.engagementLevel}
-												</span>
+								<>
+									<tr key={user.userId} className="border-b hover:bg-gray-50">
+										<td className="p-2">
+											<div className="font-medium">
+												{user.name || "No name"}
 											</div>
-										) : (
-											<span className="text-xs text-gray-400">—</span>
-										)}
-									</td>
-									<td className="p-2 text-right font-mono text-sm">
-										{user.eventCount.toLocaleString()}
-									</td>
-									<td className="p-2 text-right font-mono text-sm">
-										{user.completedEvaluations.toLocaleString()}
-									</td>
-									<td className="p-2 text-sm text-gray-500">
-										{user.lastActivity
-											? dayjs(user.lastActivity).format("MMM D, HH:mm")
-											: "-"}
-									</td>
-									<td className="p-2">
-										<div className="flex gap-2">
-											<Link
-												to="/admin/users/$userId/analytics"
-												params={{ userId: user.userId }}
-												className="text-xs text-blue-600 hover:underline"
-											>
-												Events
-											</Link>
-											<Link
-												to="/admin/users/$userId/insights"
-												params={{ userId: user.userId }}
-												className="text-xs text-blue-600 hover:underline"
-											>
-												Insights
-											</Link>
-										</div>
-									</td>
-								</tr>
+											<div className="text-xs text-gray-500">{user.email}</div>
+										</td>
+										<td className="p-2">
+											{user.funnelStage ? (
+												<div className="flex flex-wrap items-center gap-1">
+													{user.hasNewEvents && (
+														<span className="px-1.5 py-0.5 rounded text-xs bg-red-100 text-red-800">
+															new
+														</span>
+													)}
+													<span
+														className={`px-1.5 py-0.5 rounded text-xs ${
+															user.funnelStage === "converted"
+																? "bg-green-100 text-green-800"
+																: user.funnelStage === "clicked_purchase"
+																	? "bg-yellow-100 text-yellow-800"
+																	: user.funnelStage === "saw_paywall"
+																		? "bg-orange-100 text-orange-800"
+																		: "bg-gray-100 text-gray-800"
+														}`}
+													>
+														{user.funnelStage.replace(/_/g, " ")}
+													</span>
+													<span
+														className={`px-1.5 py-0.5 rounded text-xs ${
+															user.engagementLevel === "high"
+																? "bg-green-100 text-green-800"
+																: user.engagementLevel === "medium"
+																	? "bg-yellow-100 text-yellow-800"
+																	: "bg-gray-100 text-gray-800"
+														}`}
+													>
+														{user.engagementLevel}
+													</span>
+												</div>
+											) : (
+												<span className="text-xs text-gray-400">—</span>
+											)}
+										</td>
+										<td className="p-2 text-right font-mono text-sm">
+											{user.eventCount.toLocaleString()}
+										</td>
+										<td className="p-2 text-right font-mono text-sm">
+											{user.completedEvaluations.toLocaleString()}
+										</td>
+										<td className="p-2 text-sm text-gray-500">
+											{user.lastActivity
+												? dayjs(user.lastActivity).format("MMM D, HH:mm")
+												: "-"}
+										</td>
+										<td className="p-2">
+											<div className="flex gap-2">
+												<Link
+													to="/admin/users/$userId/analytics"
+													params={{ userId: user.userId }}
+													className="text-xs text-blue-600 hover:underline"
+												>
+													Events
+												</Link>
+												<Link
+													to="/admin/users/$userId/insights"
+													params={{ userId: user.userId }}
+													className="text-xs text-blue-600 hover:underline"
+												>
+													Insights
+												</Link>
+											</div>
+										</td>
+									</tr>
+									{user.summary && (
+										<tr
+											key={`${user.userId}-summary`}
+											className="border-b bg-gray-50"
+										>
+											<td colSpan={6} className="p-2 pl-4">
+												<p className="text-sm text-gray-600 italic">
+													{user.summary}
+												</p>
+											</td>
+										</tr>
+									)}
+								</>
 							))}
 						</tbody>
 					</table>
