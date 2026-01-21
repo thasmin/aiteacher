@@ -1,10 +1,25 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
+import { createServerFn } from "@tanstack/react-start";
 import dayjs from "dayjs";
 import * as z from "zod/v4";
 import { MetricCard } from "../../components/admin/MetricCard";
 import Layout from "../../components/Layout";
+import { loadSession } from "../../lib/authClient";
+import db from "../../lib/db/db";
 import { useTRPC } from "../../trpc/react";
+
+const loadUser = createServerFn({ method: "GET" })
+	.inputValidator(z.object({ userId: z.string() }))
+	.handler(async ({ data: { userId } }) => {
+		await loadSession();
+		const user = await db
+			.selectFrom("users")
+			.select(["id", "name", "email"])
+			.where("id", "=", userId)
+			.executeTakeFirst();
+		return user ?? null;
+	});
 
 export const Route = createFileRoute("/admin/users_/$userId/insights")({
 	params: z.object({ userId: z.string() }),
@@ -12,7 +27,7 @@ export const Route = createFileRoute("/admin/users_/$userId/insights")({
 		if (session?.role !== "admin") throw redirect({ to: "/" });
 	},
 	loader: async ({ params, context: { queryClient, trpc } }) => {
-		await Promise.all([
+		const [, , , , user] = await Promise.all([
 			queryClient.ensureQueryData(
 				trpc.analytics.getUserLearningStats.queryOptions({
 					userId: params.userId,
@@ -34,8 +49,9 @@ export const Route = createFileRoute("/admin/users_/$userId/insights")({
 					userId: params.userId,
 				}),
 			),
-			queryClient.ensureQueryData(trpc.admin.loadAllUsers.queryOptions()),
+			loadUser({ data: params }),
 		]);
+		return { user };
 	},
 	component: RouteComponent,
 });
@@ -43,6 +59,7 @@ export const Route = createFileRoute("/admin/users_/$userId/insights")({
 function RouteComponent() {
 	const params = Route.useParams();
 	const trpc = useTRPC();
+	const { user } = Route.useLoaderData();
 
 	const learningStats = useQuery(
 		trpc.analytics.getUserLearningStats.queryOptions({ userId: params.userId }),
@@ -63,9 +80,6 @@ function RouteComponent() {
 			userId: params.userId,
 		}),
 	);
-	const allUsers = useQuery(trpc.admin.loadAllUsers.queryOptions());
-
-	const user = allUsers.data?.find((u) => u.id === params.userId);
 	const stats = learningStats.data;
 	const patterns = studyPatterns.data;
 	const dropout = dropoutAnalysis.data;

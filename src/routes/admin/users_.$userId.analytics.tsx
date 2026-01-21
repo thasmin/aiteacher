@@ -20,19 +20,25 @@ import {
 import { loadSession } from "../../lib/authClient";
 import db from "../../lib/db/db";
 import llmOperations from "../../lib/openai/operations";
-import { useTRPC } from "../../trpc/react";
 
 const loadUserAnalyticsEvents = createServerFn({ method: "GET" })
 	.inputValidator(z.object({ userId: z.string() }))
 	.handler(async ({ data: { userId } }) => {
 		await loadSession();
-		const events = await db
-			.selectFrom("analyticsEvents")
-			.select(["id", "eventType", "metadata", "processed", "createdAt"])
-			.where("userId", "=", userId)
-			.orderBy("createdAt", "desc")
-			.limit(500)
-			.execute();
+		const [events, user] = await Promise.all([
+			db
+				.selectFrom("analyticsEvents")
+				.select(["id", "eventType", "metadata", "processed", "createdAt"])
+				.where("userId", "=", userId)
+				.orderBy("createdAt", "desc")
+				.limit(500)
+				.execute(),
+			db
+				.selectFrom("users")
+				.select(["id", "name", "email"])
+				.where("id", "=", userId)
+				.executeTakeFirst(),
+		]);
 
 		// Extract unique IDs from metadata to look up names
 		const titleIds = new Set<number>();
@@ -100,7 +106,7 @@ const loadUserAnalyticsEvents = createServerFn({ method: "GET" })
 			return { ...event, metadata: enrichedMeta };
 		});
 
-		return { events: enrichedEvents, userId };
+		return { events: enrichedEvents, userId, user: user ?? null };
 	});
 
 const generateEventSummary = createServerFn({ method: "POST" })
@@ -225,8 +231,8 @@ export const Route = createFileRoute("/admin/users_/$userId/analytics")({
 	beforeLoad: async ({ context: { session } }) => {
 		if (session?.role !== "admin") throw redirect({ to: "/" });
 	},
-	loader: async ({ params, context: { queryClient, trpc } }) => {
-		await Promise.all([
+	loader: async ({ params, context: { queryClient } }) => {
+		const [analyticsData, summaryData] = await Promise.all([
 			queryClient.ensureQueryData({
 				queryKey: ["user", params.userId, "analytics"],
 				queryFn: () => loadUserAnalyticsEvents({ data: params }),
@@ -235,16 +241,24 @@ export const Route = createFileRoute("/admin/users_/$userId/analytics")({
 				queryKey: ["user", params.userId, "summary"],
 				queryFn: () => loadUserSummary({ data: params }),
 			}),
-			queryClient.ensureQueryData(trpc.admin.loadAllUsers.queryOptions()),
 		]);
+		return {
+			user: analyticsData.user,
+			events: analyticsData.events,
+			initialSummary: summaryData,
+		};
 	},
 	component: RouteComponent,
 });
 
 function RouteComponent() {
 	const params = Route.useParams();
-	const trpc = useTRPC();
 	const queryClient = Route.useRouteContext().queryClient;
+	const {
+		user,
+		events: initialEvents,
+		initialSummary,
+	} = Route.useLoaderData();
 	const loadUserAnalyticsFn = useServerFn(loadUserAnalyticsEvents);
 	const generateSummaryFn = useServerFn(generateEventSummary);
 	const loadSummaryFn = useServerFn(loadUserSummary);
@@ -254,15 +268,14 @@ function RouteComponent() {
 	const { data } = useQuery({
 		queryKey,
 		queryFn: () => loadUserAnalyticsFn({ data: params }),
+		initialData: { events: initialEvents, userId: params.userId, user },
 	});
 
 	const { data: savedSummary } = useQuery({
 		queryKey: summaryQueryKey,
 		queryFn: () => loadSummaryFn({ data: params }),
+		initialData: initialSummary,
 	});
-
-	const allUsers = useQuery(trpc.admin.loadAllUsers.queryOptions());
-	const user = allUsers.data?.find((u) => u.id === params.userId);
 
 	const { events = [] } = data ?? {};
 
@@ -304,11 +317,8 @@ function RouteComponent() {
 				},
 			}),
 		onSuccess: () => {
-			// Invalidate both the summary query and the users list to update tags
+			// Invalidate the summary query to update displayed data
 			queryClient.invalidateQueries({ queryKey: summaryQueryKey });
-			queryClient.invalidateQueries({
-				queryKey: trpc.admin.loadAllUsers.queryKey(),
-			});
 		},
 	});
 
