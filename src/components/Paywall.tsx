@@ -2,7 +2,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useEffectEvent, useMemo, useState } from "react";
 import { useAnalyticsEvent } from "../hooks/useAnalyticsEvent";
-import { isZeroDecimalCurrency } from "../lib/pricing";
+import { isZeroDecimalCurrency } from "../lib/pricingConstants";
 import { useTRPC } from "../trpc/react";
 import { useToast } from "./ToastContext";
 
