@@ -2,6 +2,7 @@ import { TRPCError } from "@trpc/server";
 import * as z from "zod/v4";
 import { getSession } from "../lib/auth";
 import db from "../lib/db/db";
+import { updateTitlePrices } from "../lib/pricing";
 import { getStripeClient, getTitleCheckoutUrl } from "../lib/stripe";
 import { authedProcedure } from "./common";
 import { createTRPCRouter, publicProcedure } from "./init";
@@ -545,6 +546,9 @@ export const titlesRouter = createTRPCRouter({
 				.where("id", "=", title.id)
 				.execute();
 
+			// Recalculate fixed prices for all currencies
+			await updateTitlePrices(title.id);
+
 			return {
 				success: true,
 				oldPrice: title.price,
@@ -605,6 +609,9 @@ export const titlesRouter = createTRPCRouter({
 					.set({ price, currency })
 					.where("id", "=", title.id)
 					.execute();
+
+				// Recalculate fixed prices for all currencies
+				await updateTitlePrices(title.id);
 
 				return { success: true };
 			},

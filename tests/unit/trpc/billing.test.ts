@@ -576,7 +576,7 @@ describe("Billing tRPC Router", () => {
 			const caller = billingRouter.createCaller({});
 			await caller.titleCheckoutUrl({ titleId: title.id });
 
-			expect(mockGetUrl).toHaveBeenCalledWith(user.id, title.id);
+			expect(mockGetUrl).toHaveBeenCalledWith(user.id, title.id, undefined);
 		});
 
 		it("should return title checkout URL", async () => {
@@ -669,8 +669,8 @@ describe("Billing tRPC Router", () => {
 			expect(result1).toBeDefined();
 			expect(result2).toBeDefined();
 			expect(mockGetUrl).toHaveBeenCalledTimes(2);
-			expect(mockGetUrl).toHaveBeenCalledWith(user.id, title1.id);
-			expect(mockGetUrl).toHaveBeenCalledWith(user.id, title2.id);
+			expect(mockGetUrl).toHaveBeenCalledWith(user.id, title1.id, undefined);
+			expect(mockGetUrl).toHaveBeenCalledWith(user.id, title2.id, undefined);
 		});
 	});
 

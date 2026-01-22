@@ -8,6 +8,7 @@ import {
 	getCurrencyFromLocale,
 	getUsdExchangeRate,
 } from "../lib/exchangeRates";
+import { getFixedPrice, isSupportedCurrency } from "../lib/pricing";
 import {
 	getStripeClient,
 	getSubscriptionCheckoutUrl,
@@ -101,7 +102,7 @@ async function getOrCreateStripeCustomer(
 export const billingRouter = createTRPCRouter({
 	/**
 	 * Get the price of a title converted to the user's local currency
-	 * Uses exchange rates to convert from the base currency (usually USD)
+	 * Uses fixed prices when available, falls back to exchange rate conversion
 	 */
 	getLocalizedPrice: publicProcedure
 		.input(
@@ -142,10 +143,28 @@ export const billingRouter = createTRPCRouter({
 					exchangeRate: 1,
 					usdExchangeRate: usdRate ?? 1,
 					isConverted: false,
+					isFixedPrice: true,
 				};
 			}
 
-			// Convert the price
+			// Check for fixed price first (only for supported currencies)
+			if (isSupportedCurrency(targetCurrency)) {
+				const fixedPrice = await getFixedPrice(titleId, targetCurrency);
+				if (fixedPrice) {
+					return {
+						price: fixedPrice.price,
+						currency: fixedPrice.currency,
+						originalPrice: fixedPrice.basePrice,
+						originalCurrency: title.currency.toUpperCase(),
+						exchangeRate: fixedPrice.exchangeRate,
+						usdExchangeRate: usdRate ?? fixedPrice.exchangeRate,
+						isConverted: true,
+						isFixedPrice: true,
+					};
+				}
+			}
+
+			// Fall back to dynamic conversion for unsupported currencies or missing fixed prices
 			const converted = await convertPrice(
 				title.price,
 				title.currency,
@@ -162,6 +181,7 @@ export const billingRouter = createTRPCRouter({
 					exchangeRate: 1,
 					usdExchangeRate: usdRate ?? 1,
 					isConverted: false,
+					isFixedPrice: false,
 				};
 			}
 
@@ -173,6 +193,7 @@ export const billingRouter = createTRPCRouter({
 				exchangeRate: converted.exchangeRate,
 				usdExchangeRate: usdRate ?? converted.exchangeRate,
 				isConverted: true,
+				isFixedPrice: false,
 			};
 		}),
 
@@ -340,8 +361,8 @@ export const billingRouter = createTRPCRouter({
 	}),
 
 	titleCheckoutUrl: authedProcedure
-		.input(z.object({ titleId: z.number() }))
-		.mutation(async ({ input: { titleId }, ctx: { session } }) => {
+		.input(z.object({ titleId: z.number(), currency: z.string().optional() }))
+		.mutation(async ({ input: { titleId, currency }, ctx: { session } }) => {
 			try {
 				// Validate title exists
 				const title = await db
@@ -385,7 +406,11 @@ export const billingRouter = createTRPCRouter({
 					);
 				}
 
-				const result = await getTitleCheckoutUrl(session.userId, titleId);
+				const result = await getTitleCheckoutUrl(
+					session.userId,
+					titleId,
+					currency,
+				);
 
 				if (!result) {
 					notifyBugsnag(

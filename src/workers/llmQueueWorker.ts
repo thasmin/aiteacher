@@ -28,6 +28,7 @@ import {
 	QueueJobSchema,
 } from "./jobTypes";
 import { getBoss } from "./pgBoss";
+import { startPriceUpdateScheduler } from "./priceUpdateJob";
 
 const queryFlashcards = async (job: FlashcardsJob) => {
 	const { chapterId, titleId, userId } = job;
@@ -720,6 +721,9 @@ async function startWorker() {
 
 	// Start the scheduled summary generator (await to catch startup errors)
 	await startSummaryScheduler();
+
+	// Start the scheduled price update job (every 6 hours)
+	await startPriceUpdateScheduler();
 
 	await Promise.all(workers);
 	log("All workers are settled.");

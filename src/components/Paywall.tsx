@@ -113,6 +113,7 @@ const Paywall: React.FC<Props> = ({ show, onClose, title }) => {
 		toast.show("Redirecting to checkout...", { type: "loading" });
 		const checkoutUrl = await createPurchaseUrl.mutateAsync({
 			titleId: title.id,
+			currency: selectedCurrency ?? displayCurrency,
 		});
 		if (!checkoutUrl)
 			return toast.show("Failed to get checkout URL", { type: "error" });
@@ -126,6 +127,7 @@ const Paywall: React.FC<Props> = ({ show, onClose, title }) => {
 	const displayCurrency =
 		localizedPriceQuery.data?.currency ?? title.currency;
 	const isConverted = localizedPriceQuery.data?.isConverted ?? false;
+	const isFixedPrice = localizedPriceQuery.data?.isFixedPrice ?? false;
 	// USD exchange rate for converting comparison prices (which are always in USD)
 	const usdExchangeRate = localizedPriceQuery.data?.usdExchangeRate ?? 1;
 
@@ -248,7 +250,7 @@ const Paywall: React.FC<Props> = ({ show, onClose, title }) => {
 									</p>
 									{/* Fixed height container for the conversion note to prevent layout shift */}
 									<div className="h-5 mt-1">
-										{isConverted && (
+										{isConverted && !isFixedPrice && (
 											<p className="text-xs text-slate-400">
 												Approximate price in your local currency
 											</p>
