@@ -2,6 +2,7 @@ import { TRPCError } from "@trpc/server";
 import * as z from "zod/v4";
 import { getSession } from "../lib/auth";
 import db from "../lib/db/db";
+import { updateTitlePrices } from "../lib/pricing";
 import { getStripeClient, getTitleCheckoutUrl } from "../lib/stripe";
 import { authedProcedure } from "./common";
 import { createTRPCRouter, publicProcedure } from "./init";
@@ -185,6 +186,7 @@ interface ProgressResultCommon {
 	titleId: number;
 	titleName: string;
 	titlePrice: number;
+	titleCurrency: string;
 	lastChapterLOs: {
 		isCompleted: boolean;
 		slug: string;
@@ -229,10 +231,15 @@ async function getProgress(
 	// if the current chapter is not the last chapter, suggest the first LO of the next chapter
 	// if all chapters are complete, return all done
 
-	const { titleId, titleName, titlePrice } = await db
+	const { titleId, titleName, titlePrice, titleCurrency } = await db
 		.selectFrom("titles")
 		.where("slug", "=", slug)
-		.select(["id as titleId", "name as titleName", "price as titlePrice"])
+		.select([
+			"id as titleId",
+			"name as titleName",
+			"price as titlePrice",
+			"currency as titleCurrency",
+		])
 		.executeTakeFirstOrThrow();
 
 	// last activity is the most recent completed evaluation
@@ -352,6 +359,7 @@ async function getProgress(
 		titleId,
 		titleName,
 		titlePrice,
+		titleCurrency,
 		lastChapterLOs,
 	};
 
@@ -538,6 +546,9 @@ export const titlesRouter = createTRPCRouter({
 				.where("id", "=", title.id)
 				.execute();
 
+			// Recalculate fixed prices for all currencies
+			await updateTitlePrices(title.id);
+
 			return {
 				success: true,
 				oldPrice: title.price,
@@ -598,6 +609,9 @@ export const titlesRouter = createTRPCRouter({
 					.set({ price, currency })
 					.where("id", "=", title.id)
 					.execute();
+
+				// Recalculate fixed prices for all currencies
+				await updateTitlePrices(title.id);
 
 				return { success: true };
 			},

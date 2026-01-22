@@ -9,6 +9,7 @@ import {
 import { saveTitlePurchase } from "./db/titlePurchase";
 import { toError } from "./errors";
 import { sendLoopsPurchaseEvent, subscribeToLoops } from "./loops";
+import { getFixedPrice, isSupportedCurrency } from "./pricing";
 
 let fullAccessProductCache: {
 	productId: string;
@@ -134,7 +135,11 @@ export const getTitlePriceInfo = async (
 		.executeTakeFirstOrThrow();
 };
 
-export const getTitleCheckoutUrl = async (userId: string, titleId: number) => {
+export const getTitleCheckoutUrl = async (
+	userId: string,
+	titleId: number,
+	currency?: string,
+) => {
 	if (!process.env.STRIPE_SECRET_KEY)
 		return notifyBugsnag("Missing Stripe secret key");
 
@@ -182,7 +187,23 @@ export const getTitleCheckoutUrl = async (userId: string, titleId: number) => {
 			.where("id", "=", userId)
 			.execute();
 
-	const session = await stripe.checkout.sessions.create({
+	// Determine checkout price and currency
+	let checkoutPrice = titlePriceInfo.price;
+	let checkoutCurrency = titlePriceInfo.currency;
+	let useFixedPrice = false;
+
+	// If a currency is specified and it's supported, try to get fixed price
+	if (currency && isSupportedCurrency(currency)) {
+		const fixedPrice = await getFixedPrice(titleId, currency);
+		if (fixedPrice) {
+			checkoutPrice = fixedPrice.price;
+			checkoutCurrency = fixedPrice.currency;
+			useFixedPrice = true;
+		}
+	}
+
+	// Build checkout session options
+	const checkoutOptions: Stripe.Checkout.SessionCreateParams = {
 		customer: customerId,
 		mode: "payment",
 		ui_mode: "hosted",
@@ -191,9 +212,9 @@ export const getTitleCheckoutUrl = async (userId: string, titleId: number) => {
 			{
 				quantity: 1,
 				price_data: {
-					currency: titlePriceInfo.currency,
+					currency: checkoutCurrency,
 					product_data: { name: titlePriceInfo.name },
-					unit_amount: titlePriceInfo.price,
+					unit_amount: checkoutPrice,
 				},
 			},
 		],
@@ -205,14 +226,22 @@ export const getTitleCheckoutUrl = async (userId: string, titleId: number) => {
 		},
 		success_url: `${process.env.WEBSITE_URL}/thank-you?redirect=/certification/${titlePriceInfo.slug}`,
 		cancel_url: `${process.env.WEBSITE_URL}/certification/${titlePriceInfo.slug}?purchase=cancel`,
-	});
+	};
+
+	// Only enable adaptive pricing when NOT using fixed prices
+	// This allows Stripe to adjust for unsupported currencies
+	if (!useFixedPrice) {
+		checkoutOptions.adaptive_pricing = { enabled: true };
+	}
+
+	const session = await stripe.checkout.sessions.create(checkoutOptions);
 
 	await saveTitlePurchase({
 		userId,
 		titleId,
 		stripeCheckoutSessionId: session.id,
-		amountPaid: titlePriceInfo.price,
-		currency: titlePriceInfo.currency,
+		amountPaid: checkoutPrice,
+		currency: checkoutCurrency,
 		status: "pending",
 	});
 
@@ -477,6 +506,7 @@ export const getSubscriptionCheckoutUrl = async (
 			payment_method_types: ["card"],
 			line_items: [{ quantity: 1, price: subscriptionProduct.priceId }],
 			automatic_tax: { enabled: true },
+			adaptive_pricing: { enabled: true },
 			customer_update: { address: "auto" },
 			success_url: successUrl,
 			cancel_url: cancelUrl,

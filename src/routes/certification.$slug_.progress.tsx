@@ -329,6 +329,7 @@ function RouteComponent() {
 								name: data.common.titleName,
 								slug,
 								price: data.common.titlePrice,
+								currency: data.common.titleCurrency,
 							}
 						: undefined
 				}

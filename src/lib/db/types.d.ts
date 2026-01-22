@@ -248,6 +248,16 @@ export interface UserEventSummaries {
 	updatedAt: Timestamp;
 }
 
+export interface TitlePrices {
+	id: GeneratedAlways<number>;
+	titleId: number;
+	currency: string;
+	price: number;
+	exchangeRate: number;
+	basePrice: number;
+	updatedAt: Timestamp;
+}
+
 export interface DB {
 	account: Account;
 	answers: Answers;
@@ -263,6 +273,7 @@ export interface DB {
 	questions: Questions;
 	sessions: Sessions;
 	subscriptions: Subscriptions;
+	titlePrices: TitlePrices;
 	titlePurchases: TitlePurchases;
 	titles: Titles;
 	users: Users;
