@@ -28,7 +28,10 @@ export const SUPPORTED_CURRENCIES = [
 export type SupportedCurrency = (typeof SUPPORTED_CURRENCIES)[number];
 
 // High-value currencies where rounding to 100s makes sense
-const HIGH_VALUE_CURRENCIES = ["INR", "IDR"];
+const HIGH_VALUE_CURRENCIES = ["INR"];
+
+// Zero-decimal currencies (no cents/subunits) - prices are in whole units
+export const ZERO_DECIMAL_CURRENCIES = ["JPY", "KRW"];
 
 // Threshold for triggering price updates (10% change)
 export const EXCHANGE_RATE_THRESHOLD = 0.1;
@@ -42,6 +45,14 @@ export function isSupportedCurrency(
 	return SUPPORTED_CURRENCIES.includes(
 		currency.toUpperCase() as SupportedCurrency,
 	);
+}
+
+/**
+ * Check if a currency is zero-decimal (no subunits like cents)
+ * For these currencies, prices are in whole units (e.g., yen, won)
+ */
+export function isZeroDecimalCurrency(currency: string): boolean {
+	return ZERO_DECIMAL_CURRENCIES.includes(currency.toUpperCase());
 }
 
 /**
@@ -182,8 +193,17 @@ export async function updateTitlePrices(titleId: number): Promise<number> {
 		// Title price is the base price in its currency (assumed USD)
 		const basePrice = title.price;
 		const baseCurrency = title.currency.toUpperCase();
+		const now = new Date();
 
-		let updatedCount = 0;
+		// Calculate all prices first, then batch insert
+		const pricesToUpsert: Array<{
+			titleId: number;
+			currency: string;
+			price: number;
+			exchangeRate: number;
+			basePrice: number;
+			updatedAt: Date;
+		}> = [];
 
 		for (const targetCurrency of SUPPORTED_CURRENCIES) {
 			// Calculate exchange rate from base currency to target
@@ -214,31 +234,35 @@ export async function updateTitlePrices(titleId: number): Promise<number> {
 				targetCurrency,
 			);
 
-			// Upsert the price record
-			await db
-				.insertInto("titlePrices")
-				.values({
-					titleId,
-					currency: targetCurrency,
-					price: roundedPrice,
-					exchangeRate: exchangeRate,
-					basePrice: basePrice,
-					updatedAt: new Date(),
-				})
-				.onConflict((oc) =>
-					oc.columns(["titleId", "currency"]).doUpdateSet({
-						price: roundedPrice,
-						exchangeRate: exchangeRate,
-						basePrice: basePrice,
-						updatedAt: new Date(),
-					}),
-				)
-				.execute();
-
-			updatedCount++;
+			pricesToUpsert.push({
+				titleId,
+				currency: targetCurrency,
+				price: roundedPrice,
+				exchangeRate: exchangeRate,
+				basePrice: basePrice,
+				updatedAt: now,
+			});
 		}
 
-		return updatedCount;
+		if (pricesToUpsert.length === 0) {
+			return 0;
+		}
+
+		// Batch upsert all prices in a single query
+		await db
+			.insertInto("titlePrices")
+			.values(pricesToUpsert)
+			.onConflict((oc) =>
+				oc.columns(["titleId", "currency"]).doUpdateSet((eb) => ({
+					price: eb.ref("excluded.price"),
+					exchangeRate: eb.ref("excluded.exchangeRate"),
+					basePrice: eb.ref("excluded.basePrice"),
+					updatedAt: eb.ref("excluded.updatedAt"),
+				})),
+			)
+			.execute();
+
+		return pricesToUpsert.length;
 	} catch (error) {
 		notifyBugsnag(`Error updating prices for title ${titleId}`, toError(error));
 		throw error;

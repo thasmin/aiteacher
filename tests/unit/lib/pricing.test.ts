@@ -2,8 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	EXCHANGE_RATE_THRESHOLD,
 	isSupportedCurrency,
+	isZeroDecimalCurrency,
 	roundToPsychologicalPrice,
 	SUPPORTED_CURRENCIES,
+	ZERO_DECIMAL_CURRENCIES,
 } from "../../../src/lib/pricing";
 
 // Mock the database module
@@ -174,6 +176,31 @@ describe("Pricing", () => {
 	describe("EXCHANGE_RATE_THRESHOLD", () => {
 		it("should be 0.1 (10%)", () => {
 			expect(EXCHANGE_RATE_THRESHOLD).toBe(0.1);
+		});
+	});
+
+	describe("ZERO_DECIMAL_CURRENCIES", () => {
+		it("should contain JPY and KRW", () => {
+			expect(ZERO_DECIMAL_CURRENCIES).toContain("JPY");
+			expect(ZERO_DECIMAL_CURRENCIES).toContain("KRW");
+		});
+	});
+
+	describe("isZeroDecimalCurrency", () => {
+		it("should return true for JPY and KRW", () => {
+			expect(isZeroDecimalCurrency("JPY")).toBe(true);
+			expect(isZeroDecimalCurrency("KRW")).toBe(true);
+		});
+
+		it("should return true for lowercase currency codes", () => {
+			expect(isZeroDecimalCurrency("jpy")).toBe(true);
+			expect(isZeroDecimalCurrency("krw")).toBe(true);
+		});
+
+		it("should return false for decimal currencies", () => {
+			expect(isZeroDecimalCurrency("USD")).toBe(false);
+			expect(isZeroDecimalCurrency("EUR")).toBe(false);
+			expect(isZeroDecimalCurrency("GBP")).toBe(false);
 		});
 	});
 });

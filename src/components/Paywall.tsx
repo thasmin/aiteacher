@@ -2,6 +2,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useEffectEvent, useMemo, useState } from "react";
 import { useAnalyticsEvent } from "../hooks/useAnalyticsEvent";
+import { isZeroDecimalCurrency } from "../lib/pricing";
 import { useTRPC } from "../trpc/react";
 import { useToast } from "./ToastContext";
 
@@ -131,17 +132,20 @@ const Paywall: React.FC<Props> = ({ show, onClose, title }) => {
 	// USD exchange rate for converting comparison prices (which are always in USD)
 	const usdExchangeRate = localizedPriceQuery.data?.usdExchangeRate ?? 1;
 
+	// Zero-decimal currencies (JPY, KRW) don't need division by 100
+	const divisor = isZeroDecimalCurrency(displayCurrency) ? 1 : 100;
+
 	const formatUsdPrice = (amountInCents: number) =>
 		new Intl.NumberFormat(userLocale, {
 			style: "currency",
 			currency: displayCurrency,
 			maximumFractionDigits: 0,
-		}).format((amountInCents * usdExchangeRate) / 100);
+		}).format((amountInCents * usdExchangeRate) / divisor);
 
 	const priceDisplay = new Intl.NumberFormat(userLocale, {
 		style: "currency",
 		currency: displayCurrency,
-	}).format(displayPrice / 100);
+	}).format(displayPrice / divisor);
 
 	// Comparison prices (in USD cents, converted to display currency using USD rate)
 	const bootcampPrice = formatUsdPrice(20000); // $200

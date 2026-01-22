@@ -10,6 +10,9 @@ import {
 // Lock to prevent overlapping executions
 let isPriceUpdateRunning = false;
 
+// Store interval ID to prevent memory leaks on multiple calls
+let priceUpdateIntervalId: ReturnType<typeof setInterval> | null = null;
+
 /**
  * Check and update prices for all titles where exchange rates have changed significantly
  * @returns Object with counts of titles checked, updated, and any failures
@@ -94,6 +97,12 @@ export async function ensureAllTitlePricesInitialized(): Promise<void> {
 export async function startPriceUpdateScheduler(): Promise<void> {
 	const INTERVAL_MS = 6 * 60 * 60 * 1000; // 6 hours
 
+	// Clear any existing interval to prevent memory leaks
+	if (priceUpdateIntervalId) {
+		clearInterval(priceUpdateIntervalId);
+		priceUpdateIntervalId = null;
+	}
+
 	log("Starting price update scheduler (every 6 hours)");
 
 	// Run immediately on startup to ensure prices are initialized
@@ -101,7 +110,7 @@ export async function startPriceUpdateScheduler(): Promise<void> {
 	await processAllTitlePriceUpdates();
 
 	// Then run periodically with lock protection
-	setInterval(() => {
+	priceUpdateIntervalId = setInterval(() => {
 		if (isPriceUpdateRunning) {
 			log(
 				"Skipping scheduled price update - previous run still in progress",
